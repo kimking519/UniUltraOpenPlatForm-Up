@@ -277,6 +277,7 @@
 | SYS-014 | Gemini API配置 | 配置AI服务API密钥 | ✅ |
 | SYS-015 | 默认原始汇率配置 | /settings 页面配置 4 币种 fallback 默认汇率（存 Sills/default_rates.json，不改表） | ✅ 新增 (2026-07-14) |
 | SYS-016 | 总控制台快捷入口 | 标题下新增报价订单/客户表/邮件中心/开发信任务管理4个图标大按钮，当前页跳转；宽屏4列等宽铺满一行，窄屏2列或1列 | ✅ |
+| SYS-017 | 总控制台任务管理面板 | 嵌入总控制台（`/`）空白区，支持五态分区（未开始紧急/不紧急、进行中、长期化、归档库已完成/已废弃）、一级父子缩进、步骤流水线与 `👈` 游标、双击原地编辑与搜索，全员共享面板，存储于 `uni_todo_task` | ✅ 新增 (2026-12-10) |
 
 ---
 
@@ -369,6 +370,7 @@ uni_order_manager (客户订单管理器)
 | AI服务 | `/api/gemini/` | config, suggest-reply |
 | 备份 | `/api/backup/` | list, restore, delete |
 | 设置 | `/api/settings/default-rates` | POST 保存 4 币种默认原始汇率（仅管理员） |
+| 任务管理 | `/api/todo/` | list, add, update, steps, cursor, reorder, delete |
 
 ---
 
@@ -428,4 +430,4 @@ uni_order_manager (客户订单管理器)
 
 ---
 
-*最后更新：2026-07-14*
+*最后更新：2026-12-10*

@@ -32,6 +32,7 @@
 | mail_folder_sync_progress | 文件夹同步进度表 | 文件夹级别同步状态 |
 | uni_contact | 联系人表 | 营销联系人管理 |
 | uni_marketing_email | 营销邮件表 | 营销邮件发送记录 |
+| uni_todo_task | 任务管理表 | 总控制台任务管理面板（五态分区、一级父子分组、步骤流水线与游标） |
 
 ---
 
@@ -728,6 +729,32 @@ CREATE INDEX idx_marketing_sent ON uni_marketing_email(sent_at DESC);
 CREATE INDEX idx_marketing_status ON uni_marketing_email(status);
 ```
 
+### 任务管理索引 (2个)
+```sql
+CREATE INDEX IF NOT EXISTS idx_todo_status_sort ON uni_todo_task(status, sort_order);
+CREATE INDEX IF NOT EXISTS idx_todo_parent ON uni_todo_task(parent_id, sort_order);
+```
+
+### uni_todo_task (任务管理表)
+
+| 字段 | 类型 | 约束 | 描述 |
+|------|------|------|------|
+| task_id | VARCHAR(32) | PRIMARY KEY | 任务唯一编号 (`TD` + 时间戳 + 计数器) |
+| parent_id | VARCHAR(32) | DEFAULT NULL | 父任务 ID（顶层为 NULL，限一级嵌套） |
+| title | TEXT | NOT NULL | 任务标题 |
+| status | VARCHAR(20) | NOT NULL DEFAULT 'not_started' | 五态枚举：not_started / in_progress / long_term / completed / abandoned |
+| is_urgent | SMALLINT | NOT NULL DEFAULT 0 | 紧急标记（1=紧急，0=不紧急） |
+| steps_json | TEXT | NOT NULL DEFAULT '[]' | 步骤 JSON 数组 |
+| cursor_index | INTEGER | NOT NULL DEFAULT -1 | 👈 游标指向的步骤下标（-1 表示无游标） |
+| is_done_sub | SMALLINT | NOT NULL DEFAULT 0 | 子任务独立完成勾选标记 |
+| is_collapsed | SMALLINT | NOT NULL DEFAULT 0 | 父任务折叠状态（0=展开，1=折叠） |
+| sort_order | INTEGER | NOT NULL DEFAULT 0 | 同分区/同父级排序权重 |
+| created_by | VARCHAR(20) | DEFAULT NULL | 创建员工 ID（仅审计留痕，全员共享） |
+| created_at | TIMESTAMP | DEFAULT CURRENT_TIMESTAMP | 创建时间 |
+| updated_at | TIMESTAMP | DEFAULT CURRENT_TIMESTAMP | 最后更新时间 |
+| status_updated_at | TIMESTAMP | DEFAULT CURRENT_TIMESTAMP | 最后状态变更时间（状态/紧急度/游标/子项完成态变更时更新） |
+| finished_at | TIMESTAMP | DEFAULT NULL | 移入已完成/已废弃的时间 |
+
 ---
 
-*最后更新：2026-04-14*
+*最后更新：2026-12-10*

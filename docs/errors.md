@@ -762,3 +762,18 @@ Playwright 实测：3666 人名单打开弹窗渲染耗时约 1.03 秒，搜索�
 
 ### 验证
 `tests/test_exchange_rate_cache.py` 5 项隔离测试通过；Playwright 验证报价页联动显示与接口返回值一致，测试请求被拦截，未修改已有报价。
+
+## 2026-12-10: 任务管理面板添加步骤重复出现 2 个相同步骤
+
+### 问题描述
+在总控制台任务管理面板中，点击 `+步骤` 或步骤末尾 `+` 号后输入步骤名称并按回车提交，同一个步骤会重复出现 2 次。
+
+### 根本原因
+`static/js/todo_panel.js` 中，步骤内联输入框同时绑定了 `keydown(Enter)` 和 `focusout` 两个提交入口。按 `Enter` 触发 `submitNewStep()` 后，在列表重新渲染移除旧输入框时会立即触发 `focusout`，此时旧输入框的 `value` 尚未清空，`focusout` 误将同一文本再次提交至 `/api/todo/steps`。
+
+### 修复方案
+- 在 `submitNewStep()` 读取完文本后立即执行 `input.value = ''` 清空输入框，并增加防重入标志 `isSubmittingStep`（同时对 `saveTitleEdit` / `saveStepEdit` 增加 `isSavingInline` 锁）。
+- 递增 `templates/partials/todo_panel.html` 的 JS 版本号至 `v=1.3` 以避免浏览器缓存旧脚本。
+
+### 经验
+- 内联输入框同时监听 `Enter` 与 `blur/focusout` 提交时，必须在读取值后立即清空 `input.value` 并加防重入锁，防止 DOM 重绘触发二次提交。

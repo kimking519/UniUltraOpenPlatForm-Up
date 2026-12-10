@@ -605,4 +605,30 @@ LM358  TI  50  LG
 
 ---
 
-*最后更新：2026-11-14*
+## 总控制台任务管理面板 (2026-12-10 新增)
+
+**测试脚本**: `python -m pytest tests/test_todo.py -v`
+
+### TC-TODO-001: 顶层与一级父子任务及嵌套拦截
+**模块**: `Sills/db_todo.py::add_todo/get_todo_tree`
+**步骤**: 创建父任务与一级子任务，尝试在子任务下继续创建二级子任务；按子任务关键词搜索。
+**预期**: 一级子任务继承父状态并挂载至 `children`；二级嵌套被拦截；搜索子任务时连同父任务返回。
+
+### TC-TODO-002: 步骤流水线与 👈 游标边界
+**模块**: `Sills/db_todo.py::update_todo_steps/update_todo_cursor`
+**步骤**: 添加多步并移动游标、传入越界下标、传 `-1` 取消游标、删减步骤数量。
+**预期**: 游标越界自动钳制，删减步骤时游标自动修正不错位。
+
+### TC-TODO-003: 五态流转、归档联动与级联删除
+**模块**: `Sills/db_todo.py::update_todo/delete_todo`
+**步骤**: 父任务移入 `completed` 后检查 `finished_at` 与子任务状态；再恢复至 `in_progress`；最后删除父任务。
+**预期**: 归档与恢复均同步子任务状态并正确设置/清空 `finished_at`；删除父任务级联删除子任务。
+
+### TC-TODO-004: 总控制台嵌入与 `/api/todo/*` 接口回归
+**模块**: `routes/todo.py` + `templates/dashboard.html` + `templates/partials/todo_panel.html`
+**步骤**: 携带登录态访问 `GET /`，依次调用 `/api/todo/add`、`reorder`、`list`、`steps`、`cursor`、`delete`。
+**预期**: `GET /` 包含 `todo-panel-root`；全部 API 返回 `success=true` 且排序与游标持久化生效。
+
+---
+
+*最后更新：2026-12-10*
