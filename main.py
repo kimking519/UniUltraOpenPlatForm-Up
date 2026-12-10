@@ -52,6 +52,8 @@ from Sills.db_bank_ledger import (
     validate_allocation_amount
 )
 from Sills.db_task_board import get_all_tasks, get_task_counts, update_task_status, add_alert, delete_alert, get_all_task_rules, set_task_rule
+from Sills.db_todo import init_todo_table
+from routes.todo import create_todo_router
 from utils.price_engine import PriceEngine
 
 from typing import Optional
@@ -143,6 +145,7 @@ async def lifespan(app: FastAPI):
     """应用生命周期管理"""
     # Startup
     init_db()
+    init_todo_table()
     start_auto_backup()
 
     # 检查并恢复中断的邮件任务
@@ -347,6 +350,9 @@ async def login_required(request: Request, current_user: dict = Depends(get_curr
         # 页面请求返回HTML重定向
         raise HTTPException(status_code=303, headers={"Location": "/login"})
     return current_user
+
+# 注册任务管理 API 路由（嵌入总控制台空白区）
+app.include_router(create_todo_router(login_required))
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request, current_user: dict = Depends(get_current_user)):
