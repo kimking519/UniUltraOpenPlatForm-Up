@@ -1,0 +1,68 @@
+<link rel="stylesheet" href="{{ url_for('static', path='/css/todo_panel.css') }}?v=3.2">
+
+<section class="todo-panel" id="todo-panel-root" aria-label="任务管理">
+    <div class="todo-topbar">
+        <div class="todo-topbar-left">
+            <div class="todo-panel-brand">
+                <span class="todo-brand-icon" aria-hidden="true">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                    </svg>
+                </span>
+                <h2 class="todo-panel-title">任务管理</h2>
+            </div>
+
+            <button type="button" class="todo-primary-add-btn" id="todo-open-create-btn" data-action="open-top-add">
+                <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                </svg>
+                <span>新建任务</span>
+            </button>
+
+            <div class="todo-view-tabs" role="tablist" aria-label="任务视图切换">
+                <button type="button" class="todo-view-tab active" data-view="active" role="tab" aria-selected="true">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
+                    <span>主工作台</span>
+                    <span class="todo-tab-badge" id="todo-count-active">0</span>
+                </button>
+                <button type="button" class="todo-view-tab" data-view="archive" role="tab" aria-selected="false">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
+                    </svg>
+                    <span>归档库</span>
+                    <span class="todo-tab-badge" id="todo-count-archive">0</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="todo-search-wrap">
+            <svg class="todo-search-icon" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35"/>
+            </svg>
+            <input type="text" id="todo-search-input" class="todo-search-input" placeholder="搜索任务标题或步骤...">
+            <button type="button" id="todo-search-clear" class="todo-search-clear" title="清空搜索" aria-label="清空搜索">×</button>
+        </div>
+    </div>
+
+    <div id="todo-top-create-slot"></div>
+
+    <div class="todo-sections" id="todo-sections">
+        <div class="todo-empty-tip">正在加载任务...</div>
+    </div>
+
+    <div class="todo-footer-hint">
+        <span class="todo-hint-item">
+            <span class="todo-hint-dot"></span>新建任务支持逗号一键拆步骤（如：<b>任务名，步骤1，步骤2</b>），回车或点外部自动创建
+        </span>
+        <span class="todo-hint-item">
+            <span class="todo-hint-dot amber"></span>单击步骤高亮当前进度，再点取消
+        </span>
+        <span class="todo-hint-item">
+            <span class="todo-hint-dot emerald"></span>双击标题或步骤原地编辑
+        </span>
+    </div>
+</section>
+
+<script src="{{ url_for('static', path='/js/todo_panel.js') }}?v=3.2"></script>
