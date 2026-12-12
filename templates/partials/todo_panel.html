@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="{{ url_for('static', path='/css/todo_panel.css') }}?v=3.2">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/todo_panel.css') }}?v=3.4">
 
 <section class="todo-panel" id="todo-panel-root" aria-label="任务管理">
     <div class="todo-topbar">
@@ -54,7 +54,7 @@
 
     <div class="todo-footer-hint">
         <span class="todo-hint-item">
-            <span class="todo-hint-dot"></span>新建任务支持逗号一键拆步骤（如：<b>任务名，步骤1，步骤2</b>），回车或点外部自动创建
+            <span class="todo-hint-dot"></span>新建/编辑任务名支持 <b>Ctrl+Enter</b> 换行、逗号拆步骤，<b>Enter</b> 或点外部提交
         </span>
         <span class="todo-hint-item">
             <span class="todo-hint-dot amber"></span>单击步骤高亮当前进度，再点取消
@@ -65,4 +65,4 @@
     </div>
 </section>
 
-<script src="{{ url_for('static', path='/js/todo_panel.js') }}?v=3.3"></script>
+<script src="{{ url_for('static', path='/js/todo_panel.js') }}?v=3.4"></script>

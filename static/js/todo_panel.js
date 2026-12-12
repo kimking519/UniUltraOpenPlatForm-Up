@@ -171,7 +171,7 @@
                         <option value="0" ${state.createUrgent === 0 ? 'selected' : ''}>不紧急</option>
                     </select>
                 ` : ''}
-                <input type="text" id="todo-active-create-input" class="todo-top-create-input" placeholder="输入任务名（逗号可顺带建步骤，如：任务名，步骤1，步骤2）">
+                <textarea rows="1" id="todo-active-create-input" class="todo-top-create-input" placeholder="输入任务名（Ctrl+Enter换行；逗号可拆步骤）"></textarea>
                 <button type="button" class="todo-inline-create-btn" data-action="submit-create">确定</button>
                 <button type="button" class="todo-inline-cancel-btn" data-action="cancel-create">取消</button>
             </div>
@@ -273,7 +273,7 @@
             : `<span class="todo-bullet" aria-hidden="true"></span>`;
 
         const titleHtml = isEditing
-            ? `<input type="text" class="todo-inline-edit-input" id="todo-active-edit-title" data-id="${item.task_id}" value="${esc(item.title)}">`
+            ? `<textarea rows="1" class="todo-inline-edit-input" id="todo-active-edit-title" data-id="${item.task_id}">${esc(item.title)}</textarea>`
             : `<span class="todo-title" data-action="edit-title" data-id="${item.task_id}" title="双击修改标题">${esc(item.title)}</span>`;
 
         const childCountHtml = hasChildren ? `<span class="todo-child-badge">${children.length}</span>` : '';
@@ -305,7 +305,7 @@
                         ${children.map((c, cIdx) => renderChildItem(c, cIdx, children.length, isArchive)).join('')}
                         ${addingChild ? `
                             <div class="todo-inline-create" style="margin-bottom:0;">
-                                <input type="text" id="todo-active-child-input" data-parent-id="${item.task_id}" placeholder="输入子任务标题，回车添加（Esc取消）...">
+                                <textarea rows="1" id="todo-active-child-input" data-parent-id="${item.task_id}" placeholder="输入子任务标题（Ctrl+Enter换行，回车添加，Esc取消）..."></textarea>
                                 <button type="button" class="todo-inline-create-btn" data-action="submit-child" data-parent-id="${item.task_id}">添加</button>
                                 <button type="button" class="todo-inline-cancel-btn" data-action="cancel-child">取消</button>
                             </div>
@@ -378,7 +378,7 @@
         const doneClass = child.is_done_sub === 1 ? 'done-sub' : '';
 
         const titleHtml = isEditing
-            ? `<input type="text" class="todo-inline-edit-input" id="todo-active-edit-title" data-id="${id}" value="${esc(child.title)}">`
+            ? `<textarea rows="1" class="todo-inline-edit-input" id="todo-active-edit-title" data-id="${id}">${esc(child.title)}</textarea>`
             : `<span class="todo-title ${doneClass}" data-action="edit-title" data-id="${id}" title="双击修改标题">${esc(child.title)}</span>`;
 
         const actions = isArchive ? '' : `
@@ -480,6 +480,20 @@
         return `<div class="todo-steps-row">${parts.join('')}</div>`;
     }
 
+    function autoResizeTextarea(el) {
+        if (!el || el.tagName !== 'TEXTAREA') return;
+        el.style.height = 'auto';
+        el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+    }
+
+    function insertNewlineAtCursor(el) {
+        const start = el.selectionStart ?? el.value.length;
+        const end = el.selectionEnd ?? el.value.length;
+        el.value = el.value.slice(0, start) + '\n' + el.value.slice(end);
+        el.selectionStart = el.selectionEnd = start + 1;
+        autoResizeTextarea(el);
+    }
+
     function focusActiveInput() {
         const ids = [
             'todo-active-create-input',
@@ -492,6 +506,7 @@
             const el = $(id);
             if (el) {
                 el.focus();
+                if (el.tagName === 'TEXTAREA') autoResizeTextarea(el);
                 if (el.value) el.setSelectionRange(el.value.length, el.value.length);
                 break;
             }
@@ -956,24 +971,33 @@
             }
         });
 
-        // 键盘事件（Enter 提交，Esc 取消）
+        // 键盘事件（Ctrl+Enter 任务名换行，Enter 提交，Esc 取消）
         root.addEventListener('keydown', async (e) => {
             const target = e.target;
             if (target.id === 'todo-active-create-input') {
-                if (e.key === 'Enter') { e.preventDefault(); await submitCreate(); }
+                if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); insertNewlineAtCursor(target); }
+                else if (e.key === 'Enter') { e.preventDefault(); await submitCreate(); }
                 else if (e.key === 'Escape') { state.addingTop = false; render(); }
             } else if (target.id === 'todo-active-child-input') {
-                if (e.key === 'Enter') { e.preventDefault(); await submitChild(target.dataset.parentId); }
+                if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); insertNewlineAtCursor(target); }
+                else if (e.key === 'Enter') { e.preventDefault(); await submitChild(target.dataset.parentId); }
                 else if (e.key === 'Escape') { state.addingChildFor = null; render(); }
             } else if (target.id === 'todo-active-step-input') {
                 if (e.key === 'Enter') { e.preventDefault(); await submitNewStep(target.dataset.id, true); }
                 else if (e.key === 'Escape') { state.addingStepFor = null; render(); }
             } else if (target.id === 'todo-active-edit-title') {
-                if (e.key === 'Enter') { e.preventDefault(); await saveTitleEdit(target.dataset.id); }
+                if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); insertNewlineAtCursor(target); }
+                else if (e.key === 'Enter') { e.preventDefault(); await saveTitleEdit(target.dataset.id); }
                 else if (e.key === 'Escape') { state.editingTitleId = null; render(); }
             } else if (target.id === 'todo-active-edit-step') {
                 if (e.key === 'Enter') { e.preventDefault(); await saveStepEdit(target.dataset.id, Number(target.dataset.stepIndex)); }
                 else if (e.key === 'Escape') { state.editingStep = null; render(); }
+            }
+        });
+
+        root.addEventListener('input', (e) => {
+            if (e.target && e.target.tagName === 'TEXTAREA') {
+                autoResizeTextarea(e.target);
             }
         });
 
