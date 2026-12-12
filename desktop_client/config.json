@@ -1,0 +1,10 @@
+{
+  "app_title": "UniUltra 开放平台",
+  "server_url": "http://127.0.0.1:8001",
+  "width": 1440,
+  "height": 900,
+  "min_width": 1024,
+  "min_height": 680,
+  "zoom": 1.0,
+  "check_timeout": 3
+}
