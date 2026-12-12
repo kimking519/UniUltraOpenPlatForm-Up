@@ -316,6 +316,235 @@ def build_desktop_script(default_zoom: float) -> str:
             const delta = e.deltaY < 0 ? STEP : -STEP;
             applyNativeZoom(getSavedZoom() + delta, true);
         }}, {{ passive: false, capture: true }});
+
+        // ============ 全局 Ctrl+F 页内查找栏（零 DOM 侵入，支持大表格滚动定位） ============
+        const findState = {{
+            open: false,
+            ranges: [],
+            index: -1,
+            timer: null,
+        }};
+
+        function ensureFindStyle() {{
+            if (document.getElementById('__uni-find-style')) return;
+            const st = document.createElement('style');
+            st.id = '__uni-find-style';
+            st.textContent = `
+                ::highlight(uni-find-all) {{
+                    background-color: #FEF08A;
+                    color: #0F172A;
+                }}
+                ::highlight(uni-find-active) {{
+                    background-color: #F97316;
+                    color: #FFFFFF;
+                }}
+                #__uni-find-bar {{
+                    position: fixed; top: 14px; right: 18px; z-index: 999998;
+                    display: none; align-items: center; gap: 6px;
+                    padding: 7px 10px; border-radius: 12px;
+                    background: var(--card-bg-solid, #FFFFFF);
+                    color: var(--text-main, #0F172A);
+                    border: 1px solid var(--border, rgba(148,163,184,0.35));
+                    box-shadow: 0 12px 28px rgba(15,23,42,0.22);
+                    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+                }}
+                #__uni-find-bar.open {{ display: flex; }}
+                #__uni-find-bar input[type="text"] {{
+                    width: 210px !important; height: 28px !important;
+                    padding: 0 8px !important; margin: 0 !important;
+                    border: 1px solid var(--border, rgba(148,163,184,0.4)) !important;
+                    border-radius: 7px !important;
+                    background: var(--bg-main, #F1F5F9) !important;
+                    color: var(--text-main, #0F172A) !important;
+                    font-size: 13px !important; outline: none !important;
+                    box-sizing: border-box !important;
+                }}
+                #__uni-find-bar input[type="text"]:focus {{
+                    border-color: var(--primary, #6366F1) !important;
+                    box-shadow: 0 0 0 2px rgba(99,102,241,0.16) !important;
+                }}
+                #__uni-find-count {{
+                    min-width: 46px; text-align: center;
+                    font-size: 12px; font-variant-numeric: tabular-nums;
+                    color: var(--text-muted, #64748B); user-select: none;
+                }}
+                #__uni-find-bar button {{
+                    width: 26px; height: 26px; padding: 0; border-radius: 6px;
+                    border: 1px solid transparent; background: transparent;
+                    color: var(--text-main, #0F172A); font-size: 13px;
+                    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+                }}
+                #__uni-find-bar button:hover {{
+                    background: rgba(99,102,241,0.12); color: var(--primary, #6366F1);
+                }}
+            `;
+            document.head.appendChild(st);
+        }}
+
+        function clearFindHighlights() {{
+            if (window.CSS && CSS.highlights) {{
+                CSS.highlights.delete('uni-find-all');
+                CSS.highlights.delete('uni-find-active');
+            }}
+            findState.ranges = [];
+            findState.index = -1;
+        }}
+
+        function updateFindCount(text) {{
+            const el = document.getElementById('__uni-find-count');
+            if (el) el.textContent = text;
+        }}
+
+        function applyFindHighlight() {{
+            const total = findState.ranges.length;
+            if (!total) {{
+                if (window.CSS && CSS.highlights) {{
+                    CSS.highlights.delete('uni-find-all');
+                    CSS.highlights.delete('uni-find-active');
+                }}
+                const inp = document.getElementById('__uni-find-input');
+                updateFindCount(inp && inp.value.trim() ? '0 / 0' : '');
+                return;
+            }}
+            const idx = ((findState.index % total) + total) % total;
+            findState.index = idx;
+            updateFindCount((idx + 1) + ' / ' + total);
+
+            if (window.CSS && CSS.highlights && typeof Highlight !== 'undefined') {{
+                CSS.highlights.set('uni-find-all', new Highlight(...findState.ranges));
+                CSS.highlights.set('uni-find-active', new Highlight(findState.ranges[idx]));
+            }}
+
+            const activeRange = findState.ranges[idx];
+            const el = activeRange.startContainer && activeRange.startContainer.parentElement;
+            if (el && el.scrollIntoView) {{
+                el.scrollIntoView({{ behavior: 'smooth', block: 'center', inline: 'center' }});
+            }}
+        }}
+
+        function runFind(query) {{
+            clearFindHighlights();
+            const q = (query || '').trim().toLowerCase();
+            if (!q) {{
+                updateFindCount('');
+                return;
+            }}
+            const bar = document.getElementById('__uni-find-bar');
+            const hud = document.getElementById('__uni-desktop-hud');
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {{
+                acceptNode: function(node) {{
+                    if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+                    const p = node.parentElement;
+                    if (!p) return NodeFilter.FILTER_REJECT;
+                    const tag = p.tagName;
+                    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEXTAREA') {{
+                        return NodeFilter.FILTER_REJECT;
+                    }}
+                    if ((bar && bar.contains(p)) || (hud && hud.contains(p))) return NodeFilter.FILTER_REJECT;
+                    if (p.offsetParent === null && getComputedStyle(p).position !== 'fixed') return NodeFilter.FILTER_REJECT;
+                    return NodeFilter.FILTER_ACCEPT;
+                }}
+            }});
+            const ranges = [];
+            let node;
+            while ((node = walker.nextNode())) {{
+                const text = node.nodeValue.toLowerCase();
+                let pos = 0;
+                while ((pos = text.indexOf(q, pos)) !== -1) {{
+                    const r = document.createRange();
+                    r.setStart(node, pos);
+                    r.setEnd(node, pos + q.length);
+                    ranges.push(r);
+                    pos += q.length;
+                    if (ranges.length >= 2000) break;
+                }}
+                if (ranges.length >= 2000) break;
+            }}
+            findState.ranges = ranges;
+            findState.index = ranges.length ? 0 : -1;
+            applyFindHighlight();
+        }}
+
+        function jumpFind(delta) {{
+            if (!findState.ranges.length) {{
+                const inp = document.getElementById('__uni-find-input');
+                if (inp && inp.value.trim()) runFind(inp.value);
+                return;
+            }}
+            findState.index += delta;
+            applyFindHighlight();
+        }}
+
+        function closeFindBar() {{
+            const bar = document.getElementById('__uni-find-bar');
+            if (bar) bar.classList.remove('open');
+            findState.open = false;
+            clearFindHighlights();
+            updateFindCount('');
+        }}
+
+        function openFindBar() {{
+            ensureFindStyle();
+            let bar = document.getElementById('__uni-find-bar');
+            if (!bar) {{
+                bar = document.createElement('div');
+                bar.id = '__uni-find-bar';
+                bar.innerHTML = `
+                    <input type="text" id="__uni-find-input" placeholder="页面内查找 (Enter 下一个)...">
+                    <span id="__uni-find-count"></span>
+                    <button type="button" id="__uni-find-prev" title="上一个 (Shift+Enter)">↑</button>
+                    <button type="button" id="__uni-find-next" title="下一个 (Enter)">↓</button>
+                    <button type="button" id="__uni-find-close" title="关闭 (Esc)">×</button>
+                `;
+                document.body.appendChild(bar);
+
+                const inp = bar.querySelector('#__uni-find-input');
+                inp.addEventListener('input', function() {{
+                    clearTimeout(findState.timer);
+                    findState.timer = setTimeout(() => runFind(inp.value), 100);
+                }});
+                inp.addEventListener('keydown', function(e) {{
+                    if (e.key === 'Enter') {{
+                        e.preventDefault();
+                        jumpFind(e.shiftKey ? -1 : 1);
+                    }} else if (e.key === 'Escape') {{
+                        e.preventDefault();
+                        closeFindBar();
+                    }}
+                }});
+                bar.querySelector('#__uni-find-prev').addEventListener('click', () => jumpFind(-1));
+                bar.querySelector('#__uni-find-next').addEventListener('click', () => jumpFind(1));
+                bar.querySelector('#__uni-find-close').addEventListener('click', closeFindBar);
+            }}
+
+            bar.classList.add('open');
+            findState.open = true;
+            const inp = bar.querySelector('#__uni-find-input');
+            const sel = (window.getSelection ? String(window.getSelection()).trim() : '');
+            if (sel && sel.length <= 60 && !sel.includes('\\n')) {{
+                inp.value = sel;
+            }}
+            inp.focus();
+            inp.select();
+            if (inp.value.trim()) runFind(inp.value);
+        }}
+
+        window.addEventListener('keydown', function(e) {{
+            if (e.ctrlKey && !e.altKey && (e.key === 'f' || e.key === 'F')) {{
+                e.preventDefault();
+                openFindBar();
+                return;
+            }}
+            if (e.key === 'F3' && findState.open) {{
+                e.preventDefault();
+                jumpFind(e.shiftKey ? -1 : 1);
+                return;
+            }}
+            if (e.key === 'Escape' && findState.open) {{
+                e.preventDefault();
+                closeFindBar();
+            }}
+        }}, true);
     }})();
     """
 
@@ -355,6 +584,7 @@ def main():
             min_size=min_size,
             zoomable=True,
             text_select=True,
+            background_color="#0F172A",
         )
     else:
         win = webview.create_window(
@@ -366,6 +596,7 @@ def main():
             min_size=min_size,
             zoomable=True,
             text_select=True,
+            background_color="#0F172A",
         )
 
     api.bind_window(win)
