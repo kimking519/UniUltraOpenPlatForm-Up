@@ -14,8 +14,8 @@
             completed: 0, abandoned: 0,
         },
         addingTop: false,    // 顶部统一新建栏显隐
-        createStatus: 'not_started',
-        createUrgent: 1,     // 默认：未开始 + 紧急
+        createStatus: 'in_progress',
+        createUrgent: 1,     // 切至未开始时默认紧急
         addingChildFor: null, // parent_id | null
         addingStepFor: null,  // { taskId, insertIndex } | null
         editingTitleId: null, // task_id | null
@@ -808,7 +808,7 @@
 
             if (action === 'open-top-add') {
                 state.addingTop = true;
-                state.createStatus = 'not_started';
+                state.createStatus = 'in_progress';
                 state.createUrgent = 1;
                 state.addingChildFor = null;
                 state.addingStepFor = null;
