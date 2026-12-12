@@ -527,10 +527,6 @@
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
                     复制组合
                 </button>
-                <button class="dropdown-item" onclick="duplicateSelectedOffers()" style="color: #8B5CF6;">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                    重插报价
-                </button>
                 <button class="dropdown-item" onclick="toggleModal('importModal')">
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
                     批量导入
@@ -587,7 +583,7 @@
                     <th>状态</th>
                     <th>已转</th>
                     {% if current_user.rule == '3' %}
-                    <th style="position: sticky; right: 0; background: white; z-index: 1; width: 100px;">操作</th>
+                    <th style="position: sticky; right: 0; background: white; z-index: 1; width: 132px;">操作</th>
                     {% endif %}
                 </tr>
             </thead>
@@ -625,13 +621,13 @@
                     <td style="color: var(--secondary);" class="copyable-cell" data-field="combined_info">{{ row.combined_info }}<button class="copy-btn" onclick="event.stopPropagation(); copyToClipboard('你好，{{ row.combined_info }}，这个料有吗？', this)">复制</button></td>
                     <td style="display: none;" ondblclick="makeEditable(this, '{{ row.offer_id }}', 'target_price_rmb', 'number')"><span>{{
                             "%.4f"|format(row.target_price_rmb or 0) }}</span></td>
-                    <td ondblclick="makeEditableRmb(this, '{{ row.offer_id }}', 'offer_price_rmb', {{ row.offer_price_rmb or 0 }})"><span>{{
+                    <td ondblclick="makeEditableRmb(this, '{{ row.offer_id }}', 'offer_price_rmb')"><span>{{
                             "%.4f"|format(row.offer_price_rmb or 0) }}</span></td>
-                    <td data-field="price_kwr" ondblclick="makeEditablePrice(this, '{{ row.offer_id }}', 'price_kwr', 'KWR', {{ row.price_kwr or 0 }}, {{ row.offer_price_rmb or 0 }})"><span
+                    <td data-field="price_kwr" ondblclick="makeEditablePrice(this, '{{ row.offer_id }}', 'price_kwr', 'KWR')"><span
                             style="color:var(--primary);">{{ "%.1f"|format(row.price_kwr or 0) }}</span></td>
-                    <td ondblclick="makeEditablePrice(this, '{{ row.offer_id }}', 'price_usd', 'USD', {{ row.price_usd or 0 }}, {{ row.offer_price_rmb or 0 }})"><span
+                    <td ondblclick="makeEditablePrice(this, '{{ row.offer_id }}', 'price_usd', 'USD')"><span
                             style="color:var(--primary);">{{ "%.3f"|format(row.price_usd or 0) }}</span></td>
-                    <td style="display: none;" ondblclick="makeEditablePrice(this, '{{ row.offer_id }}', 'price_jpy', 'JPY', {{ row.price_jpy or 0 }}, {{ row.offer_price_rmb or 0 }})"><span
+                    <td style="display: none;" ondblclick="makeEditablePrice(this, '{{ row.offer_id }}', 'price_jpy', 'JPY')"><span
                             style="color:var(--primary);">{{ "%.2f"|format(row.price_jpy or 0) }}</span></td>
                     <td><span style="color:#10b981; font-weight:500;">{{ row.profit }}</span></td>
                     <td><span style="color:#10b981; font-weight:bold;">{{ row.total_profit }}</span></td>
@@ -658,8 +654,14 @@
                     </td>
 
                     {% if current_user.rule == '3' %}
-                    <td style="position: sticky; right: 0; background: white; z-index: 1; width: 100px;">
+                    <td style="position: sticky; right: 0; background: white; z-index: 1; width: 132px;">
                         <div style="display: flex; gap: 0.3rem;">
+                            <button class="btn" style="color: #8b5cf6; padding: 4px; font-size: 0.75rem; border-radius: 4px; border: 1px solid #8b5cf6; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;" title="一键转为任务（进入进行中）"
+                                data-cli-name="{{ row.cli_name or '' }}"
+                                data-combined-info="{{ row.combined_info or '' }}"
+                                onclick="convertOfferToTask(this)">
+                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                            </button>
                             <button class="btn" style="color: #3b82f6; padding: 4px; font-size: 0.75rem; border-radius: 4px; border: 1px solid #3b82f6; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;" title="置顶"
                                 onclick="pinOffer('{{ row.offer_id }}')">
                                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18"/></svg>
@@ -668,9 +670,9 @@
                                 onclick="showCustomerOrderModalForOne('{{ row.offer_id }}')">
                                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
                             </button>
-                            <button class="btn" style="color: #ef4444; padding: 4px; font-size: 0.75rem; border-radius: 4px; border: 1px solid #ef4444; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;" title="删除"
-                                onclick="deleteOffer('{{ row.offer_id }}')">
-                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            <button class="btn" style="color: #f59e0b; padding: 4px; font-size: 0.75rem; border-radius: 4px; border: 1px solid #f59e0b; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;" title="重插报价"
+                                onclick="duplicateOneOffer('{{ row.offer_id }}')">
+                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
                             </button>
                         </div>
                     </td>
@@ -1698,10 +1700,10 @@
     }
 
     // 编辑RMB价格字段，完成后自动计算 KWR 和 USD
-    async function makeEditableRmb(td, offer_id, field, currentValue) {
+    async function makeEditableRmb(td, offer_id, field) {
         if (td.querySelector('input')) return;
 
-        const originalValue = currentValue;
+        const originalValue = td.querySelector('span').innerText.trim();
         td.innerHTML = `<input type="number" step="0.0001" value="${originalValue}" style="width: 100%; min-width: 60px; padding: 4px; box-sizing: border-box;">`;
         const input = td.querySelector('input');
         input.focus();
@@ -1782,10 +1784,10 @@
     }
 
     // 编辑价格字段（KWR/USD/JPY），完成后自动反算 RMB 并刷新所有价格
-    async function makeEditablePrice(td, offer_id, field, currency, currentValue, currentRmb) {
+    async function makeEditablePrice(td, offer_id, field, currency) {
         if (td.querySelector('input')) return;
 
-        const originalValue = currentValue;
+        const originalValue = td.querySelector('span').innerText.trim();
         // 根据货币类型设置合适的步长
         const step = currency === 'KWR' ? '0.1' : (currency === 'JPY' ? '0.01' : '0.001');
         td.innerHTML = `<input type="number" step="${step}" value="${originalValue}" style="width: 100%; min-width: 60px; padding: 4px; box-sizing: border-box;">`;
@@ -1970,6 +1972,59 @@
             });
     }
 
+    async function convertOfferToTask(btn) {
+        if (!btn || btn.disabled) return;
+        const tr = btn.closest('tr');
+        // 优先取当前行实时显示值（支持行内刚改过客户名/组合信息的场景），兜底取 data 属性
+        let cliName = (btn.dataset.cliName || '').trim();
+        let combinedInfo = (btn.dataset.combinedInfo || '').trim();
+        if (tr) {
+            const cliCell = tr.querySelector('td[ondblclick*="cli_id"] span');
+            if (cliCell && cliCell.textContent.trim()) {
+                cliName = cliCell.textContent.trim();
+            }
+            const combCell = tr.querySelector('td[data-field="combined_info"]');
+            if (combCell && combCell.firstChild && combCell.firstChild.nodeType === Node.TEXT_NODE) {
+                const liveComb = combCell.firstChild.textContent.trim();
+                if (liveComb) combinedInfo = liveComb;
+            }
+        }
+        const title = `${cliName}_询价_${combinedInfo}`.replace(/^_+/, '');
+        if (!title) return;
+
+        btn.disabled = true;
+        btn.style.opacity = '0.5';
+        try {
+            const res = await fetch('/api/todo/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    title: title,
+                    status: 'in_progress',
+                    is_urgent: 0
+                })
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                if (typeof Toast !== 'undefined' && Toast.success) {
+                    Toast.success(`已转入进行中任务：${title}`);
+                } else {
+                    alert(`已转入进行中任务：${title}`);
+                }
+            } else {
+                const msg = (data && data.message) || '转任务失败';
+                if (typeof Toast !== 'undefined' && Toast.error) Toast.error(msg);
+                else alert(msg);
+            }
+        } catch (err) {
+            if (typeof Toast !== 'undefined' && Toast.error) Toast.error('网络错误: ' + err.message);
+            else alert('网络错误: ' + err.message);
+        } finally {
+            btn.disabled = false;
+            btn.style.opacity = '';
+        }
+    }
+
     function pinOffer(offer_id) {
         if (confirm(`确定要将报价 ${offer_id} 置顶吗？\n（报价日期和录入时间将更新为当前时间）`)) {
             fetch('/api/offer/pin', {
@@ -2048,6 +2103,31 @@
                     else alert('批量删除失败: ' + data.message);
                 });
         }
+    }
+
+    function duplicateOneOffer(offer_id) {
+        if (!confirm(`确定要重插报价 ${offer_id} 吗？\n\n重插后将创建新的报价记录，状态为"询价中"，已转为"未转"。`)) {
+            return;
+        }
+        fetch('/api/offer/duplicate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids: [offer_id] })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                if (typeof Toast !== 'undefined' && Toast.success) {
+                    Toast.success(data.message || '重插成功');
+                }
+                window.location.reload();
+            } else {
+                alert('重插失败: ' + data.message);
+            }
+        })
+        .catch(err => {
+            alert('请求失败: ' + err.message);
+        });
     }
 
     function duplicateSelectedOffers() {
