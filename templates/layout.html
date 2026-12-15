@@ -14,13 +14,16 @@
                 document.documentElement.setAttribute('data-theme', 'dark');
             }
 
-            // Apply saved sidebar width immediately to prevent flash
+            // Apply saved sidebar width & collapsed state immediately before body parses
             var savedSidebarWidth = localStorage.getItem('sidebarWidth');
             if (savedSidebarWidth) {
                 var style = document.createElement('style');
                 style.id = 'sidebar-width-init';
                 style.textContent = '.sidebar { width: ' + savedSidebarWidth + 'px !important; }';
                 document.head.appendChild(style);
+                if (parseInt(savedSidebarWidth, 10) <= 150) {
+                    document.documentElement.setAttribute('data-sidebar-collapsed', '1');
+                }
             }
         })();
     </script>
@@ -125,33 +128,42 @@
             opacity: 1;
         }
 
-        /* 侧边栏收缩模式 - 只显示图标 */
+        /* 侧边栏收缩模式 - 只显示图标（同时支持首帧 data-sidebar-collapsed 防抖动） */
         .sidebar.collapsed .logo-text,
         .sidebar.collapsed .menu-item span,
         .sidebar.collapsed .menu-section,
-        .sidebar.collapsed .submenu {
+        .sidebar.collapsed .submenu,
+        html[data-sidebar-collapsed="1"] .sidebar .logo-text,
+        html[data-sidebar-collapsed="1"] .sidebar .menu-item span,
+        html[data-sidebar-collapsed="1"] .sidebar .menu-section,
+        html[data-sidebar-collapsed="1"] .sidebar .submenu {
             display: none;
         }
 
-        .sidebar.collapsed .menu-item {
+        .sidebar.collapsed .menu-item,
+        html[data-sidebar-collapsed="1"] .sidebar .menu-item {
             justify-content: center;
             padding: 0.75rem;
         }
 
-        .sidebar.collapsed .menu-item .menu-icon {
+        .sidebar.collapsed .menu-item .menu-icon,
+        html[data-sidebar-collapsed="1"] .sidebar .menu-item .menu-icon {
             opacity: 1;
         }
 
-        .sidebar.collapsed .sidebar-logo {
+        .sidebar.collapsed .sidebar-logo,
+        html[data-sidebar-collapsed="1"] .sidebar .sidebar-logo {
             justify-content: center;
             padding: 1.5rem 0.5rem;
         }
 
-        .sidebar.collapsed .menu-group .group-title {
+        .sidebar.collapsed .menu-group .group-title,
+        html[data-sidebar-collapsed="1"] .sidebar .menu-group .group-title {
             justify-content: center;
         }
 
-        .sidebar.collapsed .chevron-icon {
+        .sidebar.collapsed .chevron-icon,
+        html[data-sidebar-collapsed="1"] .sidebar .chevron-icon {
             display: none;
         }
 
@@ -417,21 +429,28 @@
         .sidebar.collapsed .sidebar-footer-item span,
         .sidebar.collapsed .sidebar-user-info,
         .sidebar.collapsed .sidebar-user-dropdown .chevron-icon,
-        .sidebar.collapsed .sidebar-version span {
+        .sidebar.collapsed .sidebar-version span,
+        html[data-sidebar-collapsed="1"] .sidebar .sidebar-footer-item span,
+        html[data-sidebar-collapsed="1"] .sidebar .sidebar-user-info,
+        html[data-sidebar-collapsed="1"] .sidebar .sidebar-user-dropdown .chevron-icon,
+        html[data-sidebar-collapsed="1"] .sidebar .sidebar-version span {
             display: none;
         }
 
-        .sidebar.collapsed .sidebar-footer-item {
+        .sidebar.collapsed .sidebar-footer-item,
+        html[data-sidebar-collapsed="1"] .sidebar .sidebar-footer-item {
             justify-content: center;
             padding: 0.6rem;
         }
 
-        .sidebar.collapsed .sidebar-user-profile {
+        .sidebar.collapsed .sidebar-user-profile,
+        html[data-sidebar-collapsed="1"] .sidebar .sidebar-user-profile {
             justify-content: center;
             padding: 0.6rem;
         }
 
-        .sidebar.collapsed .sidebar-dropdown-menu {
+        .sidebar.collapsed .sidebar-dropdown-menu,
+        html[data-sidebar-collapsed="1"] .sidebar .sidebar-dropdown-menu {
             left: 100%;
             bottom: 0;
             right: auto;
@@ -957,8 +976,10 @@
             function updateSidebarState(width) {
                 if (width <= 150) {
                     sidebar.classList.add('collapsed');
+                    document.documentElement.setAttribute('data-sidebar-collapsed', '1');
                 } else {
                     sidebar.classList.remove('collapsed');
+                    document.documentElement.removeAttribute('data-sidebar-collapsed');
                 }
             }
 
