@@ -2493,19 +2493,32 @@ async def order_export_csv(request: Request, current_user: dict = Depends(login_
 # ============ 客户订单管理 ============
 
 @app.get("/order_manager", response_class=HTMLResponse)
-async def order_manager_page(request: Request, current_user: dict = Depends(login_required), page: int = 1, page_size: int = 20, search: str = "", cli_id: str = "", start_date: str = "", end_date: str = "", is_paid: str = "", is_finished: str = ""):
+async def order_manager_page(request: Request, current_user: dict = Depends(login_required), page: int = 1, page_size: int = None, search: str = "", cli_id: str = "", start_date: str = "", end_date: str = "", is_paid: str = "", is_finished: str = ""):
+    valid_page_sizes = {20, 50, 100, 200, 500}
+    if page_size is None:
+        cookie_ps = request.cookies.get("order_manager_page_size", "")
+        try:
+            cookie_val = int(cookie_ps)
+            page_size = cookie_val if cookie_val in valid_page_sizes else 20
+        except (ValueError, TypeError):
+            page_size = 20
+    elif page_size not in valid_page_sizes:
+        page_size = 20
+
     results, total = get_manager_list(page=page, page_size=page_size, search_kw=search, cli_id=cli_id, start_date=start_date, end_date=end_date, is_paid=is_paid, is_finished=is_finished)
     total_pages = (total + page_size - 1) // page_size
     from Sills.db_cli import get_cli_list
     cli_list, _ = get_cli_list(page=1, page_size=1000)
     cli_list = sorted(cli_list, key=lambda x: x.get('cli_name', '').upper())
-    return templates.TemplateResponse("order_manager.html", {
+    response = templates.TemplateResponse("order_manager.html", {
         "request": request, "active_page": "order_manager", "current_user": current_user,
         "items": results, "total": total, "page": page, "page_size": page_size,
         "total_pages": total_pages, "search": search, "cli_id": cli_id,
         "start_date": start_date, "end_date": end_date, "cli_list": cli_list,
         "is_paid": is_paid, "is_finished": is_finished
     })
+    response.set_cookie("order_manager_page_size", str(page_size), max_age=31536000, path="/")
+    return response
 
 # 历史订单导入页面
 @app.get("/order_manager/import", response_class=HTMLResponse)
@@ -2786,9 +2799,9 @@ async def api_order_manager_export_all(current_user: dict = Depends(login_requir
             _num_or_blank(r.get("target_price_rmb"), digits=4),
             _num_or_blank(r.get("cost_price_rmb"), digits=4),
             _num_or_blank(r.get("offer_price_rmb"), digits=4),
-            _num_or_blank(r.get("price_kwr"), digits=1),
+            _num_or_blank(r.get("price_kwr"), digits=3),
             _num_or_blank(r.get("price_usd"), digits=3),
-            _num_or_blank(r.get("price_jpy"), digits=2),
+            _num_or_blank(r.get("price_jpy"), digits=3),
             str(r.get("date_code") or ""),
             str(r.get("delivery_date") or ""),
             remark_str,
@@ -7833,9 +7846,9 @@ async def api_bank_upload(
     import pandas as pd
 
     try:
-        # 读取Excel文件
+        # 按字符串读取Excel，防止交易编号/记账流水号/付款账号/收款账号首位 0 被去掉或变成浮点 .0
         contents = await file.read()
-        df = pd.read_excel(io.BytesIO(contents))
+        df = pd.read_excel(io.BytesIO(contents), dtype=str)
 
         # 字段映射（Excel列名 -> 数据库字段名）
         column_mapping = {
@@ -7858,8 +7871,8 @@ async def api_bank_upload(
             '重复': 'duplicate_flag'
         }
 
-        # 转换列名
-        df.columns = [column_mapping.get(col, col) for col in df.columns]
+        # 转换列名（去除首尾空格）
+        df.columns = [column_mapping.get(str(col).strip(), str(col).strip()) for col in df.columns]
 
         # 转换为字典列表
         rows = []
@@ -7870,9 +7883,14 @@ async def api_bank_upload(
                 if pd.isna(value):
                     row_dict[col] = ''
                 elif col == 'transaction_amount' or col == 'balance':
-                    row_dict[col] = float(value) if value else 0
+                    raw_num = str(value).strip().replace(',', '')
+                    try:
+                        row_dict[col] = float(raw_num) if raw_num else 0
+                    except ValueError:
+                        row_dict[col] = 0
                 else:
-                    row_dict[col] = str(value)
+                    s = str(value).strip()
+                    row_dict[col] = '' if s.lower() in ('nan', 'none', 'nat') else s
             rows.append(row_dict)
 
         return {
