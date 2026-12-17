@@ -269,7 +269,6 @@
                                 <th class="resizable">报价(USD)</th>
                                 <th class="resizable">报价(JPY)</th>
                                 <th class="resizable">利润</th>
-                                <th class="resizable">总利润</th>
                                 <th class="resizable">总价格</th>
                                 <th class="resizable">已转</th>
                                 <th class="om-col-action">操作</th>
@@ -319,7 +318,6 @@
                                     <span class="om-text-primary">{{ "%.1f"|format(order.price_jpy or 0) }}</span>
                                 </td>
                                 <td class="om-num"><span class="om-text-success om-font-medium">{{ "%.4f"|format(order.profit or 0) }}</span></td>
-                                <td class="om-num"><span class="om-text-success om-font-semibold">{{ "%.4f"|format((order.profit or 0) * (order.quoted_qty or 1)) }}</span></td>
                                 <td class="om-num"><span class="om-text-primary om-font-semibold">{% set price_val = (order.price_kwr or 0) if (order.price_kwr or 0) != 0 else ((order.price_usd or 0) if (order.price_usd or 0) != 0 else (order.price_jpy or 0)) %}{{ "%.2f"|format(price_val * (order.quoted_qty or 1)) }}</span></td>
                                 <td ondblclick="makeTransferredEditable(this, '{{ order.offer_id }}', '{{ order.is_transferred or '未转' }}')">
                                     <span class="om-badge {% if order.is_transferred == '已转' %}om-badge-success{% else %}om-badge-warning{% endif %}">{{ order.is_transferred or '未转' }}</span>
@@ -331,7 +329,7 @@
                             {% endfor %}
                             {% if not orders %}
                             <tr>
-                                <td colspan="19" class="om-empty-state om-empty-state-sm">
+                                <td colspan="18" class="om-empty-state om-empty-state-sm">
                                     <p>暂无关联的报价订单</p>
                                     <button class="om-btn om-btn-primary om-btn-sm" onclick="showAddOrderModal()">添加报价订单</button>
                                 </td>

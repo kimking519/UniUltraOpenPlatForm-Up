@@ -159,6 +159,164 @@
         font-size: 0.8rem;
     }
     .error-list li { margin: 0.25rem 0; }
+
+    /* 字段映射折叠卡片 */
+    .collapsible-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+    }
+    .collapsible-trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        cursor: pointer;
+        user-select: none;
+        padding: 0.25rem 0.5rem;
+        margin-left: -0.5rem;
+        border-radius: var(--radius);
+        transition: background 0.2s;
+    }
+    .collapsible-trigger:hover {
+        background: rgba(99, 102, 241, 0.08);
+    }
+    .collapsible-trigger h2 {
+        margin: 0;
+    }
+    .collapsible-chevron {
+        transition: transform 0.2s ease;
+        color: var(--text-muted);
+    }
+    .collapsible-trigger.expanded .collapsible-chevron {
+        transform: rotate(180deg);
+    }
+    .collapsible-hint {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        font-weight: 400;
+    }
+
+    /* 预览弹窗样式 */
+    .preview-modal-backdrop {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.65);
+        z-index: 2000;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem;
+    }
+    .preview-modal-backdrop.open {
+        display: flex;
+    }
+    .preview-modal {
+        background: var(--card-bg, #ffffff);
+        color: var(--text-main);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+        width: min(1200px, 95vw);
+        max-height: 88vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    .preview-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--border);
+    }
+    .preview-modal-header h3 {
+        margin: 0;
+        font-size: 1.05rem;
+        font-weight: 700;
+    }
+    .preview-close-btn {
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        font-size: 1.4rem;
+        line-height: 1;
+        cursor: pointer;
+        padding: 0.2rem 0.4rem;
+    }
+    .preview-close-btn:hover { color: var(--text-main); }
+    .preview-summary {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        align-items: center;
+        padding: 0.75rem 1.25rem;
+        background: rgba(99, 102, 241, 0.06);
+        border-bottom: 1px solid var(--border);
+        font-size: 0.85rem;
+    }
+    .preview-warning {
+        padding: 0.6rem 1.25rem;
+        background: #FEE2E2;
+        color: #991B1B;
+        font-size: 0.85rem;
+        border-bottom: 1px solid #FECACA;
+    }
+    .preview-table-wrap {
+        flex: 1;
+        overflow: auto;
+        padding: 0.75rem 1.25rem;
+    }
+    .preview-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.78rem;
+        white-space: nowrap;
+    }
+    .preview-table th, .preview-table td {
+        border: 1px solid var(--border);
+        padding: 0.38rem 0.55rem;
+        text-align: left;
+    }
+    .preview-table thead th {
+        position: sticky;
+        top: 0;
+        background: #1E3A5F;
+        color: #ffffff;
+        font-weight: 600;
+        z-index: 1;
+    }
+    .preview-modal-footer {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.75rem;
+        padding: 0.9rem 1.25rem;
+        border-top: 1px solid var(--border);
+    }
+    .import-toast {
+        display: none;
+        padding: 0.85rem 1.1rem;
+        border-radius: var(--radius);
+        margin-bottom: 1rem;
+        font-size: 0.92rem;
+        font-weight: 600;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+    }
+    .import-toast.show { display: flex; }
+    .import-toast.success {
+        background: #D1FAE5;
+        color: #065F46;
+        border: 1px solid #6EE7B7;
+    }
+    .import-toast.warning {
+        background: #FEF3C7;
+        color: #92400E;
+        border: 1px solid #FCD34D;
+    }
 </style>
 
 <div class="page-header">
@@ -176,13 +334,33 @@
     </h1>
 </div>
 
+<div id="importToast" class="import-toast">
+    <span id="importToastText"></span>
+    <button type="button" class="preview-close-btn" onclick="document.getElementById('importToast').classList.remove('show')" title="关闭">&times;</button>
+</div>
+
 <div class="import-card">
-    <h2>
-        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="20" height="20">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-        </svg>
-        字段映射说明
-    </h2>
+    <div class="collapsible-header">
+        <div class="collapsible-trigger" id="mappingToggle" onclick="toggleFieldMapping()">
+            <h2>
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="20" height="20">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                字段映射说明
+            </h2>
+            <span class="collapsible-hint" id="mappingToggleHint">（点击展开查看）</span>
+            <svg class="collapsible-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24" width="18" height="18">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+            </svg>
+        </div>
+        <a href="/api/order_manager/import_template" class="btn btn-secondary" style="text-decoration: none;">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            </svg>
+            下载导入模板
+        </a>
+    </div>
+    <div id="fieldMappingBody" style="display: none;">
     <table class="field-mapping-table">
         <thead>
             <tr>
@@ -195,6 +373,7 @@
         <tbody>
             <tr><td>日期</td><td>order_date</td><td><span class="optional-badge">可选</span></td><td>订单日期，格式: YYYY-MM-DD</td></tr>
             <tr><td>交易编码</td><td>transaction_code</td><td><span class="optional-badge">可选</span></td><td>银行流水交易编号，用于自动关联银行流水</td></tr>
+            <tr><td>报价编号</td><td>offer_id</td><td><span class="optional-badge">可选</span></td><td>关联已有报价编号；为空则忽略，不强行关联已有报价</td></tr>
             <tr><td>客户订单号</td><td>customer_order_no</td><td><span class="required-badge">必填</span></td><td>客户订单编号，相同编号的行归为同一订单</td></tr>
             <tr><td>客户名称</td><td>cli_name</td><td><span class="required-badge">必填</span></td><td>自动匹配已有客户，匹配失败自动创建新客户</td></tr>
             <tr><td>询价型号</td><td>inquiry_mpn</td><td><span class="required-badge">必填</span></td><td>询价型号，为空则跳过该行</td></tr>
@@ -214,13 +393,6 @@
             <tr><td>备注</td><td>remark</td><td><span class="optional-badge">可选</span></td><td>备注信息</td></tr>
         </tbody>
     </table>
-    <div style="margin-top: 1rem;">
-        <a href="/api/order_manager/import_template" class="btn btn-secondary" style="text-decoration: none;">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-            </svg>
-            下载导入模板
-        </a>
     </div>
 </div>
 
@@ -243,9 +415,10 @@
     <div style="margin-top: 1rem; display: flex; gap: 0.5rem;">
         <button class="btn btn-primary" id="importBtn" disabled>
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
             </svg>
-            开始导入
+            预览并导入
         </button>
         <button class="btn btn-secondary" id="clearBtn" style="display: none;">
             清除
@@ -282,14 +455,218 @@
     </div>
 </div>
 
+<!-- 导入预览弹窗 -->
+<div class="preview-modal-backdrop" id="previewModal">
+    <div class="preview-modal">
+        <div class="preview-modal-header">
+            <h3>导入数据预览（确认无误后再正式上传）</h3>
+            <button type="button" class="preview-close-btn" id="previewCloseBtn" title="关闭">&times;</button>
+        </div>
+        <div class="preview-summary" id="previewSummary"></div>
+        <div class="preview-warning" id="previewWarning" style="display: none;"></div>
+        <div class="preview-table-wrap">
+            <table class="preview-table" id="previewTable">
+                <thead id="previewThead"></thead>
+                <tbody id="previewTbody"></tbody>
+            </table>
+        </div>
+        <div class="preview-modal-footer">
+            <button type="button" class="btn btn-secondary" id="previewCancelBtn">取消</button>
+            <button type="button" class="btn btn-primary" id="previewConfirmBtn">确定并正式导入</button>
+        </div>
+    </div>
+</div>
+
 <script>
+    function toggleFieldMapping() {
+        const body = document.getElementById('fieldMappingBody');
+        const trigger = document.getElementById('mappingToggle');
+        const hint = document.getElementById('mappingToggleHint');
+        const isHidden = body.style.display === 'none';
+        body.style.display = isHidden ? 'block' : 'none';
+        trigger.classList.toggle('expanded', isHidden);
+        hint.textContent = isHidden ? '（点击收起）' : '（点击展开查看）';
+    }
+
     const uploadArea = document.getElementById('uploadArea');
     const fileInput = document.getElementById('fileInput');
     const importBtn = document.getElementById('importBtn');
     const clearBtn = document.getElementById('clearBtn');
     const resultCard = document.getElementById('resultCard');
+    const previewModal = document.getElementById('previewModal');
+    const previewCloseBtn = document.getElementById('previewCloseBtn');
+    const previewCancelBtn = document.getElementById('previewCancelBtn');
+    const previewConfirmBtn = document.getElementById('previewConfirmBtn');
+    const importToast = document.getElementById('importToast');
+    const importToastText = document.getElementById('importToastText');
 
     let selectedFile = null;
+
+    function closePreviewModal() {
+        previewModal.classList.remove('open');
+    }
+    previewCloseBtn.addEventListener('click', closePreviewModal);
+    previewCancelBtn.addEventListener('click', closePreviewModal);
+    previewModal.addEventListener('click', (e) => {
+        if (e.target === previewModal) closePreviewModal();
+    });
+
+    function showImportToast(text, isWarning = false) {
+        importToastText.textContent = text;
+        importToast.className = 'import-toast show ' + (isWarning ? 'warning' : 'success');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function openPreviewForSelectedFile() {
+        if (!selectedFile) return;
+
+        importBtn.disabled = true;
+        importBtn.textContent = '解析预览中...';
+
+        const formData = new FormData();
+        formData.append('file', selectedFile);
+
+        try {
+            const response = await fetch('/api/order_manager/preview_history', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await response.json();
+            if (!data.success) {
+                alert(data.message || 'Excel预览解析失败');
+                return;
+            }
+
+            // 填充摘要
+            const summaryEl = document.getElementById('previewSummary');
+            summaryEl.innerHTML = '';
+            const parts = [
+                `文件：${data.filename}`,
+                `总明细行数：${data.total_rows} 行`,
+                `客户订单数：${data.order_count} 个`
+            ];
+            if (data.truncated) {
+                parts.push(`（当前仅展示前 ${data.preview_rows.length} 行，点击确定将导入全部 ${data.total_rows} 行）`);
+            }
+            parts.forEach(p => {
+                const span = document.createElement('span');
+                span.textContent = p;
+                summaryEl.appendChild(span);
+            });
+
+            // 必填列校验提醒
+            const warnEl = document.getElementById('previewWarning');
+            if (data.missing_required && data.missing_required.length > 0) {
+                warnEl.textContent = '模板缺少必填列：' + data.missing_required.join('、') + '，请补充后再导入。';
+                warnEl.style.display = 'block';
+                previewConfirmBtn.disabled = true;
+            } else {
+                warnEl.style.display = 'none';
+                previewConfirmBtn.disabled = false;
+            }
+
+            // 填充表头
+            const thead = document.getElementById('previewThead');
+            thead.innerHTML = '';
+            const trHead = document.createElement('tr');
+            const thIdx = document.createElement('th');
+            thIdx.textContent = '#';
+            trHead.appendChild(thIdx);
+            data.columns.forEach(col => {
+                const th = document.createElement('th');
+                th.textContent = col;
+                trHead.appendChild(th);
+            });
+            thead.appendChild(trHead);
+
+            // 填充明细行
+            const tbody = document.getElementById('previewTbody');
+            tbody.innerHTML = '';
+            data.preview_rows.forEach((rowVals, i) => {
+                const tr = document.createElement('tr');
+                const tdIdx = document.createElement('td');
+                tdIdx.textContent = String(i + 1);
+                tr.appendChild(tdIdx);
+                rowVals.forEach(val => {
+                    const td = document.createElement('td');
+                    td.textContent = val;
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+
+            previewModal.classList.add('open');
+        } catch (err) {
+            alert('预览请求失败: ' + err.message);
+        } finally {
+            importBtn.disabled = false;
+            importBtn.innerHTML = `
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                </svg>
+                预览并导入
+            `;
+        }
+    }
+
+    async function executeFormalImport() {
+        if (!selectedFile) return;
+
+        previewConfirmBtn.disabled = true;
+        previewConfirmBtn.textContent = '正在导入...';
+        previewCancelBtn.disabled = true;
+
+        const formData = new FormData();
+        formData.append('file', selectedFile);
+
+        try {
+            const response = await fetch('/api/order_manager/import_history', {
+                method: 'POST',
+                body: formData
+            });
+            const result = await response.json();
+
+            closePreviewModal();
+
+            const okCnt = result.success || 0;
+            const skipCnt = result.skip || 0;
+            const failCnt = result.fail || 0;
+
+            resultCard.style.display = 'block';
+            document.getElementById('successCount').textContent = okCnt;
+            document.getElementById('skipCount').textContent = skipCnt;
+            document.getElementById('failCount').textContent = failCnt;
+
+            const errorList = document.getElementById('errorList');
+            const errorListContainer = document.getElementById('errorListContainer');
+            if (result.errors && result.errors.length > 0) {
+                errorList.innerHTML = '';
+                result.errors.forEach(function(err) {
+                    const li = document.createElement('li');
+                    li.textContent = err;
+                    errorList.appendChild(li);
+                });
+                errorListContainer.style.display = 'block';
+            } else {
+                errorListContainer.style.display = 'none';
+            }
+
+            if (failCnt > 0) {
+                document.getElementById('resultSection').className = 'result-section error';
+                showImportToast(`导入完成（存在异常）：成功 ${okCnt} 条，跳过 ${skipCnt} 条，失败 ${failCnt} 条，请查看下方错误详情。`, true);
+            } else {
+                document.getElementById('resultSection').className = 'result-section success';
+                showImportToast(`上传成功！共成功导入 ${okCnt} 条历史订单明细（跳过 ${skipCnt} 条，失败 0 条）。`, false);
+            }
+        } catch (error) {
+            alert('导入失败: ' + error.message);
+        } finally {
+            previewConfirmBtn.disabled = false;
+            previewConfirmBtn.textContent = '确定并正式导入';
+            previewCancelBtn.disabled = false;
+        }
+    }
 
     // 点击上传区域触发文件选择
     uploadArea.addEventListener('click', () => fileInput.click());
@@ -325,7 +702,6 @@
         }
         selectedFile = file;
 
-        // 安全地更新上传区域显示
         const displayHtml = `
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="48" height="48" style="color: var(--primary);">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
@@ -334,12 +710,15 @@
             <p style="font-size: 0.8rem;"></p>
         `;
         uploadArea.innerHTML = displayHtml;
-        // 使用 textContent 安全地设置文件名
         uploadArea.querySelector('p strong').textContent = file.name;
         uploadArea.querySelector('p[style]').textContent = (file.size / 1024).toFixed(1) + ' KB';
 
         importBtn.disabled = false;
         clearBtn.style.display = 'inline-flex';
+        importToast.classList.remove('show');
+
+        // 选择文件后自动弹出预览窗口
+        openPreviewForSelectedFile();
     }
 
     // 清除
@@ -354,64 +733,15 @@
             <p style="font-size: 0.8rem; color: var(--text-muted);">支持 .xlsx, .xls 格式</p>
         `;
         resultCard.style.display = 'none';
+        importToast.classList.remove('show');
         importBtn.disabled = true;
         clearBtn.style.display = 'none';
     });
 
-    // 导入
-    importBtn.addEventListener('click', async () => {
-        if (!selectedFile) return;
+    // 点击按钮重新打开预览窗口
+    importBtn.addEventListener('click', openPreviewForSelectedFile);
 
-        importBtn.disabled = true;
-        importBtn.textContent = '导入中...';
-
-        const formData = new FormData();
-        formData.append('file', selectedFile);
-
-        try {
-            const response = await fetch('/api/order_manager/import_history', {
-                method: 'POST',
-                body: formData
-            });
-            const result = await response.json();
-
-            resultCard.style.display = 'block';
-            document.getElementById('successCount').textContent = result.success || 0;
-            document.getElementById('skipCount').textContent = result.skip || 0;
-            document.getElementById('failCount').textContent = result.fail || 0;
-
-            const errorList = document.getElementById('errorList');
-            const errorListContainer = document.getElementById('errorListContainer');
-            if (result.errors && result.errors.length > 0) {
-                // 安全地添加错误列表项
-                errorList.innerHTML = '';
-                result.errors.forEach(function(err) {
-                    const li = document.createElement('li');
-                    li.textContent = err;  // 使用 textContent 防止 XSS
-                    errorList.appendChild(li);
-                });
-                errorListContainer.style.display = 'block';
-            } else {
-                errorListContainer.style.display = 'none';
-            }
-
-            if (result.fail > 0) {
-                document.getElementById('resultSection').className = 'result-section error';
-            } else {
-                document.getElementById('resultSection').className = 'result-section success';
-            }
-
-        } catch (error) {
-            alert('导入失败: ' + error.message);
-        }
-
-        importBtn.disabled = false;
-        importBtn.innerHTML = `
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
-            </svg>
-            开始导入
-        `;
-    });
+    // 预览弹窗点确定后正式上传
+    previewConfirmBtn.addEventListener('click', executeFormalImport);
 </script>
 {% endblock %}
