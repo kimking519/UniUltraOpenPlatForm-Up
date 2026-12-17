@@ -12,14 +12,14 @@ from Sills.db_emp import get_emp_list, add_employee, batch_import_text, verify_l
 from Sills.db_vendor import add_vendor, batch_import_vendor_text, update_vendor, delete_vendor
 from Sills.db_cli import get_cli_list, add_cli, batch_import_cli_text, update_cli, delete_cli
 from Sills.db_quote import get_quote_list, add_quote, batch_import_quote_text, batch_import_quote_from_rows, delete_quote, update_quote, batch_delete_quote, batch_copy_quote, batch_add_quotes
-from Sills.db_offer import get_offer_list, get_recent_offer_clients, add_offer, batch_import_offer_text, update_offer, delete_offer, batch_delete_offer, batch_convert_from_quote
+from Sills.db_offer import get_offer_list, get_all_offers, get_recent_offer_clients, add_offer, batch_import_offer_text, update_offer, delete_offer, batch_delete_offer, batch_convert_from_quote
 from Sills.db_order import get_order_list, add_order, update_order_status, update_order, delete_order, batch_import_order, batch_delete_order, batch_convert_from_offer, get_order_by_id
 from Sills.db_buy import get_buy_list, add_buy, update_buy_node, update_buy, delete_buy, batch_import_buy, batch_delete_buy, batch_convert_from_order
 from Sills.db_order_manager import (
     get_manager_list, get_manager_by_id, add_manager, update_manager, delete_manager,
     add_offer_to_manager, remove_offer_from_manager, get_manager_offers,
     get_available_offers_for_manager, batch_import_manager, batch_import_manager_from_rows, batch_delete_managers,
-    add_attachment, get_attachments, delete_attachment
+    add_attachment, get_attachments, delete_attachment, get_all_managers_for_export
 )
 from Sills.db_mail import (
     get_mail_list, get_mail_by_id, save_email, delete_email,
@@ -2023,6 +2023,142 @@ Remark: {r['remark']}
     except Exception as e:
         return {"success": False, "message": f"邮件发送失败: {str(e)}"}
 
+def _style_export_worksheet(ws, col_widths):
+    """统一美化导出 Excel 的标题行（#1E3A5F 深蓝底白字加粗）、冻结首行、边框与列宽"""
+    from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+    from openpyxl.utils import get_column_letter
+
+    header_fill = PatternFill(start_color="1E3A5F", end_color="1E3A5F", fill_type="solid")
+    header_font = Font(bold=True, color="FFFFFF")
+    header_align = Alignment(horizontal="center", vertical="center")
+    header_border = Border(
+        left=Side(style="thin", color="334155"),
+        right=Side(style="thin", color="334155"),
+        top=Side(style="thin", color="334155"),
+        bottom=Side(style="thin", color="334155"),
+    )
+    data_align = Alignment(vertical="center")
+    data_border = Border(
+        left=Side(style="thin", color="000000"),
+        right=Side(style="thin", color="000000"),
+        top=Side(style="thin", color="000000"),
+        bottom=Side(style="thin", color="000000"),
+    )
+
+    ws.row_dimensions[1].height = 24
+    ws.freeze_panes = "A2"
+
+    for col_idx, cell in enumerate(ws[1], 1):
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = header_align
+        cell.border = header_border
+        if col_idx <= len(col_widths):
+            ws.column_dimensions[get_column_letter(col_idx)].width = col_widths[col_idx - 1]
+
+    for row in ws.iter_rows(min_row=2, max_row=ws.max_row, max_col=ws.max_column):
+        for cell in row:
+            cell.alignment = data_align
+            cell.border = data_border
+
+
+@app.get("/api/offer/export_all")
+async def offer_export_all(current_user: dict = Depends(login_required)):
+    """全量导出所有报价订单为 Excel (.xlsx)：前15列与导入模板完全一致，后面追加全部其余字段"""
+    rows = get_all_offers()
+
+    columns = [
+        # 前 15 列：与导入模板完全一致
+        '日期', '询价型号', '报价型号', '询价品牌', '报价品牌',
+        '询价数量', '报价数量', '目标价(RMB)', '成本价(RMB)', '报价(RMB)',
+        '客户名称', '批号', '交期', '备注', '状态',
+        # 列表中其余 10 列
+        '报价编号', '组合信息', '报价(KWR)', '报价(USD)', '报价(JPY)',
+        '利润', '总利润', '供应商', '负责人', '已转',
+        # 数据库表其余 9 个底层字段
+        '需求编号', '客户编号', '供应商编号', '负责人编号', '实际数量',
+        '平台', '报价说明', '客户订单编号', '创建时间'
+    ]
+    # 文本列（1-based），避免科学计数法或丢前导零
+    text_col_indices = {1, 2, 3, 12, 13, 16, 26, 27, 28, 29, 33, 34}
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = '报价订单'
+    ws.append(columns)
+
+    for r in rows:
+        remark_str = str(r.get('remark') or '').replace('\r\n', ' ').replace('\n', ' ').replace('\r', ' ')
+        stmt_str = str(r.get('offer_statement') or '').replace('\r\n', ' ').replace('\n', ' ').replace('\r', ' ')
+        target_val = r.get('target_price_rmb')
+        created_at = r.get('created_at')
+        if isinstance(created_at, datetime):
+            created_at_str = created_at.strftime('%Y-%m-%d %H:%M:%S')
+        else:
+            created_at_str = str(created_at or '').replace('T', ' ')[:19]
+
+        row_values = [
+            # 前 15 列（导入模板）
+            str(r.get('offer_date') or ''),
+            str(r.get('inquiry_mpn') or ''),
+            str(r.get('quoted_mpn') or ''),
+            str(r.get('inquiry_brand') or ''),
+            str(r.get('quoted_brand') or ''),
+            int(r.get('inquiry_qty') or 0),
+            int(r.get('quoted_qty') or 0),
+            round(float(target_val), 4) if target_val is not None and target_val != '' else 0.0,
+            round(float(r.get('cost_price_rmb') or 0), 4),
+            round(float(r.get('offer_price_rmb') or 0), 4),
+            str(r.get('cli_name') or ''),
+            str(r.get('date_code') or ''),
+            str(r.get('delivery_date') or ''),
+            remark_str,
+            str(r.get('status') or '询价中'),
+            # 列表其余 10 列
+            str(r.get('offer_id') or ''),
+            str(r.get('combined_info') or ''),
+            round(float(r.get('price_kwr') or 0), 1),
+            round(float(r.get('price_usd') or 0), 3),
+            round(float(r.get('price_jpy') or 0), 2),
+            round(float(r.get('profit') or 0), 3),
+            int(r.get('total_profit') or 0),
+            str(r.get('vendor_name') or ''),
+            str(r.get('emp_name') or ''),
+            str(r.get('is_transferred') or '未转'),
+            # 数据库其余 9 列
+            str(r.get('quote_id') or ''),
+            str(r.get('cli_id') or ''),
+            str(r.get('vendor_id') or ''),
+            str(r.get('emp_id') or ''),
+            int(r.get('actual_qty') or 0),
+            str(r.get('platform') or ''),
+            stmt_str,
+            str(r.get('manager_id') or ''),
+            created_at_str,
+        ]
+        ws.append(row_values)
+        cur_row = ws.max_row
+        for col_idx in text_col_indices:
+            ws.cell(row=cur_row, column=col_idx).number_format = '@'
+
+    _style_export_worksheet(ws, [
+        12, 22, 22, 14, 14, 10, 10, 12, 12, 12, 16, 12, 12, 28, 10,
+        12, 34, 12, 12, 12, 10, 12, 16, 12, 8,
+        16, 10, 10, 10, 10, 12, 24, 22, 20
+    ])
+
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    filename = f"offers_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
+    return StreamingResponse(
+        output,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
+
 @app.post("/api/offer/export_csv")
 async def offer_export_csv(request: Request, current_user: dict = Depends(login_required)):
     data = await request.json()
@@ -2390,15 +2526,15 @@ async def api_order_manager_import_template(current_user: dict = Depends(get_cur
     ws = wb.active
     ws.title = "历史订单导入模板"
 
-    # 表头（19个字段）
+    # 表头（20个字段，报价编号位于客户订单号前面）
     headers = [
-        "日期", "交易编码", "客户订单号", "客户名称", "询价型号", "报价型号",
+        "日期", "交易编码", "报价编号", "客户订单号", "客户名称", "询价型号", "报价型号",
         "询价品牌", "报价品牌", "询价数量", "报价数量", "目标价(RMB)", "成本价(RMB)",
         "报价(RMB)", "报价(KRW)", "报价(USD)", "报价(JPY)", "批号", "交期", "备注"
     ]
 
-    # 必填列标识（客户订单号, 客户名称, 询价型号, 报价数量）
-    required_cols = [2, 3, 4, 9]
+    # 必填列标识（0-based：客户订单号=3, 客户名称=4, 询价型号=5, 报价数量=10）
+    required_cols = [3, 4, 5, 10]
 
     # 样式
     header_fill = PatternFill(start_color="1E3A5F", end_color="1E3A5F", fill_type="solid")
@@ -2425,9 +2561,9 @@ async def api_order_manager_import_template(current_user: dict = Depends(get_cur
 
     # 添加示例数据行
     sample_data = [
-        ["2026-01-01", "TX001", "CO20260101001", "示例客户A", "STM32F103C8T6", "STM32F103C8T6", "ST", "ST", 100, 100, 12.0, 8.0, 10.5, 2345.0, 1.5, 160.0, "DC202601", "2026-01-15", "示例备注"],
-        ["2026-01-01", "TX001", "CO20260101001", "示例客户A", "LM358DR", "LM358DR", "TI", "TI", 200, 200, 3.0, 1.8, 2.5, 560.0, 0.35, 38.0, "", "", ""],
-        ["2026-01-02", "", "CO20260101002", "示例客户B", "NE555D", "NE555D", "TI", "TI", 50, 50, 1.5, 0.8, 1.2, 270.0, 0.17, 18.0, "DC2350", "2026-01-20", ""],
+        ["2026-01-01", "TX001", "b00001", "CO20260101001", "示例客户A", "STM32F103C8T6", "STM32F103C8T6", "ST", "ST", 100, 100, 12.0, 8.0, 10.5, 2345.0, 1.5, 160.0, "DC202601", "2026-01-15", "示例备注"],
+        ["2026-01-01", "TX001", "", "CO20260101001", "示例客户A", "LM358DR", "LM358DR", "TI", "TI", 200, 200, 3.0, 1.8, 2.5, 560.0, 0.35, 38.0, "", "", ""],
+        ["2026-01-02", "", "", "CO20260101002", "示例客户B", "NE555D", "NE555D", "TI", "TI", 50, 50, 1.5, 0.8, 1.2, 270.0, 0.17, 18.0, "DC2350", "2026-01-20", ""],
     ]
 
     for row_idx, row_data in enumerate(sample_data, 2):
@@ -2436,8 +2572,8 @@ async def api_order_manager_import_template(current_user: dict = Depends(get_cur
             cell.border = thin_border
             cell.alignment = Alignment(horizontal='center', vertical='center')
 
-    # 设置列宽
-    col_widths = [12, 15, 12, 18, 18, 10, 10, 10, 10, 12, 12, 12, 10, 12, 15, 10]
+    # 设置列宽（20列）
+    col_widths = [12, 16, 12, 16, 14, 18, 18, 10, 10, 10, 10, 12, 12, 12, 12, 12, 12, 12, 14, 16]
     for i, width in enumerate(col_widths, 1):
         if i <= 26:
             ws.column_dimensions[chr(64 + i)].width = width
@@ -2472,9 +2608,9 @@ async def download_history_template(current_user: dict = Depends(login_required)
     ws = wb.active
     ws.title = "历史订单导入模板"
 
-    # 新模板字段列表（19个字段）
+    # 新模板字段列表（20个字段，报价编号位于客户订单号前面）
     headers = [
-        "日期", "交易编码", "客户订单号", "客户名称", "询价型号", "报价型号",
+        "日期", "交易编码", "报价编号", "客户订单号", "客户名称", "询价型号", "报价型号",
         "询价品牌", "报价品牌", "询价数量", "报价数量", "目标价(RMB)", "成本价(RMB)",
         "报价(RMB)", "报价(KRW)", "报价(USD)", "报价(JPY)", "批号", "交期", "备注"
     ]
@@ -2484,7 +2620,7 @@ async def download_history_template(current_user: dict = Depends(login_required)
 
     # 添加示例数据
     example_data = [
-        "2024-01-15", "TX001", "ORD001", "客户A", "MPN-001", "MPN-001-A",
+        "2024-01-15", "TX001", "b00001", "ORD001", "客户A", "MPN-001", "MPN-001-A",
         "BrandA", "BrandB", 100, 100, 0.7, 0.5,
         0.8, 1000.0, 0.08, 120.0, "DC202401", "2024-02-15", "备注信息"
     ]
@@ -2502,6 +2638,75 @@ async def download_history_template(current_user: dict = Depends(login_required)
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f"attachment; filename*=UTF-8''{encoded_filename}"}
     )
+
+
+# 历史订单预览API（只读解析，不写入数据库）
+@app.post("/api/order_manager/preview_history")
+async def api_preview_history(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(login_required)
+):
+    import tempfile
+    import os
+    import pandas as pd
+    from Sills.db_history_import import parse_excel
+
+    if not file.filename.endswith(('.xlsx', '.xls')):
+        return {"success": False, "message": "请上传Excel文件 (.xlsx 或 .xls)"}
+
+    with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(file.filename)[1]) as tmp:
+        content = await file.read()
+        tmp.write(content)
+        tmp_path = tmp.name
+
+    try:
+        df = parse_excel(tmp_path)
+        if df.empty:
+            return {"success": False, "message": "Excel文件为空"}
+
+        columns = [str(c) for c in df.columns]
+        required = ['客户订单号', '客户名称', '询价型号', '报价数量']
+        missing_required = [col for col in required if col not in columns]
+
+        def _fmt_cell(v):
+            if v is None or (isinstance(v, float) and pd.isna(v)):
+                return ""
+            if isinstance(v, pd.Timestamp):
+                return v.strftime('%Y-%m-%d')
+            s = str(v).strip()
+            return "" if s.lower() in ('nan', 'none', 'nat') else s
+
+        total_rows = len(df)
+        order_count = 0
+        if '客户订单号' in df.columns:
+            order_nos = {_fmt_cell(v) for v in df['客户订单号'].tolist()}
+            order_nos.discard("")
+            order_count = len(order_nos)
+
+        max_preview = 200
+        preview_df = df.head(max_preview)
+        preview_rows = [
+            [_fmt_cell(row.get(col)) for col in columns]
+            for _, row in preview_df.iterrows()
+        ]
+
+        return {
+            "success": True,
+            "filename": file.filename,
+            "columns": columns,
+            "total_rows": total_rows,
+            "order_count": order_count,
+            "missing_required": missing_required,
+            "preview_rows": preview_rows,
+            "truncated": total_rows > max_preview
+        }
+    except Exception as e:
+        return {"success": False, "message": f"解析失败: {str(e)}"}
+    finally:
+        try:
+            os.unlink(tmp_path)
+        except Exception:
+            pass
 
 
 # 历史订单导入API
@@ -2537,6 +2742,78 @@ async def api_import_history(
             os.unlink(tmp_path)
         except:
             pass
+
+@app.get("/api/order_manager/export_all")
+async def api_order_manager_export_all(current_user: dict = Depends(login_required)):
+    """全量导出所有客户订单为 Excel (.xlsx)，20列字段与历史订单导入模板完全一致"""
+    rows = get_all_managers_for_export()
+
+    columns = [
+        "日期", "交易编码", "报价编号", "客户订单号", "客户名称", "询价型号", "报价型号",
+        "询价品牌", "报价品牌", "询价数量", "报价数量", "目标价(RMB)", "成本价(RMB)",
+        "报价(RMB)", "报价(KRW)", "报价(USD)", "报价(JPY)", "批号", "交期", "备注"
+    ]
+    # 文本列（1-based）：日期(1)、交易编码(2)、报价编号(3)、客户订单号(4)、询价型号(6)、报价型号(7)、批号(18)、交期(19)
+    text_col_indices = {1, 2, 3, 4, 6, 7, 18, 19}
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "历史订单导入模板"
+    ws.append(columns)
+
+    def _num_or_blank(val, digits=4, as_int=False):
+        if val is None or val == "":
+            return ""
+        try:
+            return int(val) if as_int else round(float(val), digits)
+        except Exception:
+            return ""
+
+    for r in rows:
+        remark_str = str(r.get("remark") or "").replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
+        row_values = [
+            str(r.get("order_date") or ""),
+            str(r.get("transaction_code") or ""),
+            str(r.get("offer_id") or ""),
+            str(r.get("customer_order_no") or ""),
+            str(r.get("cli_name") or ""),
+            str(r.get("inquiry_mpn") or ""),
+            str(r.get("quoted_mpn") or ""),
+            str(r.get("inquiry_brand") or ""),
+            str(r.get("quoted_brand") or ""),
+            _num_or_blank(r.get("inquiry_qty"), as_int=True),
+            _num_or_blank(r.get("quoted_qty"), as_int=True),
+            _num_or_blank(r.get("target_price_rmb"), digits=4),
+            _num_or_blank(r.get("cost_price_rmb"), digits=4),
+            _num_or_blank(r.get("offer_price_rmb"), digits=4),
+            _num_or_blank(r.get("price_kwr"), digits=1),
+            _num_or_blank(r.get("price_usd"), digits=3),
+            _num_or_blank(r.get("price_jpy"), digits=2),
+            str(r.get("date_code") or ""),
+            str(r.get("delivery_date") or ""),
+            remark_str,
+        ]
+        ws.append(row_values)
+        cur_row = ws.max_row
+        for col_idx in text_col_indices:
+            ws.cell(row=cur_row, column=col_idx).number_format = "@"
+
+    _style_export_worksheet(ws, [
+        12, 30, 12, 18, 16, 22, 22, 14, 14, 10, 10, 12, 12,
+        12, 12, 12, 12, 12, 14, 36
+    ])
+
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    filename = f"customer_orders_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
+    return StreamingResponse(
+        output,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
 
 @app.get("/order_manager/{manager_id}", response_class=HTMLResponse)
 async def order_manager_detail_page(request: Request, manager_id: str, current_user: dict = Depends(login_required)):
@@ -7484,6 +7761,10 @@ async def api_bank_export(current_user: dict = Depends(login_required)):
         cur_row = ws.max_row
         for col_idx in text_col_indices:
             ws.cell(row=cur_row, column=col_idx).number_format = '@'
+
+    _style_export_worksheet(ws, [
+        20, 30, 26, 10, 22, 8, 14, 14, 24, 20, 24, 24, 20, 24, 18, 28, 8
+    ])
 
     output = io.BytesIO()
     wb.save(output)
