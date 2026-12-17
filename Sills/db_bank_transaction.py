@@ -89,17 +89,25 @@ def get_transaction_by_id(transaction_id):
 
 
 def get_transaction_by_bank_no(transaction_no, ledger_no=None):
-    """根据银行流水号查询（用于去重检查）"""
+    """根据银行流水号查询（用于去重检查，兼容前导 0 差异）"""
+    tx_raw = str(transaction_no or '').strip()
+    tx_stripped = tx_raw.lstrip('0') or tx_raw
+    led_raw = str(ledger_no or '').strip()
+    led_stripped = led_raw.lstrip('0') or led_raw
     with get_db_connection() as conn:
-        if ledger_no:
+        if led_raw:
             row = conn.execute(
-                "SELECT transaction_id FROM uni_bank_transaction WHERE transaction_no = ? AND ledger_no = ?",
-                (transaction_no, ledger_no)
+                """
+                SELECT transaction_id FROM uni_bank_transaction
+                WHERE (transaction_no = ? OR LTRIM(transaction_no, '0') = ?)
+                  AND (ledger_no = ? OR LTRIM(ledger_no, '0') = ?)
+                """,
+                (tx_raw, tx_stripped, led_raw, led_stripped)
             ).fetchone()
         else:
             row = conn.execute(
-                "SELECT transaction_id FROM uni_bank_transaction WHERE transaction_no = ?",
-                (transaction_no,)
+                "SELECT transaction_id FROM uni_bank_transaction WHERE transaction_no = ? OR LTRIM(transaction_no, '0') = ?",
+                (tx_raw, tx_stripped)
             ).fetchone()
         if row:
             return dict(row)
@@ -348,34 +356,50 @@ def batch_delete_by_batch(import_batch):
 
 
 def batch_delete_selected(transaction_ids):
-    """批量删除勾选的流水（仅允许删除未匹配的流水）"""
+    """批量删除勾选的流水（如包含已关联台账的流水，自动先解除关联并重算订单已付金额）"""
     try:
         if not transaction_ids:
             return False, "未选择任何流水"
 
         with get_db_connection() as conn:
-            # 检查是否有已匹配的流水
-            matched_ids = []
-            for tx_id in transaction_ids:
-                tx = conn.execute(
-                    "SELECT is_matched FROM uni_bank_transaction WHERE transaction_id = ?",
-                    (tx_id,)
-                ).fetchone()
-                if tx and tx['is_matched'] in (1, 2):
-                    matched_ids.append(tx_id)
-
-            if matched_ids:
-                return False, f"有 {len(matched_ids)} 条已匹配流水无法删除，请先解除关联"
-
-            # 执行删除
             placeholders = ','.join(['?' for _ in transaction_ids])
+
+            # 1. 查找受影响的客户订单ID
+            affected_rows = conn.execute(
+                f"SELECT DISTINCT manager_id FROM uni_bank_ledger WHERE transaction_id IN ({placeholders})",
+                transaction_ids
+            ).fetchall()
+            affected_manager_ids = [r['manager_id'] for r in affected_rows if r['manager_id']]
+
+            # 2. 解除台账关联
+            unlinked_res = conn.execute(
+                f"DELETE FROM uni_bank_ledger WHERE transaction_id IN ({placeholders})",
+                transaction_ids
+            )
+            unlinked_count = unlinked_res.rowcount if hasattr(unlinked_res, 'rowcount') else 0
+
+            # 3. 删除流水记录
             result = conn.execute(
-                f"DELETE FROM uni_bank_transaction WHERE transaction_id IN ({placeholders}) AND is_matched = 0",
+                f"DELETE FROM uni_bank_transaction WHERE transaction_id IN ({placeholders})",
                 transaction_ids
             )
             deleted_count = result.rowcount if hasattr(result, 'rowcount') else len(transaction_ids)
+
+            # 4. 重算受影响客户订单的已付金额
+            for manager_id in affected_manager_ids:
+                total_paid = conn.execute(
+                    "SELECT COALESCE(SUM(allocation_amount), 0) FROM uni_bank_ledger WHERE manager_id = ?",
+                    (manager_id,)
+                ).fetchone()[0]
+                conn.execute(
+                    "UPDATE uni_order_manager SET paid_amount = ? WHERE manager_id = ?",
+                    (round(float(total_paid or 0), 2), manager_id)
+                )
+
             conn.commit()
 
+        if unlinked_count > 0:
+            return True, f"已删除 {deleted_count} 条流水（同时解除了 {unlinked_count} 条台账关联）"
         return True, f"已删除 {deleted_count} 条流水"
     except Exception as e:
         return False, f"数据库错误：{str(e)}"
