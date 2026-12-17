@@ -111,6 +111,47 @@ def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="
 
         return results, total
 
+def get_all_offers():
+    """获取全部报价记录（含关联名称、组合信息、汇率补算与利润计算）用于全量导出"""
+    query = """
+    SELECT o.*, v.vendor_name, e.emp_name, c.cli_name, COALESCE(o.cli_id, q.cli_id) AS resolved_cli_id,
+           (COALESCE(o.quoted_mpn, '') || ' | ' || COALESCE(o.quoted_brand, '') || ' | ' || COALESCE(CAST(o.quoted_qty AS TEXT), '') || ' pcs') AS combined_info,
+           ROUND(CAST(o.offer_price_rmb - o.cost_price_rmb AS numeric), 3) AS profit,
+           CAST(ROUND(CAST((o.offer_price_rmb - o.cost_price_rmb) * o.quoted_qty AS numeric), 0) AS INTEGER) AS total_profit
+    FROM uni_offer o
+    LEFT JOIN uni_vendor v ON o.vendor_id = v.vendor_id
+    LEFT JOIN uni_emp e ON o.emp_id = e.emp_id
+    LEFT JOIN uni_quote q ON o.quote_id = q.quote_id
+    LEFT JOIN uni_cli c ON COALESCE(o.cli_id, q.cli_id) = c.cli_id
+    ORDER BY o.offer_date DESC, o.created_at DESC, o.offer_id DESC
+    """
+    with get_db_connection() as conn:
+        rows = conn.execute(query).fetchall()
+
+    krw_val, usd_val, _ = get_exchange_rates()
+    results = []
+    for row in rows:
+        r = dict(row)
+        r['cli_id'] = r.get('resolved_cli_id') or r.get('cli_id') or ''
+        try:
+            offer_price = round(float(r.get('offer_price_rmb') or 0.0), 4)
+        except Exception:
+            offer_price = 0.0
+        r['offer_price_rmb'] = offer_price
+        try:
+            if not r.get('price_kwr') or float(r.get('price_kwr') or 0) == 0:
+                if krw_val > 10:
+                    r['price_kwr'] = round(offer_price * krw_val, 1)
+                else:
+                    r['price_kwr'] = round(offer_price / krw_val, 1) if krw_val else 0.0
+            if not r.get('price_usd') or float(r.get('price_usd') or 0) == 0:
+                r['price_usd'] = round(offer_price / usd_val, 3) if usd_val else 0.0
+        except Exception:
+            pass
+        results.append(r)
+    return results
+
+
 def add_offer(data, emp_id, conn=None):
     try:
         offer_date = data.get('offer_date') or datetime.now().strftime("%Y-%m-%d")

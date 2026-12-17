@@ -10,12 +10,44 @@ from datetime import datetime
 from Sills.base import get_db_connection, get_exchange_rates
 
 
-def generate_customer_order_no():
-    """生成客户订单号 (格式: CO + 时间戳 + 4位随机)"""
-    import random
-    timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
-    random_num = random.randint(1000, 9999)
-    return f"CO{timestamp}{random_num}"
+def generate_customer_order_no(order_date=None, conn=None):
+    """生成客户订单号 (格式: UNI + YYYYMMDD + 2位递增序号，已存在则自动 +1)"""
+    date_str = ""
+    if order_date:
+        digits = "".join(ch for ch in str(order_date).strip() if ch.isdigit())
+        if len(digits) >= 8:
+            date_str = digits[:8]
+    if not date_str:
+        date_str = datetime.now().strftime("%Y%m%d")
+
+    prefix = f"UNI{date_str}"
+
+    def _next_no(c):
+        rows = c.execute(
+            "SELECT customer_order_no FROM uni_order_manager WHERE customer_order_no LIKE ?",
+            (f"{prefix}%",)
+        ).fetchall()
+        existing_set = set()
+        max_seq = 0
+        for r in rows:
+            no = str(r['customer_order_no'] or '')
+            existing_set.add(no)
+            suffix = no[len(prefix):]
+            if suffix.isdigit():
+                seq_val = int(suffix)
+                if seq_val > max_seq:
+                    max_seq = seq_val
+        seq = max_seq + 1
+        candidate = f"{prefix}{seq:02d}"
+        while candidate in existing_set:
+            seq += 1
+            candidate = f"{prefix}{seq:02d}"
+        return candidate
+
+    if conn is not None:
+        return _next_no(conn)
+    with get_db_connection() as own_conn:
+        return _next_no(own_conn)
 
 
 def get_manager_list(page=1, page_size=10, search_kw="", cli_id="", start_date="", end_date="", is_paid="", is_finished=""):
@@ -24,7 +56,10 @@ def get_manager_list(page=1, page_size=10, search_kw="", cli_id="", start_date="
     query = """
     FROM uni_order_manager m
     JOIN uni_cli c ON m.cli_id = c.cli_id
-    LEFT JOIN uni_bank_transaction t ON m.transaction_code = t.transaction_no
+    LEFT JOIN uni_bank_transaction t ON (
+        m.transaction_code = t.transaction_no
+        OR (m.transaction_code IS NOT NULL AND m.transaction_code != '' AND LTRIM(m.transaction_code, '0') = LTRIM(t.transaction_no, '0'))
+    )
     WHERE (m.customer_order_no LIKE ? OR c.cli_name LIKE ?)
     """
     params = [f"%{search_kw}%", f"%{search_kw}%"]
@@ -46,7 +81,14 @@ def get_manager_list(page=1, page_size=10, search_kw="", cli_id="", start_date="
         params.append(int(is_finished))
 
     count_sql = "SELECT COUNT(*) " + query
-    data_sql = """SELECT m.*, c.cli_name, t.currency as transaction_currency,
+    data_sql = """SELECT m.*, c.cli_name,
+                   COALESCE(t.currency, (
+                       SELECT bt.currency FROM uni_bank_ledger l
+                       JOIN uni_bank_transaction bt ON l.transaction_id = bt.transaction_id
+                       WHERE l.manager_id = m.manager_id
+                       ORDER BY l.is_primary DESC, l.created_at ASC
+                       LIMIT 1
+                   )) as transaction_currency,
                    (SELECT COUNT(*) FROM uni_order_manager_rel WHERE manager_id = m.manager_id) as rel_count
             """ + query + " ORDER BY m.order_date DESC, m.created_at DESC LIMIT ? OFFSET ?"
     params_with_limit = params + [page_size, offset]
@@ -106,7 +148,9 @@ def add_manager(data):
     try:
         with get_db_connection() as conn:
             manager_id = f"OM{datetime.now().strftime('%Y%m%d%H%M%S')}{uuid.uuid4().hex[:4].upper()}"
-            customer_order_no = data.get('customer_order_no') or generate_customer_order_no()
+            order_date = data.get('order_date') or datetime.now().strftime("%Y-%m-%d")
+            raw_order_no = (data.get('customer_order_no') or "").strip()
+            customer_order_no = raw_order_no or generate_customer_order_no(order_date=order_date, conn=conn)
 
             # 检查客户订单号是否重复
             existing = conn.execute("SELECT manager_id FROM uni_order_manager WHERE customer_order_no = ?", (customer_order_no,)).fetchone()
@@ -120,8 +164,6 @@ def add_manager(data):
             cli = conn.execute("SELECT cli_id FROM uni_cli WHERE cli_id = ?", (cli_id,)).fetchone()
             if not cli:
                 return False, f"客户编号 {cli_id} 不存在"
-
-            order_date = data.get('order_date') or datetime.now().strftime("%Y-%m-%d")
 
             conn.execute("""
                 INSERT INTO uni_order_manager (
@@ -999,23 +1041,25 @@ def batch_link_transactions(manager_ids, emp_id=None):
                 'amount': order_amount
             }
 
-            if transaction_code not in orders_by_tx:
-                orders_by_tx[transaction_code] = []
-            orders_by_tx[transaction_code].append({
+            norm_tx_code = str(transaction_code).strip().lstrip('0') or str(transaction_code).strip()
+            if norm_tx_code not in orders_by_tx:
+                orders_by_tx[norm_tx_code] = []
+            orders_by_tx[norm_tx_code].append({
                 'manager_id': manager_id,
                 'order_no': order_no,
                 'amount': order_amount
             })
 
-        # 按 transaction_code 分组处理银行流水关联
+        # 按归一化后的 transaction_code 分组处理银行流水关联
         for transaction_code, orders in orders_by_tx.items():
-            # 查找银行流水
+            # 查找银行流水（兼容前导 0 差异）
             tx = conn.execute("""
                 SELECT transaction_id, transaction_amount
                 FROM uni_bank_transaction
                 WHERE transaction_no = ? OR ledger_no = ?
+                   OR LTRIM(transaction_no, '0') = ? OR LTRIM(ledger_no, '0') = ?
                 LIMIT 1
-            """, (transaction_code, transaction_code)).fetchone()
+            """, (transaction_code, transaction_code, transaction_code, transaction_code)).fetchone()
 
             if not tx:
                 for o in orders:
@@ -1105,3 +1149,50 @@ def batch_link_transactions(manager_ids, emp_id=None):
                     })
 
     return result
+
+
+def get_all_managers_for_export():
+    """全量导出客户订单明细（与历史订单导入模板20列完全一致；无关联明细的订单也保留一行）"""
+    query = """
+    SELECT
+        m.order_date,
+        COALESCE(
+            NULLIF(m.transaction_code, ''),
+            (
+                SELECT COALESCE(NULLIF(bt.transaction_no, ''), bt.ledger_no)
+                FROM uni_bank_ledger l
+                JOIN uni_bank_transaction bt ON l.transaction_id = bt.transaction_id
+                WHERE l.manager_id = m.manager_id
+                ORDER BY l.is_primary DESC, l.created_at ASC
+                LIMIT 1
+            ),
+            ''
+        ) AS transaction_code,
+        COALESCE(o.offer_id, ord.offer_id, '') AS offer_id,
+        m.customer_order_no,
+        COALESCE(c.cli_name, '') AS cli_name,
+        COALESCE(o.inquiry_mpn, ord.inquiry_mpn, '') AS inquiry_mpn,
+        COALESCE(o.quoted_mpn, ord.inquiry_mpn, '') AS quoted_mpn,
+        COALESCE(o.inquiry_brand, ord.inquiry_brand, '') AS inquiry_brand,
+        COALESCE(o.quoted_brand, ord.inquiry_brand, '') AS quoted_brand,
+        o.inquiry_qty,
+        o.quoted_qty,
+        o.target_price_rmb,
+        COALESCE(o.cost_price_rmb, ord.cost_price_rmb) AS cost_price_rmb,
+        COALESCE(o.offer_price_rmb, ord.price_rmb) AS offer_price_rmb,
+        COALESCE(o.price_kwr, ord.price_kwr) AS price_kwr,
+        COALESCE(o.price_usd, ord.price_usd) AS price_usd,
+        o.price_jpy,
+        COALESCE(o.date_code, '') AS date_code,
+        COALESCE(o.delivery_date, '') AS delivery_date,
+        COALESCE(NULLIF(o.remark, ''), NULLIF(ord.remark, ''), m.remark, '') AS remark
+    FROM uni_order_manager m
+    LEFT JOIN uni_cli c ON m.cli_id = c.cli_id
+    LEFT JOIN uni_order_manager_rel r ON m.manager_id = r.manager_id
+    LEFT JOIN uni_order ord ON r.order_id = ord.order_id
+    LEFT JOIN uni_offer o ON ord.offer_id = o.offer_id
+    ORDER BY m.order_date DESC, m.created_at DESC, m.customer_order_no DESC, r.id ASC
+    """
+    with get_db_connection() as conn:
+        rows = conn.execute(query).fetchall()
+        return [dict(row) for row in rows]
