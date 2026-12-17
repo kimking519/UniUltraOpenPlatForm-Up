@@ -42,7 +42,7 @@ from Sills.mail_service import sync_inbox, sync_inbox_async, send_email_now
 from Sills.ai_service import intent_recognizer, smart_replier
 from Sills.db_config import is_postgresql, is_sqlite, get_pg_config, get_sqlite_path
 from Sills.db_bank_transaction import (
-    get_transaction_list, get_transaction_by_id, add_transaction,
+    get_transaction_list, get_all_transactions, get_transaction_by_id, add_transaction,
     batch_import_transactions, update_transaction, delete_transaction,
     batch_delete_by_batch, batch_delete_selected, get_batch_list, update_matched_status
 )
@@ -7346,7 +7346,8 @@ async def bank_page(request: Request, current_user: dict = Depends(login_require
     """银行流水管理页面"""
     return templates.TemplateResponse("bank.html", {
         "request": request,
-        "current_user": current_user
+        "current_user": current_user,
+        "active_page": "bank"
     })
 
 
@@ -7355,7 +7356,8 @@ async def bank_import_page(request: Request, current_user: dict = Depends(login_
     """银行流水导入页面"""
     return templates.TemplateResponse("bank_import.html", {
         "request": request,
-        "current_user": current_user
+        "current_user": current_user,
+        "active_page": "bank"
     })
 
 
@@ -7430,6 +7432,68 @@ async def api_bank_template(current_user: dict = Depends(login_required)):
         io.BytesIO(output.getvalue()),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": "attachment; filename=bank_transaction_template.xlsx"}
+    )
+
+
+@app.get("/api/bank/export")
+async def api_bank_export(current_user: dict = Depends(login_required)):
+    """全量导出所有银行流水（17列格式与导入模板完全一致）"""
+    rows = get_all_transactions()
+
+    columns = [
+        '交易时间', '交易编号', '记账流水号', '交易类型', '交易详情', '币种',
+        '交易金额', '总余额', '付款人名称', '付款银行', '付款账号',
+        '收款人名称', '收款银行', '收款账号', '收款人备注名', '附言', '重复'
+    ]
+    # 长数字编号/账号列（1-based）：交易编号(2)、记账流水号(3)、付款账号(11)、收款账号(14)
+    text_col_indices = {2, 3, 11, 14}
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = '银行流水模板'
+    ws.append(columns)
+
+    for r in rows:
+        tx_time = r.get('transaction_time')
+        if isinstance(tx_time, datetime):
+            tx_time_str = tx_time.strftime('%Y-%m-%d %H:%M:%S')
+        else:
+            tx_time_str = str(tx_time or '').replace('T', ' ')[:19]
+
+        balance_val = r.get('balance')
+        row_values = [
+            tx_time_str,
+            str(r.get('transaction_no') or ''),
+            str(r.get('ledger_no') or ''),
+            str(r.get('transaction_type') or ''),
+            str(r.get('transaction_detail') or ''),
+            str(r.get('currency') or 'CNY'),
+            float(r.get('transaction_amount') or 0),
+            float(balance_val) if balance_val is not None and balance_val != '' else '',
+            str(r.get('payer_name') or ''),
+            str(r.get('payer_bank') or ''),
+            str(r.get('payer_account') or ''),
+            str(r.get('payee_name') or ''),
+            str(r.get('payee_bank') or ''),
+            str(r.get('payee_account') or ''),
+            str(r.get('payee_remark_name') or ''),
+            str(r.get('remark_text') or ''),
+            '',
+        ]
+        ws.append(row_values)
+        cur_row = ws.max_row
+        for col_idx in text_col_indices:
+            ws.cell(row=cur_row, column=col_idx).number_format = '@'
+
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    filename = f"bank_transactions_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
+    return StreamingResponse(
+        output,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
     )
 
 

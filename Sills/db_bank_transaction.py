@@ -67,6 +67,15 @@ def get_transaction_list(page=1, page_size=20, start_date="", end_date="",
     return results, total
 
 
+def get_all_transactions():
+    """全量查询所有银行流水（用于全量导出，按交易时间倒序）"""
+    with get_db_connection() as conn:
+        rows = conn.execute(
+            "SELECT * FROM uni_bank_transaction ORDER BY transaction_time DESC, created_at DESC"
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
 def get_transaction_by_id(transaction_id):
     """根据ID获取流水详情"""
     with get_db_connection() as conn:
