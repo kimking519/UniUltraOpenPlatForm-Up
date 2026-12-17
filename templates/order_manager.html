@@ -330,7 +330,7 @@
     </h1>
     <!-- 筛选项放到标题右边 -->
     <div class="header-filters">
-        <select id="pageSizeSelect" onchange="applyFilter()" style="width: 80px;">
+        <select id="pageSizeSelect" style="width: 80px;">
             <option value="20" {% if page_size == 20 %}selected{% endif %}>20条</option>
             <option value="50" {% if page_size == 50 %}selected{% endif %}>50条</option>
             <option value="100" {% if page_size == 100 %}selected{% endif %}>100条</option>
@@ -500,9 +500,11 @@
     </div>
 
 <script>
-    // 页数选择下拉框
+    // 页数选择下拉框（持久化到 Cookie 与 localStorage，刷新/重新进入保持上次选择）
     document.getElementById('pageSizeSelect').addEventListener('change', function() {
         const pageSize = this.value;
+        try { localStorage.setItem('order_manager_page_size', pageSize); } catch (e) {}
+        document.cookie = 'order_manager_page_size=' + encodeURIComponent(pageSize) + '; path=/; max-age=31536000';
         const url = new URL(window.location.href);
         url.searchParams.set('page_size', pageSize);
         url.searchParams.set('page', '1');  // 切换页数时回到第一页

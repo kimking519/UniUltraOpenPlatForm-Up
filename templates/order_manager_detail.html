@@ -4,15 +4,23 @@
 
 {% block content %}
 <div class="om-page-header">
-    <div class="om-breadcrumb">
-        <a href="/order_manager" class="om-breadcrumb-link">客户订单</a>
-        <svg class="om-breadcrumb-sep" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
-        <span class="om-breadcrumb-current">{{ manager.customer_order_no }}</span>
+    <div>
+        <div class="om-breadcrumb">
+            <a href="/order_manager" class="om-breadcrumb-link">客户订单</a>
+            <svg class="om-breadcrumb-sep" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
+            <span class="om-breadcrumb-current">{{ manager.customer_order_no }}</span>
+        </div>
+        <div class="om-page-title-wrap">
+            <h1 class="om-page-title">{{ manager.customer_order_no }}</h1>
+            <p class="om-page-subtitle">{{ manager.cli_name }} {% if manager.cli_full_name %}({{ manager.cli_full_name }}){% endif %}</p>
+        </div>
     </div>
-    <div class="om-page-title-wrap">
-        <h1 class="om-page-title">{{ manager.customer_order_no }}</h1>
-        <p class="om-page-subtitle">{{ manager.cli_name }} {% if manager.cli_full_name %}({{ manager.cli_full_name }}){% endif %}</p>
-    </div>
+    <a href="/order_manager" class="om-btn om-btn-outline om-back-btn">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+        </svg>
+        返回客户订单
+    </a>
 </div>
 
 <div class="om-detail-layout">
@@ -309,13 +317,13 @@
                                     <span>{{ "%.4f"|format(order.offer_price_rmb or 0) }}</span>
                                 </td>
                                 <td class="om-num" ondblclick="makeEditablePrice(this, '{{ order.offer_id }}', 'price_kwr', 'KWR', {{ order.price_kwr or 0 }}, {{ order.offer_price_rmb or 0 }})">
-                                    <span class="om-text-primary">{{ "%.1f"|format(order.price_kwr or 0) }}</span>
+                                    <span class="om-text-primary">{{ "%.3f"|format(order.price_kwr or 0) }}</span>
                                 </td>
                                 <td class="om-num" ondblclick="makeEditablePrice(this, '{{ order.offer_id }}', 'price_usd', 'USD', {{ order.price_usd or 0 }}, {{ order.offer_price_rmb or 0 }})">
                                     <span class="om-text-primary">{{ "%.3f"|format(order.price_usd or 0) }}</span>
                                 </td>
                                 <td class="om-num" ondblclick="makeEditablePrice(this, '{{ order.offer_id }}', 'price_jpy', 'JPY', {{ order.price_jpy or 0 }}, {{ order.offer_price_rmb or 0 }})">
-                                    <span class="om-text-primary">{{ "%.1f"|format(order.price_jpy or 0) }}</span>
+                                    <span class="om-text-primary">{{ "%.3f"|format(order.price_jpy or 0) }}</span>
                                 </td>
                                 <td class="om-num"><span class="om-text-success om-font-medium">{{ "%.4f"|format(order.profit or 0) }}</span></td>
                                 <td class="om-num"><span class="om-text-primary om-font-semibold">{% set price_val = (order.price_kwr or 0) if (order.price_kwr or 0) != 0 else ((order.price_usd or 0) if (order.price_usd or 0) != 0 else (order.price_jpy or 0)) %}{{ "%.2f"|format(price_val * (order.quoted_qty or 1)) }}</span></td>
@@ -477,7 +485,8 @@
 }
 
 /* ============ 页面头部 ============ */
-.om-page-header { margin-bottom: 24px; }
+.om-page-header { margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.om-back-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 0.875rem; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .om-breadcrumb {
     display: flex;
     align-items: center;
@@ -1189,13 +1198,13 @@ async function makeEditablePrice(td, offerId, field, currency, currentValue, cur
 
             location.reload();
         } else {
-            td.innerHTML = `<span class="om-text-primary">${originalValue.toFixed(currency === 'KWR' ? 1 : 3)}</span>`;
+            td.innerHTML = `<span class="om-text-primary">${originalValue.toFixed(3)}</span>`;
         }
     };
 
     input.onkeydown = (e) => {
         if (e.key === 'Enter') input.blur();
-        if (e.key === 'Escape') { td.innerHTML = `<span class="om-text-primary">${originalValue.toFixed(currency === 'KWR' ? 1 : 3)}</span>`; }
+        if (e.key === 'Escape') { td.innerHTML = `<span class="om-text-primary">${originalValue.toFixed(3)}</span>`; }
     };
 }
 
