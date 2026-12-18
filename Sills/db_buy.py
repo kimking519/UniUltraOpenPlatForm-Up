@@ -288,6 +288,28 @@ def update_buy_node(buy_id, field, value):
     except Exception as e:
         return False, str(e)
 
+
+def batch_mark_shipped(buy_ids):
+    """批量标记发货：同时勾选货源确认、下单确认、入库、发货四个节点"""
+    if not buy_ids:
+        return False, "未选择任何采购记录"
+    try:
+        with get_db_connection() as conn:
+            placeholders = ','.join(['?'] * len(buy_ids))
+            res = conn.execute(
+                f"""
+                UPDATE uni_buy
+                SET is_source_confirmed = 1, is_ordered = 1, is_instock = 1, is_shipped = 1
+                WHERE buy_id IN ({placeholders})
+                """,
+                buy_ids
+            )
+            updated = res.rowcount if hasattr(res, 'rowcount') else len(buy_ids)
+            conn.commit()
+            return True, f"已批量标记 {updated} 条记录为已发货"
+    except Exception as e:
+        return False, str(e)
+
 def update_buy(buy_id, data):
     try:
         # Data normalization for FKs and types

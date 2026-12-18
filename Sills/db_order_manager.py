@@ -50,7 +50,7 @@ def generate_customer_order_no(order_date=None, conn=None):
         return _next_no(own_conn)
 
 
-def get_manager_list(page=1, page_size=10, search_kw="", cli_id="", start_date="", end_date="", is_paid="", is_finished=""):
+def get_manager_list(page=1, page_size=10, search_kw="", cli_id="", start_date="", end_date="", is_paid="", is_finished="", has_ledger=""):
     """分页查询客户订单列表"""
     offset = (page - 1) * page_size
     query = """
@@ -79,6 +79,10 @@ def get_manager_list(page=1, page_size=10, search_kw="", cli_id="", start_date="
     if is_finished in ('0', '1'):
         query += " AND m.is_finished = ?"
         params.append(int(is_finished))
+    if has_ledger == '0':
+        query += " AND NOT EXISTS (SELECT 1 FROM uni_bank_ledger l WHERE l.manager_id = m.manager_id)"
+    elif has_ledger == '1':
+        query += " AND EXISTS (SELECT 1 FROM uni_bank_ledger l WHERE l.manager_id = m.manager_id)"
 
     count_sql = "SELECT COUNT(*) " + query
     data_sql = """SELECT m.*, c.cli_name,
@@ -89,7 +93,8 @@ def get_manager_list(page=1, page_size=10, search_kw="", cli_id="", start_date="
                        ORDER BY l.is_primary DESC, l.created_at ASC
                        LIMIT 1
                    )) as transaction_currency,
-                   (SELECT COUNT(*) FROM uni_order_manager_rel WHERE manager_id = m.manager_id) as rel_count
+                   (SELECT COUNT(*) FROM uni_order_manager_rel WHERE manager_id = m.manager_id) as rel_count,
+                   (SELECT COUNT(*) FROM uni_bank_ledger WHERE manager_id = m.manager_id) as ledger_count
             """ + query + " ORDER BY m.order_date DESC, m.created_at DESC LIMIT ? OFFSET ?"
     params_with_limit = params + [page_size, offset]
 

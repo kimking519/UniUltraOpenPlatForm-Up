@@ -14,7 +14,7 @@ from Sills.db_cli import get_cli_list, add_cli, batch_import_cli_text, update_cl
 from Sills.db_quote import get_quote_list, add_quote, batch_import_quote_text, batch_import_quote_from_rows, delete_quote, update_quote, batch_delete_quote, batch_copy_quote, batch_add_quotes
 from Sills.db_offer import get_offer_list, get_all_offers, get_recent_offer_clients, add_offer, batch_import_offer_text, update_offer, delete_offer, batch_delete_offer, batch_convert_from_quote
 from Sills.db_order import get_order_list, add_order, update_order_status, update_order, delete_order, batch_import_order, batch_delete_order, batch_convert_from_offer, get_order_by_id
-from Sills.db_buy import get_buy_list, add_buy, update_buy_node, update_buy, delete_buy, batch_import_buy, batch_delete_buy, batch_convert_from_order
+from Sills.db_buy import get_buy_list, add_buy, update_buy_node, update_buy, delete_buy, batch_import_buy, batch_delete_buy, batch_convert_from_order, batch_mark_shipped
 from Sills.db_order_manager import (
     get_manager_list, get_manager_by_id, add_manager, update_manager, delete_manager,
     add_offer_to_manager, remove_offer_from_manager, get_manager_offers,
@@ -2493,7 +2493,7 @@ async def order_export_csv(request: Request, current_user: dict = Depends(login_
 # ============ 客户订单管理 ============
 
 @app.get("/order_manager", response_class=HTMLResponse)
-async def order_manager_page(request: Request, current_user: dict = Depends(login_required), page: int = 1, page_size: int = None, search: str = "", cli_id: str = "", start_date: str = "", end_date: str = "", is_paid: str = "", is_finished: str = ""):
+async def order_manager_page(request: Request, current_user: dict = Depends(login_required), page: int = 1, page_size: int = None, search: str = "", cli_id: str = "", start_date: str = "", end_date: str = "", is_paid: str = "", is_finished: str = "", has_ledger: str = ""):
     valid_page_sizes = {20, 50, 100, 200, 500}
     if page_size is None:
         cookie_ps = request.cookies.get("order_manager_page_size", "")
@@ -2505,7 +2505,7 @@ async def order_manager_page(request: Request, current_user: dict = Depends(logi
     elif page_size not in valid_page_sizes:
         page_size = 20
 
-    results, total = get_manager_list(page=page, page_size=page_size, search_kw=search, cli_id=cli_id, start_date=start_date, end_date=end_date, is_paid=is_paid, is_finished=is_finished)
+    results, total = get_manager_list(page=page, page_size=page_size, search_kw=search, cli_id=cli_id, start_date=start_date, end_date=end_date, is_paid=is_paid, is_finished=is_finished, has_ledger=has_ledger)
     total_pages = (total + page_size - 1) // page_size
     from Sills.db_cli import get_cli_list
     cli_list, _ = get_cli_list(page=1, page_size=1000)
@@ -2515,7 +2515,7 @@ async def order_manager_page(request: Request, current_user: dict = Depends(logi
         "items": results, "total": total, "page": page, "page_size": page_size,
         "total_pages": total_pages, "search": search, "cli_id": cli_id,
         "start_date": start_date, "end_date": end_date, "cli_list": cli_list,
-        "is_paid": is_paid, "is_finished": is_finished
+        "is_paid": is_paid, "is_finished": is_finished, "has_ledger": has_ledger
     })
     response.set_cookie("order_manager_page_size", str(page_size), max_age=31536000, path="/")
     return response
@@ -3729,6 +3729,16 @@ async def api_buy_delete(buy_id: str = Form(...), current_user: dict = Depends(l
     from Sills.db_buy import delete_buy
     ok, msg = delete_buy(buy_id)
     return {"success": ok, "message": msg}
+
+@app.post("/api/buy/batch_mark_shipped")
+async def api_buy_batch_mark_shipped(request: Request, current_user: dict = Depends(login_required)):
+    if current_user['rule'] not in ('2', '3'):
+        return {"success": False, "message": "无编辑权限"}
+    data = await request.json()
+    ids = data.get("ids", [])
+    ok, msg = batch_mark_shipped(ids)
+    return {"success": ok, "message": msg}
+
 
 @app.post("/api/buy/batch_delete")
 async def api_buy_batch_delete(request: Request, current_user: dict = Depends(login_required)):
