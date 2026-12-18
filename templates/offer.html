@@ -204,6 +204,34 @@
         background: rgba(51, 65, 85, 0.5);
     }
 
+    /* 右侧固定操作列（浅色/夜间模式自适应，不透明底色防止横向滚动透字） */
+    .data-table th.sticky-action-col {
+        position: sticky;
+        right: 0;
+        z-index: 12;
+        width: 132px;
+        background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+    }
+    .data-table td.sticky-action-col {
+        position: sticky;
+        right: 0;
+        z-index: 2;
+        width: 132px;
+        background: #ffffff;
+    }
+    .data-table tbody tr:nth-child(odd) td.sticky-action-col {
+        background: #f1f5f9;
+    }
+    [data-theme="dark"] .data-table th.sticky-action-col {
+        background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+    }
+    [data-theme="dark"] .data-table td.sticky-action-col {
+        background: #1e293b;
+    }
+    [data-theme="dark"] .data-table tbody tr:nth-child(odd) td.sticky-action-col {
+        background: #283548;
+    }
+
     [data-theme="dark"] .data-table tbody tr:nth-child(even) {
         background: rgba(30, 41, 59, 0.3);
     }
@@ -583,7 +611,7 @@
                     <th>状态</th>
                     <th>已转</th>
                     {% if current_user.rule == '3' %}
-                    <th style="position: sticky; right: 0; background: white; z-index: 1; width: 132px;">操作</th>
+                    <th class="sticky-action-col">操作</th>
                     {% endif %}
                 </tr>
             </thead>
@@ -654,7 +682,7 @@
                     </td>
 
                     {% if current_user.rule == '3' %}
-                    <td style="position: sticky; right: 0; background: white; z-index: 1; width: 132px;">
+                    <td class="sticky-action-col">
                         <div style="display: flex; gap: 0.3rem;">
                             <button class="btn" style="color: #8b5cf6; padding: 4px; font-size: 0.75rem; border-radius: 4px; border: 1px solid #8b5cf6; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;" title="一键转为任务（进入进行中）"
                                 data-cli-name="{{ row.cli_name or '' }}"
@@ -2949,13 +2977,54 @@
         fxRecalc();
     }
 
-    // 页面加载时读取数据库缓存汇率（快速，不阻塞）
-    async function loadRates() {
+    const RATE_REFRESH_INTERVAL_MS = 30 * 60 * 1000; // 30 分钟
+    const RATE_RETRY_COOLDOWN_MS = 5 * 60 * 1000;    // 刷新失败后 5 分钟再重试
+    let lastRateRefreshMs = 0;
+    let rateAutoRefreshTimer = null;
+    let isRateRefreshing = false;
+
+    // 解析后端返回的刷新时间（如 "2026-12-18 11:05" 或 "2026-12-18 11:05:30"）
+    function parseRateTimeMs(timeStr) {
+        if (!timeStr || typeof timeStr !== 'string') return 0;
+        const m = timeStr.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/);
+        if (!m) return 0;
+        return new Date(
+            Number(m[1]), Number(m[2]) - 1, Number(m[3]),
+            Number(m[4]), Number(m[5]), Number(m[6] || 0)
+        ).getTime();
+    }
+
+    // 安排下一次自动刷新（按距上次刷新的剩余时间精确定时）
+    function scheduleNextRateRefresh(delayMs) {
+        if (rateAutoRefreshTimer) {
+            clearTimeout(rateAutoRefreshTimer);
+            rateAutoRefreshTimer = null;
+        }
+        const wait = Math.max(1000, delayMs);
+        rateAutoRefreshTimer = setTimeout(() => {
+            refreshRates(true);
+        }, wait);
+    }
+
+    // 页面加载时读取数据库缓存汇率（快速，不阻塞），并判断是否已超 30 分钟
+    async function loadRates(checkAutoRefresh = true) {
         try {
             const res = await fetch('/api/exchange/cached');
             const data = await res.json();
             if (data.success) {
                 renderRateCard(data);
+                const parsedMs = parseRateTimeMs(data.last_refresh_time || data.update_time);
+                if (parsedMs > 0) {
+                    lastRateRefreshMs = parsedMs;
+                }
+                if (checkAutoRefresh) {
+                    const elapsed = lastRateRefreshMs > 0 ? (Date.now() - lastRateRefreshMs) : RATE_REFRESH_INTERVAL_MS;
+                    if (elapsed >= RATE_REFRESH_INTERVAL_MS) {
+                        refreshRates(true);
+                    } else {
+                        scheduleNextRateRefresh(RATE_REFRESH_INTERVAL_MS - elapsed);
+                    }
+                }
             } else {
                 document.getElementById('rateUpdateTime').textContent = '汇率获取失败';
             }
@@ -2984,27 +3053,43 @@
     }
 
     // 刷新/保存：从网络抓实时汇率并入库，然后重新加载缓存数据
-    async function refreshRates() {
+    async function refreshRates(silent = false) {
         const btn = document.getElementById('rateRefreshBtn');
-        if (btn.disabled) return;  // 防止重复点击
-        btn.disabled = true;
+        if (isRateRefreshing || (btn && btn.disabled)) return;  // 防止重复触发
+        isRateRefreshing = true;
+        if (btn) btn.disabled = true;
         startRateSpin();
         try {
             const res = await fetch('/api/exchange/save_latest', { method: 'POST' });
             const data = await res.json();
             if (data.success) {
-                showToast('汇率已刷新', 'success');
-                await loadRates();
+                lastRateRefreshMs = Date.now();
+                if (!silent) showToast('汇率已刷新', 'success');
+                await loadRates(false);
+                scheduleNextRateRefresh(RATE_REFRESH_INTERVAL_MS);
             } else {
-                showToast('汇率刷新失败: ' + (data.message || '未知错误'));
+                if (!silent) showToast('汇率刷新失败: ' + (data.message || '未知错误'));
+                scheduleNextRateRefresh(RATE_RETRY_COOLDOWN_MS);
             }
         } catch (e) {
-            showToast('汇率刷新失败: ' + e.message);
+            if (!silent) showToast('汇率刷新失败: ' + e.message);
+            scheduleNextRateRefresh(RATE_RETRY_COOLDOWN_MS);
         } finally {
-            btn.disabled = false;
+            isRateRefreshing = false;
+            if (btn) btn.disabled = false;
             stopRateSpin();
         }
     }
+
+    // 切换回标签页或电脑休眠唤醒时，若距上次刷新已超过 30 分钟则立即自动刷新
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && lastRateRefreshMs > 0) {
+            const elapsed = Date.now() - lastRateRefreshMs;
+            if (elapsed >= RATE_REFRESH_INTERVAL_MS) {
+                refreshRates(true);
+            }
+        }
+    });
 
     // 更新币种的推荐增量比例
     async function updateRatio(currencyCode, newRatio) {
