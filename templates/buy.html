@@ -283,6 +283,10 @@
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                 批量导出 CSV
             </button>
+            <button class="dropdown-item" onclick="batchMarkShipped()" style="color: #10B981;">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                批量标记发货
+            </button>
             <div class="dropdown-divider"></div>
             <button class="dropdown-item danger" onclick="batchDelete()">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
@@ -570,6 +574,21 @@
 
     function getSelectedIds() {
         return Array.from(document.querySelectorAll('.row-checkbox:checked')).map(cb => cb.value);
+    }
+
+    async function batchMarkShipped() {
+        const ids = getSelectedIds();
+        if (ids.length === 0) return alert('请先勾选要标记发货的采购记录');
+        if (!confirm(`确定将选中的 ${ids.length} 条采购记录全部标记为「货源、下单、入库、发货」已完成吗？`)) return;
+
+        const resp = await fetch('/api/buy/batch_mark_shipped', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids })
+        });
+        const res = await resp.json();
+        if (res.success) window.location.reload();
+        else alert(res.message);
     }
 
     async function batchDelete() {
