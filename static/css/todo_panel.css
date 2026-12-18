@@ -647,7 +647,7 @@
 }
 
 .todo-title {
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 700;
     color: var(--text-main);
     white-space: pre-wrap;
@@ -657,7 +657,7 @@
 }
 
 .todo-child-item .todo-title {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
 }
 
@@ -823,7 +823,7 @@
     height: 25px;
     padding: 0 0.4rem 0 0.65rem;
     border-radius: var(--radius-full);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 500;
     line-height: 1;
     cursor: pointer;

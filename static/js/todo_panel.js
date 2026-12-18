@@ -171,7 +171,7 @@
                         <option value="0" ${state.createUrgent === 0 ? 'selected' : ''}>不紧急</option>
                     </select>
                 ` : ''}
-                <textarea rows="1" id="todo-active-create-input" class="todo-top-create-input" placeholder="输入任务名（Ctrl+Enter换行；逗号可拆步骤）"></textarea>
+                <textarea rows="1" id="todo-active-create-input" class="todo-top-create-input" placeholder="输入任务名（Ctrl+Enter换行，回车提交）"></textarea>
                 <button type="button" class="todo-inline-create-btn" data-action="submit-create">确定</button>
                 <button type="button" class="todo-inline-cancel-btn" data-action="cancel-create">取消</button>
             </div>
@@ -368,7 +368,6 @@
             btns.push(`<button type="button" class="todo-act-btn" data-action="reorder" data-id="${id}" data-dir="1" title="下移">↓</button>`);
         }
 
-        btns.push(`<button type="button" class="todo-act-btn danger" data-action="delete-task" data-id="${id}" title="删除任务">删</button>`);
         return btns.join('');
     }
 
@@ -388,7 +387,6 @@
             <button type="button" class="todo-act-btn danger" data-action="move-status" data-id="${id}" data-status="abandoned" title="归档至已废弃">✕</button>
             ${index > 0 ? `<button type="button" class="todo-act-btn" data-action="reorder-child" data-id="${id}" data-parent-id="${child.parent_id}" data-dir="-1" title="上移">↑</button>` : ''}
             ${index < total - 1 ? `<button type="button" class="todo-act-btn" data-action="reorder-child" data-id="${id}" data-parent-id="${child.parent_id}" data-dir="1" title="下移">↓</button>` : ''}
-            <button type="button" class="todo-act-btn danger" data-action="delete-task" data-id="${id}" title="删除子任务">删</button>
         `;
 
         return `
@@ -515,20 +513,11 @@
 
     // ============ 业务操作 ============
 
-    function parseTitleAndSteps(raw) {
-        const parts = String(raw || '')
-            .split(/[,，]+/)
-            .map((s) => s.trim())
-            .filter(Boolean);
-        if (!parts.length) return { title: '', steps: [] };
-        return { title: parts[0], steps: parts.slice(1) };
-    }
-
     async function submitCreate() {
         if (isCreatingTask) return;
         const input = $('todo-active-create-input');
         if (!input) return;
-        const { title, steps } = parseTitleAndSteps(input.value);
+        const title = String(input.value || '').trim();
         input.value = '';
         if (!title) {
             state.addingTop = false;
@@ -547,7 +536,7 @@
                     title,
                     status,
                     is_urgent: isUrgent,
-                    steps,
+                    steps: [],
                 }),
             });
             state.addingTop = false;
@@ -563,7 +552,7 @@
         if (isCreatingTask) return;
         const input = $('todo-active-child-input');
         if (!input) return;
-        const { title, steps } = parseTitleAndSteps(input.value);
+        const title = String(input.value || '').trim();
         input.value = '';
         if (!title) {
             state.addingChildFor = null;
@@ -574,7 +563,7 @@
         try {
             await apiRequest('/api/todo/add', {
                 method: 'POST',
-                body: JSON.stringify({ title, parent_id: parentId, steps }),
+                body: JSON.stringify({ title, parent_id: parentId, steps: [] }),
             });
             state.addingChildFor = keepFocus ? parentId : null;
             await loadTasks();
@@ -822,6 +811,10 @@
             const id = actEl.dataset.id;
 
             if (action === 'open-top-add') {
+                if (state.addingTop && state.view === 'active' && $('todo-active-create-input')) {
+                    $('todo-active-create-input').focus();
+                    return;
+                }
                 state.addingTop = true;
                 state.createStatus = 'in_progress';
                 state.createUrgent = 1;
@@ -1001,28 +994,60 @@
             }
         });
 
-        // 失焦保存/收起
+        // 记录是否点击了取消按钮，防止 mousedown 触发 focusout 时误提交
+        let cancellingCreate = false;
+        let cancellingChild = false;
+        root.addEventListener('mousedown', (e) => {
+            const actEl = e.target.closest('[data-action]');
+            if (!actEl) return;
+            if (actEl.dataset.action === 'cancel-create') cancellingCreate = true;
+            if (actEl.dataset.action === 'cancel-child') cancellingChild = true;
+        });
+
+        // 失焦自动录入 / 空值收起
         root.addEventListener('focusout', async (e) => {
             const target = e.target;
             const nextAction = e.relatedTarget && e.relatedTarget.dataset ? e.relatedTarget.dataset.action : '';
 
-            if (target.id === 'todo-active-create-input') {
-                // 焦点仍在顶部新建条内部（如切换状态/紧急下拉、点确定或取消）时不触发失焦提交
-                if (e.relatedTarget && e.relatedTarget.closest('#todo-top-create-bar')) return;
-                if (target.value.trim()) {
-                    await submitCreate();
-                } else {
-                    state.addingTop = false;
-                    render();
-                }
-            } else if (target.id === 'todo-active-child-input') {
+            // 顶部新建条作为整体处理（涵盖输入框、状态下拉框、紧急下拉框）
+            if (target.closest && target.closest('#todo-top-create-bar')) {
+                setTimeout(async () => {
+                    if (cancellingCreate) {
+                        cancellingCreate = false;
+                        return;
+                    }
+                    const bar = $('todo-top-create-bar');
+                    if (!bar || !state.addingTop) return;
+                    if (document.activeElement && bar.contains(document.activeElement)) return;
+                    const input = $('todo-active-create-input');
+                    if (input && input.value.trim()) {
+                        await submitCreate();
+                    } else if (!isCreatingTask) {
+                        state.addingTop = false;
+                        render();
+                    }
+                }, 0);
+                return;
+            }
+
+            if (target.id === 'todo-active-child-input') {
                 if (nextAction === 'cancel-child' || nextAction === 'submit-child') return;
-                if (target.value.trim()) {
-                    await submitChild(target.dataset.parentId, false);
-                } else {
-                    state.addingChildFor = null;
-                    render();
-                }
+                const parentId = target.dataset.parentId;
+                setTimeout(async () => {
+                    if (cancellingChild) {
+                        cancellingChild = false;
+                        return;
+                    }
+                    const input = $('todo-active-child-input');
+                    if (!input || state.addingChildFor !== parentId) return;
+                    if (document.activeElement === input) return;
+                    if (input.value.trim()) {
+                        await submitChild(parentId, false);
+                    } else if (!isCreatingTask) {
+                        state.addingChildFor = null;
+                        render();
+                    }
+                }, 0);
             } else if (target.id === 'todo-active-edit-title') {
                 await saveTitleEdit(target.dataset.id);
             } else if (target.id === 'todo-active-edit-step') {
