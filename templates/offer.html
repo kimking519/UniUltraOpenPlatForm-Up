@@ -649,13 +649,13 @@
                     <td style="color: var(--secondary);" class="copyable-cell" data-field="combined_info">{{ row.combined_info }}<button class="copy-btn" onclick="event.stopPropagation(); copyToClipboard('你好，{{ row.combined_info }}，这个料有吗？', this)">复制</button></td>
                     <td style="display: none;" ondblclick="makeEditable(this, '{{ row.offer_id }}', 'target_price_rmb', 'number')"><span>{{
                             "%.4f"|format(row.target_price_rmb or 0) }}</span></td>
-                    <td ondblclick="makeEditableRmb(this, '{{ row.offer_id }}', 'offer_price_rmb')"><span>{{
+                    <td data-field="offer_price_rmb" ondblclick="makeEditableRmb(this, '{{ row.offer_id }}', 'offer_price_rmb')"><span>{{
                             "%.4f"|format(row.offer_price_rmb or 0) }}</span></td>
                     <td data-field="price_kwr" ondblclick="makeEditablePrice(this, '{{ row.offer_id }}', 'price_kwr', 'KWR')"><span
                             style="color:var(--primary);">{{ "%.1f"|format(row.price_kwr or 0) }}</span></td>
-                    <td ondblclick="makeEditablePrice(this, '{{ row.offer_id }}', 'price_usd', 'USD')"><span
+                    <td data-field="price_usd" ondblclick="makeEditablePrice(this, '{{ row.offer_id }}', 'price_usd', 'USD')"><span
                             style="color:var(--primary);">{{ "%.3f"|format(row.price_usd or 0) }}</span></td>
-                    <td style="display: none;" ondblclick="makeEditablePrice(this, '{{ row.offer_id }}', 'price_jpy', 'JPY')"><span
+                    <td data-field="price_jpy" style="display: none;" ondblclick="makeEditablePrice(this, '{{ row.offer_id }}', 'price_jpy', 'JPY')"><span
                             style="color:var(--primary);">{{ "%.2f"|format(row.price_jpy or 0) }}</span></td>
                     <td><span style="color:#10b981; font-weight:500;">{{ row.profit }}</span></td>
                     <td><span style="color:#10b981; font-weight:bold;">{{ row.total_profit }}</span></td>
@@ -1806,7 +1806,7 @@
                             ['price_jpy', data.prices.price_jpy.toFixed(2)]
                         ];
                         priceCells.forEach(([priceField, displayValue]) => {
-                            const priceCell = row.querySelector(`td[ondblclick*="'${priceField}'"]`);
+                            const priceCell = row.querySelector(`td[data-field="${priceField}"]`) || row.querySelector(`td[ondblclick*="'${priceField}'"]`);
                             if (priceCell) {
                                 priceCell.innerHTML = `<span style="color:var(--primary);">${displayValue}</span>`;
                                 priceCell.style.backgroundColor = '#dcfce7';
@@ -1887,45 +1887,27 @@
                     td.style.backgroundColor = '#dcfce7';
                     setTimeout(() => td.style.backgroundColor = 'transparent', 1000);
 
-                    // 如果返回了更新后的所有价格，刷新整行的价格单元格
+                    // 如果返回了更新后的所有价格，按 data-field 精准刷新整行价格单元格（兼容拖拽列排序）
                     if (data.prices) {
                         const row = td.closest('tr');
                         if (row) {
-                            const cells = row.querySelectorAll('td');
-                            // 动态检测是否有checkbox列（管理员有checkbox，列索引偏移1）
-                            const hasCheckbox = cells[0].querySelector('.row-checkbox') !== null;
-                            const offset = hasCheckbox ? 1 : 0;
-
-                            // 定位各价格单元格：RMB在目标价之后，目标价在组合信息之后
-                            // 组合信息→目标价→报价RMB→报价KWR→报价USD→报价JPY
-                            // 更新报价(RMB) - 格式化为4位小数
-                            const rmbCell = cells[12 + offset];
-                            if (rmbCell) {
-                                rmbCell.innerHTML = `<span>${data.prices.offer_price_rmb.toFixed(4)}</span>`;
-                                rmbCell.style.backgroundColor = '#dcfce7';
-                                setTimeout(() => rmbCell.style.backgroundColor = 'transparent', 1000);
-                            }
-                            // 更新报价(KWR) - 格式化为1位小数
-                            const kwrCell = cells[13 + offset];
-                            if (kwrCell && field !== 'price_kwr') {
-                                kwrCell.innerHTML = `<span style="color:var(--primary);">${data.prices.price_kwr.toFixed(1)}</span>`;
-                                kwrCell.style.backgroundColor = '#dcfce7';
-                                setTimeout(() => kwrCell.style.backgroundColor = 'transparent', 1000);
-                            }
-                            // 更新报价(USD) - 格式化为3位小数
-                            const usdCell = cells[14 + offset];
-                            if (usdCell && field !== 'price_usd') {
-                                usdCell.innerHTML = `<span style="color:var(--primary);">${data.prices.price_usd.toFixed(3)}</span>`;
-                                usdCell.style.backgroundColor = '#dcfce7';
-                                setTimeout(() => usdCell.style.backgroundColor = 'transparent', 1000);
-                            }
-                            // 更新报价(JPY) - 格式化为2位小数
-                            const jpyCell = cells[15 + offset];
-                            if (jpyCell && field !== 'price_jpy') {
-                                jpyCell.innerHTML = `<span style="color:var(--primary);">${data.prices.price_jpy.toFixed(2)}</span>`;
-                                jpyCell.style.backgroundColor = '#dcfce7';
-                                setTimeout(() => jpyCell.style.backgroundColor = 'transparent', 1000);
-                            }
+                            const priceUpdates = [
+                                ['offer_price_rmb', data.prices.offer_price_rmb.toFixed(4), false],
+                                ['price_kwr', data.prices.price_kwr.toFixed(1), true],
+                                ['price_usd', data.prices.price_usd.toFixed(3), true],
+                                ['price_jpy', data.prices.price_jpy.toFixed(2), true]
+                            ];
+                            priceUpdates.forEach(([priceField, displayValue, usePrimaryColor]) => {
+                                if (priceField === field) return;
+                                const cell = row.querySelector(`td[data-field="${priceField}"]`) || row.querySelector(`td[ondblclick*="'${priceField}'"]`);
+                                if (cell) {
+                                    cell.innerHTML = usePrimaryColor
+                                        ? `<span style="color:var(--primary);">${displayValue}</span>`
+                                        : `<span>${displayValue}</span>`;
+                                    cell.style.backgroundColor = '#dcfce7';
+                                    setTimeout(() => cell.style.backgroundColor = 'transparent', 1000);
+                                }
+                            });
                         }
                     }
                 } else {
