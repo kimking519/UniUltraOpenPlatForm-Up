@@ -126,6 +126,33 @@
         min-height: 620px;
     }
 
+    .workbench-grid.detail-closed {
+        grid-template-columns: 1fr;
+    }
+
+    .workbench-grid.detail-closed .wo-detail-panel {
+        display: none;
+    }
+
+    .detail-close-btn {
+        border: none;
+        background: transparent;
+        color: var(--text-muted, #64748B);
+        cursor: pointer;
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+        line-height: 1;
+    }
+    .detail-close-btn:hover {
+        background: rgba(148, 163, 184, 0.18);
+        color: var(--text-main);
+    }
+
     @media (max-width: 1024px) {
         .workbench-grid {
             grid-template-columns: 1fr;
@@ -215,6 +242,15 @@
     .pill-closed { background: rgba(100, 116, 139, 0.18); color: #64748B; }
     .pill-stage { background: rgba(99, 102, 241, 0.1); color: var(--primary, #6366F1); }
     .pill-warn { background: rgba(239, 68, 68, 0.15); color: #DC2626; }
+    .pill-ai-running {
+        background: rgba(14, 165, 233, 0.16);
+        color: #0284C7;
+        animation: aiPulse 1.5s ease-in-out infinite;
+    }
+    @keyframes aiPulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.45; }
+    }
 
     .detail-body {
         padding: 1.15rem 1.25rem;
@@ -382,24 +418,24 @@
 
     <!-- 筛选栏 -->
     <div class="filter-bar">
-        <select id="filter-stage" onchange="loadWorkOrders()">
+        <select id="filter-stage" onchange="closeWorkOrderDetail(); loadWorkOrders()">
             <option value="">全部业务阶段</option>
             {% for key, label in stage_labels.items() %}
             <option value="{{ key }}">{{ label }}</option>
             {% endfor %}
         </select>
-        <select id="filter-owner" onchange="loadWorkOrders()">
+        <select id="filter-owner" onchange="closeWorkOrderDetail(); loadWorkOrders()">
             <option value="">全部责任岗位</option>
             {% for role in ai_roles %}
             <option value="{{ role.emp_id }}">{{ role.emp_id }} {{ role.position }}</option>
             {% endfor %}
         </select>
-        <input id="filter-kw" type="text" placeholder="搜索工单号 / 标题 / 客户 / 关联ID..." onkeydown="if(event.key==='Enter') loadWorkOrders()">
-        <button class="btn btn-primary btn-sm" onclick="loadWorkOrders()">筛选</button>
+        <input id="filter-kw" type="text" placeholder="搜索工单号 / 标题 / 客户 / 关联ID..." onkeydown="if(event.key==='Enter'){ closeWorkOrderDetail(); loadWorkOrders(); }">
+        <button class="btn btn-primary btn-sm" onclick="closeWorkOrderDetail(); loadWorkOrders()">筛选</button>
     </div>
 
-    <!-- 双栏工作区 -->
-    <div class="workbench-grid">
+    <!-- 双栏工作区（默认收起详情，点击工单后再展开） -->
+    <div class="workbench-grid detail-closed" id="workbench-grid">
         <div class="wo-list-panel">
             <div class="panel-head">
                 <span>工单队列</span>
@@ -410,10 +446,13 @@
             </div>
         </div>
 
-        <div class="wo-detail-panel">
+        <div class="wo-detail-panel" id="wo-detail-panel">
             <div class="panel-head">
                 <span id="detail-head-title">呈批报告卡与审计时间轴</span>
-                <span id="detail-head-id" style="font-size: 0.8rem; color: var(--text-muted, #64748B);"></span>
+                <div style="display:flex; align-items:center; gap:0.5rem;">
+                    <span id="detail-head-id" style="font-size: 0.8rem; color: var(--text-muted, #64748B);"></span>
+                    <button type="button" class="detail-close-btn" onclick="closeWorkOrderDetail()" title="关闭详情 (Esc)">✕</button>
+                </div>
             </div>
             <div class="detail-body" id="wo-detail-body">
                 <div class="empty-state">请从左侧选择一条工单查看详情、结构化数据与审批/打回操作。</div>
@@ -493,6 +532,71 @@
 <script>
     let currentStatusFilter = 'pending_review';
     let currentWorkId = '';
+    let aiRunningMap = {};
+    let aiRecentMap = {};
+    let aiPollTimer = null;
+
+    async function fetchAiRunningStatus() {
+        try {
+            const res = await fetch('/api/approval/running');
+            const data = await res.json();
+            if (!data.success) return;
+            const prevRunningIds = Object.keys(aiRunningMap);
+            aiRunningMap = data.running || {};
+            aiRecentMap = data.recent || {};
+            const nowRunningIds = Object.keys(aiRunningMap);
+
+            // 有工单刚办理完成时，自动刷新统计与列表
+            const finishedAny = prevRunningIds.some(id => !aiRunningMap[id]);
+            if (finishedAny) {
+                await refreshAll();
+            }
+
+            if (nowRunningIds.length > 0 && !aiPollTimer) {
+                aiPollTimer = setInterval(fetchAiRunningStatus, 4000);
+            } else if (nowRunningIds.length === 0 && aiPollTimer) {
+                clearInterval(aiPollTimer);
+                aiPollTimer = null;
+            }
+        } catch (e) {}
+    }
+
+    async function pushWorkOrderToMyTodo(workId) {
+        const wid = workId || currentWorkId;
+        if (!wid) return;
+        const note = prompt('可选：补充你的待办备注（如 QQ 询价型号，留空则直接转入）：', '');
+        if (note === null) return;
+        const res = await fetch('/api/approval/to-todo', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ work_id: wid, note: note.trim() })
+        });
+        const data = await res.json();
+        if (data.success) {
+            if (typeof showToast === 'function') showToast(data.message, 'success');
+            else alert(data.message);
+        } else {
+            alert(data.message || '转入待办失败');
+        }
+    }
+
+    async function dispatchWorkOrderToAi(workId) {
+        const wid = workId || currentWorkId;
+        if (!wid) return;
+        const res = await fetch('/api/approval/dispatch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ work_id: wid })
+        });
+        const data = await res.json();
+        if (data.success) {
+            if (typeof showToast === 'function') showToast(data.message, 'info');
+            await fetchAiRunningStatus();
+            await refreshAll();
+        } else {
+            alert(data.message || '唤醒失败');
+        }
+    }
 
     function esc(str) {
         return String(str ?? '')
@@ -502,10 +606,24 @@
             .replace(/"/g, '&quot;');
     }
 
+    function closeWorkOrderDetail() {
+        currentWorkId = '';
+        const grid = document.getElementById('workbench-grid');
+        if (grid) grid.classList.add('detail-closed');
+        document.querySelectorAll('.wo-item.selected').forEach(el => el.classList.remove('selected'));
+        const titleEl = document.getElementById('detail-head-title');
+        const idEl = document.getElementById('detail-head-id');
+        const bodyEl = document.getElementById('wo-detail-body');
+        if (titleEl) titleEl.textContent = '呈批报告卡与审计时间轴';
+        if (idEl) idEl.textContent = '';
+        if (bodyEl) bodyEl.innerHTML = '<div class="empty-state">请从左侧选择一条工单查看详情、结构化数据与审批/打回操作。</div>';
+    }
+
     function selectStatusTab(status, el) {
         currentStatusFilter = status;
         document.querySelectorAll('.kpi-card').forEach(c => c.classList.remove('active'));
         if (el) el.classList.add('active');
+        closeWorkOrderDetail();
         loadWorkOrders();
     }
 
@@ -548,15 +666,17 @@
             document.getElementById('wo-count-label').textContent = `${data.total || 0} 条`;
             if (!items.length) {
                 listEl.innerHTML = '<div class="empty-state">当前筛选条件下暂无工单</div>';
+                closeWorkOrderDetail();
                 return;
             }
             listEl.innerHTML = items.map(item => `
-                <div class="wo-item ${item.work_id === currentWorkId ? 'selected' : ''}" onclick="loadWorkOrderDetail('${esc(item.work_id)}')">
+                <div class="wo-item ${item.work_id === currentWorkId ? 'selected' : ''}" onclick="onClickWorkOrderItem('${esc(item.work_id)}')">
                     <div class="wo-item-top">
                         <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
                             <span class="pill pill-${esc(item.status)}">${esc(item.status_label)}</span>
                             <span class="pill pill-stage">${esc(item.biz_stage_label)}</span>
                             <span class="pill" style="background:rgba(100,116,139,0.12);color:var(--text-main);">v${item.version}</span>
+                            ${aiRunningMap[item.work_id] ? `<span class="pill pill-ai-running">AGY+MCP 办理中...</span>` : ''}
                             ${item.reject_count >= 2 ? `<span class="pill pill-warn">打回${item.reject_count}次</span>` : ''}
                         </div>
                         <span style="font-size:0.74rem; color:var(--text-muted,#64748B);">${esc(item.work_id)}</span>
@@ -570,10 +690,11 @@
                 </div>
             `).join('');
 
-            if (currentWorkId && items.some(i => i.work_id === currentWorkId)) {
+            // 若当前打开的工单已不在当前列表中（例如审批/切换状态后），自动收起详情；否则保持不自动弹出
+            if (currentWorkId && !items.some(i => i.work_id === currentWorkId)) {
+                closeWorkOrderDetail();
+            } else if (currentWorkId) {
                 loadWorkOrderDetail(currentWorkId);
-            } else if (!currentWorkId && items.length > 0) {
-                loadWorkOrderDetail(items[0].work_id);
             }
         } catch (e) {
             listEl.innerHTML = '<div class="empty-state">加载工单列表失败</div>';
@@ -608,8 +729,19 @@
         return html;
     }
 
+    function onClickWorkOrderItem(workId) {
+        // 再次点击当前已展开的工单时收起详情，点击其他工单时切换展示新工单详情
+        if (currentWorkId === workId) {
+            closeWorkOrderDetail();
+            return;
+        }
+        loadWorkOrderDetail(workId);
+    }
+
     async function loadWorkOrderDetail(workId) {
         currentWorkId = workId;
+        const grid = document.getElementById('workbench-grid');
+        if (grid) grid.classList.remove('detail-closed');
         document.querySelectorAll('.wo-item').forEach(el => {
             el.classList.toggle('selected', el.getAttribute('onclick')?.includes(workId));
         });
@@ -643,6 +775,22 @@
                         <button class="btn btn-sm" style="background:#EF4444; color:#fff;" onclick="openRejectModal()">撤回打回</button>
                     </div>
                 `;
+            } else if (d.status === 'working' || d.status === 'rejected') {
+                const runInfo = aiRunningMap[d.work_id];
+                const recentInfo = aiRecentMap[d.work_id];
+                const statusTip = runInfo
+                    ? `正在通过 AGY CLI + uniultra-erp MCP 自主办理（开始于 ${esc(runInfo.started_at)}），完成后自动呈批...`
+                    : (recentInfo && !recentInfo.success
+                        ? `上次 AGY+MCP 办理未完成（${esc(recentInfo.finished_at)}）：${esc(recentInfo.message)}`
+                        : (d.status === 'rejected' ? '该工单已被打回，可唤醒责任岗位 AI 按批示重新办理。' : '该工单待责任岗位 AI 领取办理。'));
+                actionHtml = `
+                    <div class="decision-bar">
+                        <span style="font-size:0.84rem; flex:1; color:${recentInfo && !recentInfo.success && !runInfo ? '#DC2626' : 'var(--text-main)'};">${statusTip}</span>
+                        <button class="btn btn-primary btn-sm" ${runInfo ? 'disabled' : ''} onclick="dispatchWorkOrderToAi('${esc(d.work_id)}')">
+                            ${runInfo ? 'AGY+MCP 办理中...' : '唤醒 AI (MCP) 办理'}
+                        </button>
+                    </div>
+                `;
             } else if (d.status === 'executed') {
                 actionHtml = `
                     <div class="decision-bar">
@@ -674,6 +822,7 @@
                     ${d.cli_id ? `<span class="pill" style="background:rgba(16,185,129,0.12); color:#059669;">客户：${esc(d.cli_id)} ${esc(d.cli_name)}</span>` : ''}
                     ${d.ref_id ? `<span class="pill" style="background:rgba(14,165,233,0.12); color:#0284C7;">关联：${esc(d.ref_type)} ${esc(d.ref_id)}</span>` : ''}
                     ${d.reject_count > 0 ? `<span class="pill pill-warn">累计打回 ${d.reject_count} 次${d.reject_count >= 2 ? '（建议复盘岗位SOP）' : ''}</span>` : ''}
+                    <button class="btn btn-ghost btn-sm" style="margin-left:auto; font-size:0.78rem; padding:0.2rem 0.6rem;" onclick="pushWorkOrderToMyTodo('${esc(d.work_id)}')" title="将需要董事长亲自跟进的事项（如 QQ 询价）一键推到「我的待办」">+ 转我待办</button>
                 </div>
 
                 ${actionHtml}
@@ -811,10 +960,21 @@
     }
 
     async function refreshAll() {
+        await fetchAiRunningStatus();
         await loadStats();
         await loadWorkOrders();
     }
 
     document.addEventListener('DOMContentLoaded', refreshAll);
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            const rejModal = document.getElementById('reject-modal');
+            const createModal = document.getElementById('create-modal');
+            if ((rejModal && rejModal.classList.contains('show')) || (createModal && createModal.classList.contains('show'))) {
+                return;
+            }
+            if (currentWorkId) closeWorkOrderDetail();
+        }
+    });
 </script>
 {% endblock %}

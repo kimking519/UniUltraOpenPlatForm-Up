@@ -3,6 +3,11 @@
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 
+from Sills.ai_work_order_runner import (
+    dispatch_work_order_async,
+    get_running_status,
+    is_ai_employee,
+)
 from Sills.db_ai_governance import (
     AI_VIRTUAL_EMPLOYEES,
     STAGE_LABELS,
@@ -100,7 +105,20 @@ def create_approval_router(templates, login_required) -> APIRouter:
             submit_immediately=bool(data.get("submit_immediately", False)),
             comment=data.get("comment", ""),
         )
-        return {"success": ok, "message": msg, "data": detail}
+        ai_dispatched = False
+        dispatch_msg = ""
+        auto_dispatch = bool(data.get("auto_dispatch", True))
+        if ok and detail and auto_dispatch and detail.get("status") == "working" and is_ai_employee(detail.get("owner_emp_id", "")):
+            ai_dispatched, dispatch_msg = dispatch_work_order_async(detail["work_id"], trigger="create")
+            if ai_dispatched:
+                msg = f"{msg}；{dispatch_msg}"
+        return {
+            "success": ok,
+            "message": msg,
+            "data": detail,
+            "ai_dispatched": ai_dispatched,
+            "dispatch_message": dispatch_msg,
+        }
 
     @router.post("/api/approval/approve")
     async def api_approval_approve(request: Request, current_user: dict = Depends(login_required)):
@@ -124,7 +142,63 @@ def create_approval_router(templates, login_required) -> APIRouter:
             reason=data.get("reason", ""),
             actor_emp_id=actor_id,
         )
-        return {"success": ok, "message": msg, "data": detail}
+        ai_dispatched = False
+        dispatch_msg = ""
+        auto_dispatch = bool(data.get("auto_dispatch", True))
+        if ok and detail and auto_dispatch and is_ai_employee(detail.get("owner_emp_id", "")):
+            ai_dispatched, dispatch_msg = dispatch_work_order_async(detail["work_id"], trigger="reject")
+            if ai_dispatched:
+                msg = f"{msg}；{dispatch_msg}"
+        return {
+            "success": ok,
+            "message": msg,
+            "data": detail,
+            "ai_dispatched": ai_dispatched,
+            "dispatch_message": dispatch_msg,
+        }
+
+    @router.post("/api/approval/dispatch")
+    async def api_approval_dispatch(request: Request, current_user: dict = Depends(login_required)):
+        """手动唤醒（或重试）AGY+MCP 领取并办理指定工单。"""
+        data = await request.json()
+        work_id = str(data.get("work_id") or "").strip()
+        ok, msg = dispatch_work_order_async(work_id, trigger="manual")
+        return {"success": ok, "message": msg}
+
+    @router.get("/api/approval/running")
+    async def api_approval_running(current_user: dict = Depends(login_required)):
+        """查询当前正在通过 AGY+MCP 办理的工单与最近执行结果。"""
+        return {"success": True, **get_running_status()}
+
+    @router.post("/api/approval/to-todo")
+    async def api_approval_to_todo(request: Request, current_user: dict = Depends(login_required)):
+        """将审批台工单（例如需董事长 QQ 实盘询价或亲自跟进的事项）一键推送到「我的待办」。"""
+        from Sills.db_todo import add_todo
+
+        data = await request.json()
+        work_id = str(data.get("work_id") or "").strip()
+        detail = get_work_order_detail(work_id)
+        if not detail:
+            return {"success": False, "message": f"未找到工单: {work_id}"}
+
+        custom_note = str(data.get("note") or "").strip()
+        todo_title = f"[{detail['work_id']}] {detail.get('title') or '审批台转入事项'}"
+        steps = []
+        if custom_note:
+            steps.append(custom_note)
+        if detail.get("summary"):
+            first_line = str(detail["summary"]).strip().splitlines()[0][:120]
+            if first_line:
+                steps.append(f"摘要: {first_line}")
+        steps.append("完成后回董事长审批台签字/结案")
+
+        ok, msg, task = add_todo(
+            title=todo_title,
+            status="not_started",
+            is_urgent=(int(detail.get("priority") or 2) == 1),
+            steps=steps,
+        )
+        return {"success": ok, "message": msg if not ok else f"已转入「我的待办」：{todo_title}", "data": task}
 
     @router.post("/api/approval/execute")
     async def api_approval_execute(request: Request, current_user: dict = Depends(login_required)):

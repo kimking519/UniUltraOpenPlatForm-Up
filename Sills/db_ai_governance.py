@@ -624,8 +624,8 @@ def get_work_order_list(
     ps = max(1, min(100, int(page_size or 20)))
     offset = (p - 1) * ps
 
-    where_clauses = ["1=1"]
-    params: list[Any] = []
+    where_clauses = ["w.work_id <> ?"]
+    params: list[Any] = [MCP_AUDIT_ANCHOR_WORK_ID]
 
     if status and status in VALID_STATUSES:
         where_clauses.append("w.status = ?")
@@ -732,7 +732,10 @@ def get_work_order_stats() -> dict[str, int]:
     stats["high_reject_count"] = 0
 
     with get_db_connection() as conn:
-        rows = conn.execute("SELECT status, COUNT(*) AS cnt FROM uni_ai_work_order GROUP BY status").fetchall()
+        rows = conn.execute(
+            "SELECT status, COUNT(*) AS cnt FROM uni_ai_work_order WHERE work_id <> ? GROUP BY status",
+            (MCP_AUDIT_ANCHOR_WORK_ID,),
+        ).fetchall()
         for r in rows:
             st = r["status"]
             cnt = int(r["cnt"] or 0)
@@ -741,7 +744,8 @@ def get_work_order_stats() -> dict[str, int]:
             stats["total"] += cnt
 
         high_rej = conn.execute(
-            "SELECT COUNT(*) FROM uni_ai_work_order WHERE reject_count >= 2 AND status NOT IN ('executed', 'closed')"
+            "SELECT COUNT(*) FROM uni_ai_work_order WHERE work_id <> ? AND reject_count >= 2 AND status NOT IN ('executed', 'closed')",
+            (MCP_AUDIT_ANCHOR_WORK_ID,),
         ).fetchone()[0]
         stats["high_reject_count"] = int(high_rej or 0)
 
@@ -790,3 +794,87 @@ def get_audit_logs(
         ).fetchall()
 
     return [_serialize_audit_log(r) for r in rows], int(total or 0)
+
+
+# ============ MCP 写操作全量审计留痕（零改表，外键锚点） ============
+
+MCP_AUDIT_ANCHOR_WORK_ID = "WO-MCP-AUDIT-SYS"
+
+
+def _ensure_mcp_audit_anchor(conn: Any) -> None:
+    """确保系统审计锚点工单存在（满足 uni_ai_audit_log 外键约束，不进入审批台列表/统计）。"""
+    exists = conn.execute(
+        "SELECT 1 FROM uni_ai_work_order WHERE work_id = ?",
+        (MCP_AUDIT_ANCHOR_WORK_ID,),
+    ).fetchone()
+    if exists:
+        return
+    now = datetime.now()
+    conn.execute(
+        """
+        INSERT INTO uni_ai_work_order (
+            work_id, title, biz_stage, status, version,
+            owner_emp_id, created_by, ref_type, ref_id, cli_id,
+            priority, summary, basis_text, payload_json,
+            reject_count, last_decision_by, last_decision_note, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            MCP_AUDIT_ANCHOR_WORK_ID,
+            "MCP 受控写操作审计锚点（系统内置）",
+            "system_audit",
+            "closed",
+            1,
+            "901",
+            "901",
+            "mcp",
+            "system",
+            "",
+            3,
+            "用于承接 MCP 业务写操作全量审计日志，不计入董事长审批台工单列表与统计。",
+            "",
+            "{}",
+            0,
+            "",
+            "",
+            now,
+            now,
+        ),
+    )
+
+
+def record_mcp_audit_log(
+    actor_emp_id: str,
+    tool_name: str,
+    target_id: str = "",
+    payload: Any = None,
+    comment: str = "",
+) -> bool:
+    """将 MCP 受控写操作自动写入 uni_ai_audit_log（全量留痕）。"""
+    actor = (actor_emp_id or "901").strip() or "901"
+    action = f"mcp:{(tool_name or 'unknown').strip()}"
+    snapshot = {
+        "tool": tool_name,
+        "target_id": str(target_id or ""),
+        "payload": payload,
+    }
+    try:
+        with get_db_connection() as conn:
+            _ensure_mcp_audit_anchor(conn)
+            _insert_audit_log(
+                conn,
+                work_id=MCP_AUDIT_ANCHOR_WORK_ID,
+                version=1,
+                actor_emp_id=actor,
+                action=action,
+                from_status="",
+                to_status="recorded",
+                comment=(comment or f"{action} target={target_id}").strip(),
+                snapshot_json=_dump_json(snapshot),
+            )
+            conn.commit()
+        return True
+    except Exception as e:
+        print(f"[MCP Audit] 写入审计日志失败 ({action}): {e}")
+        return False
+
