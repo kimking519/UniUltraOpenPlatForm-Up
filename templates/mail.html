@@ -298,27 +298,45 @@
     .mail-toolbar {
         display: flex;
         align-items: center;
-        padding: 1rem;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: thin;
+        padding: 0.55rem 0.75rem;
         border-bottom: 1px solid var(--border);
-        gap: 0.75rem;
+        gap: 0.45rem;
+    }
+
+    .mail-toolbar .toolbar-btn {
+        padding: 0.32rem 0.6rem;
+        font-size: 0.8rem;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .mail-toolbar .customer-filter-select {
+        max-width: 150px;
+        flex-shrink: 0;
+        padding: 0.35rem 0.55rem;
+        font-size: 0.8rem;
     }
 
     .page-size-group {
         display: flex;
         align-items: center;
         gap: 0;
-        margin-left: 0.5rem;
+        margin-left: 0;
+        flex-shrink: 0;
     }
 
     .page-size-label {
-        font-size: 0.85rem;
+        font-size: 0.8rem;
         color: var(--text-muted);
-        margin-right: 0.5rem;
+        margin-right: 0.35rem;
         white-space: nowrap;
     }
 
     .page-size-select {
-        padding: 0.4rem 0.75rem;
+        padding: 0.35rem 0.5rem;
         border: 1px solid var(--border);
         border-radius: var(--radius);
         background: var(--bg-main);
@@ -460,6 +478,28 @@
 
     .mail-item:hover {
         background: var(--bg-hover);
+    }
+
+    .mail-item.selected,
+    .mail-item:has(.mail-checkbox:checked) {
+        background: #e2e8f0;
+        box-shadow: inset 3px 0 0 #3b82f6;
+    }
+
+    .mail-item.selected:hover,
+    .mail-item:has(.mail-checkbox:checked):hover {
+        background: #cbd5e1;
+    }
+
+    [data-theme="dark"] .mail-item.selected,
+    [data-theme="dark"] .mail-item:has(.mail-checkbox:checked) {
+        background: rgba(59, 130, 246, 0.22);
+        box-shadow: inset 3px 0 0 #60a5fa;
+    }
+
+    [data-theme="dark"] .mail-item.selected:hover,
+    [data-theme="dark"] .mail-item:has(.mail-checkbox:checked):hover {
+        background: rgba(59, 130, 246, 0.32);
     }
 
     .mail-item.unread {
@@ -625,13 +665,73 @@
         height: 500px;
         min-height: 300px;
         max-height: calc(100vh - 4rem);
-        background: var(--card-bg);
+        background: #FFFFFF;
+        border: 1px solid var(--border);
         border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
         z-index: 1000;
         flex-direction: column;
         overflow: hidden;
         resize: both;
+    }
+
+    html[data-theme="dark"] .compose-panel {
+        background: #1E293B;
+    }
+
+    .compose-toolbar-single {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 3px;
+        padding: 0.35rem 0.5rem;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg-main);
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: thin;
+    }
+
+    .compose-toolbar-single select,
+    .compose-toolbar-single button,
+    .compose-toolbar-single input[type="color"] {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+
+    .compose-attachments-top {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.38rem 0.75rem;
+        border-bottom: 1px solid var(--border);
+        background: transparent;
+        min-height: 36px;
+        flex-wrap: wrap;
+    }
+
+    .compose-attachments-top .attachment-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        align-items: center;
+        flex: 1;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+    }
+
+    .compose-attachments-top .attachment-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.28rem 0.65rem;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--bg-main);
+        font-size: 0.8rem;
+        color: var(--text-main);
     }
 
     .compose-panel.active {
@@ -693,26 +793,50 @@
         }
     }
 
+    .compose-panel.maximized {
+        left: 2vw !important;
+        top: 2vh !important;
+        right: auto !important;
+        bottom: auto !important;
+        width: 96vw !important;
+        height: 96vh !important;
+        max-width: none !important;
+        max-height: none !important;
+        border-radius: 12px;
+        resize: none !important;
+    }
+
     .compose-panel-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 0.75rem 1rem;
-        background: linear-gradient(135deg, #404040 0%, #2d2d2d 100%);
-        color: white;
+        padding: 0.65rem 1rem;
+        background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+        color: #f8fafc;
         cursor: move;
+        user-select: none;
     }
 
     .compose-panel-header h3 {
-        font-size: 0.95rem;
-        font-weight: 500;
+        font-size: 0.92rem;
+        font-weight: 600;
         margin: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+    }
+
+    .compose-header-hint {
+        font-size: 0.72rem;
+        font-weight: 400;
+        color: rgba(226, 232, 240, 0.72);
+        margin-left: 0.35rem;
     }
 
     .compose-panel-actions {
         display: flex;
         align-items: center;
-        gap: 0.25rem;
+        gap: 0.2rem;
     }
 
     .compose-panel-btn {
@@ -720,17 +844,18 @@
         height: 28px;
         border: none;
         background: transparent;
-        color: white;
+        color: rgba(248, 250, 252, 0.85);
         cursor: pointer;
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 50%;
-        transition: background 0.2s;
+        border-radius: 6px;
+        transition: background 0.15s, color 0.15s;
     }
 
     .compose-panel-btn:hover {
-        background: rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.15);
+        color: #ffffff;
     }
 
     .compose-panel-body {
@@ -743,25 +868,236 @@
     .compose-field {
         display: flex;
         align-items: center;
-        padding: 0.5rem 1rem;
+        padding: 0.42rem 1rem;
         border-bottom: 1px solid var(--border);
-        min-height: 42px;
+        min-height: 40px;
+        transition: border-color 0.15s, background 0.15s;
+    }
+
+    .compose-field:focus-within {
+        border-bottom-color: #3b82f6;
+        background: rgba(59, 130, 246, 0.03);
     }
 
     .compose-field-label {
-        width: 60px;
-        font-size: 0.85rem;
+        width: 56px;
+        font-size: 0.82rem;
         color: var(--text-muted);
         flex-shrink: 0;
+        font-weight: 500;
     }
 
     .compose-field input {
         flex: 1;
         border: none;
         background: transparent;
-        font-size: 0.9rem;
+        font-size: 0.88rem;
         color: var(--text-main);
         outline: none;
+    }
+
+    #composeSubject {
+        font-weight: 600;
+        font-size: 0.92rem;
+    }
+
+    .compose-field .field-toggle {
+        font-size: 0.76rem;
+        color: #3b82f6;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: rgba(59, 130, 246, 0.08);
+        cursor: pointer;
+        transition: background 0.15s;
+        flex-shrink: 0;
+    }
+
+    .compose-field .field-toggle:hover {
+        background: rgba(59, 130, 246, 0.16);
+    }
+
+    .compose-toolbar-single {
+        gap: 2px;
+        padding: 0.32rem 0.75rem;
+        background: #f8fafc;
+    }
+    [data-theme="dark"] .compose-toolbar-single {
+        background: #0f172a;
+    }
+    .compose-tb-select {
+        width: auto !important;
+        height: 26px;
+        padding: 0 6px;
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        background: var(--card-bg, #ffffff);
+        color: var(--text-main);
+        cursor: pointer;
+        font-size: 12px;
+        outline: none;
+    }
+    .compose-tb-select:hover,
+    .compose-tb-select:focus {
+        border-color: #3b82f6;
+    }
+    .compose-tb-btn {
+        width: 26px;
+        height: 26px;
+        padding: 0;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--text-main);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+    .compose-tb-btn:hover {
+        background: rgba(148, 163, 184, 0.18);
+        color: #1d4ed8;
+    }
+    .compose-tb-divider {
+        width: 1px;
+        height: 16px;
+        background: var(--border);
+        margin: 0 4px;
+        flex: 0 0 auto;
+    }
+    .compose-tb-color-wrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 0 4px;
+        height: 26px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 11px;
+        color: var(--text-muted);
+        transition: background 0.12s;
+    }
+    .compose-tb-color-wrap:hover {
+        background: rgba(148, 163, 184, 0.18);
+    }
+    .compose-tb-color {
+        width: 16px;
+        height: 16px;
+        padding: 0;
+        border: 1px solid var(--border);
+        border-radius: 3px;
+        cursor: pointer;
+        background: transparent;
+    }
+    .compose-panel-footer {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        padding: 0.65rem 1rem;
+        border-top: 1px solid var(--border);
+        background: #f8fafc;
+    }
+    [data-theme="dark"] .compose-panel-footer {
+        background: #0f172a;
+    }
+    .compose-panel-footer .btn-send {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0.45rem 1.15rem;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+        color: #ffffff;
+        border: none;
+        font-size: 0.86rem;
+        font-weight: 600;
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+        transition: filter 0.15s, transform 0.1s;
+    }
+    .compose-panel-footer .btn-send:hover {
+        filter: brightness(1.06);
+    }
+    .compose-footer-hint {
+        font-size: 0.74rem;
+        color: var(--text-muted);
+        margin-left: 0.25rem;
+    }
+
+    /* 收件人/抄送邮件地址联想下拉 */
+    .mail-addr-suggest-box {
+        position: fixed;
+        display: none;
+        flex-direction: column;
+        min-width: 300px;
+        max-width: 480px;
+        max-height: 280px;
+        overflow-y: auto;
+        background: #ffffff;
+        border: 1px solid rgba(15, 23, 42, 0.12);
+        border-radius: 10px;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);
+        padding: 4px;
+        z-index: 12600;
+    }
+    [data-theme="dark"] .mail-addr-suggest-box {
+        background: #1e293b;
+        border-color: rgba(148, 163, 184, 0.25);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+    .mail-addr-suggest-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 7px 10px;
+        border-radius: 7px;
+        cursor: pointer;
+        transition: background 0.12s;
+    }
+    .mail-addr-suggest-item:hover,
+    .mail-addr-suggest-item.active {
+        background: rgba(59, 130, 246, 0.12);
+    }
+    .mail-addr-suggest-main {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+    }
+    .mail-addr-suggest-email {
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: var(--text-main);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .mail-addr-suggest-sub {
+        font-size: 0.74rem;
+        color: var(--text-muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .mail-addr-suggest-tag {
+        font-size: 0.68rem;
+        padding: 1px 6px;
+        border-radius: 999px;
+        flex-shrink: 0;
+        background: rgba(59, 130, 246, 0.10);
+        color: #2563eb;
+    }
+    .mail-addr-suggest-tag.contact {
+        background: rgba(16, 185, 129, 0.12);
+        color: #059669;
+    }
+    [data-theme="dark"] .mail-addr-suggest-tag {
+        color: #93c5fd;
+    }
+    [data-theme="dark"] .mail-addr-suggest-tag.contact {
+        color: #6ee7b7;
     }
 
     .compose-field input::placeholder {
@@ -796,6 +1132,71 @@
         content: attr(placeholder);
         color: var(--text-muted);
         pointer-events: none;
+    }
+
+    /* 失焦后保留写邮件文本区的选区高亮层（兼容所有浏览器与 WebView，不改动 DOM / HTML） */
+    #composeSelOverlay {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        overflow: hidden;
+        z-index: 2;
+    }
+    .compose-sel-rect {
+        position: absolute;
+        background: rgba(59, 130, 246, 0.28);
+        border-radius: 2px;
+        pointer-events: none;
+    }
+
+    /* 写邮件内嵌图片选中与大小加减工具条 */
+    #composeBody img {
+        max-width: 100%;
+        height: auto;
+        cursor: pointer;
+    }
+    #composeBody img.compose-img-selected {
+        outline: 2px solid #3b82f6;
+        outline-offset: 2px;
+    }
+    #composeImgResizer {
+        position: absolute;
+        display: none;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 6px;
+        background: rgba(15, 23, 42, 0.92);
+        color: #ffffff;
+        border-radius: 6px;
+        font-size: 11px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        z-index: 20;
+        user-select: none;
+    }
+    #composeImgResizer button {
+        width: 22px;
+        height: 22px;
+        padding: 0;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.12);
+        color: #ffffff;
+        font-size: 14px;
+        line-height: 1;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    #composeImgResizer button:hover {
+        background: rgba(59, 130, 246, 0.85);
+        border-color: rgba(59, 130, 246, 1);
+    }
+    #composeImgResizer .img-size-label {
+        min-width: 44px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        color: #e2e8f0;
     }
 
     /* taskBody placeholder */
@@ -1050,44 +1451,225 @@
         background: var(--bg-hover);
     }
 
-    /* Email Detail */
-    .email-detail-header {
+    /* 邮件详情顶部吸顶工具栏 */
+    .detail-panel-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.55rem 0.85rem;
         border-bottom: 1px solid var(--border);
-        padding-bottom: 1rem;
-        margin-bottom: 1rem;
+        background: var(--card-bg, #ffffff);
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: thin;
+        flex-shrink: 0;
+    }
+    .detail-toolbar-divider {
+        width: 1px;
+        height: 18px;
+        background: var(--border);
+        margin: 0 0.15rem;
+        flex-shrink: 0;
+    }
+    .detail-toolbar-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0.3rem 0.62rem;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: var(--bg-main);
+        color: var(--text-main);
+        font-size: 0.78rem;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 0.15s ease;
+        flex-shrink: 0;
+    }
+    .detail-toolbar-btn:hover {
+        background: var(--bg-hover);
+        border-color: var(--primary, #3b82f6);
+    }
+    .detail-toolbar-btn.primary {
+        background: var(--primary, #3b82f6);
+        border-color: var(--primary, #3b82f6);
+        color: #ffffff;
+    }
+    .detail-toolbar-btn.primary:hover {
+        filter: brightness(0.94);
+    }
+    .detail-toolbar-btn.ai {
+        background: rgba(99, 102, 241, 0.10);
+        border-color: rgba(99, 102, 241, 0.35);
+        color: #4f46e5;
+    }
+    .detail-toolbar-btn.ai:hover {
+        background: rgba(99, 102, 241, 0.18);
+    }
+    [data-theme="dark"] .detail-toolbar-btn.ai {
+        color: #a5b4fc;
+        background: rgba(99, 102, 241, 0.18);
+    }
+    .detail-toolbar-btn.danger {
+        color: #ef4444;
+        border-color: rgba(239, 68, 68, 0.25);
+        background: rgba(239, 68, 68, 0.05);
+    }
+    .detail-toolbar-btn.danger:hover {
+        background: rgba(239, 68, 68, 0.12);
+        border-color: #ef4444;
+    }
+
+    /* Email Detail Header Card */
+    .email-detail-header {
+        background: var(--bg-main);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 0.85rem 1rem;
+        margin: 0.75rem 0;
+    }
+
+    .email-detail-subject-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 0.7rem;
     }
 
     .email-detail-subject {
-        font-size: 1.25rem;
-        font-weight: 600;
+        font-size: 1.12rem;
+        font-weight: 700;
         color: var(--text-main);
-        margin-bottom: 0.75rem;
+        line-height: 1.4;
+        margin: 0;
+        word-break: break-word;
+        flex: 1;
+    }
+
+    .email-sender-bar {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        padding-bottom: 0.6rem;
+        border-bottom: 1px dashed var(--border);
+    }
+
+    .email-sender-avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #3b82f6, #6366f1);
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 0.9rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        text-transform: uppercase;
+    }
+
+    .email-sender-info {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .email-sender-line {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 0.86rem;
+        color: var(--text-main);
+    }
+
+    .email-sender-date {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .email-meta-toggle {
+        font-size: 0.74rem;
+        color: var(--primary, #3b82f6);
+        background: transparent;
+        border: none;
+        padding: 2px 6px;
+        border-radius: 4px;
+        cursor: pointer;
+    }
+    .email-meta-toggle:hover {
+        background: var(--bg-hover);
     }
 
     .email-detail-meta {
         display: flex;
-        gap: 2rem;
+        flex-direction: column;
+        gap: 0.35rem;
+        padding-top: 0.55rem;
         color: var(--text-muted);
-        font-size: 0.9rem;
+        font-size: 0.82rem;
+    }
+    .email-detail-meta.collapsed {
+        display: none;
+    }
+
+    .email-meta-row {
+        display: grid;
+        grid-template-columns: 48px 1fr auto;
+        align-items: start;
+        gap: 0.45rem;
+        line-height: 1.45;
+    }
+    .email-meta-row .meta-label {
+        color: var(--text-muted);
+        font-size: 0.78rem;
+        text-align: right;
+        padding-top: 1px;
+    }
+    .email-meta-row .meta-val {
+        color: var(--text-main);
+        font-weight: 500;
+        word-break: break-word;
     }
 
     .email-detail-body {
         color: var(--text-main);
-        line-height: 1.6;
+        line-height: 1.65;
         margin-top: 0;
         overflow-x: auto;
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 0.85rem 1rem;
+    }
+    [data-theme="dark"] .email-detail-body.plain-text {
+        background: var(--bg-main);
     }
 
     .email-detail-body.plain-text {
         white-space: pre-wrap;
         word-break: break-word;
+        font-size: 0.9rem;
     }
 
     .email-html-frame {
         width: 100%;
-        min-height: 420px;
-        border: 1px solid var(--border);
-        border-radius: 8px;
+        min-height: 460px;
+        border: none;
+        border-radius: 6px;
         background: #ffffff;
         display: block;
     }
@@ -1100,7 +1682,7 @@
         border-top: 1px solid var(--border);
     }
 
-    /* Actions at top of detail panel */
+    /* Actions at top of detail panel (legacy modal fallback) */
     .email-actions-top {
         display: flex;
         flex-wrap: wrap;
@@ -1121,16 +1703,184 @@
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.5rem;
-        padding: 0.5rem 0;
-        margin-bottom: 0.5rem;
-        border-bottom: 1px solid var(--border);
-        font-size: 0.85rem;
+        gap: 0.4rem;
+        padding-top: 0.55rem;
+        margin-top: 0.55rem;
+        border-top: 1px dashed var(--border);
+        font-size: 0.8rem;
     }
 
     .relations-label {
         color: var(--text-muted);
+        font-size: 0.76rem;
+    }
+    .add-relation-inline {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+    .add-relation-inline.hidden {
+        display: none;
+    }
+
+    /* 邮件详情附件卡片与更多操作菜单（参照现代邮件客户端风格） */
+    .detail-att-wrapper {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+    }
+    .detail-att-summary {
+        display: flex;
+        align-items: center;
+        gap: 5px;
         font-size: 0.8rem;
+        color: var(--text-muted);
+    }
+    .detail-att-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+    .detail-att-card {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px 6px 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--card-bg, #ffffff);
+        color: var(--text-main);
+        font-size: 0.8rem;
+        cursor: pointer;
+        user-select: none;
+        transition: all 0.15s ease;
+        max-width: 340px;
+    }
+    .detail-att-card:hover,
+    .detail-att-card.menu-open {
+        border-color: #3b82f6;
+        background: rgba(59, 130, 246, 0.08);
+    }
+    .detail-att-name {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 500;
+    }
+    .detail-att-size {
+        color: var(--text-muted);
+        font-size: 0.74rem;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+    .detail-att-more-btn {
+        width: 24px;
+        height: 24px;
+        border: none;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        flex-shrink: 0;
+        transition: background 0.15s;
+    }
+    .detail-att-more-btn:hover,
+    .detail-att-card.menu-open .detail-att-more-btn {
+        background: rgba(148, 163, 184, 0.22);
+        color: var(--text-main);
+    }
+    .detail-att-menu {
+        position: fixed;
+        min-width: 152px;
+        padding: 6px 0;
+        background: #ffffff;
+        border: 1px solid rgba(15, 23, 42, 0.10);
+        border-radius: 10px;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+        z-index: 12000;
+        display: none;
+        flex-direction: column;
+    }
+    [data-theme="dark"] .detail-att-menu {
+        background: #1e293b;
+        border-color: rgba(148, 163, 184, 0.22);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+    .detail-att-menu-item {
+        width: 100%;
+        padding: 8px 16px;
+        border: none;
+        background: transparent;
+        color: var(--text-main);
+        font-size: 0.84rem;
+        text-align: left;
+        cursor: pointer;
+        transition: background 0.12s;
+    }
+    .detail-att-menu-item:hover {
+        background: var(--bg-hover, #f1f5f9);
+    }
+
+    /* 邮件列表外显附件胶囊（支持直接双击打开本地文件） */
+    .mail-list-attachments {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 5px;
+    }
+    .mail-list-att-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        max-width: 260px;
+        padding: 3px 9px;
+        border-radius: 6px;
+        background: #ffffff;
+        border: 1px solid rgba(15, 23, 42, 0.10);
+        color: #334155;
+        font-size: 0.75rem;
+        line-height: 1.3;
+        cursor: pointer;
+        user-select: none;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        transition: border-color 0.15s, background 0.15s;
+    }
+    .mail-list-att-chip:hover {
+        border-color: #3b82f6;
+        background: #f8fafc;
+    }
+    [data-theme="dark"] .mail-list-att-chip {
+        background: #1e293b;
+        border-color: rgba(148, 163, 184, 0.25);
+        color: #e2e8f0;
+    }
+    [data-theme="dark"] .mail-list-att-chip:hover {
+        border-color: #60a5fa;
+        background: #273449;
+    }
+    .mail-list-att-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .mail-list-att-more {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 7px;
+        border-radius: 6px;
+        background: rgba(148, 163, 184, 0.16);
+        color: var(--text-muted);
+        font-size: 0.72rem;
     }
 
     .add-relation-inline {
@@ -1365,6 +2115,7 @@
         邮件中心
     </h1>
     <div style="display: flex; align-items: center; gap: 1rem;">
+        <span id="lastRefreshBadge" style="font-size: 12px; color: #475569; white-space: nowrap; font-variant-numeric: tabular-nums;">上次刷新: 暂无记录</span>
         <div class="sync-status" id="syncStatus">
             <div class="sync-info-wrapper">
                 <div class="sync-progress-container">
@@ -1478,8 +2229,12 @@
     <!-- Main Content Wrapper -->
     <div class="mail-main-wrapper">
         <div class="mail-main">
-            <div class="mail-toolbar">
-                <input type="text" id="searchInput" placeholder="搜索发件人邮箱或标题..." onkeyup="searchEmails(event)" autocomplete="off">
+            <div class="mail-toolbar mail-list-header">
+                <label style="display: inline-flex; align-items: center; gap: 0.3rem; cursor: pointer; flex-shrink: 0; white-space: nowrap;" title="全选/取消全选">
+                    <input type="checkbox" id="selectAll" class="mail-checkbox" onclick="toggleSelectAll()">
+                    <span class="select-all-label" style="font-size: 0.8rem;">全选</span>
+                </label>
+                <input type="text" id="searchInput" placeholder="搜索发件人邮箱或标题..." onkeyup="searchEmails(event)" autocomplete="off" style="min-width: 140px; flex: 1; padding: 0.36rem 0.65rem; font-size: 0.82rem;">
                 <select id="customerFilterSelect" class="customer-filter-select" onchange="changeCustomerFilter(this.value)" title="按客户名称筛选收件箱邮件">
                     <option value="">全部客户</option>
                     <option value="__UNMATCHED__">未关联客户</option>
@@ -1514,31 +2269,24 @@
                     </svg>
                     自动分类
                 </button>
-            </div>
-
-            <div class="mail-list-header" style="display: flex; align-items: center; gap: 0.6rem;">
-                <input type="checkbox" id="selectAll" class="mail-checkbox" onclick="toggleSelectAll()">
-                <span class="select-all-label">全选</span>
-                <div style="margin-left: auto; display: flex; align-items: center; gap: 0.55rem;">
-                    <button class="toolbar-btn" onclick="batchRestoreMails()" id="batchRestoreBtn" style="display: none; color: #10B981; border-color: #10B981; padding: 0.3rem 0.7rem; font-size: 0.82rem;">
-                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                        </svg>
-                        批量恢复 (<span id="selectedCountRestore">0</span>)
-                    </button>
-                    <button class="toolbar-btn" onclick="batchDeleteMails()" id="batchDeleteBtn" style="display: inline-flex; color: #EF4444; border-color: #EF4444; padding: 0.3rem 0.7rem; font-size: 0.82rem;">
-                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                        </svg>
-                        批量删除 (<span id="selectedCount">0</span>)
-                    </button>
-                    <button class="toolbar-btn" onclick="clearCurrentFolder()" id="clearFolderBtn" style="display: inline-flex; color: #EF4444; border-color: #EF4444; padding: 0.3rem 0.7rem; font-size: 0.82rem;">
-                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                        </svg>
-                        <span id="clearFolderLabel">清空收件箱</span>
-                    </button>
-                </div>
+                <button class="toolbar-btn" onclick="batchRestoreMails()" id="batchRestoreBtn" style="display: none; color: #10B981; border-color: #10B981;">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                    批量恢复 (<span id="selectedCountRestore">0</span>)
+                </button>
+                <button class="toolbar-btn" onclick="batchDeleteMails()" id="batchDeleteBtn" style="display: inline-flex; color: #EF4444; border-color: #EF4444;">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                    </svg>
+                    批量删除 (<span id="selectedCount">0</span>)
+                </button>
+                <button class="toolbar-btn" onclick="clearCurrentFolder()" id="clearFolderBtn" style="display: inline-flex; color: #EF4444; border-color: #EF4444;">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                    </svg>
+                    <span id="clearFolderLabel">清空收件箱</span>
+                </button>
             </div>
 
             <div class="mail-list" id="mailList">
@@ -2083,67 +2831,101 @@
 
         <!-- Gmail-style Detail Panel (Right Side) -->
         <div class="mail-detail-panel" id="mailDetailPanel">
-        <div class="detail-panel-header">
-            <button class="detail-panel-close" onclick="closeDetailPanel()" title="关闭">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-            </button>
-            <div class="detail-panel-title" id="detailPanelTitle">邮件详情</div>
-        </div>
-        <div class="detail-panel-content">
-            <!-- Actions at top -->
-            <div class="email-actions-top">
-                <button class="btn btn-primary btn-sm" onclick="replyEmail()">回复</button>
-                <button class="btn btn-primary btn-sm" onclick="replyAllEmail()">全部回复</button>
-                <button class="btn btn-secondary btn-sm" onclick="forwardEmail()">转发</button>
-                <button class="btn btn-secondary btn-sm" onclick="analyzeEmail()">AI 分析</button>
-                <button class="btn btn-secondary btn-sm" onclick="suggestReply()">AI 建议</button>
-                <button class="btn btn-secondary btn-sm" id="moveToInboxBtn" style="display: none; color: #3B82F6;" onclick="moveCurrentEmailToInbox()">移回收件箱</button>
-                <button class="btn btn-secondary btn-sm" id="restoreBtn" style="display: none; color: #22C55E;" onclick="restoreCurrentEmail()">恢复</button>
-                <button class="btn btn-secondary btn-sm" id="unblacklistBtn" style="display: none; color: #3B82F6;" onclick="unblacklistCurrentEmail()">移出黑名单</button>
-                <button class="btn btn-secondary btn-sm" style="margin-left: auto; color: #EF4444;" onclick="deleteCurrentEmail()">删除</button>
+            <!-- 合并后的单行吸顶操作栏 -->
+            <div class="detail-panel-toolbar">
+                <button type="button" class="detail-toolbar-btn primary" onclick="replyEmail()">↩ 回复</button>
+                <button type="button" class="detail-toolbar-btn primary" onclick="replyAllEmail()">↩↩ 全部回复</button>
+                <button type="button" class="detail-toolbar-btn" onclick="forwardEmail()">↪ 转发</button>
+                <div class="detail-toolbar-divider"></div>
+                <button type="button" class="detail-toolbar-btn ai" onclick="analyzeEmail()">✨ AI 分析</button>
+                <button type="button" class="detail-toolbar-btn ai" onclick="openAiReplyModal()">✍ AI 回复</button>
+                <button type="button" class="detail-toolbar-btn" id="moveToInboxBtn" style="display: none; color: #3B82F6;" onclick="moveCurrentEmailToInbox()">移回收件箱</button>
+                <button type="button" class="detail-toolbar-btn" id="restoreBtn" style="display: none; color: #22C55E;" onclick="restoreCurrentEmail()">恢复</button>
+                <button type="button" class="detail-toolbar-btn" id="unblacklistBtn" style="display: none; color: #3B82F6;" onclick="unblacklistCurrentEmail()">移出黑名单</button>
+                <div style="flex: 1;"></div>
+                <button type="button" class="detail-toolbar-btn danger" onclick="deleteCurrentEmail()" title="删除邮件">删除</button>
+                <button type="button" class="detail-panel-close" onclick="closeDetailPanel()" title="关闭详情 (Esc)">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
             </div>
-
-            <!-- Relations Section (compact) -->
-            <div class="relations-section-compact">
-                <span class="relations-label">关联:</span>
-                <div class="relation-tags" id="relationTags"></div>
-                <div class="add-relation-inline">
-                    <select id="relationType" style="padding: 2px 6px; font-size: 12px;">
-                        <option value="cli">客户</option>
-                        <option value="order">订单</option>
-                    </select>
-                    <select id="relationRef" style="padding: 2px 6px; font-size: 12px; max-width: 150px;">
-                        <!-- Options loaded dynamically -->
-                    </select>
-                    <button class="btn btn-secondary btn-sm" onclick="addRelation()" style="padding: 2px 8px; font-size: 12px;">+</button>
+            <div class="detail-panel-content">
+                <div class="email-detail-header">
+                    <div class="email-detail-subject-row">
+                        <h2 class="email-detail-subject" id="detailSubject"></h2>
+                        <span id="detailCustomerBadge" class="mail-customer-badge" style="display: none; flex-shrink: 0;"></span>
+                    </div>
+                    <div class="email-sender-bar">
+                        <div class="email-sender-avatar" id="detailSenderAvatar">M</div>
+                        <div class="email-sender-info">
+                            <div class="email-sender-line">
+                                <strong id="detailFrom"></strong>
+                                <button type="button" class="mail-copy-btn" onclick="copyEmailAddress(document.getElementById('detailFrom').textContent, event)" title="复制发件人邮箱">复制</button>
+                            </div>
+                        </div>
+                        <div class="email-sender-date">
+                            <span id="detailDate"></span>
+                            <button type="button" class="email-meta-toggle" id="detailMetaToggleBtn" onclick="toggleDetailMetaExtra()">收起详情 ▲</button>
+                        </div>
+                    </div>
+                    <div class="email-detail-meta" id="detailMetaExtra">
+                        <div class="email-meta-row">
+                            <span class="meta-label">收件人</span>
+                            <span class="meta-val" id="detailTo"></span>
+                            <button type="button" class="mail-copy-btn" onclick="copyEmailAddress(document.getElementById('detailTo').textContent, event)" title="复制收件人邮箱">复制</button>
+                        </div>
+                        <div class="email-meta-row" id="detailCcRow" style="display: none;">
+                            <span class="meta-label">抄送</span>
+                            <span class="meta-val" id="detailCc"></span>
+                            <button type="button" class="mail-copy-btn" onclick="copyEmailAddress(document.getElementById('detailCc').textContent, event)" title="复制抄送邮箱">复制</button>
+                        </div>
+                    </div>
+                    <!-- 紧凑关联胶囊栏（默认收纳添加选择器） -->
+                    <div class="relations-section-compact">
+                        <span class="relations-label">业务关联:</span>
+                        <div class="relation-tags" id="relationTags"></div>
+                        <button type="button" class="mail-copy-btn" id="toggleAddRelationBtn" onclick="toggleAddRelationInline()" title="添加客户或订单关联">+ 关联</button>
+                        <div class="add-relation-inline hidden" id="addRelationInline">
+                            <select id="relationType" style="padding: 2px 6px; font-size: 12px; border-radius: 4px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-main);">
+                                <option value="cli">客户</option>
+                                <option value="order">订单</option>
+                            </select>
+                            <select id="relationRef" style="padding: 2px 6px; font-size: 12px; max-width: 160px; border-radius: 4px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-main);">
+                                <!-- Options loaded dynamically -->
+                            </select>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="addRelation()" style="padding: 2px 8px; font-size: 12px;">确定</button>
+                        </div>
+                    </div>
+                    <!-- 邮件详情附件栏 -->
+                    <div id="detailAttachmentsBar" style="display: none; margin-top: 0.55rem; padding-top: 0.55rem; border-top: 1px dashed var(--border); align-items: center; flex-wrap: wrap; gap: 0.45rem;"></div>
                 </div>
+                <div id="mailAiAnalysisCard" style="display: none; margin: 0 0 0.75rem 0; padding: 0.85rem 1rem; border-radius: 10px; border: 1px solid rgba(99,102,241,0.3); background: rgba(99,102,241,0.06); font-size: 0.86rem; line-height: 1.55;"></div>
+                <div class="email-detail-body" id="detailBody"></div>
             </div>
-
-            <div class="email-detail-header">
-                <div class="email-detail-subject" id="detailSubject"></div>
-                <div class="email-detail-meta">
-                    <div><span>发件人:</span> <strong id="detailFrom"></strong><button type="button" class="mail-copy-btn" style="margin-left: 6px;" onclick="copyEmailAddress(document.getElementById('detailFrom').textContent, event)" title="复制发件人邮箱">复制</button><span id="detailCustomerBadge" class="mail-customer-badge" style="display: none; margin-left: 8px;"></span></div>
-                    <div><span>收件人:</span> <strong id="detailTo"></strong><button type="button" class="mail-copy-btn" style="margin-left: 6px;" onclick="copyEmailAddress(document.getElementById('detailTo').textContent, event)" title="复制收件人邮箱">复制</button></div>
-                    <div id="detailCcRow" style="display: none;"><span>抄送:</span> <strong id="detailCc"></strong></div>
-                    <div><span>时间:</span> <strong id="detailDate"></strong></div>
-                </div>
-            </div>
-            <div class="email-detail-body" id="detailBody"></div>
         </div>
-    </div>
     </div><!-- End of mail-main-wrapper -->
 </div>
 
 <!-- Gmail-style Compose Panel (Right Side) -->
 <div class="compose-panel" id="composePanel">
     <div class="compose-panel-header">
-        <h3>新邮件</h3>
+        <h3>
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+            </svg>
+            新邮件
+            <span class="compose-header-hint">双击标题栏最大化</span>
+        </h3>
         <div class="compose-panel-actions">
             <button class="compose-panel-btn" onclick="minimizeComposePanel()" title="最小化">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/>
+                </svg>
+            </button>
+            <button class="compose-panel-btn" id="composeMaximizeBtn" onclick="toggleMaximizeComposePanel()" title="最大化">
+                <svg id="composeMaxIcon" width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V6a2 2 0 012-2h2M4 16v2a2 2 0 002 2h2m8-16h2a2 2 0 012 2v2m-4 12h2a2 2 0 002-2v-2"/>
                 </svg>
             </button>
             <button class="compose-panel-btn" onclick="closeComposePanel()" title="关闭">
@@ -2160,84 +2942,129 @@
         </div>
         <div class="compose-field">
             <span class="compose-field-label">收件人</span>
-            <input type="text" id="composeTo" placeholder="email@example.com">
+            <input type="text" id="composeTo" name="mail_to_no_autofill" placeholder="email@example.com" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other">
             <span class="field-toggle" onclick="toggleCcField()">抄送</span>
         </div>
         <div class="compose-field hidden" id="ccField">
             <span class="compose-field-label">抄送</span>
-            <input type="text" id="composeCc" placeholder="cc@example.com">
+            <input type="text" id="composeCc" name="mail_cc_no_autofill" placeholder="cc@example.com" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other">
         </div>
         <div class="compose-field">
             <span class="compose-field-label">主题</span>
-            <input type="text" id="composeSubject" placeholder="邮件主题">
+            <input type="text" id="composeSubject" name="mail_subject_no_autofill" placeholder="邮件主题" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other">
         </div>
-        <!-- 富文本工具栏 -->
-        <div class="compose-toolbar" style="display: flex; flex-direction: column; gap: 4px; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border); background: var(--card-bg);">
-            <!-- 第一行：字体、字号、格式 -->
-            <div style="display: flex; gap: 3px; align-items: center; flex-wrap: wrap;">
-                <select id="composeFontFamily" onchange="execComposeCmd('fontName', this.value)" style="padding: 2px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 11px;">
-                    <option value="">字体</option>
-                    <option value="Arial">Arial</option>
-                    <option value="Times New Roman">Times New Roman</option>
-                    <option value="Courier New">Courier New</option>
-                    <option value="Georgia">Georgia</option>
-                    <option value="Verdana">Verdana</option>
-                    <option value="Microsoft YaHei">微软雅黑</option>
-                    <option value="SimSun">宋体</option>
-                    <option value="SimHei">黑体</option>
-                </select>
-                <select onchange="execComposeCmd('fontSize', this.value); this.value='';" style="padding: 2px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 11px;">
-                    <option value="">字号</option>
-                    <option value="1">小</option>
-                    <option value="2">较小</option>
-                    <option value="3">正常</option>
-                    <option value="4">较大</option>
-                    <option value="5">大</option>
-                    <option value="6">很大</option>
-                    <option value="7">超大</option>
-                </select>
-                <button type="button" onclick="execComposeCmd('bold')" title="粗体" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;"><b>B</b></button>
-                <button type="button" onclick="execComposeCmd('italic')" title="斜体" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;"><i>I</i></button>
-                <button type="button" onclick="execComposeCmd('underline')" title="下划线" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;"><u>U</u></button>
-                <button type="button" onclick="execComposeCmd('strikeThrough')" title="删除线" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;"><s>S</s></button>
-                <div style="width: 1px; height: 18px; background: var(--border); margin: 0 2px;"></div>
-                <button type="button" onclick="execComposeCmd('justifyLeft')" title="左对齐" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">⬅</button>
-                <button type="button" onclick="execComposeCmd('justifyCenter')" title="居中" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">⬌</button>
-                <button type="button" onclick="execComposeCmd('justifyRight')" title="右对齐" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">➡</button>
-            </div>
-            <!-- 第二行：列表、缩进、颜色、链接 -->
-            <div style="display: flex; gap: 3px; align-items: center; flex-wrap: wrap;">
-                <button type="button" onclick="execComposeCmd('insertUnorderedList')" title="无序列表" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">•</button>
-                <button type="button" onclick="execComposeCmd('insertOrderedList')" title="有序列表" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">1.</button>
-                <button type="button" onclick="execComposeCmd('indent')" title="增加缩进" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">→</button>
-                <button type="button" onclick="execComposeCmd('outdent')" title="减少缩进" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">←</button>
-                <div style="width: 1px; height: 18px; background: var(--border); margin: 0 2px;"></div>
-                <input type="color" id="composeColorPicker" onchange="execComposeCmd('foreColor', this.value)" title="文字颜色" style="width: 22px; height: 22px; padding: 0; border: 1px solid var(--border); border-radius: 4px; cursor: pointer;">
-                <input type="color" id="composeBgColorPicker" onchange="execComposeCmd('hiliteColor', this.value)" title="背景颜色" style="width: 22px; height: 22px; padding: 0; border: 1px solid var(--border); border-radius: 4px; cursor: pointer;">
-                <div style="width: 1px; height: 18px; background: var(--border); margin: 0 2px;"></div>
-                <button type="button" onclick="insertComposeLink()" title="插入链接" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">🔗</button>
-                <button type="button" onclick="insertComposeImage()" title="插入图片" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">🖼️</button>
-                <button type="button" onclick="execComposeCmd('removeFormat')" title="清除格式" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">✕</button>
-            </div>
-        </div>
-        <div class="compose-body-wrapper" style="flex: 1; display: flex; flex-direction: column;">
-            <div id="composeBody" contenteditable="true" placeholder="邮件内容..." style="flex: 1; min-height: 200px; padding: 0.75rem; border: none; background: var(--bg-main); color: var(--text-main); font-size: 14px; line-height: 1.6; overflow-y: auto; outline: none;"></div>
-        </div>
-        <div class="compose-attachments" id="attachmentsArea">
+        <!-- 附件区（位于主题下方、编辑器上方） -->
+        <div class="compose-attachments-top" id="attachmentsArea">
+            <span class="compose-field-label" style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer;" onclick="document.getElementById('fileInput').click()" title="点击添加附件">
+                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
+                </svg>
+                附件
+            </span>
             <div class="attachment-list" id="attachmentList"></div>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('fileInput').click()" style="padding: 1px 8px; font-size: 11px; flex-shrink: 0;">+ 添加附件</button>
+        </div>
+        <!-- 单行富文本工具栏（统一 SVG 图标风格） -->
+        <div class="compose-toolbar compose-toolbar-single">
+            <select id="composeFontFamily" class="compose-tb-select" onchange="applyComposeFontFamily(this.value)" title="字体">
+                <option value="">字体</option>
+                <option value="Arial">Arial</option>
+                <option value="Times New Roman">Times New Roman</option>
+                <option value="Courier New">Courier New</option>
+                <option value="Georgia">Georgia</option>
+                <option value="Verdana">Verdana</option>
+                <option value="Microsoft YaHei">微软雅黑</option>
+                <option value="SimSun">宋体</option>
+                <option value="SimHei">黑体</option>
+            </select>
+            <select id="composeFontSize" class="compose-tb-select" onchange="applyComposeFontSize(this.value)" title="字号">
+                <option value="10">10px</option>
+                <option value="11">11px</option>
+                <option value="12">12px</option>
+                <option value="13" selected>13px</option>
+                <option value="14">14px</option>
+                <option value="16">16px</option>
+                <option value="18">18px</option>
+                <option value="20">20px</option>
+                <option value="22">22px</option>
+                <option value="24">24px</option>
+                <option value="28">28px</option>
+                <option value="32">32px</option>
+                <option value="36">36px</option>
+            </select>
+            <div class="compose-tb-divider"></div>
+            <button type="button" class="compose-tb-btn" onclick="execComposeCmd('bold')" title="粗体 (Ctrl+B)"><b style="font-size:13px;">B</b></button>
+            <button type="button" class="compose-tb-btn" onclick="execComposeCmd('italic')" title="斜体 (Ctrl+I)"><i style="font-size:13px;font-family:Georgia,serif;">I</i></button>
+            <button type="button" class="compose-tb-btn" onclick="execComposeCmd('underline')" title="下划线 (Ctrl+U)"><u style="font-size:13px;">U</u></button>
+            <button type="button" class="compose-tb-btn" onclick="execComposeCmd('strikeThrough')" title="删除线"><s style="font-size:13px;">S</s></button>
+            <div class="compose-tb-divider"></div>
+            <button type="button" class="compose-tb-btn" onclick="execComposeCmd('justifyLeft')" title="左对齐">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h12M3 18h16"/></svg>
+            </button>
+            <button type="button" class="compose-tb-btn" onclick="execComposeCmd('justifyCenter')" title="居中对齐">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M6 12h12M4 18h16"/></svg>
+            </button>
+            <button type="button" class="compose-tb-btn" onclick="execComposeCmd('justifyRight')" title="右对齐">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M9 12h12M5 18h16"/></svg>
+            </button>
+            <div class="compose-tb-divider"></div>
+            <button type="button" class="compose-tb-btn" onclick="execComposeCmd('insertUnorderedList')" title="无序列表">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="18" r="1.2" fill="currentColor"/></svg>
+            </button>
+            <button type="button" class="compose-tb-btn" onclick="execComposeCmd('insertOrderedList')" title="有序列表">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 6h11M10 12h11M10 18h11"/><text x="3" y="8" font-size="7" fill="currentColor" stroke="none">1</text><text x="3" y="14" font-size="7" fill="currentColor" stroke="none">2</text><text x="3" y="20" font-size="7" fill="currentColor" stroke="none">3</text></svg>
+            </button>
+            <button type="button" class="compose-tb-btn" onclick="execComposeCmd('indent')" title="增加缩进">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M11 12h10M11 18h10M3 9l4 3-4 3"/></svg>
+            </button>
+            <button type="button" class="compose-tb-btn" onclick="execComposeCmd('outdent')" title="减少缩进">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M11 12h10M11 18h10M7 9l-4 3 4 3"/></svg>
+            </button>
+            <div class="compose-tb-divider"></div>
+            <label class="compose-tb-color-wrap" title="文字颜色">
+                <span style="font-weight:700;text-decoration:underline;">A</span>
+                <input type="color" id="composeColorPicker" class="compose-tb-color" onchange="execComposeCmd('foreColor', this.value)" value="#000000">
+            </label>
+            <label class="compose-tb-color-wrap" title="背景高亮">
+                <span style="padding:0 2px;background:#fef08a;color:#0f172a;border-radius:2px;font-weight:600;">ab</span>
+                <input type="color" id="composeBgColorPicker" class="compose-tb-color" onchange="execComposeCmd('hiliteColor', this.value)" value="#fef08a">
+            </label>
+            <div class="compose-tb-divider"></div>
+            <button type="button" class="compose-tb-btn" onclick="insertComposeLink()" title="插入链接">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
+            </button>
+            <button type="button" class="compose-tb-btn" onclick="insertComposeImage()" title="插入图片链接">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+            </button>
+            <button type="button" class="compose-tb-btn" onclick="execComposeCmd('removeFormat')" title="清除选中格式">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h11M10 7l-3 10M15 13l5 5M20 13l-5 5"/></svg>
+            </button>
+        </div>
+        <div class="compose-body-wrapper" style="flex: 1; display: flex; flex-direction: column; position: relative;">
+            <div id="composeBody" contenteditable="true" placeholder="邮件内容..." style="flex: 1; min-height: 200px; padding: 0.75rem; border: none; background: #ffffff; color: #000000; font-family: arial; font-size: 13px; line-height: 1.5; overflow-y: auto; outline: none;"></div>
+            <div id="composeSelOverlay" aria-hidden="true"></div>
+            <div id="composeImgResizer" role="toolbar" aria-label="图片大小调整">
+                <button type="button" onclick="resizeSelectedComposeImg(-0.15)" title="缩小图片">−</button>
+                <span class="img-size-label" id="composeImgSizeLabel">100%</span>
+                <button type="button" onclick="resizeSelectedComposeImg(0.15)" title="放大图片">+</button>
+                <button type="button" onclick="resetSelectedComposeImg()" title="恢复适应宽度" style="width: auto; padding: 0 5px; font-size: 10px;">适应</button>
+                <button type="button" onclick="removeSelectedComposeImg()" title="删除图片" style="font-size: 11px;">✕</button>
+            </div>
         </div>
     </div>
     <div class="compose-panel-footer">
-        <button class="btn-send" onclick="sendEmail()">发送</button>
-        <button class="btn btn-secondary" onclick="saveDraft()" style="margin-left: 8px;">存草稿</button>
-        <button class="btn-attachment" onclick="document.getElementById('fileInput').click()" title="添加附件">
-            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
+        <button type="button" class="btn-send" onclick="sendEmail()">
+            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
             </svg>
+            发送
         </button>
+        <button type="button" class="btn btn-secondary" onclick="saveDraft()" style="padding: 0.42rem 0.9rem; border-radius: 8px; font-size: 0.84rem;">存草稿</button>
+        <span class="compose-footer-hint">Ctrl+Enter 快捷发送</span>
         <input type="file" id="fileInput" multiple hidden onchange="handleFileSelect(event)">
-        <button class="btn-delete-draft" onclick="closeComposePanel()" title="删除草稿">
-            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div style="flex: 1;"></div>
+        <button type="button" class="btn-delete-draft" onclick="closeComposePanel()" title="关闭/舍弃当前编辑" style="margin-left: 0;">
+            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
             </svg>
         </button>
@@ -2262,7 +3089,7 @@
                 <button class="btn btn-primary btn-sm" onclick="replyAllEmail()">全部回复</button>
                 <button class="btn btn-secondary btn-sm" onclick="forwardEmail()">转发</button>
                 <button class="btn btn-secondary btn-sm" onclick="analyzeEmail()">AI 分析</button>
-                <button class="btn btn-secondary btn-sm" onclick="suggestReply()">AI 建议</button>
+                <button class="btn btn-secondary btn-sm" onclick="openAiReplyModal()">AI 回复</button>
                 <button class="btn btn-secondary btn-sm" id="moveToInboxBtn" style="display: none; color: #3B82F6;" onclick="moveCurrentEmailToInbox()">移回收件箱</button>
                 <button class="btn btn-secondary btn-sm" id="restoreBtn" style="display: none; color: #22C55E;" onclick="restoreCurrentEmail()">恢复</button>
                 <button class="btn btn-secondary btn-sm" id="unblacklistBtn" style="display: none; color: #3B82F6;" onclick="unblacklistCurrentEmail()">移出黑名单</button>
@@ -2292,6 +3119,7 @@
                     <span>时间: <strong id="detailDate"></strong></span>
                 </div>
             </div>
+            <div id="mailAiAnalysisCard" style="display: none; margin: 0 0 0.85rem 0; padding: 0.85rem 1rem; border-radius: 10px; border: 1px solid rgba(99,102,241,0.3); background: rgba(99,102,241,0.06); font-size: 0.86rem; line-height: 1.55;"></div>
             <div class="email-detail-body" id="detailBody"></div>
         </div>
     </div>
@@ -2562,6 +3390,40 @@
         initDragDropAttachments();
         initPasteAttachments();
         initDetailPanelResizer();
+
+        // 新邮件面板支持 Ctrl+Enter 快捷发送
+        const composePanelEl = document.getElementById('composePanel');
+        if (composePanelEl) {
+            composePanelEl.addEventListener('keydown', (e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    if (typeof sendEmail === 'function') sendEmail();
+                }
+            });
+        }
+
+        // 收件人/抄送邮件地址联想（基于 uni_mail + uni_contact，插入纯邮箱）
+        if (typeof initMailAddressAutocomplete === 'function') {
+            initMailAddressAutocomplete();
+        }
+
+        // 按 F5 / 浏览器刷新页面后自动执行一次“刷新邮件”（等同于点击刷新按钮）
+        try {
+            const navEntries = performance.getEntriesByType && performance.getEntriesByType('navigation');
+            const isReload = (navEntries && navEntries[0] && navEntries[0].type === 'reload')
+                || (performance.navigation && performance.navigation.type === 1);
+            if (isReload) {
+                setTimeout(async () => {
+                    try {
+                        const sr = await fetch('/api/mail/sync/status');
+                        const sd = await sr.json();
+                        if (!sd.syncing && typeof syncNewEmails === 'function') {
+                            syncNewEmails();
+                        }
+                    } catch (e) {}
+                }, 400);
+            }
+        } catch (e) {}
     });
 
     // ==================== 文件夹管理 ====================
@@ -2603,6 +3465,7 @@
     }
 
     function switchToCustomFolder(folderId) {
+        if (typeof closeDetailPanel === 'function') closeDetailPanel();
         currentFolder = 'folder_' + folderId;
         currentPage = 1;
 
@@ -3241,6 +4104,17 @@
             const copyBtnHtml = displayAddr
                 ? `<button type="button" class="mail-copy-btn" data-copy-email="${escapeHtml(displayAddr)}" onclick="copyEmailAddress(this.dataset.copyEmail, event)" title="一键复制邮箱">复制</button>`
                 : '';
+            const atts = Array.isArray(email.attachments) ? email.attachments : [];
+            let listAttsHtml = '';
+            if (!isDraft && atts.length > 0) {
+                const maxShow = 3;
+                const chips = atts.slice(0, maxShow).map(att => {
+                    const encStored = encodeURIComponent(att.stored_name || '');
+                    return `<span class="mail-list-att-chip" onclick="event.stopPropagation()" ondblclick="event.stopPropagation(); openMailAttachmentLocal(${email.id}, '${encStored}')" title="双击打开：${escapeHtml(att.filename || '')}">${typeof getAttachmentFileIcon === 'function' ? getAttachmentFileIcon(att.filename) : '📎'}<span class="mail-list-att-name">${escapeHtml(att.filename || '附件')}</span></span>`;
+                }).join('');
+                const moreHtml = atts.length > maxShow ? `<span class="mail-list-att-more">+${atts.length - maxShow}</span>` : '';
+                listAttsHtml = `<div class="mail-list-attachments">${chips}${moreHtml}</div>`;
+            }
             return `
             <div class="mail-item ${email.is_read ? '' : 'unread'}" onclick="${isDraft ? `openDraft(${email.id})` : `openEmail(${email.id})`}">
                 <input type="checkbox" class="mail-checkbox" data-id="${email.id}" onclick="event.stopPropagation()">
@@ -3254,16 +4128,31 @@
                 <div style="min-width: 0; overflow: hidden;">
                     <div class="mail-subject">${escapeHtml(email.subject || '(无主题)')}</div>
                     <div class="mail-preview">${escapeHtml(email.content_preview || '')}</div>
+                    ${listAttsHtml}
                 </div>
                 <div class="mail-customer-col">${customerBadgeHtml}</div>
-                <div class="mail-date">${formatDate(email.sent_at || email.received_at || email.created_at)}</div>
+                <div class="mail-date">${formatDate(isDraft ? (email.created_at || email.received_at || email.sent_at) : (email.received_at || email.sent_at || email.created_at))}</div>
             </div>
             `;
         }).join('');
 
-        // Add checkbox event listeners
-        document.querySelectorAll('.mail-checkbox').forEach(cb => {
-            cb.addEventListener('change', updateSelectedCount);
+        // 绑定复选框事件：支持 Shift 连续范围勾选（范围外的自动取消勾选）
+        window.lastCheckedMailIndex = null;
+        const rowCheckboxes = Array.from(document.querySelectorAll('.mail-checkbox:not(#selectAll)'));
+        rowCheckboxes.forEach((cb, idx) => {
+            cb.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (e.shiftKey && window.lastCheckedMailIndex !== null) {
+                    const start = Math.min(window.lastCheckedMailIndex, idx);
+                    const end = Math.max(window.lastCheckedMailIndex, idx);
+                    rowCheckboxes.forEach((itemCb, i) => {
+                        itemCb.checked = (i >= start && i <= end);
+                    });
+                } else {
+                    window.lastCheckedMailIndex = idx;
+                }
+                updateSelectedCount();
+            });
         });
 
         // Reset selected count after rendering new list
@@ -3344,6 +4233,7 @@
 
     // Switch folder
     function switchFolder(folder) {
+        if (typeof closeDetailPanel === 'function') closeDetailPanel();
         currentFolder = folder;
         currentPage = 1;
 
@@ -3509,40 +4399,141 @@
         const intervalMs = safeMinutes * 60 * 1000;
         console.log(`[自动刷新] 已启动，间隔 ${safeMinutes} 分钟`);
 
-        autoSyncTimer = setInterval(async () => {
+        const runBackgroundAutoRefresh = async () => {
             try {
                 const statusResponse = await fetch('/api/mail/sync/status');
                 const statusData = await statusResponse.json();
 
                 if (!statusData.syncing) {
                     console.log('[自动刷新] 开始增量刷新新邮件...');
+                    const badge = document.getElementById('lastRefreshBadge');
+                    if (badge && !badge.textContent.includes('自动刷新中')) {
+                        badge.textContent = badge.textContent.replace(/（.*）$/, '（自动刷新中...）');
+                    }
                     const syncResponse = await fetch('/api/mail/refresh', { method: 'POST' });
                     const syncResult = await syncResponse.json();
 
                     if (syncResult.success || syncResult.status === 'started') {
-                        const poll = setInterval(async () => {
+                        const checkDone = async (pollId) => {
                             try {
                                 const sr = await fetch('/api/mail/sync/status');
                                 const sd = await sr.json();
                                 if (!sd.syncing) {
-                                    clearInterval(poll);
+                                    if (pollId) clearInterval(pollId);
+                                    recordLastRefreshTime();
                                     if (typeof loadEmails === 'function') loadEmails();
                                     if (typeof loadInboxCount === 'function') loadInboxCount();
+                                    return true;
                                 }
                             } catch (e) {
-                                clearInterval(poll);
+                                if (pollId) clearInterval(pollId);
+                                updateLastRefreshDisplay();
+                                return true;
                             }
-                        }, 1500);
-                        setTimeout(() => clearInterval(poll), 300000);
+                            return false;
+                        };
+                        const poll = setInterval(() => checkDone(poll), 800);
+                        setTimeout(() => checkDone(poll), 300);
+                        setTimeout(() => {
+                            clearInterval(poll);
+                            updateLastRefreshDisplay();
+                        }, 300000);
+                    } else {
+                        updateLastRefreshDisplay();
                     }
                 } else {
                     console.log('[自动刷新] 当前正在同步，跳过本次');
                 }
             } catch (error) {
                 console.error('[自动刷新] 执行失败:', error);
+                updateLastRefreshDisplay();
             }
-        }, intervalMs);
+        };
+
+        // 页面刷新后若距上次刷新已超过设定间隔，延迟2秒自动补刷一次（避免 F5 重置倒计时）
+        try {
+            const lastTs = parseInt(localStorage.getItem(LAST_REFRESH_STORAGE_KEY) || '0', 10);
+            if (!lastTs || (Date.now() - lastTs) >= intervalMs) {
+                setTimeout(runBackgroundAutoRefresh, 2000);
+            }
+        } catch (e) {}
+
+        autoSyncTimer = setInterval(runBackgroundAutoRefresh, intervalMs);
     }
+
+    // 上次刷新时间与间隔显示（超过30分钟红色，否则深灰色）
+    const LAST_REFRESH_STORAGE_KEY = 'mailLastRefreshAt';
+
+    function formatElapsedLabel(diffMs) {
+        const totalMin = Math.floor(diffMs / 60000);
+        if (totalMin < 1) return '刚刚';
+        if (totalMin < 60) return `${totalMin}分钟前`;
+        const hours = Math.floor(totalMin / 60);
+        const mins = totalMin % 60;
+        if (hours < 24) return mins > 0 ? `${hours}小时${mins}分钟前` : `${hours}小时前`;
+        const days = Math.floor(hours / 24);
+        const remHours = hours % 24;
+        return remHours > 0 ? `${days}天${remHours}小时前` : `${days}天前`;
+    }
+
+    function updateLastRefreshDisplay() {
+        const badge = document.getElementById('lastRefreshBadge');
+        if (!badge) return;
+        const raw = localStorage.getItem(LAST_REFRESH_STORAGE_KEY);
+        const ts = raw ? parseInt(raw, 10) : 0;
+        if (!ts || Number.isNaN(ts)) {
+            badge.textContent = '上次刷新: 暂无记录';
+            badge.style.color = '#dc2626';
+            badge.style.fontWeight = '600';
+            return;
+        }
+        const dt = new Date(ts);
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const mm = String(dt.getMinutes()).padStart(2, '0');
+        const ss = String(dt.getSeconds()).padStart(2, '0');
+        const diffMs = Math.max(0, Date.now() - ts);
+        const diffMin = diffMs / 60000;
+        const isOverdue = diffMin > 30;
+        badge.textContent = `上次刷新: ${hh}:${mm}:${ss}（${formatElapsedLabel(diffMs)}）`;
+        badge.style.color = isOverdue ? '#dc2626' : '#475569';
+        badge.style.fontWeight = isOverdue ? '600' : '400';
+    }
+
+    function recordLastRefreshTime() {
+        try {
+            localStorage.setItem(LAST_REFRESH_STORAGE_KEY, String(Date.now()));
+        } catch (e) {}
+        updateLastRefreshDisplay();
+    }
+
+    (function initLastRefreshBadge() {
+        const syncFromServer = async () => {
+            try {
+                const res = await fetch('/api/mail/sync/status');
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.last_refresh_at) {
+                        const srvTs = Date.parse(data.last_refresh_at);
+                        const localTs = parseInt(localStorage.getItem(LAST_REFRESH_STORAGE_KEY) || '0', 10);
+                        if (!Number.isNaN(srvTs) && srvTs > localTs) {
+                            localStorage.setItem(LAST_REFRESH_STORAGE_KEY, String(srvTs));
+                        }
+                    }
+                }
+            } catch (e) {}
+            updateLastRefreshDisplay();
+        };
+        const start = () => {
+            updateLastRefreshDisplay();
+            syncFromServer();
+            setInterval(updateLastRefreshDisplay, 30000);
+        };
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', start);
+        } else {
+            start();
+        }
+    })();
 
     // Sync emails
     async function syncEmails() {
@@ -3602,6 +4593,7 @@
                                 progressText.textContent = '';
                             }, 2000);
 
+                            recordLastRefreshTime();
                             loadEmails();
                             loadInboxCount();
                         }
@@ -3706,6 +4698,7 @@
                                 progressText.textContent = '';
                             }, 2000);
 
+                            recordLastRefreshTime();
                             loadEmails();
                             loadInboxCount();
                             loadCustomFolders();
@@ -3794,21 +4787,37 @@
         // 标记为已读
         fetch(`/api/mail/${id}/read`, { method: 'POST' });
 
-        // 更新列表中的未读状态
+        // 更新列表中的选中与未读状态
+        document.querySelectorAll('.mail-item.selected').forEach(el => el.classList.remove('selected'));
         const mailItem = document.querySelector(`.mail-item[onclick="openEmail(${id})"]`);
         if (mailItem) {
             mailItem.classList.remove('unread');
+            mailItem.classList.add('selected');
         }
 
         try {
             const response = await fetch(`/api/mail/${id}`);
             const result = await response.json();
             const email = result.email || result;
+            window.currentEmailData = email;
 
             // 填充邮件详情
             document.getElementById('detailSubject').textContent = email.subject || '(无主题)';
-            document.getElementById('detailPanelTitle').textContent = email.subject || '(无主题)';
-            document.getElementById('detailFrom').textContent = email.from_addr || '';
+            const titleEl = document.getElementById('detailPanelTitle');
+            if (titleEl) titleEl.textContent = email.subject || '(无主题)';
+            const fromDisplay = email.from_addr || '';
+            document.getElementById('detailFrom').textContent = fromDisplay;
+            const avatarEl = document.getElementById('detailSenderAvatar');
+            if (avatarEl) {
+                const nameSrc = (email.from_name || fromDisplay || 'M').replace(/^["'<\s]+/, '');
+                avatarEl.textContent = nameSrc ? nameSrc.charAt(0).toUpperCase() : 'M';
+            }
+            if (result.ai_analysis && result.ai_analysis.analysis) {
+                renderAiAnalysisCard(result.ai_analysis);
+            } else {
+                const aiCard = document.getElementById('mailAiAnalysisCard');
+                if (aiCard) { aiCard.style.display = 'none'; aiCard.innerHTML = ''; }
+            }
             const detailCliBadge = document.getElementById('detailCustomerBadge');
             if (detailCliBadge) {
                 const cliText = email.cli_id ? formatMailCustomerDisplay(email) : '';
@@ -3821,16 +4830,19 @@
                 }
             }
             document.getElementById('detailTo').textContent = email.to_addr || '';
-            document.getElementById('detailDate').textContent = formatDate(email.sent_at || email.received_at || email.created_at);
+            document.getElementById('detailDate').textContent = formatDate(email.received_at || email.sent_at || email.created_at);
 
             // 抄送显示
             const ccRow = document.getElementById('detailCcRow');
             if (email.cc_addr && email.cc_addr.trim()) {
                 document.getElementById('detailCc').textContent = email.cc_addr;
-                ccRow.style.display = 'block';
+                ccRow.style.display = 'grid';
             } else {
                 ccRow.style.display = 'none';
             }
+            // 默认收起“添加关联”下拉框
+            const addRelBox = document.getElementById('addRelationInline');
+            if (addRelBox) addRelBox.classList.add('hidden');
 
             // 邮件内容（优先HTML，使用沙箱 iframe 隔离渲染，避免样式污染与换行错乱）
             const bodyEl = document.getElementById('detailBody');
@@ -3854,6 +4866,9 @@
                 bodyEl.textContent = textContent.trim() || '(无内容)';
             }
 
+            // 渲染详情附件栏
+            renderDetailAttachments(id, result.attachments || [], !!result.attachments_checked, !!email.imap_uid);
+
             // Load relations
             loadRelations(id);
 
@@ -3874,6 +4889,258 @@
         } catch (error) {
             console.error('Load email error:', error);
         }
+    }
+
+    // 渲染邮件详情附件栏（支持双击打开本地文件 + "..." 菜单：打开本地文件/打开本地目录/下载到任意路径/复制文件）
+    let activeDetailAttMenuState = null;
+
+    function closeDetailAttMenu() {
+        const menu = document.getElementById('detailAttContextMenu');
+        if (menu) menu.style.display = 'none';
+        document.querySelectorAll('.detail-att-card.menu-open').forEach(el => el.classList.remove('menu-open'));
+        activeDetailAttMenuState = null;
+    }
+
+    function ensureDetailAttMenuEl() {
+        let menu = document.getElementById('detailAttContextMenu');
+        if (!menu) {
+            menu = document.createElement('div');
+            menu.id = 'detailAttContextMenu';
+            menu.className = 'detail-att-menu';
+            menu.innerHTML = `
+                <button type="button" class="detail-att-menu-item" onclick="handleDetailAttMenuAction('open-local')">打开本地文件</button>
+                <button type="button" class="detail-att-menu-item" onclick="handleDetailAttMenuAction('open-folder')">打开本地目录</button>
+                <button type="button" class="detail-att-menu-item" onclick="handleDetailAttMenuAction('download-as')">下载</button>
+                <button type="button" class="detail-att-menu-item" onclick="handleDetailAttMenuAction('copy-local')">复制</button>
+            `;
+            document.body.appendChild(menu);
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('#detailAttContextMenu') && !e.target.closest('.detail-att-more-btn')) {
+                    closeDetailAttMenu();
+                }
+            });
+            window.addEventListener('scroll', closeDetailAttMenu, true);
+        }
+        return menu;
+    }
+
+    function toggleDetailAttMenu(event, mailId, encodedStoredName, encodedFilename, encodedUrl) {
+        event.stopPropagation();
+        const btn = event.currentTarget;
+        const card = btn ? btn.closest('.detail-att-card') : null;
+        const alreadyOpen = card && card.classList.contains('menu-open');
+        closeDetailAttMenu();
+        if (alreadyOpen) return;
+
+        const menu = ensureDetailAttMenuEl();
+        activeDetailAttMenuState = {
+            mailId,
+            encodedStoredName,
+            filename: decodeURIComponent(encodedFilename || ''),
+            url: decodeURIComponent(encodedUrl || ''),
+        };
+        if (card) card.classList.add('menu-open');
+
+        menu.style.display = 'flex';
+        const rect = btn.getBoundingClientRect();
+        const menuW = menu.offsetWidth || 156;
+        const menuH = menu.offsetHeight || 156;
+        const left = Math.max(8, Math.min(rect.left - menuW + rect.width, window.innerWidth - menuW - 8));
+        const top = (rect.bottom + menuH + 8 > window.innerHeight) ? Math.max(8, rect.top - menuH - 6) : (rect.bottom + 6);
+        menu.style.left = left + 'px';
+        menu.style.top = top + 'px';
+    }
+
+    async function handleDetailAttMenuAction(action) {
+        const st = activeDetailAttMenuState;
+        closeDetailAttMenu();
+        if (!st) return;
+        if (action === 'open-local') {
+            await openMailAttachmentLocal(st.mailId, st.encodedStoredName);
+        } else if (action === 'open-folder') {
+            await openMailAttachmentFolder(st.mailId, st.encodedStoredName);
+        } else if (action === 'download-as') {
+            await downloadMailAttachmentToAnyPath(st.url, st.filename);
+        } else if (action === 'copy-local') {
+            await copyMailAttachmentLocal(st.mailId, st.encodedStoredName);
+        }
+    }
+
+    function renderDetailAttachments(mailId, attachments, checked, hasImapUid) {
+        const bar = document.getElementById('detailAttachmentsBar');
+        if (!bar) return;
+        closeDetailAttMenu();
+        const list = Array.isArray(attachments) ? attachments : [];
+        if (list.length > 0) {
+            const totalSize = list.reduce((acc, a) => acc + (Number(a.size) || 0), 0);
+            const sizeLabel = typeof formatFileSize === 'function' ? formatFileSize(totalSize) : '';
+            const itemsHtml = list.map(att => {
+                const encStored = encodeURIComponent(att.stored_name || '');
+                const encName = encodeURIComponent(att.filename || 'attachment');
+                const encUrl = encodeURIComponent(att.url || '');
+                return `
+                <div class="detail-att-card"
+                     ondblclick="openMailAttachmentLocal(${mailId}, '${encStored}')"
+                     title="双击打开本地文件：${escapeHtml(att.filename || '')}">
+                    ${typeof getAttachmentFileIcon === 'function' ? getAttachmentFileIcon(att.filename) : '📎'}
+                    <span class="detail-att-name">${escapeHtml(att.filename || '附件')}</span>
+                    <span class="detail-att-size">${typeof formatFileSize === 'function' ? formatFileSize(att.size || 0) : ''}</span>
+                    <button type="button" class="detail-att-more-btn"
+                            onclick="toggleDetailAttMenu(event, ${mailId}, '${encStored}', '${encName}', '${encUrl}')"
+                            title="更多操作">···</button>
+                </div>`;
+            }).join('');
+            bar.innerHTML = `
+                <div class="detail-att-wrapper">
+                    <div class="detail-att-summary">
+                        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
+                        </svg>
+                        <span>${list.length}个附件${sizeLabel ? ' | ' + sizeLabel : ''}</span>
+                    </div>
+                    <div class="detail-att-list">${itemsHtml}</div>
+                </div>
+            `;
+            bar.style.display = 'flex';
+            return;
+        }
+        if (!checked && hasImapUid) {
+            bar.innerHTML = `<span class="relations-label">附件:</span>
+                <button type="button" class="mail-copy-btn" onclick="fetchDetailAttachments(${mailId}, this)" title="从邮件服务器拉取此封历史邮件的附件">检查/加载附件</button>`;
+            bar.style.display = 'flex';
+            return;
+        }
+        bar.innerHTML = '';
+        bar.style.display = 'none';
+    }
+
+    async function openMailAttachmentLocal(mailId, encodedStoredName) {
+        if (!encodedStoredName) return;
+        try {
+            const res = await fetch(`/api/mail/${mailId}/attachment/${encodedStoredName}/open-local`, { method: 'POST' });
+            const data = await res.json();
+            if (!data.success && typeof showToast === 'function') {
+                showToast(data.message || data.detail || '打开本地文件失败', 'error');
+            }
+        } catch (e) {
+            if (typeof showToast === 'function') showToast('打开本地文件失败: ' + e.message, 'error');
+        }
+    }
+
+    async function openMailAttachmentFolder(mailId, encodedStoredName) {
+        if (!encodedStoredName) return;
+        try {
+            const res = await fetch(`/api/mail/${mailId}/attachment/${encodedStoredName}/open-folder`, { method: 'POST' });
+            const data = await res.json();
+            if (!data.success && typeof showToast === 'function') {
+                showToast(data.message || data.detail || '打开本地目录失败', 'error');
+            }
+        } catch (e) {
+            if (typeof showToast === 'function') showToast('打开本地目录失败: ' + e.message, 'error');
+        }
+    }
+
+    async function downloadMailAttachmentToAnyPath(url, filename) {
+        if (!url) return;
+        try {
+            // 优先弹出“另存为”对话框，允许用户选择电脑上任意路径保存
+            if (typeof window.showSaveFilePicker === 'function') {
+                const handle = await window.showSaveFilePicker({ suggestedName: filename || 'attachment' });
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('下载文件失败');
+                const blob = await res.blob();
+                const writable = await handle.createWritable();
+                await writable.write(blob);
+                await writable.close();
+                if (typeof showToast === 'function') showToast(`已保存：${handle.name}`, 'success');
+                return;
+            }
+        } catch (e) {
+            if (e && e.name === 'AbortError') return;
+        }
+        // 回退标准浏览器下载
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename || 'attachment';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+    }
+
+    async function copyMailAttachmentLocal(mailId, encodedStoredName) {
+        if (!encodedStoredName) return;
+        try {
+            const res = await fetch(`/api/mail/${mailId}/attachment/${encodedStoredName}/copy-local`, { method: 'POST' });
+            const data = await res.json();
+            if (data.success) {
+                if (typeof showToast === 'function') showToast(`已复制文件 ${data.filename || ''}（可直接 Ctrl+V 粘贴）`, 'success');
+            } else {
+                if (typeof showToast === 'function') showToast(data.message || data.detail || '复制失败', 'error');
+            }
+        } catch (e) {
+            if (typeof showToast === 'function') showToast('复制失败: ' + e.message, 'error');
+        }
+    }
+
+    async function fetchDetailAttachments(mailId, btnEl) {
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.textContent = '加载中...';
+        }
+        try {
+            const res = await fetch(`/api/mail/${mailId}/fetch-attachments`, { method: 'POST' });
+            const data = await res.json();
+            if (data.success) {
+                const list = data.attachments || [];
+                renderDetailAttachments(mailId, list, true, true);
+                if (typeof showToast === 'function') {
+                    showToast(list.length > 0 ? `已加载 ${list.length} 个附件` : '该邮件没有附件', 'info');
+                }
+            } else {
+                if (btnEl) { btnEl.disabled = false; btnEl.textContent = '重试加载附件'; }
+                if (typeof showToast === 'function') showToast(data.message || '加载附件失败', 'error');
+            }
+        } catch (e) {
+            if (btnEl) { btnEl.disabled = false; btnEl.textContent = '重试加载附件'; }
+            if (typeof showToast === 'function') showToast('加载附件失败: ' + e.message, 'error');
+        }
+    }
+
+    async function downloadMailAttachmentToLocal(mailId, encodedStoredName, btnEl) {
+        if (!encodedStoredName) return;
+        if (btnEl) btnEl.disabled = true;
+        try {
+            const res = await fetch(`/api/mail/${mailId}/attachment/${encodedStoredName}/save-local`, { method: 'POST' });
+            const data = await res.json();
+            if (data.success) {
+                if (typeof showToast === 'function') {
+                    showToast(`已下载到 ${data.saved_path}`, 'success');
+                }
+            } else {
+                if (typeof showToast === 'function') {
+                    showToast('下载失败: ' + (data.detail || data.message || '未知错误'), 'error');
+                }
+            }
+        } catch (e) {
+            if (typeof showToast === 'function') showToast('下载失败: ' + e.message, 'error');
+        } finally {
+            if (btnEl) btnEl.disabled = false;
+        }
+    }
+
+    // 折叠/展开邮件详情元数据（收件人、抄送）
+    function toggleDetailMetaExtra() {
+        const meta = document.getElementById('detailMetaExtra');
+        const btn = document.getElementById('detailMetaToggleBtn');
+        if (!meta || !btn) return;
+        const collapsed = meta.classList.toggle('collapsed');
+        btn.textContent = collapsed ? '展开详情 ▼' : '收起详情 ▲';
+    }
+
+    // 展开/收起业务关联选择器
+    function toggleAddRelationInline() {
+        const box = document.getElementById('addRelationInline');
+        if (box) box.classList.toggle('hidden');
     }
 
     // Close detail panel
@@ -4003,10 +5270,11 @@
         // 检查是否有附件
         const hasAttachments = selectedFiles && selectedFiles.length > 0;
 
-        // 保存邮件数据
+        // 保存邮件数据（记录当前编辑的草稿 ID，失败时复用原草稿，成功后再删除）
         pendingEmailData = {
             to, cc, subject, body, htmlBody, hasAttachments,
-            attachments: hasAttachments ? [...selectedFiles] : []
+            attachments: hasAttachments ? [...selectedFiles] : [],
+            draftId: editingDraftId || null
         };
 
         // 立即关闭面板
@@ -4091,7 +5359,7 @@
     async function executeSendEmail() {
         if (!pendingEmailData) return;
 
-        const { to, cc, subject, body, htmlBody, hasAttachments, attachments } = pendingEmailData;
+        const { to, cc, subject, body, htmlBody, hasAttachments, attachments, draftId } = pendingEmailData;
 
         // 移除倒计时toast
         const toast = document.getElementById('mailToast');
@@ -4110,6 +5378,7 @@
                 formData.append('subject', subject);
                 formData.append('body', body);
                 formData.append('html_body', htmlBody);
+                if (draftId) formData.append('draft_id', String(draftId));
 
                 for (let i = 0; i < attachments.length; i++) {
                     formData.append('attachments', attachments[i]);
@@ -4123,7 +5392,7 @@
                 response = await fetch('/api/mail/send', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ to, cc, subject, body, html_body: htmlBody })
+                    body: JSON.stringify({ to, cc, subject, body, html_body: htmlBody, draft_id: draftId || null })
                 });
             }
 
@@ -4131,9 +5400,10 @@
 
             if (result.success) {
                 // 发送成功，如果是编辑草稿则删除原草稿
-                if (editingDraftId) {
-                    await fetch(`/api/mail/draft/${editingDraftId}`, { method: 'DELETE' });
-                    editingDraftId = null;
+                const delId = draftId || editingDraftId;
+                if (delId) {
+                    await fetch(`/api/mail/draft/${delId}`, { method: 'DELETE' });
+                    if (editingDraftId === delId) editingDraftId = null;
                     loadDraftCount();
                 }
                 if (currentFolder === 'sent' || currentFolder === 'draft') {
@@ -4141,10 +5411,14 @@
                 }
                 showToast('邮件发送成功', 'success');
             } else {
-                // 发送失败，显示提示
+                // 发送失败，复用原草稿（不新建重复草稿）
+                if (result.draft_id) {
+                    editingDraftId = result.draft_id;
+                }
                 if (result.draft_saved) {
-                    showToast('发送失败，已自动保存到草稿箱', 'error');
+                    showToast(draftId ? '发送失败，已更新原草稿' : '发送失败，已自动保存到草稿箱', 'error');
                     loadDraftCount();
+                    if (currentFolder === 'draft') loadEmails();
                 } else {
                     showToast('发送失败: ' + (result.message || result.error || '未知错误'), 'error');
                 }
@@ -4166,20 +5440,35 @@
         const body = composeBodyEl.innerText || composeBodyEl.textContent;
 
         try {
-            const response = await fetch('/api/mail/draft', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ to, cc, subject, body, html_body: htmlBody })
-            });
+            let response;
+            if (selectedFiles && selectedFiles.length > 0) {
+                const formData = new FormData();
+                formData.append('to', to);
+                formData.append('cc', cc);
+                formData.append('subject', subject);
+                formData.append('body', body);
+                formData.append('html_body', htmlBody);
+                selectedFiles.forEach(file => formData.append('attachments', file));
+                response = await fetch('/api/mail/draft-with-attachments', {
+                    method: 'POST',
+                    body: formData
+                });
+            } else {
+                response = await fetch('/api/mail/draft', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ to, cc, subject, body, html_body: htmlBody })
+                });
+            }
 
             const result = await response.json();
 
             if (result.success) {
-                showToast('草稿已保存', 'success');
+                showToast(selectedFiles && selectedFiles.length > 0 ? '草稿及附件已保存' : '草稿已保存', 'success');
                 closeComposePanel();
                 loadDraftCount();
             } else {
-                showToast('保存草稿失败', 'error');
+                showToast('保存草稿失败: ' + (result.detail || result.message || '未知错误'), 'error');
             }
         } catch (error) {
             console.error('Save draft error:', error);
@@ -4189,6 +5478,9 @@
 
     // Open draft for editing
     async function openDraft(draftId) {
+        document.querySelectorAll('.mail-item.selected').forEach(el => el.classList.remove('selected'));
+        const draftItem = document.querySelector(`.mail-item[onclick="openDraft(${draftId})"]`);
+        if (draftItem) draftItem.classList.add('selected');
         try {
             const response = await fetch(`/api/mail/draft/${draftId}`);
             const result = await response.json();
@@ -4201,8 +5493,36 @@
                 openComposePanel();
                 document.getElementById('composeTo').value = draft.to_addr || '';
                 document.getElementById('composeCc').value = draft.cc_addr || '';
+                const ccFieldEl = document.getElementById('ccField');
+                if (ccFieldEl) {
+                    ccFieldEl.classList.toggle('hidden', !(draft.cc_addr && draft.cc_addr.trim()));
+                }
                 document.getElementById('composeSubject').value = draft.subject || '';
-                document.getElementById('composeBody').innerHTML = draft.html_content || draft.content || '';
+                if (draft.html_content && draft.html_content.trim()) {
+                    document.getElementById('composeBody').innerHTML = draft.html_content;
+                } else {
+                    document.getElementById('composeBody').innerHTML = buildSignatureStyledHtml(draft.content || '', false);
+                }
+
+                // 恢复草稿附件到 selectedFiles
+                if (Array.isArray(draft.attachments) && draft.attachments.length > 0) {
+                    const restoredFiles = [];
+                    for (const att of draft.attachments) {
+                        try {
+                            const attRes = await fetch(att.url);
+                            if (attRes.ok) {
+                                const blob = await attRes.blob();
+                                restoredFiles.push(new File([blob], att.filename || 'attachment', {
+                                    type: att.content_type || blob.type || 'application/octet-stream'
+                                }));
+                            }
+                        } catch (e) {
+                            console.error('Restore draft attachment error:', att, e);
+                        }
+                    }
+                    selectedFiles = restoredFiles;
+                    if (typeof updateAttachmentList === 'function') updateAttachmentList();
+                }
 
                 // 记录是编辑草稿
                 editingDraftId = draftId;
@@ -4537,222 +5857,484 @@
 
     // Reply email
     function replyEmail() {
-        const from = document.getElementById('detailFrom').textContent;
-        const to = document.getElementById('detailTo').textContent;
+        const from = (document.getElementById('detailFrom').textContent || '').trim();
+        const to = (document.getElementById('detailTo').textContent || '').trim();
         const ccRow = document.getElementById('detailCcRow');
-        const cc = ccRow.style.display !== 'none' ? document.getElementById('detailCc').textContent : '';
-        const subject = document.getElementById('detailSubject').textContent;
-        const bodyEl = document.getElementById('detailBody');
-        const dateEl = document.getElementById('detailDate');
-        const date = dateEl ? dateEl.textContent : '';
+        const originalCc = ccRow.style.display !== 'none' ? (document.getElementById('detailCc').textContent || '').trim() : '';
+        const subject = (document.getElementById('detailSubject').textContent || '').trim();
 
-        // 格式化纯文本引用内容
-        let originalBody = '\n\n━━━━━━━━━━━━━━━━━━━━━━\n';
-        originalBody += `发件人: ${from}\n`;
-        originalBody += `发送时间: ${date}\n`;
-        originalBody += `收件人: ${to}\n`;
-        if (cc) {
-            originalBody += `抄送: ${cc}\n`;
-        }
-        originalBody += `主题: ${subject}\n`;
-        originalBody += '━━━━━━━━━━━━━━━━━━━━━━\n\n';
-        const textContent = bodyEl.textContent || bodyEl.innerText || '';
-        originalBody += textContent;
+        const quoted = getCurrentQuotedOriginalEmail(to, originalCc, subject);
+        const reSubject = subject.toLowerCase().startsWith('re:') ? subject : ('Re: ' + subject);
 
-        // 格式化HTML引用内容
-        const originalHtml = `
-            <br><br>
-            <div style="border-left: 2px solid #ccc; padding-left: 10px; color: #666;">
-                <p style="margin: 0; color: #888; font-size: 12px;">━━━━━━━━━━━━━━━━━━━━━━</p>
-                <p style="margin: 5px 0; font-size: 12px;"><strong>发件人:</strong> ${from}</p>
-                <p style="margin: 5px 0; font-size: 12px;"><strong>发送时间:</strong> ${date}</p>
-                <p style="margin: 5px 0; font-size: 12px;"><strong>收件人:</strong> ${to}</p>
-                ${cc ? `<p style="margin: 5px 0; font-size: 12px;"><strong>抄送:</strong> ${cc}</p>` : ''}
-                <p style="margin: 5px 0; font-size: 12px;"><strong>主题:</strong> ${subject}</p>
-                <p style="margin: 0; color: #888; font-size: 12px;">━━━━━━━━━━━━━━━━━━━━━━</p>
-            </div>
-            <br>
-            ${bodyEl.innerHTML}
-        `;
-
-        // 不关闭详情面板，直接打开写信面板
-        openComposePanel(from, 'Re: ' + subject, originalBody, cc, originalHtml);
+        // 回复：抄送必须为空（仅全部回复才带抄送），不关闭详情面板
+        openComposePanel(from, reSubject, quoted.text, '', quoted.html);
     }
 
     // 全部回复
     function replyAllEmail() {
-        const from = document.getElementById('detailFrom').textContent;
-        const to = document.getElementById('detailTo').textContent;
+        const from = (document.getElementById('detailFrom').textContent || '').trim();
+        const to = (document.getElementById('detailTo').textContent || '').trim();
         const ccRow = document.getElementById('detailCcRow');
-        const originalCc = ccRow.style.display !== 'none' ? document.getElementById('detailCc').textContent : '';
-        const subject = document.getElementById('detailSubject').textContent;
-        const bodyEl = document.getElementById('detailBody');
-        const dateEl = document.getElementById('detailDate');
-        const date = dateEl ? dateEl.textContent : '';
+        const originalCc = ccRow.style.display !== 'none' ? (document.getElementById('detailCc').textContent || '').trim() : '';
+        const subject = (document.getElementById('detailSubject').textContent || '').trim();
 
         // 解析邮箱地址
         function extractEmail(str) {
-            const match = str.match(/[\w.-]+@[\w.-]+\.\w+/);
-            return match ? match[0] : str;
+            const match = String(str || '').match(/[\w.-]+@[\w.-]+\.\w+/);
+            return match ? match[0].toLowerCase() : String(str || '').trim().toLowerCase();
         }
 
-        // 全部回复：收件人 = 原发件人 + 原收件人（排除自己）
-        // 抄送 = 原抄送人
-        let allTo = from;
-        if (to && !to.includes(extractEmail(from))) {
-            allTo = from + ', ' + to;
+        // 全部回复：收件人 = 原发件人 + 其他收件人（严格排除自己与重复项）
+        // 抄送 = 原抄送人（排除自己）
+        const fromEmail = extractEmail(from);
+        const myEmails = new Set(Array.isArray(window.myAccountEmails) ? window.myAccountEmails : []);
+        const splitAddrs = (str) => String(str || '')
+            .split(/[,;](?=(?:[^"]*"[^"]*")*[^"]*$)/)
+            .map(s => s.trim())
+            .filter(Boolean);
+
+        const toList = [];
+        const seen = new Set();
+        if (from) {
+            toList.push(from);
+            if (fromEmail) seen.add(fromEmail);
+        }
+        if (to && myEmails.size > 0) {
+            splitAddrs(to).forEach(addr => {
+                const em = extractEmail(addr);
+                if (!em || seen.has(em) || myEmails.has(em)) return;
+                seen.add(em);
+                toList.push(addr);
+            });
+        }
+        const allTo = toList.join(', ');
+
+        const filteredCc = splitAddrs(originalCc)
+            .filter(addr => {
+                const em = extractEmail(addr);
+                return em && !myEmails.has(em) && !seen.has(em);
+            })
+            .join(', ');
+
+        const quoted = getCurrentQuotedOriginalEmail(to, originalCc, subject);
+        openComposePanel(allTo, 'Re: ' + subject, quoted.text, filteredCc, quoted.html);
+    }
+
+    // 转发
+    function forwardEmail() {
+        const from = (document.getElementById('detailFrom').textContent || '').trim();
+        const to = (document.getElementById('detailTo').textContent || '').trim();
+        const ccRow = document.getElementById('detailCcRow');
+        const cc = ccRow.style.display !== 'none' ? (document.getElementById('detailCc').textContent || '').trim() : '';
+        const subject = (document.getElementById('detailSubject').textContent || '').trim();
+
+        const quoted = getCurrentQuotedOriginalEmail(to, cc, subject);
+        const forwardBody = quoted.text.replace(
+            '━━━━━━━━━━━━━━━━━━━━━━\n',
+            '━━━━━━━━━━━━━━━━━━━━━━\n---------- 转发邮件 ----------\n'
+        );
+        const forwardHtml = quoted.html.replace(
+            '<p style="margin: 0; color: #888; font-size: 12px;">━━━━━━━━━━━━━━━━━━━━━━</p>',
+            '<p style="margin: 0; color: #888; font-size: 12px;">---------- 转发邮件 ----------</p>'
+        );
+        const fwdSubject = subject.toLowerCase().startsWith('fwd:') ? subject : ('Fwd: ' + subject);
+
+        // 转发：带出原发件人（并确保转发邮件头中发件人完整转义显示且正文不丢 iframe）
+        openComposePanel(from, fwdSubject, forwardBody, '', forwardHtml);
+    }
+
+    function renderAiAnalysisCard(result) {
+        const card = document.getElementById('mailAiAnalysisCard');
+        if (!card || !result || !result.analysis) return;
+        const a = result.analysis || {};
+        const m = result.meta || {};
+        const analyzedAt = result.analyzed_at || '';
+        const priColor = a.priority === '紧急' ? '#DC2626' : (a.priority === '高' ? '#D97706' : '#059669');
+        const listHtml = (title, items, color) => {
+            if (!Array.isArray(items) || !items.length) return '';
+            return `<div style="margin-top:0.55rem;"><strong style="color:${color || 'var(--text-main)'};">${title}：</strong><ul style="margin:0.25rem 0 0 1.2rem;padding:0;">${items.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul></div>`;
+        };
+        card.style.display = 'block';
+        card.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem;">
+                <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                    <strong style="color:var(--primary,#6366F1);">🤖 AI 分析与建议</strong>
+                    ${a.intent ? `<span style="padding:1px 8px;border-radius:999px;font-size:0.75rem;font-weight:600;background:rgba(99,102,241,0.16);color:#4F46E5;">${escapeHtml(a.intent)}</span>` : ''}
+                    ${a.priority ? `<span style="padding:1px 8px;border-radius:999px;font-size:0.75rem;font-weight:600;background:rgba(15,23,42,0.08);color:${priColor};">优先级：${escapeHtml(a.priority)}</span>` : ''}
+                    ${a.recommended_role ? `<span style="padding:1px 8px;border-radius:999px;font-size:0.75rem;font-weight:600;background:rgba(16,185,129,0.15);color:#059669;">建议交办：${escapeHtml(a.recommended_role)}</span>` : ''}
+                </div>
+                <div style="display:flex;align-items:center;gap:0.5rem;font-size:0.75rem;color:var(--text-muted);">
+                    <span>${escapeHtml(m.account_name || '')}${m.model ? ' · ' + escapeHtml(m.model) : ''}${m.latency_ms ? ' · ' + m.latency_ms + 'ms' : ''}${analyzedAt ? ' · ' + escapeHtml(analyzedAt) : ''}</span>
+                    <button type="button" class="mail-copy-btn" onclick="document.getElementById('mailAiAnalysisCard').style.display='none'">关闭</button>
+                </div>
+            </div>
+            <div style="color:var(--text-main);white-space:pre-wrap;"><strong>摘要：</strong>${escapeHtml(a.summary || '')}</div>
+            ${listHtml('关键信息', a.key_info, 'var(--text-main)')}
+            ${listHtml('风险 / 排坑提示', a.risks, '#D97706')}
+            ${listHtml('下一步建议', a.suggestions, '#059669')}
+        `;
+    }
+
+    // AI analyze (对接 /settings 中当前唯一启用的 AI Agent，结果自动持久化)
+    async function analyzeEmail() {
+        if (!currentMailId) return;
+        const card = document.getElementById('mailAiAnalysisCard');
+        if (!card) return;
+        card.style.display = 'block';
+        card.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;"><strong style="color:var(--primary,#6366F1);">🤖 正在调用当前启用的 AI 分析邮件并生成建议...</strong><button type="button" class="mail-copy-btn" onclick="document.getElementById(\'mailAiAnalysisCard\').style.display=\'none\'">收起</button></div>';
+
+        try {
+            const response = await fetch(`/api/mail/${currentMailId}/analyze`, { method: 'POST' });
+            const result = await response.json();
+            if (!result.success) {
+                const m = result.meta || {};
+                const who = m.account_name ? `（${escapeHtml(m.account_name)} / ${escapeHtml(m.model || '')}）` : '';
+                card.innerHTML = `
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem;">
+                        <strong style="color:#DC2626;">AI 分析失败 ${who}</strong>
+                        <button type="button" class="mail-copy-btn" onclick="document.getElementById('mailAiAnalysisCard').style.display='none'">关闭</button>
+                    </div>
+                    <div style="color:#DC2626;white-space:pre-wrap;">${escapeHtml(result.message || '未知错误')}</div>
+                `;
+                return;
+            }
+            renderAiAnalysisCard(result);
+        } catch (error) {
+            card.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;"><span style="color:#DC2626;">AI 分析请求异常：${escapeHtml(error.message)}</span><button type="button" class="mail-copy-btn" onclick="document.getElementById('mailAiAnalysisCard').style.display='none'">关闭</button></div>`;
+        }
+    }
+
+    // 构造与邮件设置签名模板 1:1 一致的 HTML（精确匹配签名内层样式: arial, 13px, rgb(0,0,0), line-height:1.5）
+    function buildSignatureStyledHtml(plainBody, includeSignature = true, salutation = '') {
+        const safeLines = escapeHtml(String(plainBody || '').replace(/\r\n/g, '\n').trim()).split('\n');
+        const innerStyle = 'font-family: arial; font-size: 13px; color: rgb(0, 0, 0);';
+        const bodyHtml = safeLines.map(line => (
+            line.trim()
+                ? `<div style="line-height: 1.5;"><span style="${innerStyle}">${line}</span></div>`
+                : `<div style="line-height: 1.5;"><span style="${innerStyle}"><br></span></div>`
+        )).join('');
+
+        if (includeSignature && typeof cachedSignature === 'string' && cachedSignature.trim()) {
+            const hasContentSlot = cachedSignature.includes('内容');
+            const hasSalutationSlot = /公司名\s*姓\+职位/.test(cachedSignature);
+            if (hasContentSlot || hasSalutationSlot) {
+                let tpl = cachedSignature;
+                if (hasSalutationSlot) {
+                    const salText = (salutation || '').trim();
+                    tpl = tpl.replace(/公司名\s*姓\+职位/g, salText ? escapeHtml(salText) : '');
+                }
+                if (hasContentSlot) {
+                    // 直接在原「内容」span 内部替换为同样式多行内容，避免嵌套外层样式不一致
+                    tpl = tpl.replace('内容', bodyHtml);
+                } else {
+                    tpl = bodyHtml + `<div style="line-height: 1.5;"><br></div>` + tpl;
+                }
+                return tpl;
+            }
+            return bodyHtml + `<div style="line-height: 1.5;"><br></div>` + cachedSignature;
+        }
+        return `<div style="line-height: 1.5; ${innerStyle}">${bodyHtml}</div>`;
+    }
+
+    function updateAiReplyRichPreview() {
+        const box = document.getElementById('aiReplyRichPreview');
+        if (!box) return;
+        const plain = document.getElementById('aiReplyBody').value || '';
+        const sal = document.getElementById('aiReplySalutation')?.value || '';
+        box.innerHTML = buildSignatureStyledHtml(plain, true, sal);
+    }
+
+    // AI 回复弹窗（多轮审阅修改，用户最终接受才保存到草稿箱）
+    let aiReplyState = {
+        mailId: null,
+        to: '',
+        version: 0,
+        instruction: '',
+        feedbackHistory: [],
+    };
+
+    // 提取当前打开邮件的引用块（供 AI 回复草稿复用，避免抓到 sandbox iframe 标签）
+    function getCurrentQuotedOriginalEmail(fallbackTo, fallbackCc, fallbackSubject) {
+        const from = (document.getElementById('detailFrom')?.textContent || '').trim();
+        const to = (document.getElementById('detailTo')?.textContent || fallbackTo || '').trim();
+        const ccRow = document.getElementById('detailCcRow');
+        const originalCc = (ccRow && ccRow.style.display !== 'none')
+            ? (document.getElementById('detailCc')?.textContent || '').trim()
+            : (fallbackCc || '').trim();
+        const subject = (document.getElementById('detailSubject')?.textContent || fallbackSubject || '').trim();
+        const date = (document.getElementById('detailDate')?.textContent || '').trim();
+        const bodyEl = document.getElementById('detailBody');
+
+        const esc = (s) => String(s || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+
+        let origHtmlContent = '';
+        let origTextContent = '';
+        const iframe = bodyEl ? bodyEl.querySelector('iframe.email-html-frame') : null;
+        if (iframe) {
+            try {
+                const doc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+                if (doc && doc.body) {
+                    origHtmlContent = doc.body.innerHTML || '';
+                    origTextContent = doc.body.innerText || doc.body.textContent || '';
+                }
+            } catch (e) {}
+        }
+        if (!origHtmlContent && window.currentEmailData) {
+            const rawHtml = (window.currentEmailData.html_content && window.currentEmailData.html_content.trim()) || '';
+            const rawText = window.currentEmailData.content || '';
+            if (rawHtml) {
+                origHtmlContent = rawHtml;
+            } else if (/<(table|div|p|br|html|body)\b/i.test(rawText)) {
+                origHtmlContent = rawText;
+            } else if (rawText) {
+                origHtmlContent = esc(rawText).replace(/\r?\n/g, '<br>');
+            }
+            if (!origTextContent) {
+                origTextContent = rawText.replace(/<[^>]+>/g, '');
+            }
+        }
+        if (!origHtmlContent && bodyEl && !iframe) {
+            origTextContent = bodyEl.textContent || bodyEl.innerText || '';
+            origHtmlContent = bodyEl.classList.contains('plain-text')
+                ? esc(origTextContent).replace(/\r?\n/g, '<br>')
+                : (bodyEl.innerHTML || '');
         }
 
-        // 格式化引用内容
         let originalBody = '\n\n━━━━━━━━━━━━━━━━━━━━━━\n';
         originalBody += `发件人: ${from}\n`;
         originalBody += `发送时间: ${date}\n`;
         originalBody += `收件人: ${to}\n`;
-        if (originalCc) {
-            originalBody += `抄送: ${originalCc}\n`;
-        }
+        if (originalCc) originalBody += `抄送: ${originalCc}\n`;
         originalBody += `主题: ${subject}\n`;
         originalBody += '━━━━━━━━━━━━━━━━━━━━━━\n\n';
-        const textContent = bodyEl.textContent || bodyEl.innerText || '';
-        originalBody += textContent;
+        originalBody += origTextContent;
 
         const originalHtml = `
             <br><br>
             <div style="border-left: 2px solid #ccc; padding-left: 10px; color: #666;">
                 <p style="margin: 0; color: #888; font-size: 12px;">━━━━━━━━━━━━━━━━━━━━━━</p>
-                <p style="margin: 5px 0; font-size: 12px;"><strong>发件人:</strong> ${from}</p>
-                <p style="margin: 5px 0; font-size: 12px;"><strong>发送时间:</strong> ${date}</p>
-                <p style="margin: 5px 0; font-size: 12px;"><strong>收件人:</strong> ${to}</p>
-                ${originalCc ? `<p style="margin: 5px 0; font-size: 12px;"><strong>抄送:</strong> ${originalCc}</p>` : ''}
-                <p style="margin: 5px 0; font-size: 12px;"><strong>主题:</strong> ${subject}</p>
+                <p style="margin: 5px 0; font-size: 12px;"><strong>发件人:</strong> ${esc(from)}</p>
+                <p style="margin: 5px 0; font-size: 12px;"><strong>发送时间:</strong> ${esc(date)}</p>
+                <p style="margin: 5px 0; font-size: 12px;"><strong>收件人:</strong> ${esc(to)}</p>
+                ${originalCc ? `<p style="margin: 5px 0; font-size: 12px;"><strong>抄送:</strong> ${esc(originalCc)}</p>` : ''}
+                <p style="margin: 5px 0; font-size: 12px;"><strong>主题:</strong> ${esc(subject)}</p>
                 <p style="margin: 0; color: #888; font-size: 12px;">━━━━━━━━━━━━━━━━━━━━━━</p>
             </div>
             <br>
-            ${bodyEl.innerHTML}
+            ${origHtmlContent}
         `;
 
-        openComposePanel(allTo, 'Re: ' + subject, originalBody, originalCc, originalHtml);
+        return { text: originalBody, html: originalHtml };
     }
 
-    // 转发
-    function forwardEmail() {
-        const from = document.getElementById('detailFrom').textContent;
-        const to = document.getElementById('detailTo').textContent;
+    function openAiReplyModal() {
+        if (!currentMailId) return;
+        const modal = document.getElementById('aiReplyModal');
+        const card = document.getElementById('aiReplyModalCard');
+        if (card) {
+            card.style.background = document.documentElement.getAttribute('data-theme') === 'dark' ? '#1E293B' : '#FFFFFF';
+        }
+        const fromAddr = (document.getElementById('detailFrom')?.textContent || '').trim();
+        const toAddr = (document.getElementById('detailTo')?.textContent || '').trim();
         const ccRow = document.getElementById('detailCcRow');
-        const cc = ccRow.style.display !== 'none' ? document.getElementById('detailCc').textContent : '';
-        const subject = document.getElementById('detailSubject').textContent;
-        const bodyEl = document.getElementById('detailBody');
-        const dateEl = document.getElementById('detailDate');
-        const date = dateEl ? dateEl.textContent : '';
+        const ccAddr = (ccRow && ccRow.style.display !== 'none')
+            ? (document.getElementById('detailCc')?.textContent || '').trim()
+            : '';
+        const origSubj = (document.getElementById('detailSubject')?.textContent || '').trim();
+        const reSubj = origSubj.toLowerCase().startsWith('re:') ? origSubj : `Re: ${origSubj}`;
 
-        // 格式化转发内容
-        let forwardBody = '\n\n━━━━━━━━━━━━━━━━━━━━━━\n';
-        forwardBody += `---------- 转发邮件 ----------\n`;
-        forwardBody += `发件人: ${from}\n`;
-        forwardBody += `发送时间: ${date}\n`;
-        forwardBody += `收件人: ${to}\n`;
-        if (cc) {
-            forwardBody += `抄送: ${cc}\n`;
-        }
-        forwardBody += `主题: ${subject}\n`;
-        forwardBody += '━━━━━━━━━━━━━━━━━━━━━━\n\n';
-        const textContent = bodyEl.textContent || bodyEl.innerText || '';
-        forwardBody += textContent;
+        // 收件人只保留原发件人（不把当前收件人/自己重复加入收件人）
+        const allTo = fromAddr;
 
-        const forwardHtml = `
-            <br><br>
-            <div style="border-left: 2px solid #ccc; padding-left: 10px; color: #666;">
-                <p style="margin: 0; color: #888; font-size: 12px;">---------- 转发邮件 ----------</p>
-                <p style="margin: 5px 0; font-size: 12px;"><strong>发件人:</strong> ${from}</p>
-                <p style="margin: 5px 0; font-size: 12px;"><strong>发送时间:</strong> ${date}</p>
-                <p style="margin: 5px 0; font-size: 12px;"><strong>收件人:</strong> ${to}</p>
-                ${cc ? `<p style="margin: 5px 0; font-size: 12px;"><strong>抄送:</strong> ${cc}</p>` : ''}
-                <p style="margin: 5px 0; font-size: 12px;"><strong>主题:</strong> ${subject}</p>
-                <p style="margin: 0; color: #888; font-size: 12px;">━━━━━━━━━━━━━━━━━━━━━━</p>
-            </div>
-            <br>
-            ${bodyEl.innerHTML}
-        `;
+        const quoted = getCurrentQuotedOriginalEmail(toAddr, ccAddr, origSubj);
 
-        // 转发：收件人为空，主题加 Fwd: 前缀
-        openComposePanel('', 'Fwd: ' + subject, forwardBody, '', forwardHtml);
+        aiReplyState = {
+            mailId: currentMailId,
+            to: allTo,
+            cc: ccAddr,
+            quotedText: quoted.text,
+            quotedHtml: quoted.html,
+            version: 0,
+            instruction: '',
+            feedbackHistory: [],
+        };
+
+        document.getElementById('aiReplyTo').textContent = allTo || '（无发件人）';
+        const aiReplyCcEl = document.getElementById('aiReplyCc');
+        if (aiReplyCcEl) aiReplyCcEl.value = ccAddr;
+        document.getElementById('aiReplyOrigSubject').textContent = origSubj || '(无主题)';
+        document.getElementById('aiReplyInstruction').value = '';
+        document.getElementById('aiReplySubject').value = reSubj;
+        if (document.getElementById('aiReplySalutation')) document.getElementById('aiReplySalutation').value = '';
+        document.getElementById('aiReplyBody').value = '';
+        document.getElementById('aiReplyFeedback').value = '';
+        document.getElementById('aiReplyPreviewArea').style.display = 'none';
+        document.getElementById('aiReplyStatus').style.display = 'none';
+        document.getElementById('aiReplyVersionBadge').textContent = '';
+        document.getElementById('aiReplySaveBtn').style.display = 'none';
+        document.getElementById('aiReplyGenBtn').textContent = '生成回复预览';
+
+        modal.style.display = 'flex';
+        setTimeout(() => document.getElementById('aiReplyInstruction').focus(), 50);
     }
 
-    // AI analyze
-    async function analyzeEmail() {
-        if (!currentMailId) return;
-
-        try {
-            const response = await fetch(`/api/mail/${currentMailId}/analyze`, { method: 'POST' });
-            const result = await response.json();
-            alert('AI 分析结果:\n' + JSON.stringify(result, null, 2));
-        } catch (error) {
-            alert('AI 分析功能暂不可用');
-        }
+    function closeAiReplyModal() {
+        const modal = document.getElementById('aiReplyModal');
+        if (modal) modal.style.display = 'none';
     }
 
-    // AI suggest reply
-    async function suggestReply() {
-        if (!currentMailId) return;
+    function setAiReplyStatus(msg, isErr = false) {
+        const el = document.getElementById('aiReplyStatus');
+        if (!el) return;
+        el.textContent = msg;
+        el.style.color = isErr ? '#DC2626' : '#059669';
+        el.style.display = msg ? 'block' : 'none';
+    }
 
-        // Check if Gemini is configured
-        try {
-            const configResponse = await fetch('/api/gemini/config');
-            const config = await configResponse.json();
-            if (!config.configured) {
-                alert('请先在设置中配置 Gemini API Key');
-                openSettings();
-                return;
-            }
-        } catch (error) {
-            alert('无法检查 Gemini 配置');
+    async function generateAiReplyPreview(isRevision = false) {
+        if (!aiReplyState.mailId) return;
+        const instruction = document.getElementById('aiReplyInstruction').value.trim();
+        const feedback = isRevision ? document.getElementById('aiReplyFeedback').value.trim() : '';
+
+        if (!isRevision && !instruction) {
+            setAiReplyStatus('请先输入您想发送的核心内容', true);
+            return;
+        }
+        if (isRevision && !feedback) {
+            setAiReplyStatus('请输入本轮修改意见', true);
             return;
         }
 
-        // Get user's reply intent
-        const userIntent = prompt('请输入您想要回复的内容或方向：\n例如：同意报价、询问交期、感谢对方等');
-        if (!userIntent || !userIntent.trim()) {
-            return; // User cancelled
+        const genBtn = document.getElementById('aiReplyGenBtn');
+        const revBtn = document.getElementById('aiReplyReviseBtn');
+        const saveBtn = document.getElementById('aiReplySaveBtn');
+        const subjEl = document.getElementById('aiReplySubject');
+        const salEl = document.getElementById('aiReplySalutation');
+        const bodyEl = document.getElementById('aiReplyBody');
+        const fbEl = document.getElementById('aiReplyFeedback');
+        const richEl = document.getElementById('aiReplyRichPreview');
+
+        if (genBtn) genBtn.disabled = true;
+        if (revBtn) revBtn.disabled = true;
+        if (saveBtn) saveBtn.disabled = true;
+        if (subjEl) subjEl.disabled = true;
+        if (salEl) salEl.disabled = true;
+        if (bodyEl) bodyEl.disabled = true;
+        if (fbEl) fbEl.disabled = true;
+        if (richEl) {
+            richEl.style.pointerEvents = 'none';
+            richEl.style.opacity = '0.55';
         }
-
-        // Get current email content
-        const from = document.getElementById('detailFrom').textContent;
-        const subject = document.getElementById('detailSubject').textContent;
-        const bodyEl = document.getElementById('detailBody');
-        const emailContent = bodyEl.textContent || bodyEl.innerText || '';
-
-        // Show loading
-        showToast('正在生成回复建议...', 'info');
+        setAiReplyStatus(isRevision ? '🤖 正在根据您的意见修改草稿，尚未写入草稿箱...' : '🤖 正在生成简洁礼貌的回复预览，尚未写入草稿箱...', false);
 
         try {
-            const response = await fetch('/api/gemini/suggest-reply', {
+            const payload = {
+                instruction: instruction || aiReplyState.instruction,
+                feedback,
+                current_subject: isRevision ? document.getElementById('aiReplySubject').value.trim() : '',
+                current_body: isRevision ? document.getElementById('aiReplyBody').value.trim() : '',
+                history: aiReplyState.feedbackHistory,
+            };
+            const res = await fetch(`/api/mail/${aiReplyState.mailId}/ai-reply-draft`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            const result = await res.json();
+            if (!result.success || !result.draft) {
+                setAiReplyStatus('生成失败：' + (result.message || '未知错误'), true);
+                return;
+            }
+            if (!isRevision) {
+                aiReplyState.instruction = instruction;
+                aiReplyState.version = 1;
+            } else {
+                aiReplyState.feedbackHistory.push(feedback);
+                aiReplyState.version += 1;
+                document.getElementById('aiReplyFeedback').value = '';
+            }
+            document.getElementById('aiReplySubject').value = result.draft.subject || '';
+            if (document.getElementById('aiReplySalutation') && result.draft.salutation !== undefined) {
+                document.getElementById('aiReplySalutation').value = result.draft.salutation || '';
+            }
+            document.getElementById('aiReplyBody').value = result.draft.body || '';
+            updateAiReplyRichPreview();
+            document.getElementById('aiReplyVersionBadge').textContent = `草稿预览 v${aiReplyState.version}`;
+            document.getElementById('aiReplyPreviewArea').style.display = 'block';
+            document.getElementById('aiReplySaveBtn').style.display = 'inline-flex';
+            if (genBtn) genBtn.textContent = '按最初意图重新生成';
+
+            const m = result.meta || {};
+            const note = result.draft.note ? `｜${result.draft.note}` : '';
+            const who = m.model ? `（${m.model}${m.latency_ms ? ' · ' + m.latency_ms + 'ms' : ''}）` : '';
+            setAiReplyStatus(`已生成 v${aiReplyState.version} 预览${who}${note}。请审阅：满意请点「接受并保存到草稿箱」，否则请在下方输入修改意见。`, false);
+        } catch (err) {
+            setAiReplyStatus('请求失败：' + err.message, true);
+        } finally {
+            if (genBtn) genBtn.disabled = false;
+            if (revBtn) revBtn.disabled = false;
+            if (saveBtn) saveBtn.disabled = false;
+            if (subjEl) subjEl.disabled = false;
+            if (salEl) salEl.disabled = false;
+            if (bodyEl) bodyEl.disabled = false;
+            if (fbEl) fbEl.disabled = false;
+            if (richEl) {
+                richEl.style.pointerEvents = '';
+                richEl.style.opacity = '1';
+            }
+        }
+    }
+
+    async function acceptAndSaveAiReplyDraft() {
+        const subject = document.getElementById('aiReplySubject').value.trim();
+        const body = document.getElementById('aiReplyBody').value.trim();
+        if (!body) {
+            setAiReplyStatus('回复正文为空，无法保存草稿', true);
+            return;
+        }
+        const saveBtn = document.getElementById('aiReplySaveBtn');
+        if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '保存中...'; }
+        try {
+            const sal = document.getElementById('aiReplySalutation')?.value.trim() || '';
+            const cc = (document.getElementById('aiReplyCc')?.value ?? aiReplyState.cc ?? '').trim();
+            const styledHtmlBody = buildSignatureStyledHtml(body, true, sal);
+            const quotedText = aiReplyState.quotedText || '';
+            const quotedHtml = aiReplyState.quotedHtml || '';
+            const res = await fetch('/api/mail/draft', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    email_content: emailContent,
-                    user_instruction: userIntent.trim(),
-                    sender_name: from,
-                    email_subject: subject
-                })
+                    to: aiReplyState.to,
+                    cc,
+                    subject,
+                    body: body + quotedText,
+                    html_body: styledHtmlBody + quotedHtml,
+                }),
             });
-
-            const result = await response.json();
-
+            const result = await res.json();
             if (result.success) {
-                // Store the suggestion for later use
-                window.currentAiSuggestion = result.reply;
-
-                // Show suggestion in modal (use textContent for safety)
-                const suggestContent = document.getElementById('aiSuggestContent');
-                suggestContent.value = result.reply;
-                document.getElementById('aiSuggestModal').style.display = 'flex';
+                closeAiReplyModal();
+                if (typeof loadDraftCount === 'function') loadDraftCount();
+                if (typeof showToast === 'function') {
+                    showToast(`已接受 v${aiReplyState.version} 并保存到草稿箱（未直接发送）`, 'success');
+                }
             } else {
-                alert('生成回复失败: ' + (result.error || '未知错误'));
+                setAiReplyStatus('保存草稿失败：' + (result.message || '未知错误'), true);
             }
-        } catch (error) {
-            console.error('Suggest reply error:', error);
-            alert('AI 建议功能暂不可用');
+        } catch (err) {
+            setAiReplyStatus('保存草稿异常：' + err.message, true);
+        } finally {
+            if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '接受并保存到草稿箱'; }
         }
+    }
+
+    // AI suggest reply (保留兼容)
+    async function suggestReply() {
+        return openAiReplyModal();
     }
 
     // Close AI suggestion modal
@@ -5093,6 +6675,11 @@
 
     // Render account list
     function renderAccountList(accounts) {
+        if (Array.isArray(accounts)) {
+            window.myAccountEmails = accounts
+                .map(a => (a.username || '').trim().toLowerCase())
+                .filter(Boolean);
+        }
         const container = document.getElementById('accountList');
 
         if (!accounts || accounts.length === 0) {
@@ -5389,10 +6976,282 @@
         }
     }
 
+    // 写邮件选区保存/恢复（防止点击下拉菜单/外部区域导致选区与高亮消失）
+    let savedComposeRange = null;
+
+    function showSavedComposeHighlight() {
+        const editor = document.getElementById('composeBody');
+        const overlay = document.getElementById('composeSelOverlay');
+        if (!overlay) return;
+        overlay.innerHTML = '';
+        if (!editor || !savedComposeRange || savedComposeRange.collapsed) return;
+        if (!editor.contains(savedComposeRange.commonAncestorContainer)) return;
+
+        const wrapper = overlay.parentElement;
+        if (!wrapper) return;
+        const wrapperRect = wrapper.getBoundingClientRect();
+
+        // 仅针对选区内的文本节点计算矩形，避免跨行时把整行 block div 也画成阴影
+        const root = savedComposeRange.commonAncestorContainer;
+        const drawRects = (rects) => {
+            for (let i = 0; i < rects.length; i++) {
+                const r = rects[i];
+                if (!r || r.width < 1 || r.height < 1) continue;
+                if (r.bottom < wrapperRect.top || r.top > wrapperRect.bottom) continue;
+                const box = document.createElement('div');
+                box.className = 'compose-sel-rect';
+                box.style.left = (r.left - wrapperRect.left) + 'px';
+                box.style.top = (r.top - wrapperRect.top) + 'px';
+                box.style.width = r.width + 'px';
+                box.style.height = r.height + 'px';
+                overlay.appendChild(box);
+            }
+        };
+
+        if (root.nodeType === Node.TEXT_NODE) {
+            drawRects(savedComposeRange.getClientRects());
+            return;
+        }
+
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+        let node = walker.nextNode();
+        while (node) {
+            if (node.nodeValue && savedComposeRange.intersectsNode(node)) {
+                const textRange = document.createRange();
+                const start = (node === savedComposeRange.startContainer) ? savedComposeRange.startOffset : 0;
+                const end = (node === savedComposeRange.endContainer) ? savedComposeRange.endOffset : node.nodeValue.length;
+                if (end > start) {
+                    textRange.setStart(node, start);
+                    textRange.setEnd(node, end);
+                    drawRects(textRange.getClientRects());
+                }
+            }
+            node = walker.nextNode();
+        }
+    }
+
+    function clearSavedComposeHighlight() {
+        const overlay = document.getElementById('composeSelOverlay');
+        if (overlay) overlay.innerHTML = '';
+    }
+
+    function saveComposeSelection() {
+        const editor = document.getElementById('composeBody');
+        const sel = window.getSelection();
+        if (!editor || !sel || sel.rangeCount === 0) return;
+        const range = sel.getRangeAt(0);
+        if (editor.contains(range.commonAncestorContainer)) {
+            savedComposeRange = range.cloneRange();
+            if (range.collapsed) clearSavedComposeHighlight();
+        }
+    }
+
+    function restoreComposeSelection() {
+        const editor = document.getElementById('composeBody');
+        if (!editor) return null;
+        clearSavedComposeHighlight();
+        editor.focus();
+        const sel = window.getSelection();
+        if (savedComposeRange && editor.contains(savedComposeRange.commonAncestorContainer)) {
+            sel.removeAllRanges();
+            sel.addRange(savedComposeRange);
+            return savedComposeRange;
+        }
+        if (sel && sel.rangeCount > 0) {
+            const currentRange = sel.getRangeAt(0);
+            if (editor.contains(currentRange.commonAncestorContainer)) {
+                return currentRange;
+            }
+        }
+        return null;
+    }
+
+    (function initComposeSelectionSaver() {
+        const bind = () => {
+            const editor = document.getElementById('composeBody');
+            if (!editor || editor.dataset.selSaverBound === '1') return;
+            editor.dataset.selSaverBound = '1';
+
+            editor.addEventListener('mouseup', saveComposeSelection);
+            editor.addEventListener('keyup', saveComposeSelection);
+            // 失焦时立即用覆盖层重绘选中高亮；重新点击文本区才清除
+            editor.addEventListener('blur', () => {
+                const panel = document.getElementById('composePanel');
+                if (panel && panel.classList.contains('active')) {
+                    setTimeout(showSavedComposeHighlight, 0);
+                }
+            });
+            editor.addEventListener('focus', clearSavedComposeHighlight);
+            editor.addEventListener('mousedown', clearSavedComposeHighlight);
+            editor.addEventListener('scroll', () => {
+                if (document.activeElement !== editor) {
+                    showSavedComposeHighlight();
+                }
+            });
+            window.addEventListener('resize', () => {
+                if (document.activeElement !== editor) {
+                    showSavedComposeHighlight();
+                }
+            });
+
+            document.addEventListener('selectionchange', () => {
+                const sel = window.getSelection();
+                if (!sel || sel.rangeCount === 0) return;
+                const range = sel.getRangeAt(0);
+                if (editor.contains(range.commonAncestorContainer)) {
+                    savedComposeRange = range.cloneRange();
+                    if (document.activeElement !== editor && !range.collapsed) {
+                        showSavedComposeHighlight();
+                    }
+                }
+            });
+
+            document.addEventListener('mousedown', (e) => {
+                const panel = document.getElementById('composePanel');
+                if (!panel || !panel.classList.contains('active')) return;
+                if (editor.contains(e.target)) return;
+
+                // 点击写信面板内非输入控件（工具栏按钮、空白处、标题栏、标签等）时阻止失焦，保持原生选中
+                const isInteractiveInput = e.target.closest('input, select, textarea, option, a');
+                if (panel.contains(e.target) && !isInteractiveInput) {
+                    e.preventDefault();
+                    return;
+                }
+
+                // 点击下拉框/输入框/写信面板外部时，保留高亮覆盖层
+                if (savedComposeRange && !savedComposeRange.collapsed) {
+                    setTimeout(showSavedComposeHighlight, 0);
+                }
+            });
+        };
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bind);
+        } else {
+            bind();
+        }
+    })();
+
     // 写邮件富文本编辑命令
     function execComposeCmd(command, value = null) {
-        document.getElementById('composeBody').focus();
+        restoreComposeSelection();
         document.execCommand(command, false, value);
+        saveComposeSelection();
+    }
+
+    // 写邮件字体设置（使用行内 style="font-family: ..." 并清理选区内冲突字体）
+    function applyComposeFontFamily(font) {
+        const fontName = (font || '').trim();
+        if (!fontName) return;
+        const editor = document.getElementById('composeBody');
+        if (!editor) return;
+        const range = restoreComposeSelection();
+        const sel = window.getSelection();
+        if (!range || !sel) return;
+
+        if (range.collapsed) {
+            const span = document.createElement('span');
+            span.style.fontFamily = fontName;
+            span.innerHTML = '&#8203;';
+            range.insertNode(span);
+            const newRange = document.createRange();
+            newRange.setStart(span.firstChild, 1);
+            newRange.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(newRange);
+            saveComposeSelection();
+            return;
+        }
+
+        const prevStyleWithCSS = document.queryCommandState('styleWithCSS');
+        const createdSpans = [];
+        try { document.execCommand('styleWithCSS', false, false); } catch (e) {}
+        document.execCommand('fontName', false, fontName);
+        editor.querySelectorAll('font[face]').forEach(fontEl => {
+            if ((fontEl.getAttribute('face') || '').trim().toLowerCase() !== fontName.toLowerCase()) return;
+            const span = document.createElement('span');
+            span.style.fontFamily = fontName;
+            while (fontEl.firstChild) {
+                span.appendChild(fontEl.firstChild);
+            }
+            // 清理内部可能覆盖新字体的行内 font-family
+            span.querySelectorAll('[style*="font-family"]').forEach(child => {
+                child.style.fontFamily = '';
+            });
+            fontEl.replaceWith(span);
+            createdSpans.push(span);
+        });
+        try { document.execCommand('styleWithCSS', false, prevStyleWithCSS); } catch (e) {}
+        if (createdSpans.length > 0) {
+            // 替换 <font> 后重新锚定选区覆盖所有新 span（包括最后一行）
+            const nextRange = document.createRange();
+            nextRange.setStartBefore(createdSpans[0]);
+            nextRange.setEndAfter(createdSpans[createdSpans.length - 1]);
+            sel.removeAllRanges();
+            sel.addRange(nextRange);
+            savedComposeRange = nextRange.cloneRange();
+            if (document.activeElement !== editor) showSavedComposeHighlight();
+        } else {
+            saveComposeSelection();
+        }
+    }
+
+    // 写邮件精确字号（px）设置
+    function applyComposeFontSize(px) {
+        const sizeNum = parseInt(px, 10);
+        if (!sizeNum) return;
+        const sizeStr = sizeNum + 'px';
+        const editor = document.getElementById('composeBody');
+        if (!editor) return;
+        const range = restoreComposeSelection();
+        const sel = window.getSelection();
+        if (!range || !sel) return;
+
+        if (range.collapsed) {
+            // 未选中文本时，插入带字号的零宽空格供后续输入继承
+            const span = document.createElement('span');
+            span.style.fontSize = sizeStr;
+            span.innerHTML = '&#8203;';
+            range.insertNode(span);
+            const newRange = document.createRange();
+            newRange.setStart(span.firstChild, 1);
+            newRange.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(newRange);
+            saveComposeSelection();
+            return;
+        }
+
+        // 选中文本时，先用 execCommand('fontSize', '7') 标记选区，再替换为精确 px
+        const prevStyleWithCSS = document.queryCommandState('styleWithCSS');
+        const createdSpans = [];
+        try { document.execCommand('styleWithCSS', false, false); } catch (e) {}
+        document.execCommand('fontSize', false, '7');
+        editor.querySelectorAll('font[size="7"]').forEach(fontEl => {
+            const span = document.createElement('span');
+            span.style.fontSize = sizeStr;
+            while (fontEl.firstChild) {
+                span.appendChild(fontEl.firstChild);
+            }
+            // 清理内部可能覆盖新字号的行内 font-size
+            span.querySelectorAll('[style*="font-size"]').forEach(child => {
+                child.style.fontSize = '';
+            });
+            fontEl.replaceWith(span);
+            createdSpans.push(span);
+        });
+        try { document.execCommand('styleWithCSS', false, prevStyleWithCSS); } catch (e) {}
+        if (createdSpans.length > 0) {
+            // 替换 <font> 后重新锚定选区覆盖所有新 span（包括最后一行）
+            const nextRange = document.createRange();
+            nextRange.setStartBefore(createdSpans[0]);
+            nextRange.setEndAfter(createdSpans[createdSpans.length - 1]);
+            sel.removeAllRanges();
+            sel.addRange(nextRange);
+            savedComposeRange = nextRange.cloneRange();
+            if (document.activeElement !== editor) showSavedComposeHighlight();
+        } else {
+            saveComposeSelection();
+        }
     }
 
     // 插入链接
@@ -5757,8 +7616,218 @@
         isComposePanelMinimized = false;
         replyHtmlBody = '';
 
-        // 清空内容
+        // 清空内容与选区高亮
+        savedComposeRange = null;
+        clearSavedComposeHighlight();
+        if (typeof selectComposeImg === 'function') selectComposeImg(null);
+        if (typeof closeMailAddrSuggest === 'function') closeMailAddrSuggest();
         document.getElementById('composeBody').innerHTML = '';
+    }
+
+    // ============ 收件人 / 抄送纯邮箱联想 ============
+    const mailAddrSuggestState = {
+        box: null,
+        input: null,
+        items: [],
+        activeIdx: -1,
+        debounceTimer: null,
+        reqSeq: 0,
+    };
+
+    function isMailAddrSuggestOpen() {
+        return !!(mailAddrSuggestState.box && mailAddrSuggestState.box.style.display === 'flex');
+    }
+
+    function closeMailAddrSuggest() {
+        if (mailAddrSuggestState.box) {
+            mailAddrSuggestState.box.style.display = 'none';
+            mailAddrSuggestState.box.innerHTML = '';
+        }
+        mailAddrSuggestState.items = [];
+        mailAddrSuggestState.activeIdx = -1;
+    }
+
+    function getCursorAddressSegment(inputEl) {
+        const val = inputEl.value || '';
+        const caret = (typeof inputEl.selectionStart === 'number') ? inputEl.selectionStart : val.length;
+        // 找到光标左侧最近的分隔符（中英文逗号/分号/顿号）
+        let segStart = 0;
+        for (let i = caret - 1; i >= 0; i--) {
+            if (',;，；、'.includes(val[i])) {
+                segStart = i + 1;
+                break;
+            }
+        }
+        // 找到光标右侧最近的分隔符
+        let segEnd = val.length;
+        for (let i = caret; i < val.length; i++) {
+            if (',;，；、'.includes(val[i])) {
+                segEnd = i;
+                break;
+            }
+        }
+        const token = val.slice(segStart, segEnd).trim();
+        // 提取当前输入框内已存在的邮箱（用于联想时过滤重复）
+        const existingSet = new Set();
+        const others = val.slice(0, segStart) + ',' + val.slice(segEnd);
+        const matches = others.match(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g) || [];
+        matches.forEach(m => existingSet.add(m.toLowerCase()));
+        return { segStart, segEnd, token, existingSet };
+    }
+
+    function ensureMailAddrSuggestBox() {
+        if (mailAddrSuggestState.box) return mailAddrSuggestState.box;
+        const box = document.createElement('div');
+        box.id = 'mailAddrSuggestBox';
+        box.className = 'mail-addr-suggest-box';
+        document.body.appendChild(box);
+        mailAddrSuggestState.box = box;
+
+        document.addEventListener('mousedown', (e) => {
+            if (!isMailAddrSuggestOpen()) return;
+            if (e.target.closest('#mailAddrSuggestBox')) return;
+            if (mailAddrSuggestState.input && e.target === mailAddrSuggestState.input) return;
+            closeMailAddrSuggest();
+        });
+        window.addEventListener('resize', () => {
+            if (isMailAddrSuggestOpen()) positionMailAddrSuggestBox();
+        });
+        return box;
+    }
+
+    function positionMailAddrSuggestBox() {
+        const box = mailAddrSuggestState.box;
+        const inputEl = mailAddrSuggestState.input;
+        if (!box || !inputEl) return;
+        const rect = inputEl.getBoundingClientRect();
+        const width = Math.max(300, Math.min(480, rect.width));
+        box.style.width = width + 'px';
+        const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const top = spaceBelow >= 200 ? (rect.bottom + 4) : Math.max(8, rect.top - Math.min(280, box.offsetHeight || 220) - 4);
+        box.style.left = left + 'px';
+        box.style.top = top + 'px';
+    }
+
+    function renderMailAddrSuggestItems() {
+        const box = ensureMailAddrSuggestBox();
+        const items = mailAddrSuggestState.items;
+        if (!items || items.length === 0) {
+            closeMailAddrSuggest();
+            return;
+        }
+        box.innerHTML = items.map((item, idx) => {
+            const subParts = [];
+            if (item.name) subParts.push(item.name);
+            if (item.customer && item.customer !== item.name) subParts.push(item.customer);
+            const subText = subParts.join(' · ');
+            const isContact = item.source === 'contact';
+            const tagText = isContact ? '联系人' : (item.count > 1 ? `往来 ${item.count}` : '邮件');
+            return `
+                <div class="mail-addr-suggest-item ${idx === mailAddrSuggestState.activeIdx ? 'active' : ''}"
+                     data-idx="${idx}"
+                     onmousedown="event.preventDefault(); applyMailAddrSuggestion(${idx});">
+                    <div class="mail-addr-suggest-main">
+                        <div class="mail-addr-suggest-email">${escapeHtml(item.email)}</div>
+                        ${subText ? `<div class="mail-addr-suggest-sub">${escapeHtml(subText)}</div>` : ''}
+                    </div>
+                    <span class="mail-addr-suggest-tag ${isContact ? 'contact' : ''}">${tagText}</span>
+                </div>
+            `;
+        }).join('');
+        box.style.display = 'flex';
+        positionMailAddrSuggestBox();
+    }
+
+    function applyMailAddrSuggestion(idx) {
+        const inputEl = mailAddrSuggestState.input;
+        const item = mailAddrSuggestState.items[idx];
+        if (!inputEl || !item || !item.email) {
+            closeMailAddrSuggest();
+            return;
+        }
+        const val = inputEl.value || '';
+        const { segStart, segEnd } = getCursorAddressSegment(inputEl);
+        const before = val.slice(0, segStart);
+        const after = val.slice(segEnd);
+        const prefix = before && !/\s$/.test(before) ? before + ' ' : before;
+        const suffix = after.trim() ? after : ', ';
+        const nextVal = prefix + item.email + suffix;
+        const nextCaret = (prefix + item.email + (after.trim() ? '' : ', ')).length;
+
+        inputEl.value = nextVal;
+        inputEl.focus();
+        try { inputEl.setSelectionRange(nextCaret, nextCaret); } catch (e) {}
+        closeMailAddrSuggest();
+    }
+
+    async function triggerMailAddrSuggest(inputEl) {
+        if (!inputEl) return;
+        mailAddrSuggestState.input = inputEl;
+        const { token, existingSet } = getCursorAddressSegment(inputEl);
+        const mySeq = ++mailAddrSuggestState.reqSeq;
+        try {
+            const url = `/api/mail/suggest-addresses?q=${encodeURIComponent(token)}&limit=10`;
+            const res = await fetch(url);
+            if (!res.ok) return;
+            const data = await res.json();
+            if (mySeq !== mailAddrSuggestState.reqSeq) return;
+            const rawItems = Array.isArray(data.items) ? data.items : [];
+            const filtered = rawItems.filter(it => it.email && !existingSet.has(it.email.toLowerCase())).slice(0, 8);
+            mailAddrSuggestState.items = filtered;
+            mailAddrSuggestState.activeIdx = filtered.length > 0 ? 0 : -1;
+            renderMailAddrSuggestItems();
+        } catch (e) {
+            // 静默忽略网络抖动
+        }
+    }
+
+    function bindMailAddrAutocomplete(inputId) {
+        const inputEl = document.getElementById(inputId);
+        if (!inputEl || inputEl.dataset.addrSuggestBound === '1') return;
+        inputEl.dataset.addrSuggestBound = '1';
+
+        const scheduleSuggest = () => {
+            if (mailAddrSuggestState.debounceTimer) clearTimeout(mailAddrSuggestState.debounceTimer);
+            mailAddrSuggestState.debounceTimer = setTimeout(() => triggerMailAddrSuggest(inputEl), 180);
+        };
+
+        inputEl.addEventListener('input', scheduleSuggest);
+        inputEl.addEventListener('focus', () => {
+            const { token } = getCursorAddressSegment(inputEl);
+            if (token.length >= 1) scheduleSuggest();
+        });
+        inputEl.addEventListener('keydown', (e) => {
+            if (!isMailAddrSuggestOpen()) return;
+            const len = mailAddrSuggestState.items.length;
+            if (len === 0) return;
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                mailAddrSuggestState.activeIdx = (mailAddrSuggestState.activeIdx + 1) % len;
+                renderMailAddrSuggestItems();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                mailAddrSuggestState.activeIdx = (mailAddrSuggestState.activeIdx - 1 + len) % len;
+                renderMailAddrSuggestItems();
+            } else if (e.key === 'Enter' || e.key === 'Tab') {
+                if (mailAddrSuggestState.activeIdx >= 0 && mailAddrSuggestState.activeIdx < len) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    applyMailAddrSuggestion(mailAddrSuggestState.activeIdx);
+                }
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                closeMailAddrSuggest();
+            }
+        });
+    }
+
+    function initMailAddressAutocomplete() {
+        bindMailAddrAutocomplete('composeTo');
+        bindMailAddrAutocomplete('composeCc');
+        bindMailAddrAutocomplete('aiReplyCc');
     }
 
     // Minimize compose panel
@@ -5778,6 +7847,41 @@
     }
 
     // Update attachment list display
+    // 根据文件扩展名生成附件类型图标（SVG 徽章，风格参考现代邮件客户端）
+    function getAttachmentFileIcon(filename) {
+        const name = String(filename || '');
+        const dotIdx = name.lastIndexOf('.');
+        const ext = dotIdx >= 0 ? name.slice(dotIdx + 1).toLowerCase() : '';
+        const map = {
+            pdf:  { bg: '#dc2626', label: 'PDF' },
+            xls:  { bg: '#16a34a', label: 'X' },
+            xlsx: { bg: '#16a34a', label: 'X' },
+            csv:  { bg: '#16a34a', label: 'C' },
+            doc:  { bg: '#2563eb', label: 'W' },
+            docx: { bg: '#2563eb', label: 'W' },
+            ppt:  { bg: '#ea580c', label: 'P' },
+            pptx: { bg: '#ea580c', label: 'P' },
+            md:   { bg: '#64748b', label: 'M' },
+            txt:  { bg: '#64748b', label: 'T' },
+            zip:  { bg: '#7c3aed', label: 'Z' },
+            rar:  { bg: '#7c3aed', label: 'R' },
+            '7z': { bg: '#7c3aed', label: '7Z' },
+            png:  { bg: '#0891b2', label: 'I' },
+            jpg:  { bg: '#0891b2', label: 'I' },
+            jpeg: { bg: '#0891b2', label: 'I' },
+            gif:  { bg: '#0891b2', label: 'I' },
+            webp: { bg: '#0891b2', label: 'I' },
+            svg:  { bg: '#0891b2', label: 'S' }
+        };
+        const meta = map[ext] || { bg: '#64748b', label: ext ? ext.slice(0, 2).toUpperCase() : 'F' };
+        const fontSize = meta.label.length >= 3 ? 6.5 : (meta.label.length === 2 ? 7.5 : 10);
+        return `<svg width="16" height="18" viewBox="0 0 18 20" fill="none" style="flex-shrink:0;vertical-align:middle;" aria-hidden="true">`
+            + `<path d="M2 2C2 0.895 2.895 0 4 0H11L16 5V18C16 19.105 15.105 20 14 20H4C2.895 20 2 19.105 2 18V2Z" fill="${meta.bg}"/>`
+            + `<path d="M11 0L16 5H12C11.448 5 11 4.552 11 4V0Z" fill="rgba(255,255,255,0.35)"/>`
+            + `<text x="9" y="14.2" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="${fontSize}" font-weight="700">${meta.label}</text>`
+            + `</svg>`;
+    }
+
     function updateAttachmentList() {
         const container = document.getElementById('attachmentList');
         const attachmentsArea = document.getElementById('attachmentsArea');
@@ -5791,9 +7895,10 @@
 
         container.innerHTML = selectedFiles.map((file, index) => `
             <div class="attachment-item">
+                ${getAttachmentFileIcon(file.name)}
                 <span class="attachment-name">${escapeHtml(file.name)}</span>
-                <span class="attachment-size">(${formatFileSize(file.size)})</span>
-                <button type="button" class="attachment-remove" onclick="removeAttachment(${index})">×</button>
+                <span class="attachment-size">${formatFileSize(file.size)}</span>
+                <button type="button" class="attachment-remove" onclick="removeAttachment(${index})" title="移除附件">×</button>
             </div>
         `).join('');
 
@@ -5823,12 +7928,41 @@
     let dragOffset = { x: 0, y: 0 };
 
     // Initialize drag on panel header
+    function toggleMaximizeComposePanel() {
+        const panel = document.getElementById('composePanel');
+        const btn = document.getElementById('composeMaximizeBtn');
+        if (!panel) return;
+        const willMaximize = !panel.classList.contains('maximized');
+        if (willMaximize) {
+            saveComposePanelPosition();
+            const rect = panel.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+                saveComposePanelSize(Math.round(rect.width), Math.round(rect.height));
+            }
+            panel.classList.add('maximized');
+            if (btn) btn.title = '还原';
+        } else {
+            panel.classList.remove('maximized');
+            loadComposePanelPosition();
+            loadComposePanelSize();
+            if (btn) btn.title = '最大化';
+        }
+        localStorage.setItem('composePanelMaximized', willMaximize ? '1' : '0');
+    }
+
     function initComposePanelDrag() {
         const header = document.querySelector('.compose-panel-header');
         const panel = document.getElementById('composePanel');
 
+        // 双击标题栏切换最大化/还原
+        header.addEventListener('dblclick', (e) => {
+            if (e.target.closest('button')) return;
+            toggleMaximizeComposePanel();
+        });
+
         header.addEventListener('mousedown', (e) => {
             if (e.target.closest('button')) return; // Don't drag when clicking buttons
+            if (panel.classList.contains('maximized')) return; // 最大化时禁止拖动
             isDragging = true;
             const rect = panel.getBoundingClientRect();
             dragOffset.x = e.clientX - rect.left;
@@ -5902,16 +8036,21 @@
         const resizeObserver = new ResizeObserver((entries) => {
             for (let entry of entries) {
                 const { width, height } = entry.contentRect;
-                // Only save if panel is active (visible)
-                if (panel.classList.contains('active') && width > 0 && height > 0) {
+                // Only save if panel is active and NOT maximized
+                if (panel.classList.contains('active') && !panel.classList.contains('maximized') && width > 0 && height > 0) {
                     saveComposePanelSize(width, height);
                 }
             }
         });
         resizeObserver.observe(panel);
 
-        // Load saved size on init
+        // Load saved size and maximized state on init
         loadComposePanelSize();
+        if (localStorage.getItem('composePanelMaximized') === '1') {
+            panel.classList.add('maximized');
+            const btn = document.getElementById('composeMaximizeBtn');
+            if (btn) btn.title = '还原';
+        }
     }
 
     // Save panel size to localStorage
@@ -5987,33 +8126,191 @@
         });
     }
 
-    // ============ Drag & Drop Attachments ============
+    // ============ 内嵌图片插入与大小调整 ============
+    let activeComposeImg = null;
+
+    function positionComposeImgResizer() {
+        const resizer = document.getElementById('composeImgResizer');
+        const label = document.getElementById('composeImgSizeLabel');
+        const editor = document.getElementById('composeBody');
+        if (!resizer || !editor || !activeComposeImg || !editor.contains(activeComposeImg)) {
+            if (resizer) resizer.style.display = 'none';
+            return;
+        }
+        const wrapper = resizer.parentElement;
+        if (!wrapper) return;
+        const wrapRect = wrapper.getBoundingClientRect();
+        const imgRect = activeComposeImg.getBoundingClientRect();
+        if (imgRect.bottom < wrapRect.top || imgRect.top > wrapRect.bottom) {
+            resizer.style.display = 'none';
+            return;
+        }
+        const curWidth = Math.round(imgRect.width);
+        if (label) label.textContent = curWidth + 'px';
+        resizer.style.display = 'flex';
+        const top = Math.max(4, imgRect.top - wrapRect.top + 6);
+        const left = Math.max(4, Math.min(imgRect.left - wrapRect.left + 6, wrapRect.width - resizer.offsetWidth - 8));
+        resizer.style.top = top + 'px';
+        resizer.style.left = left + 'px';
+    }
+
+    function selectComposeImg(imgEl) {
+        const editor = document.getElementById('composeBody');
+        if (!editor) return;
+        editor.querySelectorAll('img.compose-img-selected').forEach(el => el.classList.remove('compose-img-selected'));
+        activeComposeImg = imgEl || null;
+        if (activeComposeImg) {
+            activeComposeImg.classList.add('compose-img-selected');
+            setTimeout(positionComposeImgResizer, 0);
+        } else {
+            const resizer = document.getElementById('composeImgResizer');
+            if (resizer) resizer.style.display = 'none';
+        }
+    }
+
+    function resizeSelectedComposeImg(deltaRatio) {
+        if (!activeComposeImg) return;
+        const cur = activeComposeImg.getBoundingClientRect().width || activeComposeImg.naturalWidth || 300;
+        const next = Math.max(60, Math.min(1200, Math.round(cur * (1 + deltaRatio))));
+        activeComposeImg.style.width = next + 'px';
+        activeComposeImg.style.height = 'auto';
+        activeComposeImg.style.maxWidth = '100%';
+        positionComposeImgResizer();
+    }
+
+    function resetSelectedComposeImg() {
+        if (!activeComposeImg) return;
+        activeComposeImg.style.width = '100%';
+        activeComposeImg.style.height = 'auto';
+        activeComposeImg.style.maxWidth = '100%';
+        positionComposeImgResizer();
+    }
+
+    function removeSelectedComposeImg() {
+        if (!activeComposeImg) return;
+        const target = activeComposeImg;
+        selectComposeImg(null);
+        target.remove();
+    }
+
+    function insertInlineImageFile(file) {
+        const editor = document.getElementById('composeBody');
+        if (!editor || !file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const dataUrl = ev.target && ev.target.result;
+            if (!dataUrl) return;
+            const img = document.createElement('img');
+            img.src = dataUrl;
+            img.alt = file.name || 'image';
+            img.style.maxWidth = '100%';
+            img.style.height = 'auto';
+            img.style.verticalAlign = 'middle';
+            img.onload = () => {
+                if (!img.style.width && img.naturalWidth > 480) {
+                    img.style.width = '480px';
+                }
+                selectComposeImg(img);
+            };
+
+            const range = restoreComposeSelection();
+            const sel = window.getSelection();
+            if (range && editor.contains(range.commonAncestorContainer)) {
+                range.deleteContents();
+                range.insertNode(img);
+                const after = document.createRange();
+                after.setStartAfter(img);
+                after.collapse(true);
+                sel.removeAllRanges();
+                sel.addRange(after);
+                saveComposeSelection();
+            } else {
+                editor.appendChild(img);
+            }
+            selectComposeImg(img);
+        };
+        reader.readAsDataURL(file);
+    }
+
+    (function initComposeImgResizerEvents() {
+        const bind = () => {
+            const editor = document.getElementById('composeBody');
+            if (!editor || editor.dataset.imgResizerBound === '1') return;
+            editor.dataset.imgResizerBound = '1';
+            editor.addEventListener('click', (e) => {
+                if (e.target && e.target.tagName === 'IMG') {
+                    selectComposeImg(e.target);
+                } else {
+                    selectComposeImg(null);
+                }
+            });
+            editor.addEventListener('scroll', positionComposeImgResizer);
+            window.addEventListener('resize', positionComposeImgResizer);
+            document.addEventListener('mousedown', (e) => {
+                if (!activeComposeImg) return;
+                if (e.target.closest('#composeImgResizer')) return;
+                if (e.target === activeComposeImg) return;
+                if (!editor.contains(e.target)) {
+                    selectComposeImg(null);
+                }
+            });
+        };
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bind);
+        } else {
+            bind();
+        }
+    })();
+
+    // ============ Drag & Drop Attachments (仅标题/头部/附件区转为附件，正文拖入图片直接插入) ============
     function initDragDropAttachments() {
         const dropZone = document.getElementById('dropZone');
-        const panelBody = document.getElementById('composePanelBody');
+        const panel = document.getElementById('composePanel');
+        const editor = document.getElementById('composeBody');
+        if (!dropZone || !panel) return;
 
-        if (!dropZone || !panelBody) return;
+        // 标题栏/收件人/抄送/主题/附件区：拖入文件转为附件
+        const headerTargets = [
+            panel.querySelector('.compose-panel-header'),
+            ...panel.querySelectorAll('.compose-field'),
+            document.getElementById('attachmentsArea'),
+            dropZone
+        ].filter(Boolean);
 
-        // Prevent default drag behaviors on document
-        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-            panelBody.addEventListener(eventName, preventDefaults, false);
+        headerTargets.forEach(target => {
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                target.addEventListener(eventName, preventDefaults, false);
+            });
+            ['dragenter', 'dragover'].forEach(eventName => {
+                target.addEventListener(eventName, () => {
+                    dropZone.classList.add('active');
+                }, false);
+            });
+            ['dragleave', 'drop'].forEach(eventName => {
+                target.addEventListener(eventName, () => {
+                    dropZone.classList.remove('active');
+                }, false);
+            });
+            target.addEventListener('drop', handleDrop, false);
         });
 
-        // Highlight drop zone when dragging over
-        ['dragenter', 'dragover'].forEach(eventName => {
-            panelBody.addEventListener(eventName, () => {
-                dropZone.classList.add('active');
+        // 正文区域：拖入图片直接插到页面正文，拖入非图片文件不转附件（提示拖到标题栏）
+        if (editor) {
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                editor.addEventListener(eventName, preventDefaults, false);
+            });
+            editor.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                const files = dt && dt.files ? Array.from(dt.files) : [];
+                if (files.length === 0) return;
+                const imgFiles = files.filter(f => f.type && f.type.startsWith('image/'));
+                const otherFiles = files.filter(f => !f.type || !f.type.startsWith('image/'));
+                imgFiles.forEach(f => insertInlineImageFile(f));
+                if (otherFiles.length > 0 && typeof showToast === 'function') {
+                    showToast('非图片文件请拖到标题栏或附件区添加为附件', 'info');
+                }
             }, false);
-        });
-
-        ['dragleave', 'drop'].forEach(eventName => {
-            panelBody.addEventListener(eventName, () => {
-                dropZone.classList.remove('active');
-            }, false);
-        });
-
-        // Handle dropped files
-        panelBody.addEventListener('drop', handleDrop, false);
+        }
     }
 
     function preventDefaults(e) {
@@ -6032,13 +8329,11 @@
         }
     }
 
-    // ============ Paste Attachments ============
+    // ============ Paste Handling (正文粘贴图片直接显示，非图片文件或非正文区域粘贴转为附件) ============
     function initPasteAttachments() {
-        // 只在面板body监听粘贴事件，避免事件冒泡导致重复
-        const composeBody = document.getElementById('composePanelBody');
-
-        if (composeBody) {
-            composeBody.addEventListener('paste', handlePaste, false);
+        const composePanelBody = document.getElementById('composePanelBody');
+        if (composePanelBody) {
+            composePanelBody.addEventListener('paste', handlePaste, false);
         }
     }
 
@@ -6046,39 +8341,40 @@
         const items = e.clipboardData && e.clipboardData.items;
         if (!items) return;
 
-        // 阻止事件冒泡，防止重复处理
-        e.stopPropagation();
+        const editor = document.getElementById('composeBody');
+        const isInEditor = editor && (editor.contains(e.target) || e.target === editor);
 
-        const files = [];
+        const attachFiles = [];
+        const inlineImages = [];
         for (let i = 0; i < items.length; i++) {
             const item = items[i];
-
-            // Handle file types (images, documents, etc.)
             if (item.kind === 'file') {
                 const file = item.getAsFile();
-                if (file) {
-                    // 阻止默认行为，防止图片被粘贴到文本框
-                    e.preventDefault();
-
-                    // Generate filename if it's a pasted image without name
-                    if (file.type.startsWith('image/') && (!file.name || file.name === 'image.png')) {
+                if (!file) continue;
+                e.preventDefault();
+                e.stopPropagation();
+                if (isInEditor && file.type && file.type.startsWith('image/')) {
+                    inlineImages.push(file);
+                } else {
+                    if (file.type && file.type.startsWith('image/') && (!file.name || file.name === 'image.png')) {
                         const ext = file.type.split('/')[1] || 'png';
                         const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-                        const renamedFile = new File([file], `pasted-image-${timestamp}.${ext}`, { type: file.type });
-                        files.push(renamedFile);
+                        attachFiles.push(new File([file], `pasted-image-${timestamp}.${ext}`, { type: file.type }));
                     } else {
-                        files.push(file);
+                        attachFiles.push(file);
                     }
                 }
             }
         }
 
-        if (files.length > 0) {
-            selectedFiles = selectedFiles.concat(files);
-            updateAttachmentList();
+        if (inlineImages.length > 0) {
+            inlineImages.forEach(imgFile => insertInlineImageFile(imgFile));
+        }
 
-            // 显示提示
-            showPasteNotification(files.length);
+        if (attachFiles.length > 0) {
+            selectedFiles = selectedFiles.concat(attachFiles);
+            updateAttachmentList();
+            showPasteNotification(attachFiles.length);
         }
     }
 
@@ -6134,37 +8430,19 @@
         }
 
         if (e.key === 'Escape') {
-            // 关闭写信面板
+            // 若邮箱地址联想下拉打开，优先只关闭联想框
+            if (typeof isMailAddrSuggestOpen === 'function' && isMailAddrSuggestOpen()) {
+                closeMailAddrSuggest();
+                return;
+            }
+            // 优先关闭写信面板（仅关当前新邮件页，不继续关掉邮件详情/返回列表）
             const composePanel = document.getElementById('composePanel');
-            if (composePanel.classList.contains('active')) {
+            if (composePanel && composePanel.classList.contains('active')) {
                 closeComposePanel();
+                return;
             }
 
-            // 关闭邮件详情面板
-            const mailContainer = document.querySelector('.mail-container');
-            if (!mailContainer.classList.contains('detail-closed')) {
-                closeDetailPanel();
-            }
-
-            // 关闭设置视图
-            const settingsView = document.getElementById('settingsView');
-            if (settingsView && settingsView.style.display === 'block') {
-                closeSettingsView();
-            }
-
-            // 关闭联系人管理视图
-            const contactView = document.getElementById('contactView');
-            if (contactView && contactView.style.display !== 'none') {
-                ContactManager.close();
-            }
-
-            // 关闭开发信任务管理视图
-            const emailTaskView = document.getElementById('emailTaskView');
-            if (emailTaskView && emailTaskView.style.display !== 'none') {
-                EmailTaskManager.close();
-            }
-
-            // 关闭所有模态框（设置、账户、开发信管理等）
+            // 关闭最上层模态框（设置、账户、AI回复、开发信管理等）
             const modals = document.querySelectorAll('.modal');
             let modalClosed = false;
             modals.forEach(modal => {
@@ -6174,6 +8452,35 @@
                     modalClosed = true;
                 }
             });
+            if (modalClosed) return;
+
+            // 关闭邮件详情面板
+            const mailContainer = document.querySelector('.mail-container');
+            if (mailContainer && !mailContainer.classList.contains('detail-closed')) {
+                closeDetailPanel();
+                return;
+            }
+
+            // 关闭设置视图
+            const settingsView = document.getElementById('settingsView');
+            if (settingsView && settingsView.style.display === 'block') {
+                closeSettingsView();
+                return;
+            }
+
+            // 关闭联系人管理视图
+            const contactView = document.getElementById('contactView');
+            if (contactView && contactView.style.display !== 'none') {
+                ContactManager.close();
+                return;
+            }
+
+            // 关闭开发信任务管理视图
+            const emailTaskView = document.getElementById('emailTaskView');
+            if (emailTaskView && emailTaskView.style.display !== 'none') {
+                EmailTaskManager.close();
+                return;
+            }
 
             // 如果关闭了模态框，不再执行其他操作
             if (modalClosed) return;
@@ -8176,4 +10483,69 @@ async function sendMarketingEmails() {
     }
 }
 </script>
+<!-- AI 回复多轮审阅弹窗（最终接受才写入草稿箱） -->
+<div id="aiReplyModal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.62); z-index: 2500; align-items: center; justify-content: center; padding: 1rem;">
+    <div id="aiReplyModalCard" style="background: #ffffff; border: 1px solid var(--border, #e2e8f0); border-radius: 14px; width: 100%; max-width: 720px; max-height: 90vh; overflow-y: auto; padding: 1.25rem 1.4rem; box-shadow: 0 20px 50px rgba(0,0,0,0.34);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <h3 style="margin: 0; color: var(--text-main); font-size: 1.05rem;">🤖 AI 回复草稿助手</h3>
+                <span id="aiReplyVersionBadge" style="font-size: 0.74rem; font-weight: 600; color: #4F46E5; background: rgba(99,102,241,0.14); padding: 1px 8px; border-radius: 999px;"></span>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="closeAiReplyModal()">×</button>
+        </div>
+
+        <div style="font-size: 0.82rem; color: var(--text-muted); background: var(--bg-main); padding: 0.55rem 0.75rem; border-radius: 8px; margin-bottom: 0.8rem; line-height: 1.5;">
+            <div><strong>收件人：</strong><span id="aiReplyTo"></span></div>
+            <div style="display: flex; align-items: center; gap: 0.4rem; margin: 0.25rem 0;">
+                <strong>抄送：</strong>
+                <input type="text" id="aiReplyCc" placeholder="无（可手动添加，多个邮箱用逗号分隔）" style="flex: 1; padding: 0.25rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; background: var(--card-bg); color: var(--text-main); font-size: 0.82rem;">
+            </div>
+            <div><strong>原邮件标题：</strong><span id="aiReplyOrigSubject"></span></div>
+        </div>
+
+        <div style="margin-bottom: 0.75rem;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.35rem;">
+                <label style="font-size: 0.82rem; font-weight: 600; color: var(--text-main); margin: 0;">您想表达的核心内容（AI 将结合原邮件语言生成简洁礼貌的预览）</label>
+                <button type="button" class="btn btn-primary btn-sm" id="aiReplyGenBtn" onclick="generateAiReplyPreview(false)" style="white-space: nowrap; flex-shrink: 0;">生成回复预览</button>
+            </div>
+            <textarea id="aiReplyInstruction" rows="3" placeholder="例如：感谢询价，目前确认有 500 片现货，交期 2-4 天，单价确认后很快发正式报价单..." style="width: 100%; box-sizing: border-box; padding: 0.55rem 0.7rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main); font-size: 0.88rem;"></textarea>
+        </div>
+
+        <div id="aiReplyStatus" style="display: none; font-size: 0.82rem; padding: 0.45rem 0.7rem; border-radius: 8px; background: var(--bg-main); margin-bottom: 0.75rem;"></div>
+
+        <div id="aiReplyPreviewArea" style="display: none; border-top: 1px solid var(--border); padding-top: 0.8rem;">
+            <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 0.6rem; margin-bottom: 0.6rem;">
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.25rem;">回复标题（可手动微调）</label>
+                    <input type="text" id="aiReplySubject" style="width: 100%; box-sizing: border-box; padding: 0.45rem 0.65rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main); font-size: 0.88rem;">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.25rem;">开头称呼（替换「公司名 姓+职位」）</label>
+                    <input type="text" id="aiReplySalutation" oninput="updateAiReplyRichPreview()" placeholder="如：SIT 강대필 이사님" style="width: 100%; box-sizing: border-box; padding: 0.45rem 0.65rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main); font-size: 0.88rem;">
+                </div>
+            </div>
+            <div style="margin-bottom: 0.75rem;">
+                <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.25rem;">回复正文编辑（纯文本，可手动微调）</label>
+                <textarea id="aiReplyBody" rows="6" oninput="updateAiReplyRichPreview()" style="width: 100%; box-sizing: border-box; padding: 0.55rem 0.7rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main); font-family: arial; font-size: 13px; line-height: 1.5;"></textarea>
+            </div>
+            <div style="margin-bottom: 0.75rem;">
+                <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.25rem;">草稿最终效果预览（已应用设置签名与同款排版格式）</label>
+                <div id="aiReplyRichPreview" style="width: 100%; max-height: 280px; overflow-y: auto; box-sizing: border-box; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; background: #ffffff; color: #262a33;"></div>
+            </div>
+            <div style="background: rgba(99,102,241,0.06); border: 1px solid rgba(99,102,241,0.22); border-radius: 10px; padding: 0.65rem 0.8rem; margin-bottom: 0.8rem;">
+                <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #4F46E5; margin-bottom: 0.25rem;">不满意？输入您的修改意见，让 AI 继续改到满意为止：</label>
+                <div style="display: flex; gap: 0.5rem;">
+                    <input type="text" id="aiReplyFeedback" placeholder="例如：再简洁一点 / 加上请确认收货地址 / 语气更正式一些..." style="flex: 1; padding: 0.45rem 0.65rem; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: #0F172A; font-size: 0.86rem;" onkeydown="if(event.key==='Enter'){event.preventDefault();generateAiReplyPreview(true);}">
+                    <button type="button" class="btn btn-secondary btn-sm" id="aiReplyReviseBtn" onclick="generateAiReplyPreview(true)" style="white-space: nowrap;">按意见重新生成</button>
+                </div>
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 0.6rem;">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="closeAiReplyModal()">取消（不保存）</button>
+            <button type="button" class="btn btn-sm" id="aiReplySaveBtn" onclick="acceptAndSaveAiReplyDraft()" style="display: none; background: #10B981; color: #fff;">接受并保存到草稿箱</button>
+        </div>
+    </div>
+</div>
+
 {% endblock %}
