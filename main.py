@@ -529,33 +529,37 @@ async def login_page(request: Request, error: str = "", account: str = ""):
     return templates.TemplateResponse("login.html", {"request": request, "error": error, "account": account})
 
 @app.post("/login")
-async def login(response: Response, account: str = Form(...), password: str = Form(...)):
+async def login(response: Response, account: str = Form(...), password: str = Form(...), remember_me: str = Form("")):
+    cookie_kwargs = {"httponly": True, "samesite": "lax"}
+    if str(remember_me).lower() in ("1", "true", "on", "yes"):
+        cookie_kwargs["max_age"] = 30 * 24 * 3600  # 30天内自动登录
+
     if account == "Admin" and password == "uni519":
         # System init backdoor, just in case
         response = RedirectResponse(url="/", status_code=303)
-        response.set_cookie(key="emp_id", value="000")
-        response.set_cookie(key="account", value="Admin")
-        response.set_cookie(key="rule", value="3")
+        response.set_cookie(key="emp_id", value="000", **cookie_kwargs)
+        response.set_cookie(key="account", value="Admin", **cookie_kwargs)
+        response.set_cookie(key="rule", value="3", **cookie_kwargs)
         return response
 
     ok, user, msg = verify_login(account, password)
     if not ok:
         # Redirect back to login with error message and retained account
         return RedirectResponse(url=f"/login?error={msg}&account={account}", status_code=303)
-    
+
     # Check if first time login (password is default 12345)
     from Sills.db_emp import hash_password
     if user['password'] == hash_password('12345'):
         response = RedirectResponse(url="/change_password", status_code=303)
-        response.set_cookie(key="emp_id", value=user['emp_id'])
-        response.set_cookie(key="account", value=user['account'])
-        response.set_cookie(key="rule", value=user['rule'])
+        response.set_cookie(key="emp_id", value=user['emp_id'], **cookie_kwargs)
+        response.set_cookie(key="account", value=user['account'], **cookie_kwargs)
+        response.set_cookie(key="rule", value=user['rule'], **cookie_kwargs)
         return response
 
     response = RedirectResponse(url="/", status_code=303)
-    response.set_cookie(key="emp_id", value=str(user['emp_id']))
-    response.set_cookie(key="account", value=str(user['account']))
-    response.set_cookie(key="rule", value=str(user['rule']))
+    response.set_cookie(key="emp_id", value=str(user['emp_id']), **cookie_kwargs)
+    response.set_cookie(key="account", value=str(user['account']), **cookie_kwargs)
+    response.set_cookie(key="rule", value=str(user['rule']), **cookie_kwargs)
     return response
 
 @app.get("/logout")
@@ -4101,6 +4105,86 @@ async def settings_page(request: Request, current_user: dict = Depends(login_req
         "default_rates": default_rates
     })
 
+@app.get("/api/settings/ai-agents/list")
+async def api_ai_agents_list(provider: str = "", current_user: dict = Depends(login_required)):
+    """获取 AI Agent / 模型多账号配置列表（Key 自动脱敏）"""
+    if current_user['rule'] != '3':
+        return {"success": False, "message": "仅管理员可查看 AI Agent 配置"}
+    from Sills.ai_agent_config import list_ai_agents
+    return {"success": True, **list_ai_agents(provider=provider)}
+
+
+@app.post("/api/settings/ai-agents/save")
+async def api_ai_agents_save(request: Request, current_user: dict = Depends(login_required)):
+    """新增或编辑 AI Agent 账号配置"""
+    if current_user['rule'] != '3':
+        return {"success": False, "message": "仅管理员可修改 AI Agent 配置"}
+    from Sills.ai_agent_config import save_ai_agent
+    data = await request.json()
+    ok, msg, acc = save_ai_agent(data)
+    return {"success": ok, "message": msg, "account": acc}
+
+
+@app.post("/api/settings/ai-agents/activate")
+async def api_ai_agents_activate(request: Request, current_user: dict = Depends(login_required)):
+    """设为当前默认主力账号"""
+    if current_user['rule'] != '3':
+        return {"success": False, "message": "仅管理员可修改 AI Agent 配置"}
+    from Sills.ai_agent_config import activate_ai_agent
+    data = await request.json()
+    ok, msg = activate_ai_agent(data.get("id", ""))
+    return {"success": ok, "message": msg}
+
+
+@app.post("/api/settings/ai-agents/toggle")
+async def api_ai_agents_toggle(request: Request, current_user: dict = Depends(login_required)):
+    """启用或停用指定 AI Agent 账号"""
+    if current_user['rule'] != '3':
+        return {"success": False, "message": "仅管理员可修改 AI Agent 配置"}
+    from Sills.ai_agent_config import toggle_ai_agent
+    data = await request.json()
+    ok, msg = toggle_ai_agent(data.get("id", ""), bool(data.get("enabled", True)))
+    return {"success": ok, "message": msg}
+
+
+@app.post("/api/settings/ai-agents/delete")
+async def api_ai_agents_delete(request: Request, current_user: dict = Depends(login_required)):
+    """删除指定 AI Agent 账号配置"""
+    if current_user['rule'] != '3':
+        return {"success": False, "message": "仅管理员可修改 AI Agent 配置"}
+    from Sills.ai_agent_config import delete_ai_agent
+    data = await request.json()
+    ok, msg = delete_ai_agent(data.get("id", ""))
+    return {"success": ok, "message": msg}
+
+
+@app.post("/api/settings/ai-agents/test")
+async def api_ai_agents_test(request: Request, current_user: dict = Depends(login_required)):
+    """测试指定 AI Agent 账号连通性与可用性"""
+    if current_user['rule'] != '3':
+        return {"success": False, "message": "仅管理员可测试 AI Agent 配置"}
+    from Sills.ai_agent_config import test_ai_agent
+    data = await request.json()
+    ok, msg, meta = test_ai_agent(data.get("id", ""))
+    return {"success": ok, "message": msg, "meta": meta}
+
+
+@app.post("/api/settings/ai-agents/models")
+async def api_ai_agents_models(request: Request, current_user: dict = Depends(login_required)):
+    """动态获取指定 AI 提供商的全部可用模型列表"""
+    if current_user['rule'] != '3':
+        return {"success": False, "message": "仅管理员可获取模型列表", "models": []}
+    from Sills.ai_agent_config import fetch_provider_models
+    data = await request.json()
+    ok, msg, models, source = fetch_provider_models(
+        provider=data.get("provider", "agy"),
+        base_url=data.get("base_url", ""),
+        api_key=data.get("api_key", ""),
+        account_id=data.get("id", ""),
+    )
+    return {"success": ok, "message": msg, "models": models, "source": source}
+
+
 @app.post("/api/settings/default-rates")
 async def api_save_default_rates(request: Request, current_user: dict = Depends(login_required)):
     """保存默认原始汇率（fallback）。仅管理员。
@@ -4363,6 +4447,17 @@ async def api_mail_customers(current_user: dict = Depends(login_required)):
     return {"success": True, "items": get_mail_filter_customers()}
 
 
+@app.get("/api/mail/suggest-addresses")
+async def api_mail_suggest_addresses(
+    q: str = "",
+    limit: int = 8,
+    current_user: dict = Depends(login_required),
+):
+    """收件人/抄送纯邮箱联想（基于 uni_mail 历史往来 + uni_contact 联系人表）"""
+    from Sills.db_mail_core import suggest_mail_addresses
+    return {"success": True, "items": suggest_mail_addresses(q=q, limit=limit)}
+
+
 @app.post("/api/mail/send")
 async def api_mail_send(
     request: Request,
@@ -4377,6 +4472,7 @@ async def api_mail_send(
     body = data.get('body', '')
     html_body = data.get('html_body', '')
     cc = data.get('cc', '')
+    raw_draft_id = data.get('draft_id')
 
     if not to or not subject:
         return {"success": False, "message": "收件人和主题不能为空"}
@@ -4399,8 +4495,8 @@ async def api_mail_send(
     if result["success"]:
         return {"success": True, "message": "邮件发送成功", "message_id": result.get("message_id")}
     else:
-        # 发送失败，自动保存草稿
-        from Sills.db_mail import save_draft
+        # 发送失败：若已有草稿 ID 则更新复用原草稿，否则新建草稿
+        from Sills.db_mail import save_draft, update_draft
         account = get_mail_config()
         account_id = account.get('id') if account else None
 
@@ -4412,7 +4508,16 @@ async def api_mail_send(
             'html_content': html_body,
             'account_id': account_id
         }
-        draft_id = save_draft(draft_data)
+        draft_id = None
+        if raw_draft_id not in (None, '', 'null', 'undefined'):
+            try:
+                existing_id = int(raw_draft_id)
+                if update_draft(existing_id, draft_data):
+                    draft_id = existing_id
+            except Exception:
+                draft_id = None
+        if not draft_id:
+            draft_id = save_draft(draft_data)
 
         return {
             "success": False,
@@ -4433,12 +4538,13 @@ async def api_mail_send_with_attachments(
     import tempfile
     import os
 
-    form = await request.form()
+    form = await request.form(max_part_size=50 * 1024 * 1024)
     to = form.get('to', '')
     subject = form.get('subject', '')
     body = form.get('body', '')
     html_body = form.get('html_body', '')
     cc = form.get('cc', '')
+    raw_draft_id = form.get('draft_id')
 
     if not to or not subject:
         return {"success": False, "message": "收件人和主题不能为空"}
@@ -4480,18 +4586,17 @@ async def api_mail_send_with_attachments(
         html_body=html_body, cc=cc, attachments=attachments
     )
 
-    # 清理临时文件
-    for att in attachments:
-        try:
-            os.remove(att['path'])
-        except:
-            pass
-
     if result["success"]:
+        # 发送成功后再清理临时文件
+        for att in attachments:
+            try:
+                os.remove(att['path'])
+            except Exception:
+                pass
         return {"success": True, "message": "邮件发送成功", "message_id": result.get("message_id")}
     else:
-        # 发送失败，自动保存草稿
-        from Sills.db_mail import save_draft
+        # 发送失败：若已有草稿 ID 则更新复用原草稿并覆盖附件，否则新建草稿
+        from Sills.db_mail import save_draft, update_draft
         account = get_mail_config()
         account_id = account.get('id') if account else None
 
@@ -4503,13 +4608,33 @@ async def api_mail_send_with_attachments(
             'html_content': html_body,
             'account_id': account_id
         }
-        draft_id = save_draft(draft_data)
+        draft_id = None
+        if raw_draft_id not in (None, '', 'null', 'undefined'):
+            try:
+                existing_id = int(raw_draft_id)
+                if update_draft(existing_id, draft_data):
+                    draft_id = existing_id
+            except Exception:
+                draft_id = None
+        if not draft_id:
+            draft_id = save_draft(draft_data)
+
+        _delete_draft_attachments(draft_id)
+        saved_atts = _save_draft_attachments(draft_id, attachments)
+
+        # 持久化完成后再清理临时文件
+        for att in attachments:
+            try:
+                os.remove(att['path'])
+            except Exception:
+                pass
 
         return {
             "success": False,
             "message": f"发送失败: {result.get('error', '未知错误')}",
             "draft_saved": True,
-            "draft_id": draft_id
+            "draft_id": draft_id,
+            "attachments": saved_atts
         }
 
 
@@ -4548,9 +4673,14 @@ async def api_mail_sync_new(current_user: dict = Depends(login_required)):
 @app.get("/api/mail/sync/status")
 async def api_mail_sync_status(current_user: dict = Depends(login_required)):
     """获取同步状态和进度"""
+    from Sills.db_mail_sync import get_last_refresh_at
     progress = get_sync_progress()
+    account = get_mail_config()
+    account_id = account.get('account_id') if account else None
+    last_dt = get_last_refresh_at(account_id)
     return {
         "success": True,
+        "last_refresh_at": last_dt.isoformat() if last_dt else None,
         **progress
     }
 
@@ -5330,6 +5460,142 @@ async def api_mail_save_draft(request: Request, current_user: dict = Depends(log
     return {"success": True, "draft_id": draft_id}
 
 
+# ============ 草稿附件本地持久化（零改表方案） ============
+
+_DRAFT_ATT_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "draft_attachments")
+
+
+def _safe_att_filename(name: str) -> str:
+    import re
+    base = os.path.basename(name or "attachment").strip() or "attachment"
+    return re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", base)[:180]
+
+
+def _save_draft_attachments(draft_id: int, attachments: list) -> list:
+    """将草稿附件保存到 data/draft_attachments/{draft_id}/ 并写入 manifest.json"""
+    if not draft_id or not attachments:
+        return []
+    import shutil
+    draft_dir = os.path.join(_DRAFT_ATT_ROOT, str(int(draft_id)))
+    os.makedirs(draft_dir, exist_ok=True)
+    manifest = []
+    for idx, att in enumerate(attachments):
+        filename = att.get("filename") or f"attachment_{idx}"
+        content_type = att.get("content_type") or "application/octet-stream"
+        stored_name = f"{idx}_{_safe_att_filename(filename)}"
+        dst_path = os.path.join(draft_dir, stored_name)
+        size = 0
+        if att.get("content") is not None:
+            data_bytes = att["content"]
+            with open(dst_path, "wb") as f:
+                f.write(data_bytes)
+            size = len(data_bytes)
+        elif att.get("path") and os.path.exists(att["path"]):
+            shutil.copy2(att["path"], dst_path)
+            size = os.path.getsize(dst_path)
+        else:
+            continue
+        manifest.append({
+            "stored_name": stored_name,
+            "filename": filename,
+            "content_type": content_type,
+            "size": size,
+            "url": f"/api/mail/draft/{int(draft_id)}/attachment/{stored_name}",
+        })
+    if manifest:
+        with open(os.path.join(draft_dir, "manifest.json"), "w", encoding="utf-8") as mf:
+            json.dump(manifest, mf, ensure_ascii=False, indent=2)
+    return manifest
+
+
+def _load_draft_attachments(draft_id: int) -> list:
+    """读取草稿附件清单"""
+    if not draft_id:
+        return []
+    draft_dir = os.path.join(_DRAFT_ATT_ROOT, str(int(draft_id)))
+    manifest_path = os.path.join(draft_dir, "manifest.json")
+    if not os.path.exists(manifest_path):
+        return []
+    try:
+        with open(manifest_path, "r", encoding="utf-8") as mf:
+            items = json.load(mf)
+        return [
+            item for item in items
+            if item.get("stored_name") and os.path.exists(os.path.join(draft_dir, os.path.basename(item["stored_name"])))
+        ]
+    except Exception:
+        return []
+
+
+def _delete_draft_attachments(draft_id: int) -> None:
+    """删除草稿对应的附件目录"""
+    if not draft_id:
+        return
+    import shutil
+    draft_dir = os.path.join(_DRAFT_ATT_ROOT, str(int(draft_id)))
+    if os.path.isdir(draft_dir):
+        shutil.rmtree(draft_dir, ignore_errors=True)
+
+
+@app.post("/api/mail/draft-with-attachments")
+async def api_mail_save_draft_with_attachments(
+    request: Request,
+    current_user: dict = Depends(login_required)
+):
+    """保存带附件的草稿"""
+    from Sills.db_mail import save_draft
+    form = await request.form(max_part_size=50 * 1024 * 1024)
+    account = get_mail_config()
+    account_id = account.get('id') if account else None
+
+    draft_data = {
+        'subject': form.get('subject', ''),
+        'to_addr': form.get('to', ''),
+        'cc_addr': form.get('cc', ''),
+        'content': form.get('body', ''),
+        'html_content': form.get('html_body', ''),
+        'account_id': account_id
+    }
+    draft_id = save_draft(draft_data)
+
+    attachments = []
+    for value in form.getlist('attachments'):
+        if hasattr(value, 'filename') and value.filename:
+            content = await value.read()
+            if content:
+                attachments.append({
+                    'filename': value.filename,
+                    'content_type': value.content_type or 'application/octet-stream',
+                    'content': content,
+                })
+    saved_atts = _save_draft_attachments(draft_id, attachments)
+    return {"success": True, "draft_id": draft_id, "attachments": saved_atts}
+
+
+@app.get("/api/mail/draft/{draft_id}/attachment/{stored_name}")
+async def api_mail_get_draft_attachment(
+    draft_id: int,
+    stored_name: str,
+    current_user: dict = Depends(login_required)
+):
+    """下载/恢复草稿附件"""
+    if os.path.basename(stored_name) != stored_name:
+        raise HTTPException(status_code=400, detail="非法文件名")
+    draft_dir = os.path.join(_DRAFT_ATT_ROOT, str(int(draft_id)))
+    file_path = os.path.join(draft_dir, stored_name)
+    if not os.path.isfile(file_path):
+        raise HTTPException(status_code=404, detail="附件不存在")
+    filename = stored_name
+    media_type = "application/octet-stream"
+    for item in _load_draft_attachments(draft_id):
+        if item.get("stored_name") == stored_name:
+            filename = item.get("filename") or stored_name
+            media_type = item.get("content_type") or media_type
+            break
+    from fastapi.responses import FileResponse
+    return FileResponse(file_path, media_type=media_type, filename=filename)
+
+
 @app.get("/api/mail/draft/{draft_id}")
 async def api_mail_get_draft(draft_id: int, current_user: dict = Depends(login_required)):
     """获取草稿详情"""
@@ -5337,6 +5603,7 @@ async def api_mail_get_draft(draft_id: int, current_user: dict = Depends(login_r
     draft = get_draft_by_id(draft_id)
     if not draft:
         raise HTTPException(status_code=404, detail="草稿不存在")
+    draft["attachments"] = _load_draft_attachments(draft_id)
     return {"success": True, "draft": draft}
 
 
@@ -5367,6 +5634,8 @@ async def api_mail_delete_draft(draft_id: int, current_user: dict = Depends(logi
     """删除草稿"""
     from Sills.db_mail import delete_draft
     success = delete_draft(draft_id)
+    if success:
+        _delete_draft_attachments(draft_id)
     return {"success": success}
 
 
@@ -5500,19 +5769,138 @@ async def api_remove_blacklist(blacklist_id: int, current_user: dict = Depends(l
 
 @app.get("/api/mail/{mail_id}")
 async def api_mail_detail(mail_id: int, current_user: dict = Depends(login_required)):
-    """获取邮件详情"""
+    """获取邮件详情（含关联信息、附件清单与最近一次 AI 分析缓存）"""
+    from Sills.ai_agent_config import get_mail_analysis_cache
+    from Sills.db_mail_core import load_mail_attachments, has_mail_attachments_manifest
+
     email = get_mail_by_id(mail_id)
     if not email:
         raise HTTPException(status_code=404, detail="邮件不存在")
 
     # 获取关联信息
     relations = get_mail_relations(mail_id)
+    ai_analysis = get_mail_analysis_cache(mail_id)
+    attachments = load_mail_attachments(mail_id)
+    attachments_checked = has_mail_attachments_manifest(mail_id)
 
     return {
         "success": True,
         "email": email,
-        "relations": relations
+        "relations": relations,
+        "ai_analysis": ai_analysis,
+        "attachments": attachments,
+        "attachments_checked": attachments_checked,
     }
+
+
+@app.post("/api/mail/{mail_id}/fetch-attachments")
+async def api_mail_fetch_attachments(mail_id: int, current_user: dict = Depends(login_required)):
+    """按需从 IMAP 服务器补取单封历史邮件的附件并缓存到本地"""
+    from Sills.db_mail_core import save_mail_attachments, load_mail_attachments
+    from Sills.mail_service import IMAPClient
+
+    email = get_mail_by_id(mail_id)
+    if not email:
+        raise HTTPException(status_code=404, detail="邮件不存在")
+
+    imap_uid = email.get("imap_uid")
+    imap_folder = email.get("imap_folder") or "INBOX"
+    if not imap_uid:
+        return {"success": True, "attachments": load_mail_attachments(mail_id), "message": "该邮件无服务器 UID"}
+
+    config = get_mail_config()
+    if not config or not config.get("imap_server"):
+        return {"success": False, "message": "未配置 IMAP 邮箱账户"}
+
+    imap_client = IMAPClient(config)
+    try:
+        imap_client.connect()
+        fetched = imap_client.fetch_emails_by_uid(imap_folder, [int(imap_uid)])
+        if fetched:
+            saved = save_mail_attachments(mail_id, fetched[0].get("attachments") or [], write_empty_manifest=True)
+            return {"success": True, "attachments": saved}
+        save_mail_attachments(mail_id, [], write_empty_manifest=True)
+        return {"success": True, "attachments": []}
+    except Exception as e:
+        return {"success": False, "message": f"拉取附件失败: {str(e)}"}
+    finally:
+        imap_client.disconnect()
+
+
+@app.get("/api/mail/{mail_id}/attachment/{stored_name}")
+async def api_mail_download_attachment(mail_id: int, stored_name: str, current_user: dict = Depends(login_required)):
+    """下载邮件详情附件"""
+    from fastapi.responses import FileResponse
+    from Sills.db_mail_core import get_mail_attachment_file
+
+    info = get_mail_attachment_file(mail_id, stored_name)
+    if not info:
+        raise HTTPException(status_code=404, detail="附件不存在")
+    return FileResponse(info["path"], media_type=info["content_type"], filename=info["filename"])
+
+
+@app.post("/api/mail/{mail_id}/attachment/{stored_name}/save-local")
+async def api_mail_save_attachment_local(mail_id: int, stored_name: str, current_user: dict = Depends(login_required)):
+    """将邮件详情附件直接下载保存到本地指定目录（默认 E:\\WorkPlace\\7_AI_APP\\UniMail\\down）"""
+    from Sills.db_mail_core import save_mail_attachment_to_download_dir
+
+    saved = save_mail_attachment_to_download_dir(mail_id, stored_name)
+    if not saved:
+        raise HTTPException(status_code=404, detail="附件不存在")
+    return {"success": True, **saved}
+
+
+@app.post("/api/mail/{mail_id}/attachment/{stored_name}/open-local")
+async def api_mail_open_attachment_local(mail_id: int, stored_name: str, current_user: dict = Depends(login_required)):
+    """使用系统默认程序直接打开本地附件文件"""
+    from Sills.db_mail_core import get_mail_attachment_file
+
+    info = get_mail_attachment_file(mail_id, stored_name)
+    if not info:
+        raise HTTPException(status_code=404, detail="附件不存在")
+    try:
+        os.startfile(os.path.normpath(info["path"]))
+        return {"success": True, "path": info["path"], "filename": info["filename"]}
+    except Exception as e:
+        return {"success": False, "message": f"打开文件失败: {str(e)}"}
+
+
+@app.post("/api/mail/{mail_id}/attachment/{stored_name}/open-folder")
+async def api_mail_open_attachment_folder(mail_id: int, stored_name: str, current_user: dict = Depends(login_required)):
+    """在资源管理器中打开附件所在本地目录并选中该文件"""
+    import subprocess
+    from Sills.db_mail_core import get_mail_attachment_file
+
+    info = get_mail_attachment_file(mail_id, stored_name)
+    if not info:
+        raise HTTPException(status_code=404, detail="附件不存在")
+    try:
+        norm_path = os.path.normpath(info["path"])
+        subprocess.Popen(["explorer", "/select,", norm_path])
+        return {"success": True, "path": norm_path}
+    except Exception as e:
+        return {"success": False, "message": f"打开目录失败: {str(e)}"}
+
+
+@app.post("/api/mail/{mail_id}/attachment/{stored_name}/copy-local")
+async def api_mail_copy_attachment_local(mail_id: int, stored_name: str, current_user: dict = Depends(login_required)):
+    """将本地附件文件复制到 Windows 剪贴板（可直接 Ctrl+V 粘贴到文件夹/微信/QQ）"""
+    import subprocess
+    from Sills.db_mail_core import get_mail_attachment_file
+
+    info = get_mail_attachment_file(mail_id, stored_name)
+    if not info:
+        raise HTTPException(status_code=404, detail="附件不存在")
+    try:
+        norm_path = os.path.normpath(info["path"])
+        escaped = norm_path.replace("'", "''")
+        cmd = ["powershell", "-NoProfile", "-Command", f"Set-Clipboard -LiteralPath '{escaped}'"]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+        if res.returncode != 0:
+            return {"success": False, "message": f"复制失败: {(res.stderr or res.stdout or '').strip()}"}
+        return {"success": True, "path": norm_path, "filename": info["filename"]}
+    except Exception as e:
+        return {"success": False, "message": f"复制失败: {str(e)}"}
 
 
 @app.post("/api/mail/{mail_id}/relate")
@@ -5624,21 +6012,186 @@ async def api_mail_mark_read(mail_id: int, current_user: dict = Depends(login_re
     return {"success": True}
 
 
-@app.get("/api/mail/{mail_id}/analyze")
+@app.api_route("/api/mail/{mail_id}/analyze", methods=["GET", "POST"])
 async def api_mail_analyze(mail_id: int, current_user: dict = Depends(login_required)):
-    """AI 分析邮件"""
+    """使用 /settings 中当前唯一启用的 AI Agent 分析邮件并给出行动建议"""
+    import re as _re
+    from Sills.ai_agent_config import call_active_ai_agent
+    from Sills.db_mail_core import _make_content_preview
+
     email = get_mail_by_id(mail_id)
     if not email:
         raise HTTPException(status_code=404, detail="邮件不存在")
 
-    content = email.get("content", "") or email.get("html_content", "")
-    subject = email.get("subject", "")
+    raw_body = email.get("content") or email.get("html_content") or ""
+    clean_body = _make_content_preview(raw_body, max_len=4000)
+    subject = (email.get("subject") or "").strip()
+    from_addr = (email.get("from_addr") or "").strip()
+    from_name = (email.get("from_name") or "").strip()
+    cli_id = (email.get("cli_id") or "").strip()
+    cli_name = (email.get("cli_name") or "").strip()
+    cli_full_name = (email.get("cli_full_name") or "").strip()
+    customer_info = f"{cli_full_name} ({cli_name}, {cli_id})" if cli_id else "未关联客户"
 
-    result = intent_recognizer.analyze(content, subject)
+    system_prompt = (
+        "你是 UniUltra 电子元器件外贸 ERP 系统的 AI 业务分析助手。"
+        "我们面向韩国、欧美、日本等客户做电子元器件贸易，内部岗位编制为："
+        "901 AI CEO / 902 需求与风控 / 903 寻源核价采购 / 904 商务报价与单证 / 905 财务核销 / 906 履约物流与售后 / 907 销售营销。"
+        "请用简洁专业中文分析邮件，并严格返回合法 JSON 对象（不要加多余解释），字段如下：\n"
+        "{\n"
+        '  "intent": "邮件类型（如：客户询价(RFQ)/正式订单(PO)/交期催单/付款通知/售后异常/供应商报价/开发信回复/其他）",\n'
+        '  "priority": "紧急|高|普通|低",\n'
+        '  "summary": "1-2句话总结邮件核心意思",\n'
+        '  "key_info": ["提取的关键信息：型号、品牌、数量、目标价、交期、币种等，没有则空数组"],\n'
+        '  "risks": ["排坑与风险提示：后缀不全、停产、交期紧、未关联客户、非正规需求等，没有则空数组"],\n'
+        '  "recommended_role": "建议交办岗位（如：902 需求与风控）",\n'
+        '  "suggestions": ["具体下一步操作建议与回复方向（2-4条）"]\n'
+        "}"
+    )
+    user_prompt = (
+        f"发件人: {from_name} <{from_addr}>\n"
+        f"关联客户: {customer_info}\n"
+        f"邮件标题: {subject}\n"
+        f"邮件正文摘要:\n{clean_body}"
+    )
+
+    ok, reply_text, meta = call_active_ai_agent(system_prompt=system_prompt, user_prompt=user_prompt)
+    if not ok:
+        return {"success": False, "message": reply_text, "meta": meta}
+
+    # 尝试解析模型返回的 JSON；若模型输出非严格 JSON，降级为纯文本展示
+    analysis = None
+    cleaned = reply_text.strip()
+    fence = _re.search(r"```(?:json)?\s*([\s\S]*?)```", cleaned)
+    if fence:
+        cleaned = fence.group(1).strip()
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, dict):
+            analysis = parsed
+    except Exception:
+        analysis = None
+
+    if analysis is None:
+        analysis = {
+            "intent": "AI 分析结果",
+            "priority": "普通",
+            "summary": reply_text,
+            "key_info": [],
+            "risks": [],
+            "recommended_role": "",
+            "suggestions": [],
+        }
+
+    from Sills.ai_agent_config import save_mail_analysis_cache
+    cached = save_mail_analysis_cache(mail_id, analysis, meta)
     return {
         "success": True,
-        "analysis": result
+        "analysis": analysis,
+        "meta": meta,
+        "analyzed_at": cached.get("analyzed_at", ""),
     }
+
+
+@app.post("/api/mail/{mail_id}/ai-reply-draft")
+async def api_mail_ai_reply_draft(mail_id: int, request: Request, current_user: dict = Depends(login_required)):
+    """根据原邮件 + 用户意图 + 多轮修改意见生成简洁礼貌的回复草稿预览（绝不直接写入草稿箱）。"""
+    import re as _re
+    from Sills.ai_agent_config import call_active_ai_agent
+    from Sills.db_mail_core import _make_content_preview
+
+    email = get_mail_by_id(mail_id)
+    if not email:
+        raise HTTPException(status_code=404, detail="邮件不存在")
+
+    data = await request.json()
+    instruction = str(data.get("instruction") or "").strip()
+    feedback = str(data.get("feedback") or "").strip()
+    current_subject = str(data.get("current_subject") or "").strip()
+    current_body = str(data.get("current_body") or "").strip()
+    history = data.get("history") if isinstance(data.get("history"), list) else []
+
+    if not instruction and not feedback:
+        return {"success": False, "message": "请输入想发送的核心内容或修改意见"}
+
+    raw_body = email.get("content") or email.get("html_content") or ""
+    clean_body = _make_content_preview(raw_body, max_len=2500)
+    orig_subject = (email.get("subject") or "").strip()
+    from_addr = (email.get("from_addr") or "").strip()
+    from_name = (email.get("from_name") or "").strip()
+    default_re_subject = orig_subject if orig_subject.lower().startswith("re:") else f"Re: {orig_subject}"
+
+    cli_id = (email.get("cli_id") or "").strip()
+    cli_name = (email.get("cli_name") or "").strip()
+    cli_full_name = (email.get("cli_full_name") or "").strip()
+    customer_hint = f"{cli_full_name} ({cli_name})" if (cli_full_name or cli_name) else "未知公司"
+
+    system_prompt = (
+        "你是 UniUltra 电子元器件外贸团队的专业商务邮件助理。"
+        "系统的固定邮件签名模板已经长这样：\n"
+        "```\n"
+        "公司名 姓+职位，안녕하세요\n"
+        "홍콩유니콘테크 Joy Kim입니다.\n"
+        "内容\n"
+        "추가로 문의 사항이 있으시면 언제든지 연락 주시기 바랍니다.\n"
+        "오늘도 활기차고 풍요로운 하루 되십시요.\n"
+        "감사합니다.\n"
+        "김정 올림(Joy Kim) / Unicorn Technology / 联系方式\n"
+        "```\n"
+        "系统会自动把你的输出精确替换进模板中的 `公司名 姓+职位` 和 `内容` 两个占位符！\n"
+        "因此请严格遵守：\n"
+        "1. `salutation`：只填写用来替换 `公司名 姓+职位` 的称呼（如 `SIT 강대필 이사님` 或 `삼우에레코 김부장님`，不要带 `안녕하세요` 或末尾逗号）。\n"
+        "2. `body`：只填写用来替换 `内容` 的核心业务正文！严禁出现 `안녕하세요`、`홍콩유니콘테크`、`추가로 문의`、`감사합니다`、`김정 올림`、`Unicorn Technology`、电话邮箱或任何落款/开头问候！\n"
+        "3. 语言默认与原邮件正文语言保持一致（韩语/日语/英语/中文），若用户修改意见明确指定语言则以用户为准。\n"
+        "4. 严格忠实用户提供的价格/数量/交期等事实，绝不编造未提及的数据或承诺。\n"
+        "5. 严格返回合法 JSON 对象（不要加多余解释），格式如下：\n"
+        '{"subject": "回复邮件标题", "salutation": "公司名 姓+职位", "body": "仅替换内容占位符的核心正文（纯文本用\\n换行）", "note": "一句话说明本版修改点"}'
+    )
+
+    parts = [
+        f"【原邮件】\n关联客户: {customer_hint}\n发件人: {from_name} <{from_addr}>\n标题: {orig_subject}\n正文摘要:\n{clean_body}",
+    ]
+    if instruction:
+        parts.append(f"【用户想发送的核心内容】\n{instruction}")
+    if current_body:
+        parts.append(f"【上一版草稿】\n标题: {current_subject or default_re_subject}\n正文:\n{current_body}")
+    if history:
+        hist_text = "\n".join(f"- {h}" for h in history[-8:])
+        parts.append(f"【此前修改意见记录】\n{hist_text}")
+    if feedback:
+        parts.append(f"【本轮最新修改意见（请重点落实）】\n{feedback}")
+
+    user_prompt = "\n\n".join(parts)
+    ok, reply_text, meta = call_active_ai_agent(system_prompt=system_prompt, user_prompt=user_prompt, max_tokens=1200, temperature=0.3)
+    if not ok:
+        return {"success": False, "message": reply_text, "meta": meta}
+
+    draft = None
+    cleaned = reply_text.strip()
+    fence = _re.search(r"```(?:json)?\s*([\s\S]*?)```", cleaned)
+    if fence:
+        cleaned = fence.group(1).strip()
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, dict) and (parsed.get("body") or parsed.get("subject")):
+            draft = {
+                "subject": str(parsed.get("subject") or default_re_subject).strip(),
+                "salutation": str(parsed.get("salutation") or "").strip(),
+                "body": str(parsed.get("body") or "").strip(),
+                "note": str(parsed.get("note") or "").strip(),
+            }
+    except Exception:
+        draft = None
+
+    if draft is None:
+        draft = {
+            "subject": current_subject or default_re_subject,
+            "salutation": "",
+            "body": reply_text.strip(),
+            "note": "已生成回复草稿",
+        }
+
+    return {"success": True, "draft": draft, "meta": meta}
 
 
 @app.get("/api/mail/{mail_id}/suggest-reply")
