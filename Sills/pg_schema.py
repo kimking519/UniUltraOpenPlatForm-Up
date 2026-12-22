@@ -726,6 +726,52 @@ CREATE INDEX IF NOT EXISTS idx_task_alert_status ON uni_task_alert(status);
 CREATE INDEX IF NOT EXISTS idx_task_alert_type ON uni_task_alert(alert_type);
 CREATE INDEX IF NOT EXISTS idx_task_alert_ref ON uni_task_alert(ref_type, ref_id);
 CREATE INDEX IF NOT EXISTS idx_task_alert_created ON uni_task_alert(created_at DESC);
+
+-- ============ AI 虚拟组织治理与董事长审批台（方案 A） ============
+
+-- AI 业务工单与审批主表
+CREATE TABLE IF NOT EXISTS uni_ai_work_order (
+    work_id TEXT PRIMARY KEY,
+    biz_stage TEXT NOT NULL,
+    title TEXT NOT NULL,
+    ref_type TEXT DEFAULT '',
+    ref_id TEXT DEFAULT '',
+    cli_id TEXT DEFAULT '',
+    owner_emp_id TEXT NOT NULL,
+    created_by TEXT NOT NULL,
+    priority INTEGER NOT NULL DEFAULT 2,
+    version INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'working',
+    summary TEXT DEFAULT '',
+    basis_text TEXT DEFAULT '',
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    reject_count INTEGER NOT NULL DEFAULT 0,
+    last_decision_by TEXT DEFAULT '',
+    last_decision_note TEXT DEFAULT '',
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- AI 不可篡改操作与打回审计日志表（只增不改）
+CREATE TABLE IF NOT EXISTS uni_ai_audit_log (
+    log_id SERIAL PRIMARY KEY,
+    work_id TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    actor_emp_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    from_status TEXT DEFAULT '',
+    to_status TEXT DEFAULT '',
+    comment TEXT DEFAULT '',
+    snapshot_json TEXT NOT NULL DEFAULT '{}',
+    created_at TIMESTAMP DEFAULT NOW(),
+    FOREIGN KEY (work_id) REFERENCES uni_ai_work_order(work_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_wo_status ON uni_ai_work_order(status);
+CREATE INDEX IF NOT EXISTS idx_ai_wo_stage ON uni_ai_work_order(biz_stage);
+CREATE INDEX IF NOT EXISTS idx_ai_wo_owner ON uni_ai_work_order(owner_emp_id);
+CREATE INDEX IF NOT EXISTS idx_ai_wo_updated ON uni_ai_work_order(updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ai_log_work ON uni_ai_audit_log(work_id, log_id DESC);
 """
 
 # 默认管理员插入语句

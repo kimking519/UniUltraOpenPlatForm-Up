@@ -13,7 +13,7 @@ def get_next_emp_id():
             return f"{next_id:03d}"
         return "001"
 
-def get_emp_list(page=1, page_size=10, search=""):
+def get_emp_list(page=1, page_size=20, search=""):
     offset = (page - 1) * page_size
     query = "SELECT * FROM uni_emp"
     params = []
