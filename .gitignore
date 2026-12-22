@@ -112,3 +112,9 @@ package.json
 # === 一次性调试/交叉检查输出 ===
 *_cross.txt
 diagnose_*.py
+
+# === AI Agent 多账号密钥配置（严禁提交） ===
+config/ai_agents.json
+config/mail_ai_analysis_cache.json
+data/draft_attachments/
+data/mail_attachments/

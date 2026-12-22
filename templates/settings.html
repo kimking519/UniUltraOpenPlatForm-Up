@@ -367,6 +367,42 @@
             <div id="default-rates-status"></div>
         </div>
 
+        <!-- AI Agent / 模型多账号设置 Section -->
+        <div class="settings-section" id="ai-agents-section">
+            <div class="section-header" style="justify-content: space-between; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                    <div class="section-icon primary">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="section-title">AI Agent / 模型多账号设置</div>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" onclick="openAiAgentModal()">+ 新增账号</button>
+            </div>
+            <p class="section-desc">
+                统一管理 <b>AGY (Gemini Pro)</b>、<b>Gemini API</b>、<b>Kimi</b>、<b>DeepSeek</b>、<b>通义千问</b> 多账号配置（<b>全局唯一有效：启用某个账号时，其余账号自动停用</b>）。
+                密钥独立存放于本地 <code>config/ai_agents.json</code>（已加入 .gitignore，不会上传 GitHub），不保存 Google 登录密码。
+            </p>
+
+            <!-- 提供商筛选标签 -->
+            <div id="ai-provider-tabs" style="display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 1rem;">
+                <button type="button" class="btn btn-primary btn-sm ai-tab" data-provider="" onclick="selectAiProviderTab('', this)">全部</button>
+                <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="agy" onclick="selectAiProviderTab('agy', this)">AGY</button>
+                <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="gemini_api" onclick="selectAiProviderTab('gemini_api', this)">Gemini API</button>
+                <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="kimi" onclick="selectAiProviderTab('kimi', this)">Kimi</button>
+                <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="deepseek" onclick="selectAiProviderTab('deepseek', this)">DeepSeek</button>
+                <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="qwen" onclick="selectAiProviderTab('qwen', this)">通义千问</button>
+            </div>
+
+            <div id="ai-agents-list" style="display: flex; flex-direction: column; gap: 0.65rem;">
+                <div style="padding: 1.25rem; text-align: center; color: var(--text-muted); font-size: 0.875rem;">加载中...</div>
+            </div>
+            <div id="ai-agents-status" style="margin-top: 0.75rem; font-size: 0.85rem; display: none;"></div>
+        </div>
+
         <!-- UI Settings Section -->
         <div class="settings-section">
             <div class="section-header">
@@ -688,5 +724,381 @@
             statusDiv.style.display = 'flex';
         }
     });
+</script>
+
+<!-- 新增/编辑 AI Agent 账号弹窗 -->
+<div id="aiAgentModal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.62); z-index: 2000; align-items: center; justify-content: center; padding: 1rem;">
+    <div id="aiAgentModalCard" style="background: #ffffff; border: 1px solid var(--border, #e2e8f0); border-radius: 14px; width: 100%; max-width: 560px; padding: 1.25rem 1.4rem; box-shadow: 0 20px 50px rgba(0,0,0,0.32);">
+        <h3 id="aiAgentModalTitle" style="margin: 0 0 0.9rem 0; color: var(--text-main);">新增 AI Agent 账号</h3>
+        <input type="hidden" id="ai-acc-id">
+        <div style="display: flex; flex-direction: column; gap: 0.7rem;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                <div>
+                    <label style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; color: var(--text-main);">提供商 *</label>
+                    <select id="ai-acc-provider" onchange="onAiProviderChange()" style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main);">
+                        <option value="agy">Antigravity (AGY / Gemini Pro)</option>
+                        <option value="gemini_api">Gemini API</option>
+                        <option value="kimi">Kimi (Moonshot)</option>
+                        <option value="deepseek">DeepSeek</option>
+                        <option value="qwen">通义千问 (Qwen)</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; color: var(--text-main);">账号备注名 *</label>
+                    <input type="text" id="ai-acc-name" placeholder="如：Gemini Pro 主力号" style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main);">
+                </div>
+            </div>
+            <div id="ai-provider-hint" style="font-size: 0.78rem; color: var(--text-muted); background: var(--bg-glass); padding: 0.45rem 0.65rem; border-radius: 6px;"></div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                <div>
+                    <label style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; color: var(--text-main);">账号标识（邮箱/说明）</label>
+                    <input type="text" id="ai-acc-label" placeholder="如：user1@gmail.com" style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main);">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; color: var(--text-main);">适用岗位</label>
+                    <select id="ai-acc-role" style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main);"></select>
+                </div>
+            </div>
+            <div>
+                <label style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; color: var(--text-main);">API Key <span id="ai-key-tip" style="font-weight: 400; color: var(--text-muted);">（编辑时留空保留原值）</span></label>
+                <input type="password" id="ai-acc-key" autocomplete="new-password" placeholder="粘贴 API Key（AGY CLI 模式可留空）" style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main);">
+            </div>
+            <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 0.65rem;">
+                <div>
+                    <label style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; color: var(--text-main);">Base URL</label>
+                    <input type="text" id="ai-acc-baseurl" placeholder="自动填充默认值" style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main);">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; color: var(--text-main);">默认模型</label>
+                    <div style="display: flex; gap: 0.4rem; align-items: center;">
+                        <select id="ai-acc-model-select" onchange="onAiModelSelectChange()" style="flex: 1; min-width: 0; padding: 0.5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main);"></select>
+                        <button type="button" id="ai-fetch-models-btn" class="btn btn-ghost btn-sm" onclick="fetchAiModels()" style="white-space: nowrap; flex-shrink: 0;">获取模型</button>
+                    </div>
+                    <input type="text" id="ai-acc-model" placeholder="输入自定义模型名" style="display: none; width: 100%; margin-top: 0.35rem; padding: 0.45rem 0.5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main);">
+                    <div id="ai-models-hint" style="font-size: 0.74rem; color: var(--text-muted); margin-top: 0.25rem;"></div>
+                </div>
+            </div>
+            <div style="display: grid; grid-template-columns: 100px 1fr; gap: 0.65rem; align-items: center;">
+                <div>
+                    <label style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; color: var(--text-main);">优先级</label>
+                    <input type="number" id="ai-acc-priority" value="10" min="1" max="999" style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main);">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; color: var(--text-main);">备注（额度周期/用途）</label>
+                    <input type="text" id="ai-acc-remark" placeholder="如：主力写报价，额度用尽切备用号" style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main);">
+                </div>
+            </div>
+            <div style="display: flex; gap: 1.25rem; align-items: center; font-size: 0.85rem; color: var(--text-main);">
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer;"><input type="checkbox" id="ai-acc-enabled" checked> 启用</label>
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer;"><input type="checkbox" id="ai-acc-default"> 设为当前默认账号</label>
+            </div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 1.1rem;">
+            <button type="button" class="btn btn-ghost" onclick="closeAiAgentModal()">取消</button>
+            <button type="button" class="btn btn-primary" onclick="saveAiAgentForm()">保存配置</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let aiAgentsData = { accounts: [], providers: [], role_scopes: [], default_id: '' };
+    let currentAiProviderFilter = '';
+
+    function aiEsc(s) {
+        return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function showAiStatus(msg, isErr = false) {
+        const el = document.getElementById('ai-agents-status');
+        if (!el) return;
+        el.textContent = msg;
+        el.style.color = isErr ? '#DC2626' : '#059669';
+        el.style.display = 'block';
+        setTimeout(() => { el.style.display = 'none'; }, 3500);
+    }
+
+    function selectAiProviderTab(provider, btn) {
+        currentAiProviderFilter = provider;
+        document.querySelectorAll('.ai-tab').forEach(b => {
+            b.classList.remove('btn-primary');
+            b.classList.add('btn-ghost');
+        });
+        if (btn) {
+            btn.classList.remove('btn-ghost');
+            btn.classList.add('btn-primary');
+        }
+        loadAiAgents();
+    }
+
+    async function loadAiAgents() {
+        const listEl = document.getElementById('ai-agents-list');
+        if (!listEl) return;
+        try {
+            const url = '/api/settings/ai-agents/list' + (currentAiProviderFilter ? '?provider=' + encodeURIComponent(currentAiProviderFilter) : '');
+            const res = await fetch(url);
+            const data = await res.json();
+            if (!data.success) {
+                listEl.innerHTML = `<div style="padding:1rem;text-align:center;color:var(--text-muted);">${aiEsc(data.message || '无法加载配置')}</div>`;
+                return;
+            }
+            aiAgentsData = data;
+            const roleSel = document.getElementById('ai-acc-role');
+            if (roleSel && !roleSel.options.length) {
+                roleSel.innerHTML = (data.role_scopes || []).map(r => `<option value="${aiEsc(r.value)}">${aiEsc(r.label)}</option>`).join('');
+            }
+            const accounts = data.accounts || [];
+            if (!accounts.length) {
+                listEl.innerHTML = '<div style="padding:1.25rem;text-align:center;color:var(--text-muted);background:var(--bg-glass);border-radius:10px;">暂未配置账号，点击右上角「+ 新增账号」添加 AGY / Gemini API / Kimi / DeepSeek / 通义千问账号。</div>';
+                return;
+            }
+            listEl.innerHTML = accounts.map(acc => `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;padding:0.85rem 1rem;background:var(--bg-glass);border:1px solid ${acc.is_default ? 'var(--primary)' : 'var(--border)'};border-radius:10px;opacity:${acc.enabled ? '1' : '0.62'};">
+                    <div style="min-width:220px;flex:1;">
+                        <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.25rem;">
+                            <strong style="color:var(--text-main);font-size:0.92rem;">${aiEsc(acc.name)}</strong>
+                            <span style="padding:1px 7px;border-radius:999px;font-size:0.72rem;font-weight:600;background:rgba(99,102,241,0.14);color:var(--primary);">${aiEsc(acc.provider_label)}</span>
+                            ${acc.is_default ? '<span style="padding:1px 7px;border-radius:999px;font-size:0.72rem;font-weight:600;background:rgba(16,185,129,0.16);color:#059669;">当前默认</span>' : ''}
+                            ${!acc.enabled ? '<span style="padding:1px 7px;border-radius:999px;font-size:0.72rem;font-weight:600;background:rgba(100,116,139,0.2);color:var(--text-muted);">已停用</span>' : ''}
+                        </div>
+                        <div style="font-size:0.78rem;color:var(--text-muted);display:flex;flex-wrap:wrap;gap:0.75rem;">
+                            ${acc.account_label ? `<span>账号：${aiEsc(acc.account_label)}</span>` : ''}
+                            <span>模型：${aiEsc(acc.model)}</span>
+                            <span>岗位：${aiEsc(acc.role_scope_label)}</span>
+                            <span>优先级：${acc.priority}</span>
+                            <span>Key：${acc.has_api_key ? aiEsc(acc.api_key_masked) : '未填（CLI/本地）'}</span>
+                        </div>
+                        ${acc.remark ? `<div style="font-size:0.76rem;color:var(--text-muted);margin-top:0.2rem;">备注：${aiEsc(acc.remark)}</div>` : ''}
+                    </div>
+                    <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-ghost btn-sm" id="ai-test-btn-${aiEsc(acc.id)}" onclick="testAiAgent('${aiEsc(acc.id)}')">测试</button>
+                        ${!acc.is_default ? `<button type="button" class="btn btn-primary btn-sm" onclick="activateAiAgent('${aiEsc(acc.id)}')">设为默认</button>` : ''}
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="openAiAgentModal('${aiEsc(acc.id)}')">编辑</button>
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="toggleAiAgent('${aiEsc(acc.id)}', ${!acc.enabled})">${acc.enabled ? '停用' : '启用'}</button>
+                        <button type="button" class="btn btn-sm" style="background:#EF4444;color:#fff;" onclick="deleteAiAgent('${aiEsc(acc.id)}', '${aiEsc(acc.name)}')">删除</button>
+                    </div>
+                    <div id="ai-test-res-${aiEsc(acc.id)}" style="display:none;width:100%;font-size:0.78rem;padding:0.4rem 0.65rem;border-radius:6px;margin-top:0.2rem;word-break:break-all;"></div>
+                </div>
+            `).join('');
+        } catch (e) {
+            listEl.innerHTML = '<div style="padding:1rem;text-align:center;color:#DC2626;">加载 AI Agent 配置失败</div>';
+        }
+    }
+
+    function onAiModelSelectChange() {
+        const sel = document.getElementById('ai-acc-model-select');
+        const inp = document.getElementById('ai-acc-model');
+        if (sel.value === '__custom__') {
+            inp.style.display = 'block';
+            inp.focus();
+        } else {
+            inp.style.display = 'none';
+            inp.value = sel.value;
+        }
+    }
+
+    function populateAiModelSelect(models, currentModel = '') {
+        const sel = document.getElementById('ai-acc-model-select');
+        const inp = document.getElementById('ai-acc-model');
+        const list = Array.isArray(models) ? models : [];
+        sel.innerHTML = list.map(m => `<option value="${aiEsc(m)}">${aiEsc(m)}</option>`).join('')
+            + '<option value="__custom__">自定义模型...</option>';
+        if (currentModel && list.includes(currentModel)) {
+            sel.value = currentModel;
+            inp.value = currentModel;
+        } else if (currentModel) {
+            sel.value = '__custom__';
+            inp.value = currentModel;
+        } else {
+            sel.value = list[0] || '__custom__';
+            inp.value = sel.value === '__custom__' ? '' : sel.value;
+        }
+        inp.style.display = sel.value === '__custom__' ? 'block' : 'none';
+    }
+
+    async function fetchAiModels(silent = false) {
+        const btn = document.getElementById('ai-fetch-models-btn');
+        const hint = document.getElementById('ai-models-hint');
+        const currentModel = document.getElementById('ai-acc-model').value.trim();
+        const payload = {
+            id: document.getElementById('ai-acc-id').value.trim(),
+            provider: document.getElementById('ai-acc-provider').value,
+            base_url: document.getElementById('ai-acc-baseurl').value.trim(),
+            api_key: document.getElementById('ai-acc-key').value.trim(),
+        };
+        if (btn) { btn.disabled = true; btn.textContent = '获取中...'; }
+        if (hint && !silent) { hint.textContent = '正在从接口拉取全部可用模型...'; hint.style.color = 'var(--text-muted)'; }
+        try {
+            const res = await fetch('/api/settings/ai-agents/models', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (Array.isArray(data.models) && data.models.length > 0) {
+                populateAiModelSelect(data.models, currentModel);
+            }
+            if (hint) {
+                hint.textContent = (data.success ? '✓ ' : '⚠ ') + (data.message || '');
+                hint.style.color = data.success ? '#059669' : '#D97706';
+            }
+        } catch (e) {
+            if (hint) {
+                hint.textContent = '⚠ 拉取异常: ' + e.message;
+                hint.style.color = '#DC2626';
+            }
+        } finally {
+            if (btn) { btn.disabled = false; btn.textContent = '获取模型'; }
+        }
+    }
+
+    function onAiProviderChange(preserveValues = false) {
+        const key = document.getElementById('ai-acc-provider').value;
+        const meta = (aiAgentsData.providers || []).find(p => p.key === key);
+        if (!meta) return;
+        document.getElementById('ai-provider-hint').textContent = meta.hint || '';
+        const hint = document.getElementById('ai-models-hint');
+        if (hint) hint.textContent = '';
+        const models = meta.models || [];
+        if (!preserveValues) {
+            document.getElementById('ai-acc-baseurl').value = meta.default_base_url || '';
+            populateAiModelSelect(models, meta.default_model || models[0] || '');
+        } else {
+            const curModel = document.getElementById('ai-acc-model').value || meta.default_model || '';
+            populateAiModelSelect(models, curModel);
+        }
+    }
+
+    function openAiAgentModal(accountId = '') {
+        const acc = accountId ? (aiAgentsData.accounts || []).find(a => a.id === accountId) : null;
+        const card = document.getElementById('aiAgentModalCard');
+        if (card) {
+            card.style.background = document.documentElement.getAttribute('data-theme') === 'dark' ? '#1E293B' : '#FFFFFF';
+        }
+        document.getElementById('aiAgentModalTitle').textContent = acc ? '编辑 AI Agent 账号' : '新增 AI Agent 账号';
+        document.getElementById('ai-acc-id').value = acc ? acc.id : '';
+        document.getElementById('ai-acc-provider').value = acc ? acc.provider : (currentAiProviderFilter || 'agy');
+        document.getElementById('ai-acc-name').value = acc ? acc.name : '';
+        document.getElementById('ai-acc-label').value = acc ? acc.account_label : '';
+        document.getElementById('ai-acc-key').value = '';
+        document.getElementById('ai-acc-baseurl').value = acc ? acc.base_url : '';
+        document.getElementById('ai-acc-model').value = acc ? acc.model : '';
+        document.getElementById('ai-acc-role').value = acc ? acc.role_scope : 'global';
+        document.getElementById('ai-acc-priority').value = acc ? acc.priority : 10;
+        document.getElementById('ai-acc-remark').value = acc ? acc.remark : '';
+        document.getElementById('ai-acc-enabled').checked = acc ? acc.enabled : true;
+        document.getElementById('ai-acc-default').checked = acc ? acc.is_default : false;
+        document.getElementById('ai-key-tip').textContent = acc && acc.has_api_key ? `（已保存 ${acc.api_key_masked}，留空保持不变）` : '（AGY CLI 模式可留空）';
+        onAiProviderChange(Boolean(acc));
+        document.getElementById('aiAgentModal').style.display = 'flex';
+        if (acc && acc.has_api_key) {
+            fetchAiModels(true);
+        }
+    }
+
+    function closeAiAgentModal() {
+        document.getElementById('aiAgentModal').style.display = 'none';
+    }
+
+    async function saveAiAgentForm() {
+        const payload = {
+            id: document.getElementById('ai-acc-id').value,
+            provider: document.getElementById('ai-acc-provider').value,
+            name: document.getElementById('ai-acc-name').value.trim(),
+            account_label: document.getElementById('ai-acc-label').value.trim(),
+            api_key: document.getElementById('ai-acc-key').value.trim(),
+            base_url: document.getElementById('ai-acc-baseurl').value.trim(),
+            model: document.getElementById('ai-acc-model').value.trim(),
+            role_scope: document.getElementById('ai-acc-role').value,
+            priority: parseInt(document.getElementById('ai-acc-priority').value, 10) || 10,
+            remark: document.getElementById('ai-acc-remark').value.trim(),
+            enabled: document.getElementById('ai-acc-enabled').checked,
+            set_default: document.getElementById('ai-acc-default').checked,
+        };
+        if (!payload.name) {
+            alert('请填写账号备注名');
+            return;
+        }
+        const res = await fetch('/api/settings/ai-agents/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (data.success) {
+            closeAiAgentModal();
+            showAiStatus(data.message);
+            loadAiAgents();
+        } else {
+            alert(data.message || '保存失败');
+        }
+    }
+
+    async function activateAiAgent(id) {
+        const res = await fetch('/api/settings/ai-agents/activate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id }),
+        });
+        const data = await res.json();
+        showAiStatus(data.message || (data.success ? '已切换' : '失败'), !data.success);
+        loadAiAgents();
+    }
+
+    async function toggleAiAgent(id, enabled) {
+        const res = await fetch('/api/settings/ai-agents/toggle', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id, enabled }),
+        });
+        const data = await res.json();
+        showAiStatus(data.message || '', !data.success);
+        loadAiAgents();
+    }
+
+    async function testAiAgent(id) {
+        const btn = document.getElementById('ai-test-btn-' + id);
+        const resEl = document.getElementById('ai-test-res-' + id);
+        if (btn) { btn.disabled = true; btn.textContent = '测试中...'; }
+        if (resEl) { resEl.style.display = 'none'; }
+        try {
+            const res = await fetch('/api/settings/ai-agents/test', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id }),
+            });
+            const data = await res.json();
+            if (resEl) {
+                resEl.textContent = (data.success ? '✓ ' : '✗ ') + (data.message || '');
+                resEl.style.background = data.success ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)';
+                resEl.style.color = data.success ? '#059669' : '#DC2626';
+                resEl.style.display = 'block';
+            } else {
+                showAiStatus(data.message || '', !data.success);
+            }
+        } catch (e) {
+            if (resEl) {
+                resEl.textContent = '✗ 请求异常: ' + e.message;
+                resEl.style.background = 'rgba(239,68,68,0.12)';
+                resEl.style.color = '#DC2626';
+                resEl.style.display = 'block';
+            }
+        } finally {
+            if (btn) { btn.disabled = false; btn.textContent = '测试'; }
+        }
+    }
+
+    async function deleteAiAgent(id, name) {
+        if (!confirm(`确定删除账号配置「${name}」吗？`)) return;
+        const res = await fetch('/api/settings/ai-agents/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id }),
+        });
+        const data = await res.json();
+        showAiStatus(data.message || '', !data.success);
+        loadAiAgents();
+    }
+
+    document.addEventListener('DOMContentLoaded', loadAiAgents);
 </script>
 {% endblock %}
