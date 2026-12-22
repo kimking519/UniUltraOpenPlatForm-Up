@@ -149,7 +149,6 @@ def update_mail_account(account_id: str, config: Dict[str, Any]) -> bool:
         if not update_fields:
             return False
 
-        update_fields.append("updated_at = NOW()")
         params.append(account_id)
         sql = f"UPDATE uni_email_account SET {', '.join(update_fields)} WHERE account_id = ?"
 

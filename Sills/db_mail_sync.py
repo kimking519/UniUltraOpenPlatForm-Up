@@ -189,7 +189,7 @@ def get_sync_interval() -> int:
         ).fetchone()
         if row:
             return int(row[0])
-    return 30  # 默认30分钟
+    return 5  # 默认5分钟
 
 
 def set_sync_interval(minutes: int) -> bool:
