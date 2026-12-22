@@ -104,21 +104,44 @@ def update_cli_domain_from_email():
         return False, str(e)
 
 
-def get_cli_list(page=1, page_size=10, search_kw=""):
+def get_cli_list(page=1, page_size=10, search_kw="", credit_level=""):
     offset = (page - 1) * page_size
-    query = """
-    SELECT * FROM uni_cli 
-    WHERE cli_name LIKE ? OR region LIKE ? OR cli_id LIKE ?
+    where_clauses = ["1=1"]
+    params = []
+
+    kw = (search_kw or "").strip().lower()
+    if kw:
+        like_val = f"%{kw}%"
+        where_clauses.append(
+            "("
+            "LOWER(COALESCE(cli_id, '')) LIKE ? "
+            "OR LOWER(COALESCE(cli_name, '')) LIKE ? "
+            "OR LOWER(COALESCE(cli_full_name, '')) LIKE ? "
+            "OR LOWER(COALESCE(cli_name_en, '')) LIKE ? "
+            "OR LOWER(COALESCE(email, '')) LIKE ? "
+            "OR LOWER(COALESCE(send_mail, '')) LIKE ? "
+            "OR LOWER(COALESCE(region, '')) LIKE ?"
+            ")"
+        )
+        params.extend([like_val] * 7)
+
+    if credit_level and str(credit_level).strip():
+        where_clauses.append("credit_level = ?")
+        params.append(str(credit_level).strip())
+
+    where_sql = " AND ".join(where_clauses)
+    query = f"""
+    SELECT * FROM uni_cli
+    WHERE {where_sql}
     ORDER BY created_at DESC
     LIMIT ? OFFSET ?
     """
-    count_query = "SELECT COUNT(*) FROM uni_cli WHERE cli_name LIKE ? OR region LIKE ? OR cli_id LIKE ?"
-    params = (f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%")
-    
+    count_query = f"SELECT COUNT(*) FROM uni_cli WHERE {where_sql}"
+
     with get_db_connection() as conn:
         total = conn.execute(count_query, params).fetchone()[0]
-        items = conn.execute(query, params + (page_size, offset)).fetchall()
-        
+        items = conn.execute(query, params + [page_size, offset]).fetchall()
+
         results = [
             {k: ("" if v is None else v) for k, v in dict(row).items()}
             for row in items
@@ -210,7 +233,13 @@ def update_cli(cli_id, data):
         with get_db_connection() as conn:
             conn.execute(sql, params)
             conn.commit()
-            return True, "更新成功"
+        if 'send_mail' in data:
+            try:
+                from Sills.db_mail_core import sync_mail_cli_links
+                sync_mail_cli_links(cli_id)
+            except Exception:
+                pass
+        return True, "更新成功"
     except Exception as e:
         return False, str(e)
 

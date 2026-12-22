@@ -156,7 +156,7 @@
     </h1>
     <!-- 搜索框放到标题后面 -->
     <form action="/cli" method="get" class="header-search" style="display: flex; align-items: center; gap: 0.5rem;">
-        <input type="text" name="search" value="{{ search }}" placeholder="搜索客户编号或名称...">
+        <input type="text" name="search" value="{{ search }}" placeholder="搜索编号/客户名/公司全名/邮箱...">
         <select name="credit_level" style="padding: 0.4rem; font-size: 0.85rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card-bg); color: var(--text-main);">
             <option value="">全部等级</option>
             <option value="A" {% if credit_level == 'A' %}selected{% endif %}>A</option>
@@ -449,8 +449,30 @@
         const isMultiline = multilineFields.includes(field);
 
         if (isMultiline) {
-            // textarea 支持多行
-            td.innerHTML = `<textarea style="width: 100%; min-width: 120px; padding: 4px; box-sizing: border-box; resize: vertical; min-height: 40px; font-size: inherit; font-family: inherit;">${originalValue}</textarea>`;
+            const tdStyle = window.getComputedStyle(td);
+            const initialHeight = Math.max(td.clientHeight, 36);
+            const ta = document.createElement('textarea');
+            ta.value = originalValue;
+            ta.style.width = '100%';
+            ta.style.minWidth = '120px';
+            ta.style.padding = '4px';
+            ta.style.boxSizing = 'border-box';
+            ta.style.resize = 'vertical';
+            ta.style.overflowY = 'hidden';
+            ta.style.fontSize = tdStyle.fontSize || 'inherit';
+            ta.style.fontFamily = tdStyle.fontFamily || 'inherit';
+            ta.style.lineHeight = tdStyle.lineHeight || '1.5';
+            ta.style.height = initialHeight + 'px';
+            td.innerHTML = '';
+            td.appendChild(ta);
+
+            const autoResizeTextarea = () => {
+                ta.style.height = 'auto';
+                ta.style.height = Math.max(ta.scrollHeight, 36) + 'px';
+            };
+            autoResizeTextarea();
+            ta.addEventListener('input', autoResizeTextarea);
+            ta._autoResize = autoResizeTextarea;
         } else {
             td.innerHTML = `<input type="text" value="${originalValue}" style="width: 100%; min-width: 80px; padding: 4px; box-sizing: border-box;">`;
         }
@@ -461,7 +483,14 @@
         input.onblur = function () {
             const newValue = input.value;
             if (newValue === originalValue) {
-                td.innerHTML = isSpan ? `<span style="color: var(--primary); font-weight: bold;">${originalValue}</span>` : originalValue;
+                if (isSpan) {
+                    td.innerHTML = `<span style="color: var(--primary); font-weight: bold;">${originalValue}</span>`;
+                } else if (isMultiline) {
+                    td.innerHTML = '';
+                    td.textContent = originalValue;
+                } else {
+                    td.innerHTML = originalValue;
+                }
                 return;
             }
 
@@ -491,7 +520,14 @@
                     setTimeout(() => td.style.backgroundColor = 'transparent', 1000);
                 } else {
                     alert('更新失败: ' + data.message);
-                    td.innerHTML = isSpan ? `<span style="color: var(--primary); font-weight: bold;">${originalValue}</span>` : originalValue;
+                    if (isSpan) {
+                        td.innerHTML = `<span style="color: var(--primary); font-weight: bold;">${originalValue}</span>`;
+                    } else if (isMultiline) {
+                        td.innerHTML = '';
+                        td.textContent = originalValue;
+                    } else {
+                        td.innerHTML = originalValue;
+                    }
                 }
             });
         };
@@ -501,12 +537,13 @@
                 // 多行字段：Enter 保存，Ctrl+Enter 换行
                 if (e.key === 'Enter') {
                     if (e.ctrlKey) {
-                        // Ctrl+Enter: 手动插入换行符
+                        // Ctrl+Enter: 手动插入换行符并自动撑高
                         e.preventDefault();
                         const pos = input.selectionStart;
                         const text = input.value;
                         input.value = text.substring(0, pos) + '\n' + text.substring(input.selectionEnd);
                         input.selectionStart = input.selectionEnd = pos + 1;
+                        if (typeof input._autoResize === 'function') input._autoResize();
                     } else {
                         // Enter: 保存
                         e.preventDefault();
@@ -514,7 +551,12 @@
                     }
                 }
                 if (e.key === 'Escape') {
-                    td.innerHTML = isSpan ? `<span style="color: var(--primary); font-weight: bold;">${originalValue}</span>` : originalValue;
+                    if (isSpan) {
+                        td.innerHTML = `<span style="color: var(--primary); font-weight: bold;">${originalValue}</span>`;
+                    } else {
+                        td.innerHTML = '';
+                        td.textContent = originalValue;
+                    }
                 }
             } else {
                 // 单行字段：Enter 保存
