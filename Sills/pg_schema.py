@@ -604,6 +604,10 @@ ALTER TABLE uni_contact_group ADD COLUMN IF NOT EXISTS excluded_emails TEXT;
 -- 客户订单表添加总价(JPY)字段
 ALTER TABLE uni_order_manager ADD COLUMN IF NOT EXISTS total_price_jpy DOUBLE PRECISION DEFAULT 0;
 
+-- 邮件表添加关联客户ID字段（按 uni_cli.send_mail 自动关联）
+ALTER TABLE uni_mail ADD COLUMN IF NOT EXISTS cli_id TEXT DEFAULT NULL;
+CREATE INDEX IF NOT EXISTS idx_mail_cli ON uni_mail(cli_id);
+
 -- 邮件任务表添加跳过规则字段
 ALTER TABLE uni_email_task ADD COLUMN IF NOT EXISTS skip_enabled INTEGER DEFAULT 1;
 ALTER TABLE uni_email_task ADD COLUMN IF NOT EXISTS skip_days INTEGER DEFAULT 7;

@@ -14,7 +14,8 @@ from Sills.db_mail_core import (
     save_draft, get_draft_list, get_draft_by_id, update_draft, delete_draft, get_draft_count,
     create_mail_relation, get_mail_relations, remove_mail_relation, remove_mail_relations_by_ref,
     get_latest_mail_time, get_local_uids, get_local_message_ids,
-    cleanup_duplicate_emails, clear_account_emails
+    cleanup_duplicate_emails, clear_account_emails, clear_folder_mails,
+    ensure_mail_cli_id_column, sync_mail_cli_links, get_mail_filter_customers
 )
 
 # 账户管理模块

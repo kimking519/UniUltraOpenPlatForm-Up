@@ -423,7 +423,7 @@ def get_mails_by_folder(folder_id: int, page: int = 1, limit: int = 20,
     count_params = [folder_id]
 
     # 列表视图只查询必要字段，避免加载大字段
-    select_fields = "id, subject, from_addr, from_name, to_addr, received_at, sent_at, is_sent, is_read, message_id, account_id, folder_id, created_at"
+    select_fields = "id, subject, from_addr, from_name, to_addr, received_at, sent_at, is_sent, is_read, message_id, account_id, folder_id, created_at, LEFT(COALESCE(content, ''), 4000) AS content_preview"
 
     query = f"SELECT {select_fields} FROM uni_mail WHERE folder_id = ? AND is_sent = 0 AND is_deleted = 0"
     count_query = "SELECT COUNT(*) FROM uni_mail WHERE folder_id = ? AND is_sent = 0 AND is_deleted = 0"
@@ -434,13 +434,12 @@ def get_mails_by_folder(folder_id: int, page: int = 1, limit: int = 20,
         params.append(account_id)
         count_params.append(account_id)
 
-    if search:
-        # 2026-06-11: 新增 to_addr 和 content 搜索，对齐其他列表行为
-        query += " AND (subject LIKE ? OR from_addr LIKE ? OR to_addr LIKE ? OR content LIKE ?)"
-        count_query += " AND (subject LIKE ? OR from_addr LIKE ? OR to_addr LIKE ? OR content LIKE ?)"
-        search_param = f"%{search}%"
-        params.extend([search_param, search_param, search_param, search_param])
-        count_params.extend([search_param, search_param, search_param, search_param])
+    if search and str(search).strip():
+        query += " AND (LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ?)"
+        count_query += " AND (LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ?)"
+        search_param = f"%{str(search).strip().lower()}%"
+        params.extend([search_param, search_param])
+        count_params.extend([search_param, search_param])
 
     query += " ORDER BY received_at DESC NULLS LAST, id DESC LIMIT ? OFFSET ?"
     params.extend([limit, offset])
@@ -449,10 +448,11 @@ def get_mails_by_folder(folder_id: int, page: int = 1, limit: int = 20,
         total_count = conn.execute(count_query, count_params).fetchone()[0]
         rows = conn.execute(query, params).fetchall()
 
+    from Sills.db_mail_core import _make_content_preview
     items = []
     for row in rows:
         item = dict(row)
-        item['content_preview'] = ''
+        item['content_preview'] = _make_content_preview(item.get('content_preview'))
         item['body_truncated'] = False
         items.append(item)
 

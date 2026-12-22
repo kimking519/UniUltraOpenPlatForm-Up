@@ -39,27 +39,36 @@ def register_mail_todo_tools(mcp: MCPServer) -> None:
         is_sent: int = 0,
         search: str = "",
         account_id: Optional[int] = None,
+        cli_id: str = "",
     ) -> dict[str, Any]:
-        """查询邮件列表（只读，返回元数据与正文摘要，不含原始 HTML）。
+        """查询邮件列表（只读，返回元数据、关联客户信息与正文摘要，不含原始 HTML）。
 
         Args:
             page: 页码，从 1 开始。
             page_size: 每页条数，默认 20，最大 100。
             is_sent: 0=收件箱，1=发件箱。
             search: 搜索关键字（主题、发件人、收件人、正文等）。
-            account_id: 指定邮箱账户 ID（可选）。
+            account_id: 指定邮箱账户 ID（可选；不传时自动使用当前启用账户）。
+            cli_id: 按关联客户编号筛选（可选，如 C071）。
         """
+        from Sills.db_mail_account import get_mail_config
         from Sills.db_mail_core import get_mail_list
 
         p = clamp_page(page)
         ps = clamp_page_size(page_size)
+        resolved_account_id = account_id
+        if resolved_account_id is None:
+            cfg = call_sills(get_mail_config)
+            if cfg:
+                resolved_account_id = cfg.get("account_id")
         raw = call_sills(
             get_mail_list,
             page=p,
             limit=ps,
             is_sent=1 if int(is_sent) == 1 else 0,
             search=(search or "").strip() or None,
-            account_id=account_id,
+            account_id=resolved_account_id,
+            cli_id=(cli_id or "").strip() or None,
         )
         raw_items = (raw or {}).get("items", [])
         total = int((raw or {}).get("total_count", 0) or 0)
