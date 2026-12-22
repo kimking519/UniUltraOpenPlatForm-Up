@@ -323,6 +323,7 @@
                 return `
                     <button type="button" class="todo-act-btn success" data-action="restore-child" data-id="${id}">恢复回父项</button>
                     <button type="button" class="todo-act-btn danger" data-action="delete-task" data-id="${id}">删除</button>
+                    <button type="button" class="todo-act-btn" data-action="copy-title" data-id="${id}" title="复制任务名">复制</button>
                 `;
             }
             return `
@@ -330,6 +331,7 @@
                 <button type="button" class="todo-act-btn" data-action="move-status" data-id="${id}" data-status="in_progress">恢复进行中</button>
                 <button type="button" class="todo-act-btn warn" data-action="move-status" data-id="${id}" data-status="long_term">恢复长期化</button>
                 <button type="button" class="todo-act-btn danger" data-action="delete-task" data-id="${id}">删除</button>
+                <button type="button" class="todo-act-btn" data-action="copy-title" data-id="${id}" title="复制任务名">复制</button>
             `;
         }
 
@@ -367,6 +369,7 @@
         if (index < total - 1) {
             btns.push(`<button type="button" class="todo-act-btn" data-action="reorder" data-id="${id}" data-dir="1" title="下移">↓</button>`);
         }
+        btns.push(`<button type="button" class="todo-act-btn" data-action="copy-title" data-id="${id}" title="复制任务名">复制</button>`);
 
         return btns.join('');
     }
@@ -380,13 +383,16 @@
             ? `<textarea rows="1" class="todo-inline-edit-input" id="todo-active-edit-title" data-id="${id}">${esc(child.title)}</textarea>`
             : `<span class="todo-title ${doneClass}" data-action="edit-title" data-id="${id}" title="双击修改标题">${esc(child.title)}</span>`;
 
-        const actions = isArchive ? '' : `
+        const actions = isArchive ? `
+            <button type="button" class="todo-act-btn" data-action="copy-title" data-id="${id}" title="复制任务名">复制</button>
+        ` : `
             <button type="button" class="todo-act-btn" data-action="open-step" data-id="${id}">+步骤</button>
             <button type="button" class="todo-act-btn" data-action="promote-child" data-id="${id}" title="将该子项转为独立主任务">转主项</button>
             <button type="button" class="todo-act-btn success" data-action="move-status" data-id="${id}" data-status="completed" title="归档至已完成">✓</button>
             <button type="button" class="todo-act-btn danger" data-action="move-status" data-id="${id}" data-status="abandoned" title="归档至已废弃">✕</button>
             ${index > 0 ? `<button type="button" class="todo-act-btn" data-action="reorder-child" data-id="${id}" data-parent-id="${child.parent_id}" data-dir="-1" title="上移">↑</button>` : ''}
             ${index < total - 1 ? `<button type="button" class="todo-act-btn" data-action="reorder-child" data-id="${id}" data-parent-id="${child.parent_id}" data-dir="1" title="下移">↓</button>` : ''}
+            <button type="button" class="todo-act-btn" data-action="copy-title" data-id="${id}" title="复制任务名">复制</button>
         `;
 
         return `
@@ -914,6 +920,35 @@
                 await handleReorderChild(actEl.dataset.parentId, id, Number(actEl.dataset.dir));
             } else if (action === 'delete-task') {
                 handleDeleteTask(id);
+            } else if (action === 'copy-title') {
+                const task = findTask(id);
+                if (!task) return;
+                const text = String(task.title || '');
+                let copied = false;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    try {
+                        await navigator.clipboard.writeText(text);
+                        copied = true;
+                    } catch (_) {}
+                }
+                if (!copied) {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    try { copied = document.execCommand('copy'); } catch (_) {}
+                    ta.remove();
+                }
+                if (copied) {
+                    const origText = actEl.textContent;
+                    actEl.textContent = '已复制';
+                    setTimeout(() => { actEl.textContent = origText; }, 1200);
+                    notify('已复制任务名', 'success');
+                } else {
+                    notify('复制失败，请手动复制', 'error');
+                }
             }
         });
 
