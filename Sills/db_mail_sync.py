@@ -39,7 +39,7 @@ def acquire_sync_lock(lock_id: str) -> bool:
         True=获取成功，False=已被锁定
     """
     now = datetime.now()
-    expires_at = now + timedelta(minutes=60)  # 60分钟超时，支持大批量同步
+    expires_at = now + timedelta(minutes=3)  # 3分钟心跳租期，进度推进时自动续期，异常卡死可快速自愈
 
     with get_db_connection() as conn:
         # 检查是否存在过期锁
@@ -77,9 +77,10 @@ def update_sync_progress(current: int, total: int, message: str = "",
     更新同步进度
     """
     with get_db_connection() as conn:
-        # 构建动态更新语句
-        updates = ["progress_current = ?", "progress_total = ?", "progress_message = ?"]
-        params = [current, total, message]
+        # 构建动态更新语句（每次进度推进同步续期3分钟，避免大批量同步过期，同时防止卡死锁60分钟）
+        new_expires_at = (datetime.now() + timedelta(minutes=3)).isoformat()
+        updates = ["progress_current = ?", "progress_total = ?", "progress_message = ?", "expires_at = ?"]
+        params = [current, total, message, new_expires_at]
 
         if sync_start_date is not None:
             updates.append("sync_start_date = ?")
@@ -476,4 +477,62 @@ def set_sync_deleted_setting(enabled: bool) -> bool:
             return True
         except Exception as e:
             print(f"Set sync deleted setting error: {e}")
+            return False
+
+
+def get_last_refresh_at(account_id: str = None) -> Optional[datetime]:
+    """
+    获取指定邮箱账户的上次刷新时间戳（精确到秒）
+    优先读取 global_settings；首次尚无记录时回退取本地最新邮件时间。
+    """
+    key = f"mail_last_refresh_at:{account_id or 'default'}"
+    with get_db_connection() as conn:
+        row = conn.execute(
+            "SELECT value FROM global_settings WHERE key = ?",
+            (key,)
+        ).fetchone()
+        if row and row[0]:
+            try:
+                return datetime.fromisoformat(str(row[0]).strip())
+            except Exception:
+                pass
+
+        # 回退：取当前账户本地最新邮件时间
+        try:
+            if account_id:
+                latest_row = conn.execute(
+                    "SELECT MAX(COALESCE(received_at, sent_at, created_at)) FROM uni_mail WHERE account_id = ? AND is_draft = 0",
+                    (account_id,)
+                ).fetchone()
+            else:
+                latest_row = conn.execute(
+                    "SELECT MAX(COALESCE(received_at, sent_at, created_at)) FROM uni_mail WHERE is_draft = 0"
+                ).fetchone()
+            if latest_row and latest_row[0]:
+                val = latest_row[0]
+                if isinstance(val, datetime):
+                    return val
+                return datetime.fromisoformat(str(val).strip())
+        except Exception:
+            pass
+    return None
+
+
+def set_last_refresh_at(account_id: str = None, dt: datetime = None) -> bool:
+    """
+    记录指定邮箱账户的上次刷新时间戳
+    """
+    key = f"mail_last_refresh_at:{account_id or 'default'}"
+    ts_str = (dt or datetime.now()).replace(microsecond=0).isoformat()
+    with get_db_connection() as conn:
+        try:
+            conn.execute("""
+                INSERT INTO global_settings (key, value, updated_at)
+                VALUES (?, ?, NOW())
+                ON CONFLICT (key) DO UPDATE SET value = ?, updated_at = NOW()
+            """, (key, ts_str, ts_str))
+            conn.commit()
+            return True
+        except Exception as e:
+            print(f"Set last refresh at error: {e}")
             return False

@@ -72,9 +72,9 @@ class IMAPClient:
             imaplib.Commands['ID'] = ('NONAUTH', 'AUTH', 'SELECTED')
 
             if use_ssl:
-                self.client = imaplib.IMAP4_SSL(server, port)
+                self.client = imaplib.IMAP4_SSL(server, port, timeout=60)
             else:
-                self.client = imaplib.IMAP4(server, port)
+                self.client = imaplib.IMAP4(server, port, timeout=60)
 
             # 处理非ASCII字符密码 - IMAP LOGIN命令默认使用ASCII编码
             password = self.config['password']
@@ -396,12 +396,14 @@ class IMAPClient:
             print(f"[Mail] 文件夹 '{folder}' 找到 {len(message_ids)} 封邮件")
 
             for msg_id in message_ids:
-                status, msg_data = self.client.fetch(msg_id, '(RFC822)')
-                if status != 'OK':
+                status, msg_data = self.client.fetch(msg_id, '(INTERNALDATE RFC822)')
+                if status != 'OK' or not msg_data or not isinstance(msg_data[0], tuple):
                     continue
 
+                header_bytes = msg_data[0][0]
                 raw_email = msg_data[0][1]
-                email_data = self._parse_email(raw_email)
+                internal_iso = self._parse_internaldate(header_bytes)
+                email_data = self._parse_email(raw_email, internaldate=internal_iso)
                 if email_data:
                     # 标记邮件来源文件夹
                     email_data['folder'] = folder
@@ -542,7 +544,11 @@ class IMAPClient:
 
             uid_list = []
             if messages[0]:
-                uid_list = [int(uid) for uid in messages[0].split()]
+                # RFC 3501: UID <n>:* 会包含服务端当前最大 UID（即使 <= last_uid），必须严格过滤 uid > last_uid
+                uid_list = sorted(
+                    int(uid) for uid in messages[0].split()
+                    if int(uid) > last_uid
+                )
 
             print(f"[Mail] 文件夹 '{folder}' 获取到 {len(uid_list)} 个新UID (last_uid={last_uid})")
             return uid_list
@@ -583,8 +589,8 @@ class IMAPClient:
                 # 构建UID范围
                 uid_range = ','.join(str(uid) for uid in batch_uids)
 
-                # 使用UID FETCH命令
-                status, msg_data = self.client.uid('fetch', uid_range, '(RFC822)')
+                # 使用UID FETCH命令（同时获取服务器到达时间 INTERNALDATE）
+                status, msg_data = self.client.uid('fetch', uid_range, '(UID INTERNALDATE RFC822)')
                 if status != 'OK':
                     continue
 
@@ -594,13 +600,15 @@ class IMAPClient:
                     item = msg_data[j]
                     if isinstance(item, tuple) and len(item) >= 2:
                         raw_email = item[1]
-                        # 解析UID
-                        response = item[0].decode() if isinstance(item[0], bytes) else str(item[0])
+                        # 解析UID与服务器到达时间 INTERNALDATE
+                        response_bytes = item[0] if isinstance(item[0], bytes) else str(item[0]).encode('latin1', errors='ignore')
+                        response = response_bytes.decode('latin1', errors='ignore')
                         import re
                         uid_match = re.search(r'UID (\d+)', response)
                         uid = int(uid_match.group(1)) if uid_match else None
+                        internal_iso = self._parse_internaldate(response_bytes)
 
-                        email_data = self._parse_email(raw_email)
+                        email_data = self._parse_email(raw_email, internaldate=internal_iso)
                         if email_data:
                             email_data['folder'] = folder
                             email_data['imap_uid'] = uid
@@ -616,8 +624,22 @@ class IMAPClient:
             traceback.print_exc()
             return emails
 
-    def _parse_email(self, raw_email: bytes) -> Optional[Dict[str, Any]]:
-        """解析原始邮件"""
+    @staticmethod
+    def _parse_internaldate(resp_bytes) -> Optional[str]:
+        """解析 IMAP INTERNALDATE 并转为本地时区（北京时间）无时区 ISO 字符串"""
+        if not resp_bytes:
+            return None
+        try:
+            raw = resp_bytes if isinstance(resp_bytes, bytes) else str(resp_bytes).encode('latin1', errors='ignore')
+            tup = imaplib.Internaldate2tuple(raw)
+            if tup:
+                return datetime(*tup[:6]).isoformat()
+        except Exception:
+            pass
+        return None
+
+    def _parse_email(self, raw_email: bytes, internaldate: str = None) -> Optional[Dict[str, Any]]:
+        """解析原始邮件（统一将时间转换为本地时区/北京时间，避免 UTC/海外时区偏差）"""
         try:
             msg = email.message_from_bytes(raw_email)
 
@@ -634,17 +656,27 @@ class IMAPClient:
             # 解析抄送
             cc_addr = self._decode_header(msg.get('Cc', '') or msg.get('CC', ''))
 
-            # 解析日期
+            # 解析发件时间（Date 头转为本地北京时间）与到达时间（优先 IMAP INTERNALDATE）
             date_str = msg.get('Date', '')
-            try:
-                from email.utils import parsedate_to_datetime
-                received_at = parsedate_to_datetime(date_str).isoformat()
-            except:
-                received_at = datetime.now().isoformat()
+            header_local_iso = None
+            if date_str:
+                try:
+                    from email.utils import parsedate_to_datetime
+                    parsed_dt = parsedate_to_datetime(date_str)
+                    if parsed_dt.tzinfo is not None:
+                        parsed_dt = parsed_dt.astimezone().replace(tzinfo=None)
+                    header_local_iso = parsed_dt.isoformat()
+                except Exception:
+                    header_local_iso = None
 
-            # 提取正文
+            fallback_now = datetime.now().replace(microsecond=0).isoformat()
+            received_at = internaldate or header_local_iso or fallback_now
+            sent_at = header_local_iso or received_at
+
+            # 提取正文与附件
             content = ''
             html_content = ''
+            attachments = []
 
             def decode_payload(payload, part):
                 """智能解码邮件正文"""
@@ -689,9 +721,30 @@ class IMAPClient:
                             cid = content_id.strip('<>')
                             embedded_images[cid] = f"data:{content_type};base64,{b64_data}"
 
-                # 再解析正文
+                # 再解析正文与附件
                 for part in msg.walk():
+                    if part.is_multipart():
+                        continue
                     content_type = part.get_content_type()
+                    content_disposition = str(part.get('Content-Disposition') or '')
+                    raw_filename = part.get_filename()
+                    decoded_filename = self._decode_header(raw_filename) if raw_filename else ''
+                    content_id = (part.get('Content-ID') or '').strip('<>')
+
+                    is_attachment = (
+                        'attachment' in content_disposition.lower()
+                        or (bool(decoded_filename) and not (content_id and content_type.startswith('image/')))
+                    )
+                    if is_attachment:
+                        payload = part.get_payload(decode=True)
+                        if payload is not None:
+                            attachments.append({
+                                'filename': decoded_filename or f'attachment_{len(attachments) + 1}',
+                                'content_type': content_type or 'application/octet-stream',
+                                'content': payload,
+                            })
+                        continue
+
                     if content_type == 'text/plain':
                         payload = part.get_payload(decode=True)
                         if payload:
@@ -731,9 +784,10 @@ class IMAPClient:
                 'content': content,
                 'html_content': html_content,
                 'received_at': received_at,
-                'sent_at': received_at,  # 收件箱邮件也用sent_at存储发件时间
+                'sent_at': sent_at,
                 'message_id': msg.get('Message-ID', ''),
-                'is_sent': 0
+                'is_sent': 0,
+                'attachments': attachments
             }
         except Exception as e:
             print(f"Parse email error: {e}")
@@ -772,6 +826,36 @@ class IMAPClient:
         return ''.join(result)
 
 
+def _extract_recipient_emails(to: str, cc: str = None) -> List[str]:
+    """从收件人/抄送字符串中解析规范的纯邮箱地址列表（兼容未加引号含@的显示名、制表符、多地址与去重）"""
+    import re
+    seen = set()
+    result = []
+    for raw in (to, cc):
+        if not raw:
+            continue
+        # 按引号外的逗号/分号（兼容英文 ,; 与中文 ，；、）拆分
+        parts = re.split(r'[,;，；、](?=(?:[^"]*"[^"]*")*[^"]*$)', str(raw))
+        for part in parts:
+            token = part.strip()
+            if not token:
+                continue
+            # 优先取尖括号 <email> 内的地址，否则用正则提取邮箱
+            angle_match = re.search(r'<([^<>]+@[^<>]+)>', token)
+            if angle_match:
+                email_addr = angle_match.group(1).strip()
+            else:
+                plain_match = re.search(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', token)
+                email_addr = plain_match.group(0).strip() if plain_match else ''
+            if not email_addr:
+                continue
+            key = email_addr.lower()
+            if key not in seen:
+                seen.add(key)
+                result.append(email_addr)
+    return result
+
+
 class SMTPClient:
     """SMTP 邮件发送客户端"""
 
@@ -794,11 +878,11 @@ class SMTPClient:
             server = self.config.get('smtp_server')
             port = self.config.get('smtp_port', 587)
 
-            # 端口465使用SSL直连，其他端口使用STARTTLS
+            # 端口465使用SSL直连，其他端口使用STARTTLS（大附件设置120秒超时）
             if port == 465:
-                self.client = smtplib.SMTP_SSL(server, port)
+                self.client = smtplib.SMTP_SSL(server, port, timeout=120)
             else:
-                self.client = smtplib.SMTP(server, port)
+                self.client = smtplib.SMTP(server, port, timeout=120)
                 self.client.ehlo()
 
                 if self.config.get('use_tls', 1):
@@ -839,11 +923,17 @@ class SMTPClient:
         try:
             msg = MIMEMultipart('alternative')
             msg['From'] = self.config['username']
-            msg['To'] = to
+            to_list = _extract_recipient_emails(to)
+            cc_list = _extract_recipient_emails(cc)
+            recipients = _extract_recipient_emails(to, cc)
+            if not recipients:
+                return {"success": False, "message_id": None, "error": "未找到有效的收件人邮箱地址"}
+
+            msg['To'] = ', '.join(to_list)
             msg['Subject'] = subject
 
-            if cc:
-                msg['Cc'] = cc
+            if cc_list:
+                msg['Cc'] = ', '.join(cc_list)
 
             # 添加纯文本正文
             msg.attach(MIMEText(body, 'plain', 'utf-8'))
@@ -852,10 +942,6 @@ class SMTPClient:
             if html_body:
                 msg.attach(MIMEText(html_body, 'html', 'utf-8'))
 
-            # 发送
-            recipients = [to]
-            if cc:
-                recipients.append(cc)
             self.client.sendmail(self.config['username'], recipients, msg.as_string())
 
             return {
@@ -1479,12 +1565,14 @@ def refresh_emails(background_tasks=None) -> Dict[str, Any]:
             return {"status": "error", "message": "邮件配置未找到"}
 
         current_account_id = config.get('account_id')
-        sync_days = get_sync_days()
+        from Sills.db_mail_sync import (
+            get_last_refresh_at, set_last_refresh_at,
+            get_folder_last_uid, update_folder_last_uid
+        )
 
-        # 获取同步日期范围设置
-        from Sills.db_mail import get_sync_date_range
-        date_range = get_sync_date_range()
-        print(f"[Mail] 刷新: sync_days={sync_days}, date_range={date_range}")
+        refresh_started_at = datetime.now()
+        today_str = refresh_started_at.strftime('%Y-%m-%d')
+        print(f"[Mail] 刷新（严格从各文件夹最后 UID+1 往后拉取）: account={current_account_id}")
 
         update_sync_progress(0, 100, "连接邮件服务器...")
 
@@ -1523,7 +1611,8 @@ def refresh_emails(background_tasks=None) -> Dict[str, Any]:
         from Sills.db_mail import get_or_create_spam_folder
         spam_folder_id = get_or_create_spam_folder(current_account_id) if spam_folder else None
 
-        # 构建要同步的文件夹列表（含所有其他文件夹，避免遗漏退信等自定义文件夹）
+        # 刷新只同步核心文件夹（收件箱、发件箱、草稿箱、系统垃圾箱），
+        # 不再把“已删除 / 广告邮件 / 自定义垃圾邮件/* / 无需处理”等历史垃圾文件夹全量扫入收件箱
         folders_to_sync = [('INBOX', 0, 0, '收件箱', None)]
         if sent_folder:
             folders_to_sync.append((sent_folder, 1, 0, '发件箱', None))
@@ -1531,13 +1620,6 @@ def refresh_emails(background_tasks=None) -> Dict[str, Any]:
             folders_to_sync.append((draft_folder, 0, 1, '草稿箱', None))
         if spam_folder:
             folders_to_sync.append((spam_folder, 0, 0, '垃圾邮件', spam_folder_id))
-
-        # 其他文件夹（退回、广告、自定义等）全部归入收件箱同步
-        for raw_name, decoded_name in all_folders:
-            if raw_name in ('INBOX', sent_folder, spam_folder, draft_folder):
-                continue
-            folders_to_sync.append((raw_name, 0, 0, '收件箱', None))
-            print(f"[Mail] 刷新：添加其他文件夹 {decoded_name}")
 
         total_saved = 0
 
@@ -1552,21 +1634,26 @@ def refresh_emails(background_tasks=None) -> Dict[str, Any]:
                 return {"status": "cancelled", "message": "同步已取消"}
 
             try:
-                # 获取服务器UID列表（按日期范围或天数限制）
-                server_uids = imap_client.get_uid_list(
-                    folder=folder_name,
-                    days=sync_days,
-                    date_range=date_range if date_range[0] and date_range[1] else None
-                )
-                if not server_uids:
-                    print(f"[Mail] {folder_label}: 无邮件")
-                    continue
-
-                # 对比差集：服务器有、本地没有的UID
+                # 计算当前文件夹已同步的最大 UID（综合进度表与本地已同步/已入库 UID）
                 local_uids = get_local_uids(folder_name, current_account_id)
-                new_uids = [uid for uid in server_uids if uid not in local_uids]
+                progress_uid = get_folder_last_uid(current_account_id, folder_name) or 0
+                max_local_uid = max(local_uids) if local_uids else 0
+                last_uid = max(progress_uid, max_local_uid)
 
-                print(f"[Mail] {folder_label}: 服务器{len(server_uids)}封, 本地{len(local_uids)}封, 新增{len(new_uids)}封")
+                if last_uid > 0:
+                    # 严格从最后一个邮件的 UID+1 开始往后刷新
+                    new_uids = imap_client.get_uids_after(folder_name, last_uid)
+                    new_uids = [uid for uid in new_uids if uid > last_uid and uid not in local_uids]
+                else:
+                    # 首次该文件夹无本地 UID 时，仅拉取今天开始的邮件作为起点（不拉全量历史）
+                    server_uids = imap_client.get_uid_list(
+                        folder=folder_name,
+                        days=1,
+                        date_range=(today_str, today_str)
+                    )
+                    new_uids = [uid for uid in server_uids if uid not in local_uids]
+
+                print(f"[Mail] {folder_label}: last_uid={last_uid}, 新增={len(new_uids)}封")
 
                 for uid in new_uids:
                     all_uids_to_fetch.append((folder_name, is_sent, is_draft, folder_label, local_folder_id, uid))
@@ -1577,6 +1664,7 @@ def refresh_emails(background_tasks=None) -> Dict[str, Any]:
         grand_total = len(all_uids_to_fetch)
 
         if grand_total == 0:
+            set_last_refresh_at(current_account_id, refresh_started_at)
             update_sync_progress(100, 100, "完成！没有新邮件")
             imap_client.disconnect()
             return {"status": "completed", "new_count": 0, "message": "没有新邮件"}
@@ -1611,6 +1699,7 @@ def refresh_emails(background_tasks=None) -> Dict[str, Any]:
                 emails = imap_client.fetch_emails_by_uid(folder_name, batch_uids)
 
                 synced_uid_pairs = []
+                max_batch_uid = 0
                 for email_data in emails:
                     email_data['is_sent'] = is_sent
                     email_data['is_draft'] = is_draft
@@ -1624,11 +1713,20 @@ def refresh_emails(background_tasks=None) -> Dict[str, Any]:
                     total_saved += 1
                     processed_count += 1
 
-                    if email_data.get('imap_uid'):
-                        synced_uid_pairs.append((email_data['imap_uid'], folder_name))
+                    uid_val = email_data.get('imap_uid')
+                    if uid_val:
+                        synced_uid_pairs.append((uid_val, folder_name))
+                        try:
+                            max_batch_uid = max(max_batch_uid, int(uid_val))
+                        except Exception:
+                            pass
 
                 if synced_uid_pairs:
                     batch_record_synced_uids(current_account_id, synced_uid_pairs)
+                if max_batch_uid > 0:
+                    prev_uid = get_folder_last_uid(current_account_id, folder_name) or 0
+                    if max_batch_uid > prev_uid:
+                        update_folder_last_uid(current_account_id, folder_name, max_batch_uid)
 
                 percent = int(30 + (processed_count / grand_total) * 65)
                 update_sync_progress(percent, 100, f"同步中 {processed_count}/{grand_total}", synced_emails=processed_count)
@@ -1636,6 +1734,7 @@ def refresh_emails(background_tasks=None) -> Dict[str, Any]:
                 time.sleep(0.1)
 
         imap_client.disconnect()
+        set_last_refresh_at(current_account_id, refresh_started_at)
         update_sync_progress(100, 100, f"完成！新增 {total_saved} 封邮件")
 
         return {
@@ -1760,11 +1859,13 @@ def send_email_with_attachments(to: str, subject: str, body: str,
             msg = MIMEMultipart('alternative')
 
         msg['From'] = config['username']
-        msg['To'] = to
+        to_list = _extract_recipient_emails(to)
+        cc_list = _extract_recipient_emails(cc)
+        msg['To'] = ', '.join(to_list)
         msg['Subject'] = subject
 
-        if cc:
-            msg['Cc'] = cc
+        if cc_list:
+            msg['Cc'] = ', '.join(cc_list)
 
         # 添加正文部分
         if attachments:
@@ -1794,20 +1895,24 @@ def send_email_with_attachments(to: str, subject: str, body: str,
                     )
                     msg.attach(part)
 
-        # 发送
-        recipients = [to]
-        if cc:
-            recipients.append(cc)
+        # 解析并去重所有收件人与抄送的纯邮箱地址
+        recipients = _extract_recipient_emails(to, cc)
+        if not recipients:
+            return {"success": False, "error": "未找到有效的收件人邮箱地址"}
+
+        if not msg.get('Message-ID'):
+            from email.utils import make_msgid
+            domain = config['username'].split('@', 1)[1] if '@' in (config.get('username') or '') else None
+            msg['Message-ID'] = make_msgid(domain=domain)
+
         smtp_client.client.sendmail(config['username'], recipients, msg.as_string())
 
+        # SMTP 已成功发出；后续落库异常不能再判为“发送失败”或保存为失败草稿
         result = {"success": True, "message_id": msg.get('Message-ID', '')}
-
-        if result['success']:
-            # 保存到数据库（检查是否已存在）
+        try:
             message_id = result.get('message_id')
             from Sills.db_mail import get_db_connection
 
-            # 检查邮件是否已存在
             existing = None
             if message_id:
                 with get_db_connection() as conn:
@@ -1820,20 +1925,28 @@ def send_email_with_attachments(to: str, subject: str, body: str,
                 save_email({
                     'subject': subject,
                     'from_addr': config.get('username', ''),
-                    'to_addr': to,
-                    'cc_addr': cc,
+                    'to_addr': ', '.join(to_list) or to,
+                    'cc_addr': ', '.join(cc_list) if cc_list else cc,
                     'content': body,
                     'html_content': html_body,
                     'sent_at': datetime.now().isoformat(),
                     'is_sent': 1,
                     'message_id': message_id,
                     'sync_status': 'completed',
-                    'account_id': config.get('account_id')
+                    'account_id': config.get('account_id'),
+                    'attachments': attachments or []
                 })
+        except Exception as db_err:
+            import traceback
+            print(f"[Mail] 邮件已通过 SMTP 发出，但写入已发邮件表失败: {db_err}")
+            traceback.print_exc()
 
         return result
 
     except Exception as e:
+        import traceback
+        print(f"[Mail] send_email_with_attachments 失败: {e}")
+        traceback.print_exc()
         return {"success": False, "error": str(e)}
 
     finally:

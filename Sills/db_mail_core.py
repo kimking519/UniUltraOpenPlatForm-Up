@@ -184,13 +184,15 @@ def get_mail_list(page: int = 1, limit: int = 20, is_sent: int = 0,
         "COALESCE(c.cli_name, '') AS cli_name, COALESCE(c.cli_full_name, '') AS cli_full_name"
     )
 
-    query = f"SELECT {select_fields} FROM uni_mail m LEFT JOIN uni_cli c ON m.cli_id = c.cli_id WHERE m.is_sent = ? AND m.is_deleted = 0"
-    count_query = "SELECT COUNT(*) FROM uni_mail m WHERE m.is_sent = ? AND m.is_deleted = 0"
-
-    # 收件箱只显示未分类的邮件（folder_id IS NULL）且非草稿
     if is_sent == 0:
-        query += " AND m.folder_id IS NULL AND m.is_draft = 0"
-        count_query += " AND m.folder_id IS NULL AND m.is_draft = 0"
+        # 收件箱：包含 is_sent=0 或 imap_folder='INBOX'（支持自己给自己发的邮件同时在收件箱与已发送展示）
+        query = f"SELECT {select_fields} FROM uni_mail m LEFT JOIN uni_cli c ON m.cli_id = c.cli_id WHERE (m.is_sent = 0 OR m.imap_folder = 'INBOX') AND m.is_deleted = 0 AND m.folder_id IS NULL AND m.is_draft = 0"
+        count_query = "SELECT COUNT(*) FROM uni_mail m WHERE (m.is_sent = 0 OR m.imap_folder = 'INBOX') AND m.is_deleted = 0 AND m.folder_id IS NULL AND m.is_draft = 0"
+        params = []
+        count_params = []
+    else:
+        query = f"SELECT {select_fields} FROM uni_mail m LEFT JOIN uni_cli c ON m.cli_id = c.cli_id WHERE m.is_sent = ? AND m.is_deleted = 0"
+        count_query = "SELECT COUNT(*) FROM uni_mail m WHERE m.is_sent = ? AND m.is_deleted = 0"
 
     # 用户隔离：按账户ID过滤
     if account_id is not None:
@@ -238,6 +240,7 @@ def get_mail_list(page: int = 1, limit: int = 20, is_sent: int = 0,
         item = dict(row)
         item['content_preview'] = _make_content_preview(item.get('content_preview'))
         item['body_truncated'] = False
+        item['attachments'] = load_mail_attachments(item.get('id'))
         items.append(item)
 
     return {
@@ -301,6 +304,7 @@ def get_trash_list(page: int = 1, limit: int = 20, search: str = None, account_i
         item = dict(row)
         item['content_preview'] = _make_content_preview(item.get('content_preview'))
         item['body_truncated'] = False
+        item['attachments'] = load_mail_attachments(item.get('id'))
         items.append(item)
 
     return {
@@ -350,23 +354,32 @@ def save_email(mail_data: Dict[str, Any]) -> int:
                     conn.commit()
                 return existing[0]
 
-        # 检查2：通过message_id（同一封邮件可能在不同文件夹有相同message_id）
+        # 检查2：通过message_id（同一封邮件可能同时存在于 INBOX 与已发送，例如自己给自己发）
         if message_id:
             existing = conn.execute(
-                "SELECT id, is_sent, is_draft FROM uni_mail WHERE message_id = ?",
+                "SELECT id, is_sent, is_draft, imap_folder FROM uni_mail WHERE message_id = ?",
                 (message_id,)
             ).fetchone()
             if existing:
-                # 如果is_sent或is_draft不同，更新它们
+                existing_id = existing[0]
+                old_is_sent = existing[1]
+                old_is_draft = existing[2]
+                old_folder = existing[3] or ''
                 new_is_sent = mail_data.get('is_sent', 0)
                 new_is_draft = mail_data.get('is_draft', 0)
-                if existing[1] != new_is_sent or existing[2] != new_is_draft:
+                new_folder = mail_data.get('imap_folder') or ''
+
+                merged_is_sent = 1 if (old_is_sent == 1 or new_is_sent == 1) else 0
+                merged_folder = 'INBOX' if (old_folder == 'INBOX' or new_folder == 'INBOX') else (old_folder or new_folder)
+                if merged_is_sent != old_is_sent or new_is_draft != old_is_draft or merged_folder != old_folder:
                     conn.execute(
-                        "UPDATE uni_mail SET is_sent = ?, is_draft = ? WHERE id = ?",
-                        (new_is_sent, new_is_draft, existing[0])
+                        "UPDATE uni_mail SET is_sent = ?, is_draft = ?, imap_folder = ? WHERE id = ?",
+                        (merged_is_sent, new_is_draft, merged_folder, existing_id)
                     )
                     conn.commit()
-                return existing[0]
+                if mail_data.get('attachments'):
+                    save_mail_attachments(existing_id, mail_data['attachments'])
+                return existing_id
 
         resolved_cli_id = mail_data.get('cli_id')
         if not resolved_cli_id and mail_data.get('is_sent', 0) == 0:
@@ -378,6 +391,7 @@ def save_email(mail_data: Dict[str, Any]) -> int:
                                   received_at, sent_at, is_sent, is_draft, message_id, sync_status, account_id,
                                   imap_uid, imap_folder, folder_id, cli_id)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            RETURNING id
         """, (
             _clean_text(mail_data.get('subject')),
             _clean_text(mail_data.get('from_addr')),
@@ -398,8 +412,12 @@ def save_email(mail_data: Dict[str, Any]) -> int:
             mail_data.get('folder_id'),
             resolved_cli_id
         ))
+        row = cursor.fetchone()
         conn.commit()
-        return cursor.lastrowid
+        new_id = (row['id'] if isinstance(row, dict) else row[0]) if row is not None else cursor.lastrowid
+        if new_id and mail_data.get('attachments') is not None:
+            save_mail_attachments(new_id, mail_data['attachments'], write_empty_manifest=True)
+        return new_id
 
 
 def batch_save_emails(emails_data: list) -> int:
@@ -469,11 +487,12 @@ def batch_save_emails(emails_data: list) -> int:
             if not resolved_cli_id and mail_data.get('is_sent', 0) == 0:
                 resolved_cli_id = cli_map.get(_extract_normalized_email(mail_data.get('from_addr')))
 
-            conn.execute("""
+            cursor = conn.execute("""
                 INSERT INTO uni_mail (subject, from_addr, from_name, to_addr, cc_addr, content, html_content,
                                       received_at, sent_at, is_sent, is_draft, message_id, sync_status, account_id,
                                       imap_uid, imap_folder, folder_id, cli_id)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                RETURNING id
             """, (
                 _clean_text(mail_data.get('subject')),
                 _clean_text(mail_data.get('from_addr')),
@@ -494,12 +513,138 @@ def batch_save_emails(emails_data: list) -> int:
                 mail_data.get('folder_id'),
                 resolved_cli_id
             ))
+            row = cursor.fetchone()
+            new_id = (row['id'] if isinstance(row, dict) else row[0]) if row is not None else cursor.lastrowid
+            if new_id and mail_data.get('attachments') is not None:
+                save_mail_attachments(new_id, mail_data['attachments'], write_empty_manifest=True)
             saved_count += 1
 
         # 一次性提交所有邮件
         conn.commit()
 
     return saved_count
+
+
+def _get_mail_attachments_root() -> str:
+    import os
+    return os.environ.get("MAIL_DOWNLOAD_DIR") or r"E:\WorkPlace\7_AI_APP\UniMail\down"
+
+
+def _safe_mail_att_name(name: str) -> str:
+    import os
+    base = os.path.basename(name or "attachment").strip() or "attachment"
+    return re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", base)[:180]
+
+
+def save_mail_attachments(mail_id: int, attachments: list, write_empty_manifest: bool = False) -> list:
+    """将邮件附件本地持久化到 E:\\WorkPlace\\7_AI_APP\\UniMail\\down\\{mail_id}\\（仅在确有附件时建目录，保持下载目录整洁）"""
+    import os
+    import json
+    import shutil
+    if not mail_id or not attachments:
+        return []
+    mail_dir = os.path.join(_get_mail_attachments_root(), str(int(mail_id)))
+    os.makedirs(mail_dir, exist_ok=True)
+    manifest = []
+    for idx, att in enumerate(attachments or []):
+        filename = att.get("filename") or f"attachment_{idx}"
+        content_type = att.get("content_type") or "application/octet-stream"
+        stored_name = f"{idx}_{_safe_mail_att_name(filename)}"
+        dst_path = os.path.join(mail_dir, stored_name)
+        size = 0
+        if att.get("content") is not None:
+            data_bytes = att["content"]
+            with open(dst_path, "wb") as f:
+                f.write(data_bytes)
+            size = len(data_bytes)
+        elif att.get("path") and os.path.exists(att["path"]):
+            shutil.copy2(att["path"], dst_path)
+            size = os.path.getsize(dst_path)
+        else:
+            continue
+        manifest.append({
+            "stored_name": stored_name,
+            "filename": filename,
+            "content_type": content_type,
+            "size": size,
+            "url": f"/api/mail/{int(mail_id)}/attachment/{stored_name}",
+        })
+    if manifest:
+        with open(os.path.join(mail_dir, "manifest.json"), "w", encoding="utf-8") as mf:
+            json.dump(manifest, mf, ensure_ascii=False, indent=2)
+    return manifest
+
+
+def has_mail_attachments_manifest(mail_id: int) -> bool:
+    import os
+    if not mail_id:
+        return False
+    return os.path.isfile(os.path.join(_get_mail_attachments_root(), str(int(mail_id)), "manifest.json"))
+
+
+def load_mail_attachments(mail_id: int) -> list:
+    import os
+    import json
+    if not mail_id:
+        return []
+    mail_dir = os.path.join(_get_mail_attachments_root(), str(int(mail_id)))
+    manifest_path = os.path.join(mail_dir, "manifest.json")
+    if not os.path.isfile(manifest_path):
+        return []
+    try:
+        with open(manifest_path, "r", encoding="utf-8") as mf:
+            items = json.load(mf)
+        return [
+            item for item in items
+            if item.get("stored_name") and os.path.isfile(os.path.join(mail_dir, os.path.basename(item["stored_name"])))
+        ]
+    except Exception:
+        return []
+
+
+def get_mail_attachment_file(mail_id: int, stored_name: str) -> Optional[Dict[str, Any]]:
+    import os
+    if not mail_id or not stored_name or os.path.basename(stored_name) != stored_name:
+        return None
+    mail_dir = os.path.join(_get_mail_attachments_root(), str(int(mail_id)))
+    file_path = os.path.join(mail_dir, stored_name)
+    if not os.path.isfile(file_path):
+        return None
+    filename = stored_name
+    content_type = "application/octet-stream"
+    for item in load_mail_attachments(mail_id):
+        if item.get("stored_name") == stored_name:
+            filename = item.get("filename") or stored_name
+            content_type = item.get("content_type") or content_type
+            break
+    return {"path": file_path, "filename": filename, "content_type": content_type}
+
+
+def save_mail_attachment_to_download_dir(mail_id: int, stored_name: str, download_dir: str = None) -> Optional[Dict[str, Any]]:
+    """将邮件附件保存到指定本地下载目录（默认 E:\\WorkPlace\\7_AI_APP\\UniMail\\down）"""
+    import os
+    import shutil
+    info = get_mail_attachment_file(mail_id, stored_name)
+    if not info:
+        return None
+    target_dir = download_dir or os.environ.get("MAIL_DOWNLOAD_DIR") or r"E:\WorkPlace\7_AI_APP\UniMail\down"
+    os.makedirs(target_dir, exist_ok=True)
+    safe_name = _safe_mail_att_name(info["filename"])
+    dst_path = os.path.join(target_dir, safe_name)
+    # 同名文件自动追加序号避免误覆盖
+    if os.path.exists(dst_path):
+        stem, ext = os.path.splitext(safe_name)
+        idx = 1
+        while os.path.exists(os.path.join(target_dir, f"{stem}({idx}){ext}")):
+            idx += 1
+        dst_path = os.path.join(target_dir, f"{stem}({idx}){ext}")
+    shutil.copy2(info["path"], dst_path)
+    return {
+        "saved_path": dst_path,
+        "filename": os.path.basename(dst_path),
+        "download_dir": target_dir,
+        "size": os.path.getsize(dst_path),
+    }
 
 
 def delete_email(mail_id: int) -> bool:
@@ -616,6 +761,7 @@ def save_draft(mail_data: Dict[str, Any]) -> int:
             INSERT INTO uni_mail (subject, from_addr, to_addr, cc_addr, content, html_content,
                                   is_sent, is_draft, sync_status, account_id)
             VALUES (?, ?, ?, ?, ?, ?, 0, 1, 'draft', ?)
+            RETURNING id
         """, (
             mail_data.get('subject'),
             mail_data.get('from_addr', ''),
@@ -625,7 +771,10 @@ def save_draft(mail_data: Dict[str, Any]) -> int:
             mail_data.get('html_content'),
             mail_data.get('account_id')
         ))
+        row = cursor.fetchone()
         conn.commit()
+        if row is not None:
+            return row['id'] if isinstance(row, dict) else row[0]
         return cursor.lastrowid
 
 
@@ -656,8 +805,8 @@ def get_draft_list(page: int = 1, limit: int = 20, search: str = None, account_i
         params.extend([search_param, search_param])
         count_params.extend([search_param, search_param])
 
-    # 草稿按received_at排序，与前端显示的日期一致
-    query += " ORDER BY received_at DESC NULLS LAST, id DESC LIMIT ? OFFSET ?"
+    # 草稿按实际最近时间倒序（本地新建草稿 received_at 为空，回退到 sent_at/created_at）
+    query += " ORDER BY COALESCE(received_at, sent_at, created_at) DESC NULLS LAST, id DESC LIMIT ? OFFSET ?"
     params.extend([limit, offset])
 
     with get_db_connection() as conn:
@@ -669,6 +818,7 @@ def get_draft_list(page: int = 1, limit: int = 20, search: str = None, account_i
         item = dict(row)
         item['content_preview'] = _make_content_preview(item.get('content_preview'))
         item['body_truncated'] = False
+        item['attachments'] = load_mail_attachments(item.get('id'))
         items.append(item)
 
     return {
@@ -1003,3 +1153,244 @@ def clear_folder_mails(folder: str, account_id: int = None) -> Dict[str, Any]:
         )
         conn.commit()
         return {"success": True, "deleted": res.rowcount, "mode": "trash"}
+
+
+# ============ 邮件地址联想（基于 uni_mail + uni_contact，纯邮箱） ============
+
+_MAIL_ADDR_BOOK_CACHE: Dict[str, Any] = {"ts": 0.0, "entries": [], "my_emails": set()}
+
+
+def _split_and_parse_addr_field(raw: str) -> list:
+    """将可能包含多个邮箱的地址字段拆分为 [(display_name, email_lower, raw_email), ...]"""
+    if not raw:
+        return []
+    results = []
+    parts = re.split(r'[,;，；、](?=(?:[^"]*"[^"]*")*[^"]*$)', str(raw))
+    for part in parts:
+        token = part.strip()
+        if not token:
+            continue
+        angle_m = re.search(r'<([^<>]+@[^<>]+)>', token)
+        if angle_m:
+            email_raw = angle_m.group(1).strip()
+            name_part = token[:angle_m.start()].strip().strip('"').strip("'").strip()
+        else:
+            plain_m = re.search(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', token)
+            if not plain_m:
+                continue
+            email_raw = plain_m.group(0).strip()
+            name_part = token.replace(email_raw, '').strip().strip('"').strip("'").strip()
+        if not email_raw or '@' not in email_raw:
+            continue
+        if name_part.lower() == email_raw.lower():
+            name_part = ''
+        results.append((name_part, email_raw.lower(), email_raw))
+    return results
+
+
+def _get_mail_address_book() -> tuple:
+    """构建/缓存来自 uni_mail 与 uni_cli 的常用邮件地址簿（60 秒缓存）"""
+    import time
+    now = time.time()
+    if _MAIL_ADDR_BOOK_CACHE["entries"] and (now - _MAIL_ADDR_BOOK_CACHE["ts"] < 60):
+        return _MAIL_ADDR_BOOK_CACHE["entries"], _MAIL_ADDR_BOOK_CACHE["my_emails"]
+
+    my_emails = set()
+    addr_map: Dict[str, Dict[str, Any]] = {}
+
+    with get_db_connection() as conn:
+        # 收集当前系统自身邮箱账号（联想时排除）
+        try:
+            acct_rows = conn.execute("SELECT username FROM uni_email_account").fetchall()
+            for r in acct_rows:
+                val = (r[0] or '').strip().lower()
+                if val:
+                    my_emails.add(val)
+        except Exception:
+            pass
+
+        # 收集客户 send_mail -> 客户显示名
+        cli_email_map: Dict[str, str] = {}
+        try:
+            cli_rows = conn.execute(
+                "SELECT cli_name, cli_full_name, send_mail FROM uni_cli WHERE COALESCE(send_mail, '') <> ''"
+            ).fetchall()
+            for r in cli_rows:
+                cli_label = (r[1] or r[0] or '').strip()
+                if not cli_label:
+                    continue
+                for _, em_low, _ in _split_and_parse_addr_field(r[2] or ''):
+                    if em_low not in cli_email_map:
+                        cli_email_map[em_low] = cli_label
+        except Exception:
+            pass
+
+        # 聚合 uni_mail 中的发件人/收件人/抄送
+        rows = conn.execute(
+            """
+            SELECT from_addr, from_name, to_addr, cc_addr,
+                   COALESCE(received_at, sent_at, created_at) AS ts
+            FROM uni_mail
+            WHERE is_deleted = 0 AND is_draft = 0
+            ORDER BY id DESC
+            """
+        ).fetchall()
+
+    for r in rows:
+        from_addr, from_name, to_addr, cc_addr, ts = r[0], r[1], r[2], r[3], r[4]
+        ts_str = ts.isoformat() if hasattr(ts, 'isoformat') else str(ts or '')
+
+        parsed_all = []
+        for dn, em_low, em_raw in _split_and_parse_addr_field(from_addr or ''):
+            parsed_all.append((dn or (from_name or '').strip(), em_low, em_raw))
+        for dn, em_low, em_raw in _split_and_parse_addr_field(to_addr or ''):
+            parsed_all.append((dn, em_low, em_raw))
+        for dn, em_low, em_raw in _split_and_parse_addr_field(cc_addr or ''):
+            parsed_all.append((dn, em_low, em_raw))
+
+        for dn, em_low, em_raw in parsed_all:
+            if em_low in my_emails:
+                continue
+            item = addr_map.get(em_low)
+            if not item:
+                item = {
+                    "email": em_raw,
+                    "email_lower": em_low,
+                    "name": dn or '',
+                    "customer": cli_email_map.get(em_low, ''),
+                    "count": 1,
+                    "last_ts": ts_str,
+                    "source": "mail",
+                }
+                addr_map[em_low] = item
+            else:
+                item["count"] += 1
+                if not item["name"] and dn:
+                    item["name"] = dn
+                if ts_str > item["last_ts"]:
+                    item["last_ts"] = ts_str
+
+    entries = sorted(
+        addr_map.values(),
+        key=lambda x: (x["count"], x["last_ts"]),
+        reverse=True,
+    )
+    _MAIL_ADDR_BOOK_CACHE["ts"] = now
+    _MAIL_ADDR_BOOK_CACHE["entries"] = entries
+    _MAIL_ADDR_BOOK_CACHE["my_emails"] = my_emails
+    return entries, my_emails
+
+
+def suggest_mail_addresses(q: str = "", limit: int = 8) -> list:
+    """
+    收件人/抄送纯邮箱联想：
+    1. 优先匹配 uni_mail 历史往来地址（按频次与最近时间排序）；
+    2. 补充匹配 uni_contact 联系人表（邮箱/姓名/公司/客户名）；
+    3. 排除系统自身账户邮箱并按邮箱去重。
+    """
+    kw = (q or "").strip().lower()
+    safe_limit = max(1, min(30, int(limit or 8)))
+    entries, my_emails = _get_mail_address_book()
+
+    matched = []
+    seen = set()
+
+    # 1. 从邮件历史地址簿匹配
+    for item in entries:
+        if kw:
+            hay_email = item["email_lower"]
+            hay_name = (item["name"] or "").lower()
+            hay_cli = (item["customer"] or "").lower()
+            if kw not in hay_email and kw not in hay_name and kw not in hay_cli:
+                continue
+            # 前缀命中权重更高
+            score = 0
+            if hay_email.startswith(kw):
+                score = 3
+            elif hay_name.startswith(kw) or hay_cli.startswith(kw):
+                score = 2
+            else:
+                score = 1
+        else:
+            score = 1
+        seen.add(item["email_lower"])
+        matched.append({
+            "email": item["email"],
+            "name": item["name"],
+            "customer": item["customer"],
+            "source": "mail",
+            "count": item["count"],
+            "last_ts": item["last_ts"],
+            "_score": score,
+        })
+
+    # 邮件命中排序：命中权重 -> 往来频次 -> 最近时间
+    matched.sort(key=lambda x: (x["_score"], x["count"], x["last_ts"]), reverse=True)
+    result = matched[:safe_limit]
+
+    # 2. 若数量不足（或有关键字需要从 uni_contact 补充），查询 uni_contact
+    if len(result) < safe_limit:
+        need = safe_limit - len(result)
+        fetch_cap = max(need * 3, 25)
+        with get_db_connection() as conn:
+            if kw:
+                like_kw = f"%{kw}%"
+                c_rows = conn.execute(
+                    """
+                    SELECT email, contact_name, company, prospect_name, COALESCE(send_count, 0) AS sc, last_sent_at
+                    FROM uni_contact
+                    WHERE COALESCE(is_deleted, 0) = 0
+                      AND COALESCE(email, '') <> ''
+                      AND (
+                          LOWER(email) LIKE ?
+                          OR LOWER(COALESCE(contact_name, '')) LIKE ?
+                          OR LOWER(COALESCE(company, '')) LIKE ?
+                          OR LOWER(COALESCE(prospect_name, '')) LIKE ?
+                      )
+                    ORDER BY COALESCE(send_count, 0) DESC, last_sent_at DESC NULLS LAST
+                    LIMIT ?
+                    """,
+                    (like_kw, like_kw, like_kw, like_kw, fetch_cap),
+                ).fetchall()
+            else:
+                c_rows = conn.execute(
+                    """
+                    SELECT email, contact_name, company, prospect_name, COALESCE(send_count, 0) AS sc, last_sent_at
+                    FROM uni_contact
+                    WHERE COALESCE(is_deleted, 0) = 0
+                      AND COALESCE(email, '') <> ''
+                    ORDER BY COALESCE(send_count, 0) DESC, last_sent_at DESC NULLS LAST
+                    LIMIT ?
+                    """,
+                    (fetch_cap,),
+                ).fetchall()
+
+        for r in c_rows:
+            em = (r[0] or "").strip()
+            em_low = em.lower()
+            if not em or "@" not in em or em_low in my_emails or em_low in seen:
+                continue
+            seen.add(em_low)
+            result.append({
+                "email": em,
+                "name": (r[1] or "").strip(),
+                "customer": (r[2] or r[3] or "").strip(),
+                "source": "contact",
+                "count": int(r[4] or 0),
+                "last_ts": r[5].isoformat() if hasattr(r[5], "isoformat") else str(r[5] or ""),
+            })
+            if len(result) >= safe_limit:
+                break
+
+    # 清理内部排序字段
+    return [
+        {
+            "email": x["email"],
+            "name": x["name"],
+            "customer": x["customer"],
+            "source": x["source"],
+            "count": x["count"],
+        }
+        for x in result
+    ]
+
