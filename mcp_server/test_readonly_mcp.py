@@ -74,8 +74,13 @@ def readonly_server():
     return create_server(role="readonly")
 
 
+OFFER_WRITE_TOOLS = {"offer_create", "offer_update"}
+TODO_WRITE_TOOLS = {"todo_create", "todo_update"}
+MAIL_DRAFT_WRITE_TOOLS = {"mail_draft_create", "mail_draft_update"}
+
+
 def test_role_isolation_matrix(readonly_server):
-    """验证 4 档角色的最小权限隔离：readonly(23) / buyer(27) / ceo(28) / chairman(29)。"""
+    """验证各档角色的最小权限隔离及硬性红线（绝无 mail_send / delete 类工具）。"""
     ro_tools = asyncio.run(readonly_server.list_tools())
     assert {t.name for t in ro_tools} == EXPECTED_READONLY_TOOLS
     assert len(ro_tools) == 23
@@ -84,18 +89,43 @@ def test_role_isolation_matrix(readonly_server):
         assert tool.annotations.read_only_hint is True
         assert tool.annotations.destructive_hint is False
 
+    finance_names = {t.name for t in asyncio.run(create_server(role="finance").list_tools())}
+    assert finance_names == EXPECTED_READONLY_TOOLS | STAFF_WRITE_TOOLS | TODO_WRITE_TOOLS
+    assert len(finance_names) == 29
+
     buyer_names = {t.name for t in asyncio.run(create_server(role="buyer").list_tools())}
-    assert buyer_names == EXPECTED_READONLY_TOOLS | STAFF_WRITE_TOOLS
+    assert buyer_names == EXPECTED_READONLY_TOOLS | STAFF_WRITE_TOOLS | OFFER_WRITE_TOOLS | TODO_WRITE_TOOLS
+    assert len(buyer_names) == 31
+    assert "mail_draft_create" not in buyer_names
     assert "work_order_approve" not in buyer_names
-    assert "work_order_reject" not in buyer_names
+
+    fulfill_names = {t.name for t in asyncio.run(create_server(role="fulfillment").list_tools())}
+    assert fulfill_names == EXPECTED_READONLY_TOOLS | STAFF_WRITE_TOOLS | TODO_WRITE_TOOLS | MAIL_DRAFT_WRITE_TOOLS
+    assert len(fulfill_names) == 31
+    assert "offer_create" not in fulfill_names
+
+    sales_names = {t.name for t in asyncio.run(create_server(role="sales").list_tools())}
+    assert sales_names == EXPECTED_READONLY_TOOLS | STAFF_WRITE_TOOLS | OFFER_WRITE_TOOLS | TODO_WRITE_TOOLS | MAIL_DRAFT_WRITE_TOOLS
+    assert len(sales_names) == 33
+    assert "work_order_reject" not in sales_names
 
     ceo_names = {t.name for t in asyncio.run(create_server(role="ceo").list_tools())}
-    assert ceo_names == EXPECTED_READONLY_TOOLS | STAFF_WRITE_TOOLS | {"work_order_reject"}
+    assert ceo_names == (
+        EXPECTED_READONLY_TOOLS | STAFF_WRITE_TOOLS | OFFER_WRITE_TOOLS | TODO_WRITE_TOOLS | MAIL_DRAFT_WRITE_TOOLS | {"work_order_reject"}
+    )
+    assert len(ceo_names) == 34
     assert "work_order_approve" not in ceo_names
 
     chair_names = {t.name for t in asyncio.run(create_server(role="chairman").list_tools())}
-    assert chair_names == EXPECTED_READONLY_TOOLS | STAFF_WRITE_TOOLS | {"work_order_reject", "work_order_approve"}
-    assert len(chair_names) == 29
+    assert chair_names == (
+        EXPECTED_READONLY_TOOLS | STAFF_WRITE_TOOLS | OFFER_WRITE_TOOLS | TODO_WRITE_TOOLS | MAIL_DRAFT_WRITE_TOOLS | {"work_order_reject", "work_order_approve"}
+    )
+    assert len(chair_names) == 35
+
+    # 硬性安全红线：全角色均严禁出现 mail_send 或任何 delete 工具
+    for name in chair_names:
+        assert "mail_send" not in name
+        assert "delete" not in name
 
 
 def test_sales_tools(readonly_server):
@@ -236,3 +266,136 @@ def test_governance_reject_rework_approve_lifecycle():
             with get_db_connection() as conn:
                 conn.execute("DELETE FROM uni_ai_work_order WHERE work_id = ?", (work_id,))
                 conn.commit()
+
+
+def test_order_enhanced_fields(readonly_server):
+    """验证 customer_order_list 与 customer_order_detail 透出多币种总额与组合信息。"""
+    orders = _invoke_tool(readonly_server, "customer_order_list", {"page": 1, "page_size": 3})
+    assert "items" in orders
+    if orders["items"]:
+        first = orders["items"][0]
+        assert "total_price_kwr" in first
+        assert "total_price_usd" in first
+        assert "combined_info" in first
+        assert "items_summary" in first
+
+        detail = _invoke_tool(readonly_server, "customer_order_detail", {"manager_id": first["manager_id"]})
+        assert detail["found"] is True
+        assert "total_price_kwr" in detail["order"]
+        assert "total_price_usd" in detail["order"]
+        assert "order_combined_info" in detail["order"]
+        for off in detail["offers"]:
+            assert "combined_info" in off
+            assert "combined_offer_info" in off
+
+
+def test_mcp_v1_controlled_writes_and_audit():
+    """端到端验证 offer_create/update、todo_create/update、mail_draft_create/update 及全量审计留痕，并清理测试数据。"""
+    ceo_srv = create_server(role="ceo")
+    created_offer_ids = []
+    created_task_ids = []
+    created_draft_ids = []
+    try:
+        # 找一个真实存在的客户编号用于测试
+        customers = _invoke_tool(ceo_srv, "customer_list", {"page": 1, "page_size": 1})
+        assert customers["items"], "缺少测试客户"
+        cli_id = customers["items"][0]["cli_id"]
+
+        # 1. offer_create + offer_update
+        oc = _invoke_tool(ceo_srv, "offer_create", {
+            "cli_id": cli_id,
+            "items": [
+                {
+                    "inquiry_mpn": "MCP-TEST-MPN-001",
+                    "inquiry_brand": "TI",
+                    "inquiry_qty": 100,
+                    "cost_price_rmb": 10.0,
+                    "margin_rate": 20.0,
+                    "remark": "MCP自动化测试",
+                }
+            ],
+        })
+        assert oc["success"] is True and oc["created_count"] == 1
+        oid = oc["offer_ids"][0]
+        created_offer_ids.append(oid)
+        snap = oc["items"][0]
+        assert float(snap["offer_price_rmb"]) == pytest.approx(12.0, abs=0.01)
+        assert float(snap["price_kwr"]) > 0 and float(snap["price_usd"]) > 0
+        assert "MCP-TEST-MPN-001" in snap["combined_info"]
+        assert "Model: MCP-TEST-MPN-001" in snap["combined_offer_info"]
+
+        ou = _invoke_tool(ceo_srv, "offer_update", {
+            "offer_id": oid,
+            "updates": {"offer_price_rmb": 15.0, "status": "已报价", "date_code": "24+", "delivery_date": "现货"},
+        })
+        assert ou["success"] is True
+        assert ou["offer"]["status"] == "已报价"
+        assert float(ou["offer"]["offer_price_rmb"]) == pytest.approx(15.0, abs=0.01)
+
+        # 2. todo_create + todo_update
+        tc = _invoke_tool(ceo_srv, "todo_create", {
+            "title": "[MCP测试] 主任务",
+            "steps": ["需求排坑", "现货核价", "客户报价"],
+            "status": "normal",
+        })
+        assert tc["success"] is True and tc["task_id"]
+        tid = tc["task_id"]
+        created_task_ids.append(tid)
+
+        tu = _invoke_tool(ceo_srv, "todo_update", {
+            "task_id": tid,
+            "cursor_index": 1,
+            "append_steps": ["跟进下单"],
+        })
+        assert tu["success"] is True
+        assert tu["task"]["cursor_index"] == 1
+        assert len(tu["task"]["steps"]) == 4
+
+        # 3. mail_draft_create + mail_draft_update（仅存草稿箱，绝不发送）
+        dc = _invoke_tool(ceo_srv, "mail_draft_create", {
+            "to": ["test-client@example.com"],
+            "cc": ["cc-test@example.com"],
+            "subject": "[MCP测试] 报价草稿",
+            "body_text": "您好，这是 MCP 自动生成的草稿测试。",
+            "cli_id": cli_id,
+        })
+        assert dc["success"] is True and dc["draft_id"]
+        did = int(dc["draft_id"])
+        created_draft_ids.append(did)
+
+        du = _invoke_tool(ceo_srv, "mail_draft_update", {
+            "draft_id": did,
+            "subject": "[MCP测试] 报价草稿 v2",
+            "body_text": "您好，已按审核意见更新草稿内容。",
+        })
+        assert du["success"] is True
+
+        # 4. 验证 uni_ai_audit_log 留痕，且系统锚点不污染审批台统计
+        logs = _invoke_tool(ceo_srv, "audit_log_list", {"page": 1, "page_size": 20})
+        logged_actions = {x["action"] for x in logs["items"]}
+        for expected_action in (
+            "mcp:offer_create",
+            "mcp:offer_update",
+            "mcp:todo_create",
+            "mcp:todo_update",
+            "mcp:mail_draft_create",
+            "mcp:mail_draft_update",
+        ):
+            assert expected_action in logged_actions, f"缺少审计日志: {expected_action}"
+
+        wo_list = _invoke_tool(ceo_srv, "work_order_list", {"page": 1, "page_size": 50})
+        assert all(w["work_id"] != "WO-MCP-AUDIT-SYS" for w in wo_list["items"])
+    finally:
+        from Sills.db_todo import delete_todo
+        for tid in created_task_ids:
+            delete_todo(tid)
+        with get_db_connection() as conn:
+            for oid in created_offer_ids:
+                conn.execute("DELETE FROM uni_offer WHERE offer_id = ?", (oid,))
+            for did in created_draft_ids:
+                conn.execute("DELETE FROM uni_mail WHERE id = ?", (did,))
+            # 清理本次自动化测试写入的审计记录
+            conn.execute(
+                "DELETE FROM uni_ai_audit_log WHERE work_id = 'WO-MCP-AUDIT-SYS' AND (comment LIKE '%MCP测试%' OR comment LIKE '%MCP-TEST-MPN-001%' OR snapshot_json LIKE '%MCP测试%' OR snapshot_json LIKE '%MCP-TEST-MPN-001%')"
+            )
+            conn.commit()

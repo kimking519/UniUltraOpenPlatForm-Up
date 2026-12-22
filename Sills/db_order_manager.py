@@ -460,13 +460,36 @@ def get_manager_offers(manager_id):
 
         results = [dict(r) for r in rows]
 
-        # 计算每条记录的利润
+        # 计算每条记录的利润、多币种报价与组合信息
+        krw_val, usd_val, jpy_val = get_exchange_rates()
         for r in results:
             price = float(r.get('offer_price_rmb') or 0)
             cost = float(r.get('cost_price_rmb') or 0)
             qty = int(r.get('quoted_qty') or 1)
             r['profit'] = round((price - cost) * qty, 2)
             r['total_price'] = round(price * qty, 2)
+
+            if not r.get('price_kwr') or float(r.get('price_kwr') or 0) == 0:
+                r['price_kwr'] = round(price * krw_val, 1) if krw_val > 10 else (round(price / krw_val, 1) if krw_val else 0.0)
+            if not r.get('price_usd') or float(r.get('price_usd') or 0) == 0:
+                r['price_usd'] = round(price / usd_val, 3) if usd_val else 0.0
+            if not r.get('price_jpy') or float(r.get('price_jpy') or 0) == 0:
+                r['price_jpy'] = round(price * jpy_val, 2) if jpy_val else 0.0
+
+            q_mpn = r.get('quoted_mpn') or r.get('inquiry_mpn') or ''
+            q_brand = r.get('quoted_brand') or r.get('inquiry_brand') or ''
+            q_qty = r.get('quoted_qty') if r.get('quoted_qty') not in (None, '') else (r.get('inquiry_qty') or '')
+            r['combined_info'] = f"{q_mpn} | {q_brand} | {q_qty} pcs"
+            r['combined_offer_info'] = (
+                f"Model: {q_mpn} | "
+                f"Brand: {q_brand} | "
+                f"Amount(pcs): {r.get('inquiry_qty') if r.get('inquiry_qty') is not None else ''} | "
+                f"Price: {r.get('offer_price_rmb') if r.get('offer_price_rmb') is not None else ''} | "
+                f"DC: {r.get('date_code') or ''} | "
+                f"LeadTime: {r.get('delivery_date') or ''} | "
+                f"Transferred: {r.get('is_transferred') or '未转'} | "
+                f"Remark: {r.get('remark') or ''}"
+            )
 
         return results
 

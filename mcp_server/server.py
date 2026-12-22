@@ -70,10 +70,10 @@ def create_server(role: str = "readonly") -> MCPServer:
             "严格遵循最小权限隔离：AI 岗位仅可提交草稿工单，最终批准权归董事长。"
         ),
     )
-    register_sales_tools(mcp)
+    register_sales_tools(mcp, role=normalized_role)
     register_finance_tools(mcp)
     register_entity_tools(mcp)
-    register_mail_todo_tools(mcp)
+    register_mail_todo_tools(mcp, role=normalized_role)
     register_marketing_tools(mcp)
     register_governance_tools(mcp, role=normalized_role)
     return mcp

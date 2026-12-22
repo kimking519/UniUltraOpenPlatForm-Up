@@ -244,19 +244,39 @@ def add_offer(data, emp_id, conn=None):
             # Handle auto-calc based on margin (只有当报价未提供时才自动计算)
             if offer_price == 0.0 and cost_price > 0:
                 margin = 0.0
-                if quote_id:
+                if data.get('margin_rate') not in (None, ''):
+                    try:
+                        margin = float(data.get('margin_rate') or 0.0)
+                    except Exception:
+                        margin = 0.0
+                elif quote_id:
                     margin_row = conn.execute("SELECT margin_rate FROM uni_cli c JOIN uni_quote q ON c.cli_id = q.cli_id WHERE q.quote_id = ?", (quote_id,)).fetchone()
                     if margin_row: margin = float(margin_row[0] or 0.0)
-                offer_price = cost_price * (1 + margin / 100.0)
+                elif cli_id:
+                    margin_row = conn.execute("SELECT margin_rate FROM uni_cli WHERE cli_id = ?", (cli_id,)).fetchone()
+                    if margin_row: margin = float(margin_row[0] or 0.0)
+                offer_price = round(cost_price * (1 + margin / 100.0), 4)
 
-            # 使用缓存的汇率
-            krw_val, usd_val, _ = get_exchange_rates()
+            # 使用缓存的汇率（显式传入外币价时优先保留，否则按推荐汇率自动补算）
+            krw_val, usd_val, jpy_val = get_exchange_rates()
 
-            if krw_val > 10: price_kwr = round(offer_price * krw_val, 1)
-            else: price_kwr = round(offer_price / krw_val, 1) if krw_val else 0.0
+            if data.get('price_kwr') not in (None, ''):
+                price_kwr = round(float(data.get('price_kwr') or 0.0), 1)
+            elif krw_val > 10:
+                price_kwr = round(offer_price * krw_val, 1)
+            else:
+                price_kwr = round(offer_price / krw_val, 1) if krw_val else 0.0
 
-            # USD汇率表示 1 USD = X RMB，需要除法
-            price_usd = round(offer_price / usd_val, 3) if usd_val else 0.0
+            if data.get('price_usd') not in (None, ''):
+                price_usd = round(float(data.get('price_usd') or 0.0), 3)
+            else:
+                # USD汇率表示 1 USD = X RMB，需要除法
+                price_usd = round(offer_price / usd_val, 3) if usd_val else 0.0
+
+            if data.get('price_jpy') not in (None, ''):
+                price_jpy = round(float(data.get('price_jpy') or 0.0), 2)
+            else:
+                price_jpy = round(offer_price * jpy_val, 2) if jpy_val else 0.0
 
             inquiry_mpn = data.get('inquiry_mpn', '')
             quoted_mpn = data.get('quoted_mpn', '')
@@ -270,9 +290,9 @@ def add_offer(data, emp_id, conn=None):
             INSERT INTO uni_offer (
                 offer_id, offer_date, quote_id, cli_id, inquiry_mpn, quoted_mpn, inquiry_brand, quoted_brand,
                 inquiry_qty, actual_qty, quoted_qty, cost_price_rmb, offer_price_rmb,
-                price_kwr, price_usd, platform,
+                price_kwr, price_usd, price_jpy, platform,
                 vendor_id, date_code, delivery_date, emp_id, offer_statement, remark, status, target_price_rmb, is_transferred
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """
             params = (
                 offer_id, offer_date, quote_id, cli_id,
@@ -280,7 +300,7 @@ def add_offer(data, emp_id, conn=None):
                 inquiry_brand, quoted_brand,
                 inquiry_qty, actual_qty, quoted_qty,
                 cost_price, offer_price,
-                price_kwr, price_usd,
+                price_kwr, price_usd, price_jpy,
                 data.get('platform', ''),
                 vendor_id, data.get('date_code', ''),
                 data.get('delivery_date', ''), emp_id,
@@ -297,6 +317,49 @@ def add_offer(data, emp_id, conn=None):
                 conn.close()
     except Exception as e:
         return False, f"数据库错误: {str(e)}"
+
+def get_offer_by_id(offer_id):
+    """按 offer_id 查询单条报价完整快照（含多币种报价、利润与组合信息）。"""
+    oid = (offer_id or "").strip()
+    if not oid:
+        return None
+    query = """
+    SELECT o.*, v.vendor_name, e.emp_name, c.cli_name, COALESCE(o.cli_id, c.cli_id) AS cli_id, c.margin_rate,
+           o.status, o.target_price_rmb,
+           (COALESCE(o.quoted_mpn, '') || ' | ' || COALESCE(o.quoted_brand, '') || ' | ' || COALESCE(CAST(o.quoted_qty AS TEXT), '') || ' pcs') AS combined_info,
+           ('Model: ' || COALESCE(o.quoted_mpn, '') || ' | ' ||
+            'Brand: ' || COALESCE(o.quoted_brand, '') || ' | ' ||
+            'Amount(pcs): ' || COALESCE(CAST(o.inquiry_qty AS TEXT), '') || ' | ' ||
+            'Price: ' || COALESCE(CAST(o.offer_price_rmb AS TEXT), '') || ' | ' ||
+            'DC: ' || COALESCE(o.date_code, '') || ' | ' ||
+            'LeadTime: ' || COALESCE(o.delivery_date, '') || ' | ' ||
+            'Transferred: ' || COALESCE(o.is_transferred, '未转') || ' | ' ||
+            'Remark: ' || COALESCE(o.remark, '')) AS combined_offer_info,
+           ROUND(CAST(o.offer_price_rmb - o.cost_price_rmb AS numeric), 3) AS profit,
+           CAST(ROUND(CAST((o.offer_price_rmb - o.cost_price_rmb) * o.quoted_qty AS numeric), 0) AS INTEGER) AS total_profit
+    FROM uni_offer o
+    LEFT JOIN uni_vendor v ON o.vendor_id = v.vendor_id
+    LEFT JOIN uni_emp e ON o.emp_id = e.emp_id
+    LEFT JOIN uni_quote q ON o.quote_id = q.quote_id
+    LEFT JOIN uni_cli c ON COALESCE(o.cli_id, q.cli_id) = c.cli_id
+    WHERE o.offer_id = ?
+    """
+    with get_db_connection() as conn:
+        row = conn.execute(query, (oid,)).fetchone()
+    if not row:
+        return None
+    r = {k: ("" if v is None else v) for k, v in dict(row).items()}
+    krw_val, usd_val, jpy_val = get_exchange_rates()
+    offer_price = float(r.get('offer_price_rmb') or 0.0)
+    r['offer_price_rmb'] = round(offer_price, 4)
+    if not r.get('price_kwr') or float(r.get('price_kwr') or 0) == 0:
+        r['price_kwr'] = round(offer_price * krw_val, 1) if krw_val > 10 else (round(offer_price / krw_val, 1) if krw_val else 0.0)
+    if not r.get('price_usd') or float(r.get('price_usd') or 0) == 0:
+        r['price_usd'] = round(offer_price / usd_val, 3) if usd_val else 0.0
+    if not r.get('price_jpy') or float(r.get('price_jpy') or 0) == 0:
+        r['price_jpy'] = round(offer_price * jpy_val, 2) if jpy_val else 0.0
+    return r
+
 
 def update_offer(offer_id, data):
     try:
