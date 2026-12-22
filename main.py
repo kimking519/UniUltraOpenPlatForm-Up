@@ -753,24 +753,15 @@ async def vendor_delete_api(vendor_id: str = Form(...), current_user: dict = Dep
 async def cli_page(request: Request, page: int = 1, page_size: int = 20, search: str = "", credit_level: str = "", current_user: dict = Depends(login_required)):
     # 限制每页最多1000条
     page_size = min(max(1, page_size), 1000)
-    search_kwargs = {"cli_name": search} if search else None
-
-    # 添加信用等级筛选
-    where_clause = None
-    where_params = []
-    if credit_level:
-        where_clause = "credit_level = ?"
-        where_params.append(credit_level)
-
-    result = get_paginated_list("uni_cli", page=page, page_size=page_size, search_kwargs=search_kwargs,
-                                where_clause=where_clause, where_params=where_params)
+    items, total_count = get_cli_list(page=page, page_size=page_size, search_kw=search, credit_level=credit_level)
+    total_pages = (total_count + page_size - 1) // page_size if total_count > 0 else 1
 
     # Needs employees for dropdown
     employees, _ = get_emp_list(page=1, page_size=1000)
 
     return templates.TemplateResponse("cli.html", {
         "request": request, "active_page": "cli", "current_user": current_user,
-        "items": result["items"], "total_pages": result["total_pages"], "total_count": result["total_count"],
+        "items": items, "total_pages": total_pages, "total_count": total_count,
         "page": page, "page_size": page_size, "search": search, "credit_level": credit_level, "employees": employees
     })
 
@@ -4344,17 +4335,32 @@ async def api_mail_list(
     page: int = 1,
     page_size: int = 20,
     search: str = None,
+    cli_id: str = None,
     current_user: dict = Depends(login_required)
 ):
-    """获取邮件列表（用户隔离）"""
+    """获取邮件列表（用户隔离，支持按客户筛选）"""
     # 限制每页数量在1-1000之间
     page_size = max(1, min(1000, page_size))
     is_sent = 1 if folder == "sent" else 0
     # 获取当前邮件账户ID
     config = get_mail_config()
     account_id = config.get('account_id') if config else None
-    result = get_mail_list(page=page, limit=page_size, is_sent=is_sent, search=search, account_id=account_id)
+    result = get_mail_list(
+        page=page,
+        limit=page_size,
+        is_sent=is_sent,
+        search=search,
+        account_id=account_id,
+        cli_id=(cli_id or "").strip() or None if is_sent == 0 else None,
+    )
     return result
+
+
+@app.get("/api/mail/customers")
+async def api_mail_customers(current_user: dict = Depends(login_required)):
+    """获取收件箱客户筛选下拉选项（配置了 send_mail 的客户名称列表）"""
+    from Sills.db_mail import get_mail_filter_customers
+    return {"success": True, "items": get_mail_filter_customers()}
 
 
 @app.post("/api/mail/send")
@@ -4776,7 +4782,7 @@ async def api_mail_sync_interval_set(
     """设置同步间隔"""
     try:
         data = await request.json()
-        interval = data.get('interval', 30)
+        interval = data.get('interval', 5)
         if not isinstance(interval, int) or interval < 1:
             return {"success": False, "message": "同步间隔必须为正整数"}
 
@@ -5268,6 +5274,20 @@ async def api_mail_empty_trash(current_user: dict = Depends(login_required)):
     from Sills.db_mail import empty_trash
     deleted = empty_trash()
     return {"success": True, "deleted": deleted}
+
+
+@app.post("/api/mail/folder/clear")
+async def api_mail_clear_folder(request: Request, current_user: dict = Depends(login_required)):
+    """按当前邮件箱清空邮件（草稿箱/回收站彻底删除，其余邮件箱移入回收站）"""
+    from Sills.db_mail import clear_folder_mails
+    data = await request.json()
+    folder = (data.get("folder") or "").strip()
+    if not folder:
+        return {"success": False, "message": "缺少邮件箱类型参数"}
+    account = get_mail_config()
+    account_id = account.get("id") if account else None
+    result = clear_folder_mails(folder=folder, account_id=account_id)
+    return result
 
 
 # ============ 草稿箱 API ============
