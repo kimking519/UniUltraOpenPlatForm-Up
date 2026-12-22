@@ -53,7 +53,9 @@ from Sills.db_bank_ledger import (
 )
 from Sills.db_task_board import get_all_tasks, get_task_counts, update_task_status, add_alert, delete_alert, get_all_task_rules, set_task_rule
 from Sills.db_todo import init_todo_table
+from Sills.db_ai_governance import init_ai_governance_tables
 from routes.todo import create_todo_router
+from routes.approval import create_approval_router
 from utils.price_engine import PriceEngine
 
 from typing import Optional
@@ -146,6 +148,7 @@ async def lifespan(app: FastAPI):
     # Startup
     init_db()
     init_todo_table()
+    init_ai_governance_tables()
     start_auto_backup()
 
     # 检查并恢复中断的邮件任务
@@ -185,7 +188,22 @@ app.add_middleware(SessionMiddleware, secret_key="uni_platform_secret_key_2026")
 
 # Mount static files and templates
 app.mount("/static", StaticFiles(directory="static"), name="static")
-templates = Jinja2Templates(directory="templates")
+
+
+class CompatJinja2Templates(Jinja2Templates):
+    """兼容 Starlette 1.x 与旧版 TemplateResponse(name, {'request': request, ...}) 调用方式"""
+
+    def TemplateResponse(self, *args, **kwargs):
+        if args and isinstance(args[0], str):
+            name = args[0]
+            context = args[1] if len(args) > 1 else kwargs.pop("context", {})
+            req = context.get("request") if isinstance(context, dict) else kwargs.pop("request", None)
+            if req is not None:
+                return super().TemplateResponse(request=req, name=name, context=context, **kwargs)
+        return super().TemplateResponse(*args, **kwargs)
+
+
+templates = CompatJinja2Templates(directory="templates")
 
 def get_server_env():
     """检测服务器环境（包括WSL）"""
@@ -353,6 +371,7 @@ async def login_required(request: Request, current_user: dict = Depends(get_curr
 
 # 注册任务管理 API 路由（嵌入总控制台空白区）
 app.include_router(create_todo_router(login_required))
+app.include_router(create_approval_router(templates, login_required))
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request, current_user: dict = Depends(get_current_user)):
@@ -592,8 +611,8 @@ async def daily_update_api(id: int = Form(...), exchange_rate: float = Form(...)
     return {"success": success, "message": msg}
 
 @app.get("/emp", response_class=HTMLResponse)
-async def emp_page(request: Request, page: int = 1, search: str = "", current_user: dict = Depends(login_required)):
-    items, total = get_emp_list(page=page, search=search)
+async def emp_page(request: Request, page: int = 1, page_size: int = 20, search: str = "", current_user: dict = Depends(login_required)):
+    items, total = get_emp_list(page=page, page_size=page_size, search=search)
     return templates.TemplateResponse("emp.html", {
         "request": request, 
         "active_page": "emp",

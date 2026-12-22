@@ -1,0 +1,820 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<style>
+    .approval-page {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .approval-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+    }
+
+    .approval-title {
+        font-size: 1.35rem;
+        font-weight: 700;
+        color: var(--text-main);
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+    }
+
+    .approval-subtitle {
+        font-size: 0.85rem;
+        color: var(--text-muted, #64748B);
+        margin-top: 0.2rem;
+    }
+
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 0.75rem;
+    }
+
+    .kpi-card {
+        background: var(--card-bg, #ffffff);
+        border: 1px solid var(--border, #e2e8f0);
+        border-radius: 12px;
+        padding: 0.9rem 1rem;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .kpi-card:hover {
+        transform: translateY(-2px);
+        border-color: var(--primary, #6366F1);
+    }
+
+    .kpi-card.active {
+        border-color: var(--primary, #6366F1);
+        box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+    }
+
+    .kpi-label {
+        font-size: 0.8rem;
+        color: var(--text-muted, #64748B);
+    }
+
+    .kpi-value {
+        font-size: 1.65rem;
+        font-weight: 700;
+        margin-top: 0.25rem;
+        color: var(--text-main);
+    }
+
+    .kpi-pending .kpi-value { color: #F59E0B; }
+    .kpi-rejected .kpi-value { color: #EF4444; }
+    .kpi-approved .kpi-value { color: #10B981; }
+    .kpi-working .kpi-value { color: #6366F1; }
+
+    .filter-bar {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        gap: 0.65rem;
+        align-items: center;
+        background: var(--card-bg, #ffffff);
+        border: 1px solid var(--border, #e2e8f0);
+        border-radius: 12px;
+        padding: 0.75rem 1rem;
+    }
+
+    .filter-bar select,
+    .filter-bar input {
+        width: auto !important;
+        margin: 0 !important;
+        padding: 0.45rem 0.75rem;
+        border: 1px solid var(--border, #cbd5e1);
+        border-radius: 8px;
+        background: var(--bg-main, #f8fafc);
+        color: var(--text-main);
+        font-size: 0.875rem;
+        flex: 0 0 auto;
+    }
+
+    .filter-bar select {
+        min-width: 150px;
+    }
+
+    .filter-bar input#filter-kw {
+        flex: 1 1 240px;
+        min-width: 200px;
+        max-width: 380px;
+    }
+
+    .filter-bar button {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+
+    @media (max-width: 768px) {
+        .filter-bar {
+            flex-wrap: wrap;
+        }
+    }
+
+    .workbench-grid {
+        display: grid;
+        grid-template-columns: 380px 1fr;
+        gap: 1rem;
+        min-height: 620px;
+    }
+
+    @media (max-width: 1024px) {
+        .workbench-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .wo-list-panel,
+    .wo-detail-panel {
+        background: var(--card-bg, #ffffff);
+        border: 1px solid var(--border, #e2e8f0);
+        border-radius: 12px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .panel-head {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid var(--border, #e2e8f0);
+        font-weight: 600;
+        font-size: 0.92rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .wo-list-body {
+        flex: 1;
+        overflow-y: auto;
+        max-height: 700px;
+    }
+
+    .wo-item {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid var(--border, #e2e8f0);
+        cursor: pointer;
+        transition: background 0.15s;
+    }
+
+    .wo-item:hover {
+        background: rgba(99, 102, 241, 0.06);
+    }
+
+    .wo-item.selected {
+        background: rgba(99, 102, 241, 0.12);
+        border-left: 3px solid var(--primary, #6366F1);
+    }
+
+    .wo-item-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.4rem;
+        margin-bottom: 0.35rem;
+    }
+
+    .wo-item-title {
+        font-weight: 600;
+        font-size: 0.92rem;
+        color: var(--text-main);
+        margin-bottom: 0.3rem;
+        line-height: 1.35;
+    }
+
+    .wo-item-meta {
+        font-size: 0.78rem;
+        color: var(--text-muted, #64748B);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.14rem 0.5rem;
+        border-radius: 999px;
+        font-size: 0.73rem;
+        font-weight: 600;
+    }
+
+    .pill-pending_review { background: rgba(245, 158, 11, 0.16); color: #D97706; }
+    .pill-approved { background: rgba(16, 185, 129, 0.16); color: #059669; }
+    .pill-rejected { background: rgba(239, 68, 68, 0.16); color: #DC2626; }
+    .pill-working { background: rgba(99, 102, 241, 0.16); color: #4F46E5; }
+    .pill-executed { background: rgba(14, 165, 233, 0.16); color: #0284C7; }
+    .pill-closed { background: rgba(100, 116, 139, 0.18); color: #64748B; }
+    .pill-stage { background: rgba(99, 102, 241, 0.1); color: var(--primary, #6366F1); }
+    .pill-warn { background: rgba(239, 68, 68, 0.15); color: #DC2626; }
+
+    .detail-body {
+        padding: 1.15rem 1.25rem;
+        overflow-y: auto;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .detail-section {
+        border: 1px solid var(--border, #e2e8f0);
+        border-radius: 10px;
+        padding: 0.9rem 1rem;
+        background: var(--bg-main, #f8fafc);
+    }
+
+    html[data-theme="dark"] .detail-section {
+        background: rgba(15, 23, 42, 0.55);
+    }
+
+    .detail-section-title {
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--text-muted, #64748B);
+        margin-bottom: 0.5rem;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+    }
+
+    .payload-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.84rem;
+        margin-top: 0.4rem;
+    }
+
+    .payload-table th,
+    .payload-table td {
+        border: 1px solid var(--border, #cbd5e1);
+        padding: 0.42rem 0.6rem;
+        text-align: left;
+    }
+
+    .payload-table th {
+        background: rgba(99, 102, 241, 0.08);
+        font-weight: 600;
+    }
+
+    .decision-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        align-items: center;
+        padding: 0.9rem 1rem;
+        border-radius: 10px;
+        background: rgba(99, 102, 241, 0.08);
+        border: 1px solid rgba(99, 102, 241, 0.25);
+    }
+
+    .timeline {
+        display: flex;
+        flex-direction: column;
+        gap: 0.65rem;
+    }
+
+    .timeline-entry {
+        border-left: 3px solid var(--primary, #6366F1);
+        padding: 0.55rem 0.85rem;
+        background: var(--card-bg, #ffffff);
+        border-radius: 0 8px 8px 0;
+        border-top: 1px solid var(--border, #e2e8f0);
+        border-right: 1px solid var(--border, #e2e8f0);
+        border-bottom: 1px solid var(--border, #e2e8f0);
+    }
+
+    .timeline-entry.action-reject { border-left-color: #EF4444; }
+    .timeline-entry.action-approve { border-left-color: #10B981; }
+    .timeline-entry.action-resubmit { border-left-color: #F59E0B; }
+
+    .empty-state {
+        padding: 3rem 1rem;
+        text-align: center;
+        color: var(--text-muted, #64748B);
+    }
+
+    .modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.6);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 2000;
+        padding: 1rem;
+    }
+
+    .modal-overlay.show {
+        display: flex;
+    }
+
+    .modal-box {
+        background: var(--card-bg, #ffffff);
+        border: 1px solid var(--border, #e2e8f0);
+        border-radius: 14px;
+        width: 100%;
+        max-width: 560px;
+        padding: 1.25rem;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal-box textarea,
+    .modal-box input,
+    .modal-box select {
+        width: 100%;
+        padding: 0.55rem 0.75rem;
+        border-radius: 8px;
+        border: 1px solid var(--border, #cbd5e1);
+        background: var(--bg-main, #f8fafc);
+        color: var(--text-main);
+        font-size: 0.9rem;
+    }
+</style>
+
+<div class="approval-page">
+    <div class="approval-header">
+        <div>
+            <div class="approval-title">
+                <span>董事长审批台</span>
+                <span class="pill pill-stage">1 AI CEO + 6 职能岗协同中枢</span>
+            </div>
+            <div class="approval-subtitle">
+                集中审阅 AI 团队提交的寻源现货价量表、报价草稿、PI/CI 单证、银行水单核销与 RMA 退换货方案；支持一键批准或打回返工留痕。
+            </div>
+        </div>
+        <div style="display: flex; gap: 0.6rem;">
+            <button class="btn btn-primary" onclick="openCreateModal()">+ 派发新工单</button>
+            <button class="btn btn-ghost" onclick="refreshAll()">刷新</button>
+        </div>
+    </div>
+
+    <!-- 顶部状态统计卡 -->
+    <div class="kpi-grid">
+        <div class="kpi-card kpi-pending active" data-status="pending_review" onclick="selectStatusTab('pending_review', this)">
+            <div class="kpi-label">待我审批</div>
+            <div class="kpi-value" id="stat-pending">0</div>
+        </div>
+        <div class="kpi-card kpi-rejected" data-status="rejected" onclick="selectStatusTab('rejected', this)">
+            <div class="kpi-label">已打回返工</div>
+            <div class="kpi-value" id="stat-rejected">0</div>
+        </div>
+        <div class="kpi-card kpi-approved" data-status="approved" onclick="selectStatusTab('approved', this)">
+            <div class="kpi-label">已批准待执行</div>
+            <div class="kpi-value" id="stat-approved">0</div>
+        </div>
+        <div class="kpi-card kpi-working" data-status="working" onclick="selectStatusTab('working', this)">
+            <div class="kpi-label">岗位作业中</div>
+            <div class="kpi-value" id="stat-working">0</div>
+        </div>
+        <div class="kpi-card" data-status="" onclick="selectStatusTab('', this)">
+            <div class="kpi-label">全部工单</div>
+            <div class="kpi-value" id="stat-total">0</div>
+        </div>
+    </div>
+
+    <!-- 筛选栏 -->
+    <div class="filter-bar">
+        <select id="filter-stage" onchange="loadWorkOrders()">
+            <option value="">全部业务阶段</option>
+            {% for key, label in stage_labels.items() %}
+            <option value="{{ key }}">{{ label }}</option>
+            {% endfor %}
+        </select>
+        <select id="filter-owner" onchange="loadWorkOrders()">
+            <option value="">全部责任岗位</option>
+            {% for role in ai_roles %}
+            <option value="{{ role.emp_id }}">{{ role.emp_id }} {{ role.position }}</option>
+            {% endfor %}
+        </select>
+        <input id="filter-kw" type="text" placeholder="搜索工单号 / 标题 / 客户 / 关联ID..." onkeydown="if(event.key==='Enter') loadWorkOrders()">
+        <button class="btn btn-primary btn-sm" onclick="loadWorkOrders()">筛选</button>
+    </div>
+
+    <!-- 双栏工作区 -->
+    <div class="workbench-grid">
+        <div class="wo-list-panel">
+            <div class="panel-head">
+                <span>工单队列</span>
+                <span id="wo-count-label" style="font-size: 0.8rem; color: var(--text-muted, #64748B);">0 条</span>
+            </div>
+            <div class="wo-list-body" id="wo-list-body">
+                <div class="empty-state">加载中...</div>
+            </div>
+        </div>
+
+        <div class="wo-detail-panel">
+            <div class="panel-head">
+                <span id="detail-head-title">呈批报告卡与审计时间轴</span>
+                <span id="detail-head-id" style="font-size: 0.8rem; color: var(--text-muted, #64748B);"></span>
+            </div>
+            <div class="detail-body" id="wo-detail-body">
+                <div class="empty-state">请从左侧选择一条工单查看详情、结构化数据与审批/打回操作。</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 打回批示弹框 -->
+<div class="modal-overlay" id="reject-modal">
+    <div class="modal-box">
+        <h3 style="margin: 0 0 0.75rem 0;">打回工单返工</h3>
+        <p style="font-size: 0.85rem; color: var(--text-muted, #64748B); margin-bottom: 0.75rem;">
+            请填写明确的打回原因与修改要求，系统将自动保留当前版本快照并退回原责任岗位修订为下一版本。
+        </p>
+        <textarea id="reject-reason-input" rows="4" placeholder="例如：MAAMSS0042TR 利润率调至 18% 重算；立创现货数量不足的请列到 QQ 实盘待询清单"></textarea>
+        <div style="display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 1rem;">
+            <button class="btn btn-ghost" onclick="closeRejectModal()">取消</button>
+            <button class="btn" style="background: #EF4444; color: #fff;" onclick="confirmReject()">确认打回</button>
+        </div>
+    </div>
+</div>
+
+<!-- 董事长派发新工单弹框 -->
+<div class="modal-overlay" id="create-modal">
+    <div class="modal-box">
+        <h3 style="margin: 0 0 0.85rem 0;">董事长派发新工单</h3>
+        <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+            <div>
+                <label style="font-size: 0.82rem; font-weight: 600;">工单标题 *</label>
+                <input id="create-title" type="text" placeholder="例如：[寻源] 请查 MINDULLE 6 个型号三大公开平台现货价量">
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem;">
+                <div>
+                    <label style="font-size: 0.82rem; font-weight: 600;">业务阶段</label>
+                    <select id="create-stage">
+                        {% for key, label in stage_labels.items() %}
+                        <option value="{{ key }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label style="font-size: 0.82rem; font-weight: 600;">指派责任岗位</label>
+                    <select id="create-owner">
+                        {% for role in ai_roles %}
+                        <option value="{{ role.emp_id }}">{{ role.emp_id }} {{ role.position }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem;">
+                <div>
+                    <label style="font-size: 0.82rem; font-weight: 600;">优先级</label>
+                    <select id="create-priority">
+                        <option value="1">1 - 紧急</option>
+                        <option value="2" selected>2 - 普通</option>
+                        <option value="3">3 - 低</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="font-size: 0.82rem; font-weight: 600;">关联客户ID（可选）</label>
+                    <input id="create-cli-id" type="text" placeholder="如 C001">
+                </div>
+            </div>
+            <div>
+                <label style="font-size: 0.82rem; font-weight: 600;">任务要求 / 摘要说明</label>
+                <textarea id="create-summary" rows="3" placeholder="写明需要该岗位完成的具体事项与汇报口径"></textarea>
+            </div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 1rem;">
+            <button class="btn btn-ghost" onclick="closeCreateModal()">取消</button>
+            <button class="btn btn-primary" onclick="submitCreateWorkOrder()">确认派发</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentStatusFilter = 'pending_review';
+    let currentWorkId = '';
+
+    function esc(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function selectStatusTab(status, el) {
+        currentStatusFilter = status;
+        document.querySelectorAll('.kpi-card').forEach(c => c.classList.remove('active'));
+        if (el) el.classList.add('active');
+        loadWorkOrders();
+    }
+
+    async function loadStats() {
+        try {
+            const res = await fetch('/api/approval/stats');
+            const data = await res.json();
+            if (!data.success) return;
+            const s = data.stats || {};
+            document.getElementById('stat-pending').textContent = s.pending_review || 0;
+            document.getElementById('stat-rejected').textContent = s.rejected || 0;
+            document.getElementById('stat-approved').textContent = s.approved || 0;
+            document.getElementById('stat-working').textContent = s.working || 0;
+            document.getElementById('stat-total').textContent = s.total || 0;
+            if (typeof window.refreshApprovalBadge === 'function') {
+                window.refreshApprovalBadge(s.pending_review || 0);
+            }
+        } catch (e) {
+            console.error('加载统计失败', e);
+        }
+    }
+
+    async function loadWorkOrders() {
+        const stage = document.getElementById('filter-stage').value;
+        const owner = document.getElementById('filter-owner').value;
+        const kw = document.getElementById('filter-kw').value.trim();
+        const params = new URLSearchParams({
+            page: '1',
+            page_size: '50',
+            status: currentStatusFilter,
+            biz_stage: stage,
+            owner_emp_id: owner,
+            search_kw: kw
+        });
+        const listEl = document.getElementById('wo-list-body');
+        try {
+            const res = await fetch('/api/approval/list?' + params.toString());
+            const data = await res.json();
+            const items = data.items || [];
+            document.getElementById('wo-count-label').textContent = `${data.total || 0} 条`;
+            if (!items.length) {
+                listEl.innerHTML = '<div class="empty-state">当前筛选条件下暂无工单</div>';
+                return;
+            }
+            listEl.innerHTML = items.map(item => `
+                <div class="wo-item ${item.work_id === currentWorkId ? 'selected' : ''}" onclick="loadWorkOrderDetail('${esc(item.work_id)}')">
+                    <div class="wo-item-top">
+                        <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+                            <span class="pill pill-${esc(item.status)}">${esc(item.status_label)}</span>
+                            <span class="pill pill-stage">${esc(item.biz_stage_label)}</span>
+                            <span class="pill" style="background:rgba(100,116,139,0.12);color:var(--text-main);">v${item.version}</span>
+                            ${item.reject_count >= 2 ? `<span class="pill pill-warn">打回${item.reject_count}次</span>` : ''}
+                        </div>
+                        <span style="font-size:0.74rem; color:var(--text-muted,#64748B);">${esc(item.work_id)}</span>
+                    </div>
+                    <div class="wo-item-title">${esc(item.title)}</div>
+                    <div class="wo-item-meta">
+                        <span>责任岗：${esc(item.owner_emp_id)} ${esc(item.owner_name)}</span>
+                        ${item.cli_name ? `<span>客户：${esc(item.cli_name)}</span>` : ''}
+                        <span>${esc(item.updated_at)}</span>
+                    </div>
+                </div>
+            `).join('');
+
+            if (currentWorkId && items.some(i => i.work_id === currentWorkId)) {
+                loadWorkOrderDetail(currentWorkId);
+            } else if (!currentWorkId && items.length > 0) {
+                loadWorkOrderDetail(items[0].work_id);
+            }
+        } catch (e) {
+            listEl.innerHTML = '<div class="empty-state">加载工单列表失败</div>';
+        }
+    }
+
+    function renderPayload(payload) {
+        if (!payload || (typeof payload === 'object' && Object.keys(payload).length === 0)) {
+            return '<div style="color:var(--text-muted,#64748B); font-size:0.85rem;">无附加结构化草稿数据</div>';
+        }
+        let html = '';
+        if (typeof payload === 'object' && !Array.isArray(payload)) {
+            const scalarPairs = [];
+            for (const [k, v] of Object.entries(payload)) {
+                if (Array.isArray(v) && v.length > 0 && typeof v[0] === 'object' && v[0] !== null) {
+                    const cols = Array.from(new Set(v.flatMap(row => Object.keys(row || {}))));
+                    html += `<div style="margin-top:0.5rem; font-weight:600; font-size:0.84rem;">${esc(k)}（共 ${v.length} 条）</div>`;
+                    html += `<div style="overflow-x:auto;"><table class="payload-table"><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>`;
+                    html += v.map(row => `<tr>${cols.map(c => `<td>${esc(typeof row[c] === 'object' ? JSON.stringify(row[c]) : row[c])}</td>`).join('')}</tr>`).join('');
+                    html += `</tbody></table></div>`;
+                } else {
+                    scalarPairs.push([k, typeof v === 'object' ? JSON.stringify(v) : v]);
+                }
+            }
+            if (scalarPairs.length) {
+                html = `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.45rem; font-size:0.84rem;">`
+                    + scalarPairs.map(([k, v]) => `<div><strong>${esc(k)}：</strong>${esc(v)}</div>`).join('')
+                    + `</div>` + html;
+            }
+        }
+        html += `<details style="margin-top:0.6rem; font-size:0.78rem;"><summary style="cursor:pointer; color:var(--text-muted,#64748B);">查看原始 JSON 数据</summary><pre style="margin-top:0.4rem; white-space:pre-wrap; word-break:break-all; font-size:0.76rem;">${esc(JSON.stringify(payload, null, 2))}</pre></details>`;
+        return html;
+    }
+
+    async function loadWorkOrderDetail(workId) {
+        currentWorkId = workId;
+        document.querySelectorAll('.wo-item').forEach(el => {
+            el.classList.toggle('selected', el.getAttribute('onclick')?.includes(workId));
+        });
+        const body = document.getElementById('wo-detail-body');
+        try {
+            const res = await fetch('/api/approval/detail/' + encodeURIComponent(workId));
+            const data = await res.json();
+            if (!data.success || !data.data) {
+                body.innerHTML = `<div class="empty-state">${esc(data.message || '加载失败')}</div>`;
+                return;
+            }
+            const d = data.data;
+            document.getElementById('detail-head-title').textContent = d.title;
+            document.getElementById('detail-head-id').textContent = `${d.work_id} · v${d.version}`;
+
+            let actionHtml = '';
+            if (d.status === 'pending_review') {
+                actionHtml = `
+                    <div class="decision-bar">
+                        <input id="approve-note-input" type="text" placeholder="审批备注（可选，默认：批准通过）" style="flex:1; min-width:200px; padding:0.45rem 0.7rem; border-radius:8px; border:1px solid var(--border,#cbd5e1); background:var(--card-bg,#fff); color:var(--text-main);">
+                        <button class="btn" style="background:#10B981; color:#fff;" onclick="approveCurrent()">批准通过</button>
+                        <button class="btn" style="background:#EF4444; color:#fff;" onclick="openRejectModal()">打回返工</button>
+                    </div>
+                `;
+            } else if (d.status === 'approved') {
+                actionHtml = `
+                    <div class="decision-bar">
+                        <span style="font-size:0.85rem; flex:1;">已批准，待责任岗位执行落库或发送。</span>
+                        <button class="btn btn-primary btn-sm" onclick="markExecuted(false)">标记已执行</button>
+                        <button class="btn btn-ghost btn-sm" onclick="markExecuted(true)">直接结案</button>
+                        <button class="btn btn-sm" style="background:#EF4444; color:#fff;" onclick="openRejectModal()">撤回打回</button>
+                    </div>
+                `;
+            } else if (d.status === 'executed') {
+                actionHtml = `
+                    <div class="decision-bar">
+                        <span style="font-size:0.85rem; flex:1;">该工单已执行完成。</span>
+                        <button class="btn btn-primary btn-sm" onclick="markExecuted(true)">结案归档</button>
+                    </div>
+                `;
+            }
+
+            const logsHtml = (d.audit_logs || []).map(log => `
+                <div class="timeline-entry action-${esc(log.action)}">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.25rem;">
+                        <div>
+                            <strong>${esc(log.action_label)}</strong>
+                            <span class="pill" style="margin-left:0.35rem; background:rgba(99,102,241,0.1); color:var(--primary,#6366F1);">v${log.version}</span>
+                            <span style="margin-left:0.4rem; font-size:0.82rem; color:var(--text-muted,#64748B);">${esc(log.actor_emp_id)} ${esc(log.actor_name)}</span>
+                        </div>
+                        <span style="font-size:0.76rem; color:var(--text-muted,#64748B);">${esc(log.created_at)}</span>
+                    </div>
+                    <div style="font-size:0.86rem; white-space:pre-wrap;">${esc(log.comment || '无附加说明')}</div>
+                </div>
+            `).join('');
+
+            body.innerHTML = `
+                <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
+                    <span class="pill pill-${esc(d.status)}">${esc(d.status_label)}</span>
+                    <span class="pill pill-stage">${esc(d.biz_stage_label)}</span>
+                    <span class="pill" style="background:rgba(100,116,139,0.12); color:var(--text-main);">责任岗：${esc(d.owner_emp_id)} ${esc(d.owner_position || d.owner_name)}</span>
+                    ${d.cli_id ? `<span class="pill" style="background:rgba(16,185,129,0.12); color:#059669;">客户：${esc(d.cli_id)} ${esc(d.cli_name)}</span>` : ''}
+                    ${d.ref_id ? `<span class="pill" style="background:rgba(14,165,233,0.12); color:#0284C7;">关联：${esc(d.ref_type)} ${esc(d.ref_id)}</span>` : ''}
+                    ${d.reject_count > 0 ? `<span class="pill pill-warn">累计打回 ${d.reject_count} 次${d.reject_count >= 2 ? '（建议复盘岗位SOP）' : ''}</span>` : ''}
+                </div>
+
+                ${actionHtml}
+
+                <div class="detail-section">
+                    <div class="detail-section-title">核心结论 / 呈批摘要</div>
+                    <div style="font-size:0.9rem; white-space:pre-wrap; line-height:1.55;">${esc(d.summary || '（暂无摘要）')}</div>
+                </div>
+
+                <div class="detail-section">
+                    <div class="detail-section-title">数据依据与风控排坑提示</div>
+                    <div style="font-size:0.87rem; white-space:pre-wrap; line-height:1.55;">${esc(d.basis_text || '（暂无数据依据）')}</div>
+                </div>
+
+                <div class="detail-section">
+                    <div class="detail-section-title">结构化草稿明细（平台现货价量 / 报价 / 水单核销等）</div>
+                    ${renderPayload(d.payload)}
+                </div>
+
+                <div class="detail-section">
+                    <div class="detail-section-title">不可篡改操作与打回审计时间轴（共 ${(d.audit_logs || []).length} 条）</div>
+                    <div class="timeline">${logsHtml || '<div class="empty-state">暂无日志</div>'}</div>
+                </div>
+            `;
+        } catch (e) {
+            body.innerHTML = '<div class="empty-state">加载详情异常</div>';
+        }
+    }
+
+    async function approveCurrent() {
+        if (!currentWorkId) return;
+        const note = document.getElementById('approve-note-input')?.value.trim() || '';
+        const res = await fetch('/api/approval/approve', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ work_id: currentWorkId, note })
+        });
+        const data = await res.json();
+        if (data.success) {
+            if (typeof showToast === 'function') showToast(data.message, 'success');
+            await refreshAll();
+        } else {
+            alert(data.message || '批准失败');
+        }
+    }
+
+    function openRejectModal() {
+        document.getElementById('reject-reason-input').value = '';
+        document.getElementById('reject-modal').classList.add('show');
+    }
+
+    function closeRejectModal() {
+        document.getElementById('reject-modal').classList.remove('show');
+    }
+
+    async function confirmReject() {
+        const reason = document.getElementById('reject-reason-input').value.trim();
+        if (!reason) {
+            alert('打回返工必须填写明确的打回批示');
+            return;
+        }
+        const res = await fetch('/api/approval/reject', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ work_id: currentWorkId, reason })
+        });
+        const data = await res.json();
+        if (data.success) {
+            closeRejectModal();
+            if (typeof showToast === 'function') showToast(data.message, 'warning');
+            await refreshAll();
+        } else {
+            alert(data.message || '打回失败');
+        }
+    }
+
+    async function markExecuted(close) {
+        if (!currentWorkId) return;
+        const res = await fetch('/api/approval/execute', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ work_id: currentWorkId, close })
+        });
+        const data = await res.json();
+        if (data.success) {
+            if (typeof showToast === 'function') showToast(data.message, 'success');
+            await refreshAll();
+        } else {
+            alert(data.message || '操作失败');
+        }
+    }
+
+    function openCreateModal() {
+        document.getElementById('create-title').value = '';
+        document.getElementById('create-cli-id').value = '';
+        document.getElementById('create-summary').value = '';
+        document.getElementById('create-modal').classList.add('show');
+    }
+
+    function closeCreateModal() {
+        document.getElementById('create-modal').classList.remove('show');
+    }
+
+    async function submitCreateWorkOrder() {
+        const title = document.getElementById('create-title').value.trim();
+        if (!title) {
+            alert('请填写工单标题');
+            return;
+        }
+        const payload = {
+            title,
+            biz_stage: document.getElementById('create-stage').value,
+            owner_emp_id: document.getElementById('create-owner').value,
+            priority: parseInt(document.getElementById('create-priority').value, 10),
+            cli_id: document.getElementById('create-cli-id').value.trim(),
+            summary: document.getElementById('create-summary').value.trim(),
+            submit_immediately: false
+        };
+        const res = await fetch('/api/approval/create', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+            closeCreateModal();
+            if (typeof showToast === 'function') showToast(data.message, 'success');
+            currentStatusFilter = 'working';
+            currentWorkId = data.data?.work_id || '';
+            document.querySelectorAll('.kpi-card').forEach(c => c.classList.toggle('active', c.dataset.status === 'working'));
+            await refreshAll();
+        } else {
+            alert(data.message || '派发失败');
+        }
+    }
+
+    async function refreshAll() {
+        await loadStats();
+        await loadWorkOrders();
+    }
+
+    document.addEventListener('DOMContentLoaded', refreshAll);
+</script>
+{% endblock %}
