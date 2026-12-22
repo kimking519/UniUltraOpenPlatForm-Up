@@ -549,12 +549,174 @@ def build_desktop_script(default_zoom: float) -> str:
     """
 
 
+def get_user_data_dir() -> Path:
+    """获取当前用户的本地数据目录（%LOCALAPPDATA%\\UniUltraDesktop）"""
+    local_app_data = os.environ.get("LOCALAPPDATA") or str(Path.home())
+    data_dir = Path(local_app_data) / "UniUltraDesktop"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    return data_dir
+
+
 def get_storage_path() -> str:
     """为桌面端提供独立的 WebView2 缓存目录（仅存登录态与主题/缩放偏好，不存业务数据）"""
-    local_app_data = os.environ.get("LOCALAPPDATA") or str(Path.home())
-    cache_dir = Path(local_app_data) / "UniUltraDesktop" / "webview_cache"
+    cache_dir = get_user_data_dir() / "webview_cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
     return str(cache_dir)
+
+
+def get_window_state_path() -> Path:
+    """获取窗口位置与大小持久化文件路径"""
+    return get_user_data_dir() / "window_state.json"
+
+
+def _get_virtual_screen_rect():
+    """获取 Windows 虚拟桌面范围 (vx, vy, vw, vh)，用于多屏拔插越界校验"""
+    if os.name != "nt":
+        return None
+    try:
+        user32 = ctypes.windll.user32
+        vx = int(user32.GetSystemMetrics(76))  # SM_XVIRTUALSCREEN
+        vy = int(user32.GetSystemMetrics(77))  # SM_YVIRTUALSCREEN
+        vw = int(user32.GetSystemMetrics(78))  # SM_CXVIRTUALSCREEN
+        vh = int(user32.GetSystemMetrics(79))  # SM_CYVIRTUALSCREEN
+        if vw > 0 and vh > 0:
+            return (vx, vy, vw, vh)
+    except Exception:
+        pass
+    return None
+
+
+def _is_valid_window_pos(x: int, y: int, width: int, height: int) -> bool:
+    """校验窗口坐标是否有效且至少标题栏区域处于当前可见屏幕内"""
+    if x <= -10000 or y <= -10000:
+        return False
+    rect = _get_virtual_screen_rect()
+    if not rect:
+        return True
+    vx, vy, vw, vh = rect
+    # 确保至少有 120px 宽度和 60px 顶部区域在虚拟屏幕内，避免副屏断开后窗口不可见
+    return (
+        x + width >= vx + 120
+        and x <= vx + vw - 120
+        and y >= vy - 10
+        and y <= vy + vh - 60
+    )
+
+
+def load_window_state(default_width: int, default_height: int, min_width: int, min_height: int) -> dict:
+    """读取上次关闭时保存的窗口位置、大小与最大化状态"""
+    state = {
+        "x": None,
+        "y": None,
+        "width": max(min_width, default_width),
+        "height": max(min_height, default_height),
+        "maximized": False,
+    }
+    state_path = get_window_state_path()
+    if not state_path.exists():
+        return state
+
+    try:
+        with state_path.open("r", encoding="utf-8") as f:
+            raw = json.load(f)
+        if not isinstance(raw, dict):
+            return state
+    except Exception:
+        return state
+
+    try:
+        w = int(raw.get("width", state["width"]))
+        h = int(raw.get("height", state["height"]))
+        if w >= min_width:
+            state["width"] = w
+        if h >= min_height:
+            state["height"] = h
+    except (TypeError, ValueError):
+        pass
+
+    state["maximized"] = bool(raw.get("maximized", False))
+
+    raw_x = raw.get("x")
+    raw_y = raw.get("y")
+    if raw_x is not None and raw_y is not None:
+        try:
+            x = int(raw_x)
+            y = int(raw_y)
+            if _is_valid_window_pos(x, y, state["width"], state["height"]):
+                state["x"] = x
+                state["y"] = y
+        except (TypeError, ValueError):
+            pass
+
+    return state
+
+
+def save_window_state(state: dict) -> None:
+    """持久化窗口位置、大小与最大化状态"""
+    state_path = get_window_state_path()
+    tmp_path = state_path.with_suffix(".tmp")
+    payload = {
+        "x": state.get("x"),
+        "y": state.get("y"),
+        "width": int(state.get("width", DEFAULT_CONFIG["width"])),
+        "height": int(state.get("height", DEFAULT_CONFIG["height"])),
+        "maximized": bool(state.get("maximized", False)),
+    }
+    try:
+        with tmp_path.open("w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_path, state_path)
+    except Exception:
+        try:
+            if tmp_path.exists():
+                tmp_path.unlink()
+        except Exception:
+            pass
+
+
+def _read_native_window_state(win, fallback: dict, min_width: int, min_height: int) -> dict:
+    """读取当前窗口真实几何状态（最大化/最小化时自动取 WinForms RestoreBounds）"""
+    result = dict(fallback)
+    native = getattr(win, "native", None)
+    if native is not None:
+        try:
+            ws = str(getattr(native, "WindowState", "Normal"))
+            if ws == "Maximized":
+                result["maximized"] = True
+                rb = getattr(native, "RestoreBounds", None)
+                if rb is not None and int(rb.Width) >= min_width and int(rb.Height) >= min_height:
+                    rx, ry, rw, rh = int(rb.X), int(rb.Y), int(rb.Width), int(rb.Height)
+                    if _is_valid_window_pos(rx, ry, rw, rh):
+                        result.update({"x": rx, "y": ry, "width": rw, "height": rh})
+                return result
+            if ws == "Minimized":
+                # 最小化时保留上次记录的正常状态，避免覆盖为 -32000 异常坐标
+                rb = getattr(native, "RestoreBounds", None)
+                if rb is not None and int(rb.Width) >= min_width and int(rb.Height) >= min_height:
+                    rx, ry, rw, rh = int(rb.X), int(rb.Y), int(rb.Width), int(rb.Height)
+                    if _is_valid_window_pos(rx, ry, rw, rh):
+                        result.update({"x": rx, "y": ry, "width": rw, "height": rh})
+                return result
+
+            # Normal 状态：直接读取当前真实位置与大小
+            result["maximized"] = False
+            nx, ny = int(native.Left), int(native.Top)
+            nw, nh = int(native.Width), int(native.Height)
+            if nw >= min_width and nh >= min_height and _is_valid_window_pos(nx, ny, nw, nh):
+                result.update({"x": nx, "y": ny, "width": nw, "height": nh})
+            return result
+        except Exception:
+            pass
+
+    # 回退到 pywebview 属性
+    try:
+        wx, wy = int(win.x), int(win.y)
+        ww, wh = int(win.width), int(win.height)
+        if ww >= min_width and wh >= min_height and _is_valid_window_pos(wx, wy, ww, wh):
+            result.update({"x": wx, "y": wy, "width": ww, "height": wh})
+    except Exception:
+        pass
+    return result
 
 
 def main():
@@ -565,39 +727,59 @@ def main():
     if not ensure_single_instance(title):
         sys.exit(0)
 
-    width = int(cfg["width"])
-    height = int(cfg["height"])
-    min_size = (int(cfg["min_width"]), int(cfg["min_height"]))
+    default_width = int(cfg["width"])
+    default_height = int(cfg["height"])
+    min_width = int(cfg["min_width"])
+    min_height = int(cfg["min_height"])
+    min_size = (min_width, min_height)
     timeout = float(cfg.get("check_timeout", 3))
     default_zoom = float(cfg.get("zoom", 1.0))
+
+    # 读取上次保存的窗口位置、大小与最大化状态
+    win_state = load_window_state(default_width, default_height, min_width, min_height)
 
     webview.settings["ALLOW_DOWNLOADS"] = True
     api = DesktopApi(default_zoom=default_zoom)
 
+    window_kwargs = {
+        "title": title,
+        "js_api": api,
+        "width": win_state["width"],
+        "height": win_state["height"],
+        "min_size": min_size,
+        "maximized": win_state["maximized"],
+        "zoomable": True,
+        "text_select": True,
+        "background_color": "#0F172A",
+    }
+    if win_state["x"] is not None and win_state["y"] is not None:
+        window_kwargs["x"] = win_state["x"]
+        window_kwargs["y"] = win_state["y"]
+
     if is_server_reachable(url, timeout=timeout):
-        win = webview.create_window(
-            title=title,
-            url=f"{url}/",
-            js_api=api,
-            width=width,
-            height=height,
-            min_size=min_size,
-            zoomable=True,
-            text_select=True,
-            background_color="#0F172A",
-        )
+        win = webview.create_window(url=f"{url}/", **window_kwargs)
     else:
-        win = webview.create_window(
-            title=title,
-            html=build_offline_html(url),
-            js_api=api,
-            width=width,
-            height=height,
-            min_size=min_size,
-            zoomable=True,
-            text_select=True,
-            background_color="#0F172A",
-        )
+        win = webview.create_window(html=build_offline_html(url), **window_kwargs)
+
+    # 跟踪并持久化窗口位置与大小（移动/缩放实时更新内存态，关闭时落盘）
+    tracked_state = dict(win_state)
+
+    def _on_moved(x, y):
+        nonlocal tracked_state
+        tracked_state = _read_native_window_state(win, tracked_state, min_width, min_height)
+
+    def _on_resized(width, height):
+        nonlocal tracked_state
+        tracked_state = _read_native_window_state(win, tracked_state, min_width, min_height)
+
+    def _on_closing():
+        nonlocal tracked_state
+        tracked_state = _read_native_window_state(win, tracked_state, min_width, min_height)
+        save_window_state(tracked_state)
+
+    win.events.moved += _on_moved
+    win.events.resized += _on_resized
+    win.events.closing += _on_closing
 
     api.bind_window(win)
     desktop_js = build_desktop_script(default_zoom)
