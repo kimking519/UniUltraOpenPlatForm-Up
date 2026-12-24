@@ -100,6 +100,35 @@
     .hc-badge.ok { background: rgba(16,185,129,0.13); color: #059669; }
     .hc-badge.err { background: rgba(239,68,68,0.12); color: #DC2626; }
     .hc-badge.follow { background: rgba(245,158,11,0.15); color: #D97706; }
+    .hc-badge.warn { background: rgba(168,85,247,0.15); color: #9333EA; }
+
+    .hc-tabs-bar {
+        margin-top: 0.85rem; display: flex; flex-wrap: wrap; align-items: center;
+        justify-content: space-between; gap: 0.5rem;
+        border-bottom: 1px solid var(--border, rgba(148,163,184,0.22)); padding-bottom: 0.55rem;
+    }
+    .hc-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .hc-tab {
+        display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+        font-size: 0.8rem; font-weight: 600; padding: 5px 11px; border-radius: 8px;
+        border: 1px solid transparent; background: transparent; color: var(--text-muted, #64748B);
+        transition: all 0.15s ease; white-space: nowrap;
+    }
+    .hc-tab:hover { color: var(--text-main, #0F172A); background: rgba(99,102,241,0.06); }
+    .hc-tab.active {
+        background: rgba(99,102,241,0.13); color: var(--primary, #6366F1);
+        border-color: rgba(99,102,241,0.28);
+    }
+    .hc-tab-cnt {
+        font-size: 0.7rem; font-weight: 700; padding: 0 6px; border-radius: 999px; min-width: 18px; text-align: center;
+        background: rgba(148,163,184,0.15); color: var(--text-muted, #64748B);
+    }
+    .hc-tab-cnt.bad { background: rgba(239,68,68,0.13); color: #DC2626; }
+    .hc-tab-cnt.good { background: rgba(16,185,129,0.13); color: #059669; }
+    .hc-only-failed {
+        display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem;
+        color: var(--text-muted, #64748B); cursor: pointer; user-select: none;
+    }
     .hc-card-body { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
     .hc-count { font-size: 1.45rem; font-weight: 800; color: var(--text-main, #0F172A); line-height: 1.1; }
     .hc-count small { font-size: 0.75rem; font-weight: 500; color: var(--text-muted, #64748B); margin-left: 3px; }
@@ -183,8 +212,8 @@
                 </svg>
             </div>
             <div>
-                <h2 class="hc-title">跟单 8 项全局体检 · 系统测试中心 <span class="hc-module-tag">独立测试模块</span></h2>
-                <p class="hc-subtitle">点击任意检查项，可展开查看<b>具体是哪些记录有问题、问题原因是什么、以及具体怎么修改</b>（修改页面将在新标签页打开，改完回来一键复测）。</p>
+                <h2 class="hc-title">全局健康体检 · 系统测试中心 <span class="hc-module-tag">独立测试模块</span></h2>
+                <p class="hc-subtitle">覆盖报价、订单采购、资金汇率、交付售后共 16 项指标。点击任意检查项，展开查看<b>具体哪些记录有问题、问题原因、怎么修改</b>（新标签页改完回来一键复测）。</p>
             </div>
         </div>
         <div class="hc-actions">
@@ -197,7 +226,12 @@
 
     <div id="hc-overview-bar" class="hc-overview-bar" style="display:none;"></div>
     <div class="hc-legend">
-        口径说明：<span class="hc-badge err">数据异常</span> 指状态断链、必填字段缺失等数据不一致问题（建议修改数据）；<span class="hc-badge follow">业务跟进</span> 指报价未转订单、采购在途、售后未完结等在途流程提醒（部分是正常业务进展，看详情里的处理建议即可）。本模块只读检查，绝不自动改库。
+        口径说明：<span class="hc-badge err">数据异常</span> 状态断链、必填字段或报价缺失等数据问题（建议修改）；<span class="hc-badge warn">风险预警</span> 亏本、KRW为0、汇率超期等需人工核对金额口径的事项（不盲目批量改）；<span class="hc-badge follow">业务跟进</span> 在途业务流程提醒。本模块只读检查，绝不自动改库。
+    </div>
+
+    <div class="hc-tabs-bar" id="hc-tabs-bar" style="display:none;">
+        <div class="hc-tabs" id="hc-tabs"></div>
+        <label class="hc-only-failed"><input type="checkbox" id="hc-only-failed-cb"> 只看未通过项</label>
     </div>
 
     <div id="hc-grid" class="hc-grid">
@@ -213,12 +247,18 @@
     const runBtn = document.getElementById('hc-run-btn');
     const expandFailedBtn = document.getElementById('hc-expand-failed-btn');
     const collapseBtn = document.getElementById('hc-collapse-btn');
+    const tabsBarEl = document.getElementById('hc-tabs-bar');
+    const tabsEl = document.getElementById('hc-tabs');
+    const onlyFailedCb = document.getElementById('hc-only-failed-cb');
 
     const state = {
         runId: '',
         checkedAt: '',
         elapsedMs: 0,
         checks: [],
+        groups: [],
+        activeGroup: 'all',
+        onlyFailed: false,
         keyState: {},
         running: false,
     };
@@ -241,6 +281,7 @@
         if (!checks.length) return;
         const passed = checks.filter(c => c.passed).length;
         const dataFail = checks.filter(c => !c.passed && c.category === 'data').length;
+        const warnFail = checks.filter(c => !c.passed && c.category === 'warn').length;
         const followFail = checks.filter(c => !c.passed && c.category === 'followup').length;
         const totalRecords = checks.reduce((acc, c) => acc + (c.passed ? 0 : (c.count || 0)), 0);
 
@@ -251,7 +292,7 @@
             pillEl.textContent = `发现 ${dataFail} 类数据异常`;
             pillEl.className = 'hc-status-pill err';
         } else {
-            pillEl.textContent = `${passed}/${checks.length} 项通过 · 有业务提醒`;
+            pillEl.textContent = `${passed}/${checks.length} 项通过 · 有预警/提醒`;
             pillEl.className = 'hc-status-pill warn';
         }
 
@@ -260,27 +301,62 @@
             <span>🕒 测试时间：<b>${esc(state.checkedAt)}</b></span>
             <span>⚡ 耗时：<b>${esc(state.elapsedMs)} ms</b></span>
             <span>✅ 通过项：<b style="color:#059669;">${passed} / ${checks.length}</b></span>
-            <span>🔴 数据异常类未通过：<b style="color:#DC2626;">${dataFail}</b></span>
-            <span>🟠 业务跟进类未通过：<b style="color:#D97706;">${followFail}</b></span>
+            <span>🔴 数据异常：<b style="color:#DC2626;">${dataFail}</b></span>
+            <span>🟣 风险预警：<b style="color:#9333EA;">${warnFail}</b></span>
+            <span>🟠 业务跟进：<b style="color:#D97706;">${followFail}</b></span>
             <span>📋 待核对记录合计：<b>${totalRecords.toLocaleString()}</b> 条</span>
         `;
 
+        tabsBarEl.style.display = 'flex';
         expandFailedBtn.style.display = checks.some(c => !c.passed) ? '' : 'none';
         collapseBtn.style.display = '';
 
+        renderTabs();
         renderGrid();
     }
 
+    function renderTabs() {
+        const groups = state.groups && state.groups.length ? state.groups : [{ key: 'all', label: '全部指标', total: state.checks.length, failed: state.checks.filter(c => !c.passed).length }];
+        tabsEl.innerHTML = groups.map(g => {
+            const active = state.activeGroup === g.key;
+            const cntCls = g.failed > 0 ? 'hc-tab-cnt bad' : 'hc-tab-cnt good';
+            const cntTxt = g.failed > 0 ? String(g.failed) : '✓';
+            return `<button type="button" class="hc-tab ${active ? 'active' : ''}" data-tab="${esc(g.key)}">${esc(g.label)} <span class="${cntCls}" title="${g.failed > 0 ? '未通过项数' : '全部通过'}">${cntTxt}</span> <span style="font-size:0.7rem;opacity:0.75;">/ ${g.total}</span></button>`;
+        }).join('');
+    }
+
+    function visibleChecks() {
+        return (state.checks || []).filter(c => {
+            if (state.activeGroup !== 'all' && (c.group || '') !== state.activeGroup) return false;
+            if (state.onlyFailed && c.passed) return false;
+            return true;
+        });
+    }
+
     function renderGrid() {
-        gridEl.innerHTML = state.checks.map(c => {
+        const list = visibleChecks();
+        if (!list.length) {
+            gridEl.innerHTML = '<div class="hc-loading" style="grid-column:1/-1;">当前分类下没有符合条件的检查项。</div>';
+            return;
+        }
+        gridEl.innerHTML = list.map(c => {
             const st = ks(c.key);
             const badge = c.passed
                 ? '<span class="hc-badge ok">✓ 通过</span>'
-                : (c.category === 'data' ? `<span class="hc-badge err">${c.count} 条异常</span>` : `<span class="hc-badge follow">${c.count} 条待跟进</span>`);
+                : (c.error
+                    ? '<span class="hc-badge err">执行报错</span>'
+                    : (c.category === 'data'
+                        ? `<span class="hc-badge err">${c.count} 条异常</span>`
+                        : (c.category === 'warn'
+                            ? `<span class="hc-badge warn">${c.count} 条预警</span>`
+                            : `<span class="hc-badge follow">${c.count} 条待跟进</span>`)));
             const countHtml = c.passed
                 ? '<div class="hc-count ok">PASS</div>'
-                : `<div class="hc-count">${Number(c.count || 0).toLocaleString()}<small>条记录</small></div>`;
+                : (c.error
+                    ? '<div class="hc-count" style="font-size:1rem;color:#DC2626;">ERROR</div>'
+                    : `<div class="hc-count">${Number(c.count || 0).toLocaleString()}<small>条记录</small></div>`);
             const openHint = st.open ? '收起详情 ▲' : (c.passed ? '点击查看判定规则与详情 ▸' : '点击查看问题记录与修改方法 ▸');
+            const catLabel = c.category === 'data' ? '数据一致性检查' : (c.category === 'warn' ? '风险预警检查' : '业务流程跟进检查');
 
             let detailHtml = '';
             if (st.open) {
@@ -289,7 +365,7 @@
                     <div class="hc-card is-open" data-key="${esc(c.key)}">
                         <div class="hc-card-openbar" data-action="toggle" data-key="${esc(c.key)}">
                             <div class="hc-card-name"><span class="hc-idx">${c.index}</span>${esc(c.item)} ${badge}</div>
-                            <div style="display:flex;align-items:center;gap:0.6rem;">
+                            <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
                                 <span class="hc-detail-line">${esc(c.detail)}</span>
                                 <span class="hc-card-foot" style="margin:0;padding:0;">${openHint}</span>
                             </div>
@@ -307,7 +383,7 @@
                     </div>
                     <div class="hc-card-body">
                         ${countHtml}
-                        <span class="hc-cat-tag">${c.category === 'data' ? '数据一致性检查' : '业务流程跟进检查'}</span>
+                        <span class="hc-cat-tag">${catLabel}</span>
                     </div>
                     <div class="hc-detail-line">${esc(c.detail)}</div>
                     <div class="hc-card-foot"><span>${openHint}</span></div>
@@ -452,7 +528,7 @@
         if (state.running) return;
         state.running = true;
         runBtn.disabled = true;
-        runBtn.innerHTML = '<span class="hc-spin"></span> 正在测试 8 项...';
+        runBtn.innerHTML = '<span class="hc-spin"></span> 正在测试指标...';
         pillEl.textContent = '测试中...';
         pillEl.className = 'hc-status-pill';
 
@@ -466,6 +542,7 @@
             state.checkedAt = d.checked_at;
             state.elapsedMs = d.elapsed_ms;
             state.checks = d.checks || [];
+            state.groups = d.groups || [];
 
             const openKeys = Object.keys(state.keyState).filter(k => state.keyState[k].open);
             renderSummary();
@@ -546,13 +623,26 @@
         renderGrid();
     });
     expandFailedBtn.addEventListener('click', function () {
-        (state.checks || []).forEach(c => {
+        visibleChecks().forEach(c => {
             if (!c.passed) {
                 const st = ks(c.key);
                 st.open = true;
                 if (!st.data) loadDetail(c.key, true);
             }
         });
+        renderGrid();
+    });
+
+    tabsEl.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-tab]');
+        if (!btn) return;
+        state.activeGroup = btn.getAttribute('data-tab') || 'all';
+        renderTabs();
+        renderGrid();
+    });
+
+    onlyFailedCb.addEventListener('change', function () {
+        state.onlyFailed = onlyFailedCb.checked;
         renderGrid();
     });
 
