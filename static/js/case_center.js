@@ -301,16 +301,17 @@ function renderDetail(c) {
       <!-- 关联报价编号 -->
       ${isOrder ? `
       <div class="cc-inset">
-        <div class="cc-section-head" style="margin-bottom:0.4rem;">
+        <div class="cc-section-head" style="margin-bottom:0.45rem;">
           <strong>关联询价/报价编号（${(c.offer_ids || []).length} 个 · 财务毛利与跟单体检权威基准）</strong>
-          <button class="cc-btn sm" onclick="addOfferIdPrompt('${esc(c.case_id)}')">+ 添加报价编号</button>
+          <button class="cc-btn primary sm" onclick="openOfferPickerModal('${esc(c.case_id)}')">+ 一键关联报价</button>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:0.35rem;">
-          ${(c.offer_ids || []).length ? (c.offer_ids || []).map(oid => `
-            <span class="cc-offer-chip">
-              ${esc(oid)}
-              <button type="button" onclick="removeOfferId('${esc(c.case_id)}', '${esc(oid)}')" title="移除">×</button>
-            </span>`).join('') : '<span style="font-size:0.8rem;color:var(--text-muted);">尚未关联报价编号，点击右侧「+ 添加报价编号」绑定</span>'}
+        <div style="display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;">
+          ${(c.offer_ids || []).length ? (c.offer_ids || []).map(oid => {
+              const m = (c.offer_details_map || {})[oid] || {};
+              const labelTxt = (m.mpn ? m.mpn + ' · ' : '') + oid + (m.offer_price_rmb ? ' · ¥' + m.offer_price_rmb : '');
+              const tip = m.offer_id ? `报价日期 ${m.offer_date || '-'} | 客户 ${m.cli_name || '-'} | KRW ${m.price_kwr || 0} | 状态 ${m.status || '-'}（点击 × 移除）` : oid;
+              return `<span class="cc-offer-chip" style="font-size:0.75rem;padding:3px 9px;" title="${esc(tip)}"><span>${esc(labelTxt)}</span><button type="button" onclick="removeOfferId('${esc(c.case_id)}', '${esc(oid)}')" title="移除该报价关联">×</button></span>`;
+            }).join('') : '<span style="font-size:0.8rem;color:var(--text-muted);">尚未关联报价，点击右侧「+ 一键关联报价」可按型号智能推荐并一键勾选</span>'}
         </div>
       </div>` : ''}
 
@@ -489,17 +490,332 @@ async function removeCaseStage(caseId, stId) {
   await selectCase(caseId);
 }
 
-async function addOfferIdPrompt(caseId) {
-  if (!selectedCaseObj) return;
-  const raw = prompt('输入要关联的报价编号（多个用逗号分隔）：');
-  if (!raw || !raw.trim()) return;
-  const set = new Set(selectedCaseObj.offer_ids || []);
-  raw.split(/[,，\s]+/).map(x => x.trim()).filter(Boolean).forEach(x => set.add(x));
-  await fetch(`/api/case/${encodeURIComponent(caseId)}/update`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ offer_ids: Array.from(set) })
-  });
-  await selectCase(caseId);
+let opkCaseId = '';
+let opkTab = 'recommend';
+let opkItems = [];
+let opkOfferMap = {};
+let opkSelected = new Set();
+let opkOriginal = new Set();
+let opkModels = [];
+let opkLastCheckIdx = -1;
+let opkSearchTimer = null;
+let opkPasteValidIds = [];
+
+function opkFmtNum(v) {
+  const n = Number(v || 0);
+  return n.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
 }
+
+function addOfferIdPrompt(caseId) {
+  openOfferPickerModal(caseId);
+}
+
+async function openOfferPickerModal(caseId) {
+  if (!caseId) return;
+  let c = (selectedCaseObj && selectedCaseObj.case_id === caseId) ? selectedCaseObj : null;
+  if (!c) {
+    const r = await fetch(`/api/case/${encodeURIComponent(caseId)}`);
+    const d = await r.json();
+    if (d.success) c = d.case;
+  }
+  if (!c) { notify('未找到该跟单记录', 'error'); return; }
+
+  opkCaseId = caseId;
+  opkOriginal = new Set(c.offer_ids || []);
+  opkSelected = new Set(c.offer_ids || []);
+  opkOfferMap = Object.assign({}, c.offer_details_map || {});
+  opkItems = [];
+  opkLastCheckIdx = -1;
+  opkPasteValidIds = [];
+
+  const hintEl = document.getElementById('opkCaseHint');
+  if (hintEl) hintEl.textContent = `目标跟单：${c.case_id} · ${c.title || ''}${c.cli_name ? '（客户：' + c.cli_name + '）' : ''}`;
+  document.getElementById('opkKeyword').value = '';
+  document.getElementById('opkPasteInput').value = '';
+  document.getElementById('opkPasteResult').innerHTML = '';
+  document.getElementById('opkAddPasteValidBtn').style.display = 'none';
+  document.getElementById('offerPickerModal').style.display = 'flex';
+  setOpkTab('recommend');
+}
+
+function closeOfferPickerModal() {
+  document.getElementById('offerPickerModal').style.display = 'none';
+}
+
+function setOpkTab(tab) {
+  opkTab = tab;
+  ['Recommend', 'Search', 'Client', 'Paste'].forEach(k => {
+    const b = document.getElementById('opkTab' + k);
+    if (b) b.classList.toggle('active', k.toLowerCase() === tab);
+  });
+  document.getElementById('opkSearchBar').style.display = tab === 'search' ? 'flex' : 'none';
+  document.getElementById('opkTableWrap').style.display = tab === 'paste' ? 'none' : 'block';
+  document.getElementById('opkPasteBox').style.display = tab === 'paste' ? 'block' : 'none';
+  document.getElementById('opkQuickRecommendBtn').style.display = tab === 'recommend' ? '' : 'none';
+  document.getElementById('opkBanner').style.display = tab === 'paste' ? 'none' : 'block';
+
+  if (tab === 'recommend') loadOpkRecommend();
+  else if (tab === 'client') loadOpkClient();
+  else if (tab === 'search') doOpkSearch();
+  else opkUpdateSummary();
+}
+
+function opkCacheItems(items) {
+  (items || []).forEach(it => { opkOfferMap[it.offer_id] = it; });
+}
+
+async function loadOpkRecommend() {
+  opkItems = [];
+  opkRenderRows();
+  document.getElementById('opkBanner').innerHTML = '正在根据本单原文型号与客户自动匹配报价...';
+  const res = await fetch(`/api/case-offers/search?mode=recommend&case_id=${encodeURIComponent(opkCaseId)}&days=90`);
+  const d = await res.json();
+  if (opkTab !== 'recommend') return;
+  if (!d.success) { document.getElementById('opkBanner').textContent = d.message || '匹配失败'; return; }
+  opkItems = d.items || [];
+  opkModels = d.models_extracted || [];
+  opkCacheItems(opkItems);
+
+  const modelHtml = opkModels.length
+    ? opkModels.map(m => `<span class="opk-model-pill">${esc(m)}</span>`).join('')
+    : '<span style="color:var(--text-muted);">（原文未提取到明确型号编码）</span>';
+  const cliTxt = d.cli_name || d.cli_id ? `<b>${esc(d.cli_name || d.cli_id)}</b>` : '未识别客户';
+  document.getElementById('opkBanner').innerHTML = `
+    <div>识别到本单客户：<b>${cliTxt}</b>；自动提取的疑似型号（前 ${opkModels.length} 个）：</div>
+    <div style="margin:4px 0;">${modelHtml}</div>
+    <div>已为你匹配出 <b>${opkItems.length}</b> 条候选报价（优先展示「同客户+型号命中」，其次「型号命中」和「同客户近期报价」）。可直接点下方「⚡ 一键关联全部推荐并保存」，也可微调勾选后点「保存关联」。</div>
+  `;
+  opkRenderRows();
+}
+
+async function loadOpkClient() {
+  opkItems = [];
+  opkRenderRows();
+  document.getElementById('opkBanner').innerHTML = '正在加载本客户近 90 天报价...';
+  const res = await fetch(`/api/case-offers/search?mode=client&case_id=${encodeURIComponent(opkCaseId)}&days=90`);
+  const d = await res.json();
+  if (opkTab !== 'client') return;
+  opkItems = d.items || [];
+  opkCacheItems(opkItems);
+  document.getElementById('opkBanner').textContent = opkItems.length
+    ? `${d.hint || '本客户近 90 天报价'}，共找到 ${opkItems.length} 条。点击行即可勾选/取消。`
+    : (d.hint || '该客户近 90 天没有报价记录，请切换到「搜索报价」扩大查找范围。');
+  opkRenderRows();
+}
+
+async function doOpkSearch() {
+  const kw = (document.getElementById('opkKeyword').value || '').trim();
+  opkItems = [];
+  opkRenderRows();
+  document.getElementById('opkBanner').textContent = kw ? `正在搜索「${kw}」...` : '未输入关键词，显示最近报价记录...';
+  const res = await fetch(`/api/case-offers/search?mode=search&keyword=${encodeURIComponent(kw)}`);
+  const d = await res.json();
+  if (opkTab !== 'search') return;
+  opkItems = d.items || [];
+  opkCacheItems(opkItems);
+  document.getElementById('opkBanner').textContent = kw
+    ? `关键词「${kw}」搜索到 ${opkItems.length} 条报价（最多显示前 80 条，可用更精确型号缩小范围）。跨页/换关键词勾选不会丢失。`
+    : `显示最近 ${opkItems.length} 条报价。输入型号或客户名可精确查找。`;
+  opkRenderRows();
+}
+
+function opkStatusTag(it) {
+  const st = it.status || '';
+  const cls = st === '已报价' ? 'green' : (st === '缺货' ? 'red' : 'amber');
+  const tr = it.is_transferred === '已转'
+    ? '<span class="opk-tag blue" style="margin-left:4px;">已转</span>'
+    : '<span class="opk-tag muted" style="margin-left:4px;">未转</span>';
+  return `<span class="opk-tag ${cls}">${esc(st || '-')}</span>${tr}`;
+}
+
+function opkRenderRows() {
+  const tbody = document.getElementById('opkTableBody');
+  if (!opkItems.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:1.5rem;">暂无候选报价记录</td></tr>';
+    document.getElementById('opkCheckAllPage').checked = false;
+    opkUpdateSummary();
+    return;
+  }
+  tbody.innerHTML = opkItems.map((it, idx) => {
+    const oid = it.offer_id;
+    const sel = opkSelected.has(oid);
+    const krwLine = Number(it.price_kwr || 0) > 0 ? `<div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">KRW ${opkFmtNum(it.price_kwr)}</div>` : '';
+    return `
+      <tr class="${sel ? 'is-sel' : ''}" data-idx="${idx}">
+        <td onclick="event.stopPropagation();opkToggleOne(${idx}, this.querySelector('input').checked, event)" style="cursor:pointer;">
+          <input type="checkbox" class="opk-chk" data-idx="${idx}" ${sel ? 'checked' : ''} onclick="event.stopPropagation();opkToggleOne(${idx}, this.checked, event)">
+        </td>
+        <td onclick="opkRowClick(${idx}, event)">${esc(it.offer_date || '-')}</td>
+        <td onclick="opkRowClick(${idx}, event)" style="font-family:ui-monospace,monospace;font-weight:600;color:#0284c7;">${esc(oid)}</td>
+        <td onclick="opkRowClick(${idx}, event)">${esc(it.cli_name || '-')}</td>
+        <td onclick="opkRowClick(${idx}, event)"><strong>${esc(it.mpn || '-')}</strong>${it.brand ? `<div style="font-size:0.7rem;color:var(--text-muted);">${esc(it.brand)}</div>` : ''}</td>
+        <td onclick="opkRowClick(${idx}, event)"><strong>¥${opkFmtNum(it.offer_price_rmb)}</strong>${krwLine}</td>
+        <td onclick="opkRowClick(${idx}, event)">${opkStatusTag(it)}</td>
+        <td onclick="opkRowClick(${idx}, event)" style="font-size:0.75rem;color:var(--text-muted);">${esc(it.reason || '')}</td>
+      </tr>
+    `;
+  }).join('');
+
+  const allSel = opkItems.every(it => opkSelected.has(it.offer_id));
+  document.getElementById('opkCheckAllPage').checked = allSel;
+  opkUpdateSummary();
+}
+
+function opkApplyCheckToIdx(idx, checked) {
+  const it = opkItems[idx];
+  if (!it) return;
+  if (checked) opkSelected.add(it.offer_id);
+  else opkSelected.delete(it.offer_id);
+}
+
+function opkToggleOne(idx, checked, evt) {
+  const useShift = evt && evt.shiftKey && opkLastCheckIdx >= 0 && opkLastCheckIdx !== idx;
+  if (useShift) {
+    const a = Math.min(opkLastCheckIdx, idx), b = Math.max(opkLastCheckIdx, idx);
+    for (let i = a; i <= b; i++) opkApplyCheckToIdx(i, checked);
+  } else {
+    opkApplyCheckToIdx(idx, checked);
+  }
+  opkLastCheckIdx = idx;
+  opkRefreshCheckboxStates();
+}
+
+function opkRowClick(idx, evt) {
+  const nextChecked = !opkSelected.has(opkItems[idx].offer_id);
+  opkToggleOne(idx, nextChecked, evt || { shiftKey: false });
+}
+
+function opkTogglePageAll(checked) {
+  opkItems.forEach(it => {
+    if (checked) opkSelected.add(it.offer_id);
+    else opkSelected.delete(it.offer_id);
+  });
+  opkRefreshCheckboxStates();
+}
+
+function opkRefreshCheckboxStates() {
+  document.querySelectorAll('#opkTableBody tr[data-idx]').forEach(tr => {
+    const idx = parseInt(tr.getAttribute('data-idx'), 10);
+    const it = opkItems[idx];
+    if (!it) return;
+    const sel = opkSelected.has(it.offer_id);
+    tr.classList.toggle('is-sel', sel);
+    const cb = tr.querySelector('input.opk-chk');
+    if (cb) cb.checked = sel;
+  });
+  const allSel = opkItems.length > 0 && opkItems.every(it => opkSelected.has(it.offer_id));
+  document.getElementById('opkCheckAllPage').checked = allSel;
+  opkUpdateSummary();
+}
+
+function opkUpdateSummary() {
+  let added = 0, removed = 0;
+  opkSelected.forEach(id => { if (!opkOriginal.has(id)) added++; });
+  opkOriginal.forEach(id => { if (!opkSelected.has(id)) removed++; });
+  document.getElementById('opkSelectionSummary').innerHTML = `
+    <span>最终关联：<b>${opkSelected.size}</b> 条报价</span>
+    <span style="margin-left:10px;color:#059669;">新增 +${added}</span>
+    <span style="margin-left:8px;color:#e11d48;">移除 -${removed}</span>
+    <span style="margin-left:10px;font-size:0.72rem;color:var(--text-muted);">（支持 Shift 连选；跨搜索/页签勾选自动保留）</span>
+  `;
+  document.getElementById('opkSaveBtn').textContent = `保存关联（${opkSelected.size} 条）`;
+}
+
+async function opkQuickLinkAllRecommend() {
+  if (!opkItems.length) {
+    notify('当前没有推荐报价可一键关联，可切换到「搜索报价」手动挑选', 'error');
+    return;
+  }
+  let addedNew = 0;
+  opkItems.forEach(it => {
+    if (!opkSelected.has(it.offer_id)) { opkSelected.add(it.offer_id); addedNew++; }
+  });
+  if (addedNew === 0) {
+    notify('这些推荐报价已经全部关联过了，无需重复添加');
+    return;
+  }
+  await saveOpkLinks();
+}
+
+async function opkParsePaste() {
+  const raw = document.getElementById('opkPasteInput').value || '';
+  const tokens = raw.split(/[,，;；\s]+/).map(x => x.trim()).filter(Boolean);
+  if (!tokens.length) { notify('请先粘贴报价编号', 'error'); return; }
+  const resEl = document.getElementById('opkPasteResult');
+  const addBtn = document.getElementById('opkAddPasteValidBtn');
+  resEl.innerHTML = '正在校验库内报价编号...';
+  try {
+    const res = await fetch(`/api/case-offers/by-ids?ids=${encodeURIComponent(tokens.slice(0, 500).join(','))}`);
+    const d = await res.json();
+    opkPasteValidIds = (d.items || []).map(x => x.offer_id);
+    opkCacheItems(d.items || []);
+
+    const okHtml = (d.items || []).map(it =>
+      `<span class="opk-paste-chip ok" title="客户 ${esc(it.cli_name || '-')} · 报价 ¥${it.offer_price_rmb}">${esc(it.mpn || it.offer_id)} · ${esc(it.offer_id)}</span>`
+    ).join('');
+    const badHtml = (d.invalid_ids || []).map(x =>
+      `<span class="opk-paste-chip bad">${esc(x)}（不存在）</span>`
+    ).join('');
+
+    resEl.innerHTML = `
+      <div style="margin-bottom:0.35rem;">识别编号共 <b>${d.total_requested}</b> 个：<b style="color:#059669;">有效 ${opkPasteValidIds.length} 个</b>，<b style="color:#e11d48;">无效 ${(d.invalid_ids || []).length} 个</b></div>
+      ${okHtml ? `<div style="margin-bottom:0.4rem;"><div style="color:#059669;font-weight:600;margin-bottom:2px;">有效报价预览（含型号）：</div>${okHtml}</div>` : ''}
+      ${badHtml ? `<div><div style="color:#e11d48;font-weight:600;margin-bottom:2px;">以下编号在报价库中不存在，保存时会自动忽略，请核对是否抄错：</div>${badHtml}</div>` : ''}
+    `;
+    if (opkPasteValidIds.length) {
+      addBtn.style.display = '';
+      addBtn.textContent = `将 ${opkPasteValidIds.length} 条有效报价加入勾选`;
+    } else {
+      addBtn.style.display = 'none';
+    }
+  } catch (e) {
+    resEl.innerHTML = `<span style="color:#e11d48;">校验失败：${esc(e.message || e)}</span>`;
+  }
+}
+
+function opkAddPasteValidToSelection() {
+  let n = 0;
+  opkPasteValidIds.forEach(id => {
+    if (!opkSelected.has(id)) { opkSelected.add(id); n++; }
+  });
+  opkUpdateSummary();
+  document.getElementById('opkPasteResult').insertAdjacentHTML('beforeend',
+    `<div style="margin-top:0.45rem;color:#059669;font-weight:600;">✅ 已将 ${opkPasteValidIds.length} 条有效报价加入待保存清单（其中新增 ${n} 条），请点击右下角「保存关联」完成写入。</div>`);
+}
+
+async function saveOpkLinks() {
+  const btn = document.getElementById('opkSaveBtn');
+  btn.disabled = true;
+  const oldTxt = btn.textContent;
+  btn.textContent = '保存中...';
+  try {
+    const res = await fetch(`/api/case/${encodeURIComponent(opkCaseId)}/update`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ offer_ids: Array.from(opkSelected) })
+    });
+    const d = await res.json();
+    if (!d.success) { notify(d.message || '保存失败', 'error'); return; }
+    closeOfferPickerModal();
+    const invalid = d.invalid_offer_ids || [];
+    notify(invalid.length
+      ? `报价关联已保存（共 ${d.case.offer_ids.length} 条；已自动忽略 ${invalid.length} 个库中不存在的编号）`
+      : `报价关联已保存，当前共关联 ${d.case.offer_ids.length} 条报价`);
+    selectedCaseObj = d.case;
+    await selectCase(opkCaseId);
+  } catch (e) {
+    notify('保存异常：' + (e.message || e), 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = oldTxt;
+  }
+}
+
+document.addEventListener('input', function (e) {
+  if (e.target && e.target.id === 'opkKeyword' && opkTab === 'search') {
+    clearTimeout(opkSearchTimer);
+    opkSearchTimer = setTimeout(doOpkSearch, 350);
+  }
+});
 
 async function removeOfferId(caseId, oid) {
   if (!selectedCaseObj) return;
@@ -1000,8 +1316,25 @@ async function deleteCap(capId) {
 
 document.addEventListener('DOMContentLoaded', async () => {
   await loadOverview();
-  const urlTab = new URLSearchParams(window.location.search).get('tab');
-  if (urlTab && ['order', 'ops', 'archived', 'agents', 'charter'].includes(urlTab)) {
+  const params = new URLSearchParams(window.location.search);
+  const openCaseId = (params.get('open_case') || params.get('case_id') || '').trim();
+  if (openCaseId) {
+    try {
+      const r = await fetch(`/api/case/${encodeURIComponent(openCaseId)}`);
+      const d = await r.json();
+      if (d.success && d.case) {
+        const tab = d.case.status === 'pending_review' ? 'pending' : (d.case.case_type === 'ops' ? 'ops' : 'order');
+        const searchInput = document.getElementById('ccSearch');
+        if (searchInput) searchInput.value = openCaseId;
+        switchMainTab(tab);
+        await loadCases();
+        await selectCase(openCaseId);
+        return;
+      }
+    } catch (_) {}
+  }
+  const urlTab = params.get('tab');
+  if (urlTab && ['pending', 'order', 'ops', 'archived', 'agents', 'charter'].includes(urlTab)) {
     switchMainTab(urlTab);
   } else {
     await loadCases();
