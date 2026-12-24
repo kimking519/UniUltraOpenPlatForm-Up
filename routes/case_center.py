@@ -20,8 +20,10 @@ from Sills.db_agent_employee import list_agents
 from Sills.db_case import (
     accept_case_task,
     append_case_event,
+    approve_pending_case,
     close_case_strict,
     create_case,
+    delete_case,
     find_case_by_mail_id,
     get_case_detail,
     get_case_stats,
@@ -89,6 +91,8 @@ def create_case_center_router(templates, login_required) -> APIRouter:
     async def api_case_intake(request: Request, current_user: dict = Depends(login_required)):
         """社媒 / BOM / 人工 / 邮件 / 非订单专项随时录入 Case，并可选立即派发给首棒 AI 员工。"""
         data = await request.json()
+        manual_flag = bool(data.get("manual_create", False))
+        actor = current_user.get("emp_name") or "chairman"
         title = str(data.get("title") or "").strip()
         case_type = str(data.get("case_type") or "order").strip()
         source_channel = str(data.get("source_channel") or "微信").strip()
@@ -98,6 +102,15 @@ def create_case_center_router(templates, login_required) -> APIRouter:
                 source_mail_id = int(source_mail_id)
                 existed = find_case_by_mail_id(source_mail_id)
                 if existed:
+                    if existed.get("status") == "pending_review" and manual_flag:
+                        approve_pending_case(existed["case_id"], actor=actor)
+                        return {
+                            "success": True,
+                            "case": get_case_detail(existed["case_id"]),
+                            "existed": True,
+                            "approved": True,
+                            "message": f"该邮件原在待转区（{existed['case_id']}），已批准进入正式跟单区",
+                        }
                     return {"success": True, "case": existed, "existed": True, "message": f"该邮件已在跟单 {existed['case_id']} 中"}
             except Exception:
                 source_mail_id = None
@@ -119,14 +132,15 @@ def create_case_center_router(templates, login_required) -> APIRouter:
             order_no=str(data.get("order_no") or "").strip(),
             raw_requirement=raw_req,
             offer_ids=[str(x).strip() for x in offer_ids if str(x).strip()],
-            created_by=current_user.get("emp_name") or "chairman",
+            created_by=actor if manual_flag else (data.get("created_by") or "agent"),
+            manual_create=manual_flag,
         )
 
-        # 若董事长指定了首棒 AI 员工，后台立即派发执行
+        # 仅董事长手动创建并直接生成的 Case 才允许立即派发；待转区记录一律不自动派发
         dispatch_agent_id = str(data.get("dispatch_agent_id") or "").strip()
         dispatch_note = str(data.get("dispatch_note") or "").strip()
         dispatched = False
-        if dispatch_agent_id:
+        if dispatch_agent_id and case_obj.get("status") == "active":
             dispatched = True
             threading.Thread(
                 target=dispatch_case_to_agent,
@@ -138,7 +152,8 @@ def create_case_center_router(templates, login_required) -> APIRouter:
                 daemon=True,
             ).start()
 
-        return {"success": True, "case": case_obj, "dispatched": dispatched}
+        msg = "已创建并进入正式跟单" if manual_flag else "非手动创建，已放入待转区，等待董事长审核"
+        return {"success": True, "case": case_obj, "dispatched": dispatched, "message": msg}
 
     @router.post("/api/case/{case_id}/update")
     async def api_case_update(case_id: str, request: Request, current_user: dict = Depends(login_required)):
@@ -259,6 +274,7 @@ def create_case_center_router(templates, login_required) -> APIRouter:
             stage="order",
             parent_case_id=case_id,
             created_by=current_user.get("emp_name") or "chairman",
+            manual_create=True,
         )
         if split_offers:
             remain = [x for x in (orig.get("offer_ids") or []) if x not in set(split_offers)]
@@ -273,9 +289,28 @@ def create_case_center_router(templates, login_required) -> APIRouter:
         )
         return {"success": True, "sub_case": sub_case, "parent_case": get_case_detail(case_id)}
 
+    @router.post("/api/case/{case_id}/approve")
+    async def api_case_approve(case_id: str, current_user: dict = Depends(login_required)):
+        """董事长审核同意：将待转区记录转入正式跟单区。"""
+        if str(current_user.get("rule") or "") not in ("3", "0"):
+            return {"success": False, "message": "仅管理员（董事长）可审批待转区记录"}
+        ok, msg = approve_pending_case(case_id, actor=current_user.get("emp_name") or "chairman")
+        return {"success": ok, "message": msg, "case": get_case_detail(case_id), "stats": get_case_stats()}
+
+    @router.post("/api/case/{case_id}/delete")
+    async def api_case_delete(case_id: str, current_user: dict = Depends(login_required)):
+        """删除待转区记录（连同时间轴事件一并清理，仅限管理员）。"""
+        if str(current_user.get("rule") or "") not in ("3", "0"):
+            return {"success": False, "message": "仅管理员（董事长）可删除记录"}
+        ok, msg = delete_case(case_id, actor=current_user.get("emp_name") or "chairman")
+        return {"success": ok, "message": msg, "stats": get_case_stats()}
+
     @router.post("/api/case/{case_id}/close")
     async def api_case_close(case_id: str, request: Request, current_user: dict = Depends(login_required)):
         """董事长归档 Case（支持一键归档，必填归档原因备注）。"""
+        c0 = get_case_detail(case_id)
+        if c0 and c0.get("status") == "pending_review":
+            return {"success": False, "message": "该记录尚在待转区，不能归档；如不跟进请直接点击「删除」。"}
         note = ""
         force = False
         try:
