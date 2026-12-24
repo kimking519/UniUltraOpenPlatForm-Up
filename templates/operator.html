@@ -954,7 +954,7 @@
         const quickPrompts = [
             { idx: '01', title: '汇总今日最新询价邮件', desc: '扫描收件箱最新来信，提取客户名、料号与数量', text: '帮我查一下收件箱最新 10 封邮件，汇总里面有客户询价的发件人、客户名、型号和数量。' },
             { idx: '02', title: '核对未匹配银行流水', desc: '按金额降序梳理尚未完全核销的银行入账记录', text: '查一下当前所有未核销完的银行流水，按金额从大到小列出表格。' },
-            { idx: '03', title: '巡检董事长审批台进度', desc: '统计待审批、作业中与被打回返工的 AI 工单', text: '查一下董事长审批台当前的工单统计，并列出所有待审批和作业中的工单。' },
+            { idx: '03', title: '巡检全生命周期跟单进度', desc: '统计进行中订单、待验收任务与财务异常预警', text: '查一下全生命周期跟单中心当前的统计情况，并列出所有进行中的订单跟单与待验收事项。' },
             { idx: '04', title: '穿透近期报价与销售订单', desc: '对照最新 10 条历史报价与客户订单，表格输出', text: '帮我查一下最近 10 条历史报价和客户订单情况，汇总成清晰表格。' },
         ];
         return `
@@ -963,7 +963,7 @@
                     <div>
                         <div class="op-welcome-kicker">UNIULTRA EXECUTIVE CONSOLE</div>
                         <h2>你好，董事长</h2>
-                        <p class="op-welcome-sub">支持 Gemini CLI / AGY CLI / Kimi / DeepSeek / 通义千问 直接调度 ERP 数据、草稿、待办与审批工单。</p>
+                        <p class="op-welcome-sub">支持 Gemini CLI / AGY CLI / Kimi / DeepSeek / 通义千问 直接调度 ERP 数据、草稿、待办与全生命周期跟单。</p>
                     </div>
                     <div class="op-welcome-stat">ROLE: CEO<br>MCP: READY</div>
                 </div>

@@ -916,11 +916,11 @@
                 <span>总控制台</span>
             </a>
 
-            <a href="/approval" class="menu-item {% if active_page == 'approval' %}active{% endif %}">
+            <a href="/case-center" class="menu-item {% if active_page == 'case_center' or active_page == 'agents' %}active{% endif %}">
                 <svg class="menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg>
-                <span>董事长审批台</span>
+                <span>全生命周期跟单</span>
                 <span id="sidebar-approval-badge" style="display:none; margin-left:auto; background:#EF4444; color:#fff; font-size:0.7rem; font-weight:700; padding:0.1rem 0.45rem; border-radius:999px; min-width:1.2rem; text-align:center;">0</span>
             </a>
 
@@ -1330,11 +1330,11 @@
                     badge.style.display = 'none';
                 }
             };
-            fetch('/api/approval/stats')
+            fetch('/api/case/stats')
                 .then(r => r.ok ? r.json() : null)
                 .then(d => {
                     if (d && d.success && d.stats) {
-                        window.refreshApprovalBadge(d.stats.pending_review || 0);
+                        window.refreshApprovalBadge(d.stats.badge_total || 0);
                     }
                 })
                 .catch(() => {});

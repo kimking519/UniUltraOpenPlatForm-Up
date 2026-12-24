@@ -370,7 +370,7 @@
             btns.push(`<button type="button" class="todo-act-btn" data-action="reorder" data-id="${id}" data-dir="1" title="下移">↓</button>`);
         }
         btns.push(`<button type="button" class="todo-act-btn" data-action="copy-title" data-id="${id}" title="复制任务名">复制</button>`);
-        btns.push(`<button type="button" class="todo-act-btn" data-action="dispatch-ai" data-id="${id}" title="一键转派为审批台工单，自动唤醒 901 AI CEO (AGY+MCP) 办理" style="color:#4F46E5;border-color:rgba(99,102,241,0.4);background:rgba(99,102,241,0.08);">派AI</button>`);
+        btns.push(`<button type="button" class="todo-act-btn" data-action="dispatch-ai" data-id="${id}" title="一键转入全生命周期跟单中心，交给 AI 员工办理" style="color:#4F46E5;border-color:rgba(99,102,241,0.4);background:rgba(99,102,241,0.08);">派AI</button>`);
 
         return btns.join('');
     }
@@ -394,7 +394,7 @@
             ${index > 0 ? `<button type="button" class="todo-act-btn" data-action="reorder-child" data-id="${id}" data-parent-id="${child.parent_id}" data-dir="-1" title="上移">↑</button>` : ''}
             ${index < total - 1 ? `<button type="button" class="todo-act-btn" data-action="reorder-child" data-id="${id}" data-parent-id="${child.parent_id}" data-dir="1" title="下移">↓</button>` : ''}
             <button type="button" class="todo-act-btn" data-action="copy-title" data-id="${id}" title="复制任务名">复制</button>
-            <button type="button" class="todo-act-btn" data-action="dispatch-ai" data-id="${id}" title="一键转派为审批台工单，自动唤醒 901 AI CEO 办理" style="color:#4F46E5;border-color:rgba(99,102,241,0.4);background:rgba(99,102,241,0.08);">派AI</button>
+            <button type="button" class="todo-act-btn" data-action="dispatch-ai" data-id="${id}" title="一键转入全生命周期跟单中心，交给 AI 员工办理" style="color:#4F46E5;border-color:rgba(99,102,241,0.4);background:rgba(99,102,241,0.08);">派AI</button>
         `;
 
         return `
@@ -925,7 +925,7 @@
             } else if (action === 'dispatch-ai') {
                 const task = findTask(id);
                 if (!task) return;
-                if (!confirm(`确定将待办「${task.title}」转派给 901 AI CEO（审批台）并自动唤醒 AGY+MCP 办理吗？`)) {
+                if (!confirm(`确定将待办「${task.title}」转入「全生命周期跟单中心」并交由 AI 员工跟进吗？`)) {
                     return;
                 }
                 const stepsText = (Array.isArray(task.steps) && task.steps.length)
@@ -935,33 +935,30 @@
                     ? ('\n子项：' + task.children.map((c, i) => `${i + 1}. ${c.title}`).join('；'))
                     : '';
                 try {
-                    const res = await fetch('/api/approval/create', {
+                    const res = await fetch('/api/case/intake', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
                             title: task.title,
-                            biz_stage: 'inquiry',
-                            owner_emp_id: '901',
-                            ref_type: 'todo',
-                            ref_id: task.task_id,
-                            priority: task.is_urgent ? 1 : 2,
-                            summary: `来自董事长「我的待办」(${task.task_id}) 转派任务：${task.title}${stepsText}${childrenText}`,
-                            submit_immediately: false,
-                            auto_dispatch: true
+                            case_type: 'ops',
+                            source_channel: 'todo',
+                            priority: task.is_urgent ? 'high' : 'normal',
+                            raw_requirement: `来自「我的待办」(${task.task_id}) 转入：${task.title}${stepsText}${childrenText}`,
+                            dispatch_agent_id: ''
                         })
                     });
                     const data = await res.json();
                     if (data.success) {
-                        const wid = data.data && data.data.work_id ? data.data.work_id : '';
-                        showToast(`已派发工单 ${wid} 给 AI CEO 并唤醒办理`, 'success');
-                        if (window.location.pathname !== '/approval' && confirm(`已生成审批台工单 ${wid} 并唤醒 AI CEO 办理，是否立即前往董事长审批台查看？`)) {
-                            window.location.href = '/approval';
+                        const cid = data.case && data.case.case_id ? data.case.case_id : '';
+                        showToast(`已转入全生命周期跟单中心 ${cid}`, 'success');
+                        if (window.location.pathname !== '/case-center' && confirm(`已在全生命周期跟单中心创建 ${cid}，是否立即前往查看并派发给 AI 员工？`)) {
+                            window.location.href = '/case-center?tab=ops';
                         }
                     } else {
-                        showToast(data.message || '转派失败', 'error');
+                        showToast(data.message || '转入失败', 'error');
                     }
                 } catch (err) {
-                    showToast('转派异常: ' + err.message, 'error');
+                    showToast('转入异常: ' + err.message, 'error');
                 }
             } else if (action === 'copy-title') {
                 const task = findTask(id);
