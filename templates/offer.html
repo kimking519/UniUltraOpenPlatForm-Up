@@ -455,14 +455,68 @@
     .mpn-clickable {
         cursor: pointer;
     }
-    .mpn-history-hint {
-        display: block;
+    .mpn-main-line {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        max-width: 100%;
+        vertical-align: middle;
+    }
+    .mpn-main-line .copy-btn {
+        position: static !important;
+        transform: none !important;
+        flex-shrink: 0;
+        pointer-events: none;
+    }
+    .copyable-cell:hover .mpn-main-line .copy-btn {
+        opacity: 1;
+        pointer-events: auto;
+    }
+    .mpn-main-line .copy-btn:hover {
+        transform: scale(1.06) !important;
+    }
+    .mpn-main-line .copy-btn:active {
+        transform: scale(0.95) !important;
+    }
+    .mpn-history-hint-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
         margin-top: 2px;
+        flex-wrap: nowrap;
+    }
+    .mpn-history-hint {
+        display: inline-block;
         font-size: 11px;
         line-height: 1.25;
         font-weight: 500;
         white-space: nowrap;
         cursor: pointer;
+    }
+    .mpn-copy-hist-btn {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 6px;
+        font-size: 10.5px;
+        line-height: 1.3;
+        font-weight: 600;
+        color: #4f46e5;
+        background: rgba(99, 102, 241, 0.1);
+        border: 1px solid rgba(99, 102, 241, 0.3);
+        border-radius: 4px;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+    .mpn-copy-hist-btn:hover {
+        background: #4f46e5;
+        color: #ffffff;
+        border-color: #4f46e5;
+    }
+    [data-theme="dark"] .mpn-copy-hist-btn {
+        color: #a5b4fc;
+        background: rgba(99, 102, 241, 0.2);
+        border-color: rgba(129, 140, 248, 0.4);
     }
     .mpn-history-hint.same-cli {
         color: #d97706;
@@ -475,6 +529,63 @@
     }
     [data-theme="dark"] .mpn-history-hint.other-cli {
         color: #60a5fa;
+    }
+
+    /* 当天报价醒目高亮（行首琥珀竖条 + 日期旁「今日」小徽标） */
+    .data-table tbody tr.offer-row-today td:first-child {
+        box-shadow: inset 3.5px 0 0 #f59e0b;
+    }
+    .data-table tbody tr.offer-row-today .offer-date-cell {
+        color: #b45309;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    .offer-today-badge {
+        display: inline-block;
+        margin-left: 5px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        font-size: 10.5px;
+        font-weight: 700;
+        line-height: 1.35;
+        background: #f59e0b;
+        color: #ffffff;
+        vertical-align: middle;
+        letter-spacing: 0.02em;
+    }
+    [data-theme="dark"] .data-table tbody tr.offer-row-today td:first-child {
+        box-shadow: inset 3.5px 0 0 #fbbf24;
+    }
+    [data-theme="dark"] .data-table tbody tr.offer-row-today .offer-date-cell {
+        color: #fcd34d;
+    }
+
+    /* 同一批录入订单视觉分组（方案 1：按批次交替底色 + 批次间加粗分隔线） */
+    .data-table tbody tr.offer-batch-even {
+        background-color: #ffffff !important;
+    }
+    .data-table tbody tr.offer-batch-odd {
+        background-color: #f1f5f9 !important;
+    }
+    .data-table tbody tr.offer-batch-start td {
+        border-top: 2px solid #94a3b8 !important;
+    }
+    .data-table tbody tr.offer-batch-even:hover,
+    .data-table tbody tr.offer-batch-odd:hover {
+        background-color: #e2e8f0 !important;
+    }
+    [data-theme="dark"] .data-table tbody tr.offer-batch-even {
+        background-color: rgba(15, 23, 42, 0.35) !important;
+    }
+    [data-theme="dark"] .data-table tbody tr.offer-batch-odd {
+        background-color: rgba(51, 65, 85, 0.45) !important;
+    }
+    [data-theme="dark"] .data-table tbody tr.offer-batch-start td {
+        border-top: 2px solid #64748b !important;
+    }
+    [data-theme="dark"] .data-table tbody tr.offer-batch-even:hover,
+    [data-theme="dark"] .data-table tbody tr.offer-batch-odd:hover {
+        background-color: rgba(148, 163, 184, 0.2) !important;
     }
 </style>
 
@@ -643,12 +754,12 @@
             </thead>
             <tbody>
                 {% for row in items %}
-                <tr>
+                <tr data-offer-date="{{ row.offer_date }}" data-cli-id="{{ row.cli_id }}" data-created-at="{{ row.created_at }}">
                     {% if current_user.rule == '3' %}
                     <td style="text-align: center;"><input type="checkbox" class="row-checkbox"
                             value="{{ row.offer_id }}"></td>
                     {% endif %}
-                    <td>{{ row.offer_date }}</td>
+                    <td class="offer-date-cell">{{ row.offer_date }}</td>
                     <td class="copyable-cell">{{ row.offer_id }}<button class="copy-btn" onclick="copyToClipboard('{{ row.offer_id }}', this)">复制</button></td>
                     {% if current_user.rule == '3' or current_user.rule == '0' %}
                     <td ondblclick="makeEditableSelect(this, '{{ row.offer_id }}', 'cli_id', '{{ row.cli_id }}', cliOptions)">
@@ -658,10 +769,10 @@
                     <td>{{ row.cli_name }}</td>
                     {% endif %}
 
-                    <td class="copyable-cell mpn-clickable" data-mpn="{{ row.inquiry_mpn }}" onclick="handleMpnCtrlClick(event, this.dataset.mpn)" ondblclick="makeEditable(this, '{{ row.offer_id }}', 'inquiry_mpn')" title="按住 Ctrl 点击搜索该型号历史记录"><span>{{ row.inquiry_mpn
-                            }}</span>{% if row.mpn_history_hint %}<span class="mpn-history-hint {{ 'same-cli' if row.mpn_history_hint.type == 'same_cli' else 'other-cli' }}" onclick="event.stopPropagation(); searchMpnHistory('{{ row.inquiry_mpn or row.quoted_mpn }}')" title="点击搜索该型号历史报价记录">{{ '⚠ ' if row.mpn_history_hint.type == 'same_cli' else 'ℹ ' }}{{ row.mpn_history_hint.text }}</span>{% endif %}<button class="copy-btn" onclick="event.stopPropagation(); copyToClipboard('{{ row.inquiry_mpn }}', this)">复制</button></td>
-                    <td class="copyable-cell mpn-clickable" data-field="quoted_mpn" data-mpn="{{ row.quoted_mpn }}" onclick="handleMpnCtrlClick(event, this.dataset.mpn)" ondblclick="makeEditable(this, '{{ row.offer_id }}', 'quoted_mpn')" title="按住 Ctrl 点击搜索该型号历史记录"><span>{{ row.quoted_mpn
-                            }}</span><button class="copy-btn" onclick="event.stopPropagation(); copyToClipboard('{{ row.quoted_mpn }}', this)">复制</button></td>
+                    <td class="copyable-cell mpn-clickable" data-mpn="{{ row.inquiry_mpn }}" onclick="handleMpnCtrlClick(event, this.dataset.mpn)" ondblclick="makeEditable(this, '{{ row.offer_id }}', 'inquiry_mpn')" title="按住 Ctrl 点击搜索该型号历史记录"><div class="mpn-main-line"><span>{{ row.inquiry_mpn
+                            }}</span><button class="copy-btn" onclick="event.stopPropagation(); copyToClipboard('{{ row.inquiry_mpn }}', this)">复制</button></div>{% if row.mpn_history_hint %}<div class="mpn-history-hint-row"><span class="mpn-history-hint {{ 'same-cli' if row.mpn_history_hint.type == 'same_cli' else 'other-cli' }}" onclick="event.stopPropagation(); searchMpnHistory('{{ row.inquiry_mpn or row.quoted_mpn }}')" title="点击搜索该型号历史报价记录">{{ '⚠ ' if row.mpn_history_hint.type == 'same_cli' else 'ℹ ' }}{{ row.mpn_history_hint.text }}</span>{% if (current_user.rule == '3' or current_user.rule == '0') and row.mpn_history_hint.source_offer_id %}<button type="button" class="mpn-copy-hist-btn" onclick="event.stopPropagation(); copyPrevOfferToRow('{{ row.offer_id }}', '{{ row.mpn_history_hint.source_offer_id }}', '{{ row.mpn_history_hint.latest_price }}', '{{ row.mpn_history_hint.latest_date }}')" title="{{ row.mpn_history_hint.hover_tip }}">拷贝报价</button>{% endif %}</div>{% endif %}</td>
+                    <td class="copyable-cell mpn-clickable" data-field="quoted_mpn" data-mpn="{{ row.quoted_mpn }}" onclick="handleMpnCtrlClick(event, this.dataset.mpn)" ondblclick="makeEditable(this, '{{ row.offer_id }}', 'quoted_mpn')" title="按住 Ctrl 点击搜索该型号历史记录"><div class="mpn-main-line"><span>{{ row.quoted_mpn
+                            }}</span><button class="copy-btn" onclick="event.stopPropagation(); copyToClipboard('{{ row.quoted_mpn }}', this)">复制</button></div></td>
                     <td ondblclick="makeEditable(this, '{{ row.offer_id }}', 'quoted_brand')"><span>{{ row.quoted_brand
                             }}</span></td>
                     <td ondblclick="makeEditable(this, '{{ row.offer_id }}', 'quoted_qty', 'number')"><span>{{
@@ -3223,6 +3334,101 @@
     document.addEventListener('DOMContentLoaded', fxRenderButtons);
 
     // 应用筛选条件，跳转到指定页
+    async function copyPrevOfferToRow(targetOfferId, sourceOfferId, latestPrice, latestDate) {
+        if (!targetOfferId || !sourceOfferId) return;
+        const summary = [sourceOfferId, latestPrice, latestDate].filter(Boolean).join(' · ');
+        if (!confirm(`确定将历史报价（${summary}）的成本价、报价、品牌、批号、交期、供应商一键拷贝到当前行吗？`)) {
+            return;
+        }
+        try {
+            const res = await fetch('/api/offer/copy-history', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    target_offer_id: targetOfferId,
+                    source_offer_id: sourceOfferId
+                })
+            });
+            const data = await res.json();
+            if (data.success) {
+                if (typeof showToast === 'function') {
+                    showToast('已拷贝历史报价，正在刷新...', 'success');
+                }
+                setTimeout(() => window.location.reload(), 300);
+            } else {
+                alert('拷贝失败: ' + (data.message || '未知错误'));
+            }
+        } catch (err) {
+            alert('拷贝失败: ' + err.message);
+        }
+    }
+
+    function highlightTodayOfferRows() {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        const todayStr = `${yyyy}-${mm}-${dd}`;
+
+        document.querySelectorAll('.data-table tbody tr[data-offer-date]').forEach(tr => {
+            const rawDate = (tr.dataset.offerDate || '').trim().slice(0, 10);
+            if (rawDate === todayStr) {
+                tr.classList.add('offer-row-today');
+                const dateTd = tr.querySelector('.offer-date-cell');
+                if (dateTd && !dateTd.querySelector('.offer-today-badge')) {
+                    const badge = document.createElement('span');
+                    badge.className = 'offer-today-badge';
+                    badge.textContent = '今日';
+                    dateTd.appendChild(badge);
+                }
+            }
+        });
+    }
+    function applyOfferBatchGrouping() {
+        const rows = Array.from(document.querySelectorAll('.data-table tbody tr[data-offer-date]'));
+        if (!rows.length) return;
+
+        function parseTs(raw) {
+            const s = (raw || '').trim();
+            if (!s) return NaN;
+            // 兼容 "2026-12-24 13:24:50.246486" 格式
+            const iso = s.includes('T') ? s : s.replace(' ', 'T');
+            return new Date(iso).getTime();
+        }
+
+        const BATCH_WINDOW_MS = 5000; // 同客户 + 5秒内连续录入归为同一批次
+        let batchIdx = 0;
+        let prevCli = null;
+        let prevDate = null;
+        let prevTs = NaN;
+
+        rows.forEach((tr, i) => {
+            const cli = (tr.dataset.cliId || '').trim();
+            const dt = (tr.dataset.offerDate || '').trim().slice(0, 10);
+            const ts = parseTs(tr.dataset.createdAt);
+
+            if (i > 0) {
+                const sameCli = cli && prevCli && cli === prevCli;
+                const sameDate = dt && prevDate && dt === prevDate;
+                const withinWindow = !Number.isNaN(ts) && !Number.isNaN(prevTs) && Math.abs(ts - prevTs) <= BATCH_WINDOW_MS;
+                if (!(sameCli && sameDate && withinWindow)) {
+                    batchIdx += 1;
+                    tr.classList.add('offer-batch-start');
+                }
+            }
+
+            tr.classList.add(batchIdx % 2 === 0 ? 'offer-batch-even' : 'offer-batch-odd');
+            prevCli = cli;
+            prevDate = dt;
+            prevTs = ts;
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        highlightTodayOfferRows();
+        applyOfferBatchGrouping();
+    });
+
     function searchMpnHistory(mpn) {
         const kw = (mpn || '').trim();
         if (!kw) return;

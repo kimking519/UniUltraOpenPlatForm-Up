@@ -764,27 +764,88 @@
             transform: translateY(-50%) scale(1.08);
         }
 
-        /* 全站主内容区与弹窗内可点击按钮统一悬停放大 + 按压反馈（排除菜单项、禁用按钮及行内复制按钮） */
-        .main-content button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn),
-        .modal button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn),
-        .modal-overlay button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn),
-        .modal-backdrop button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn) {
+        /* 全站主内容区与弹窗内可点击按钮统一悬停放大 + 按压反馈（排除菜单项、禁用按钮、行内复制按钮及搜索清空按钮） */
+        .main-content button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):not(.global-search-clear-btn),
+        .modal button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):not(.global-search-clear-btn),
+        .modal-overlay button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):not(.global-search-clear-btn),
+        .modal-backdrop button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):not(.global-search-clear-btn) {
             transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, color 0.16s ease, filter 0.16s ease;
             transform-origin: center;
         }
 
-        .main-content button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):hover,
-        .modal button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):hover,
-        .modal-overlay button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):hover,
-        .modal-backdrop button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):hover {
+        .main-content button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):not(.global-search-clear-btn):hover,
+        .modal button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):not(.global-search-clear-btn):hover,
+        .modal-overlay button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):not(.global-search-clear-btn):hover,
+        .modal-backdrop button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):not(.global-search-clear-btn):hover {
             transform: scale(1.04);
         }
 
-        .main-content button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):active,
-        .modal button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):active,
-        .modal-overlay button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):active,
-        .modal-backdrop button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):active {
+        .main-content button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):not(.global-search-clear-btn):active,
+        .modal button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):not(.global-search-clear-btn):active,
+        .modal-overlay button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):not(.global-search-clear-btn):active,
+        .modal-backdrop button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):not(.global-search-clear-btn):active {
             transform: scale(0.97);
+        }
+
+        /* ==================== 全站搜索栏右侧一键清空按钮 (×) ==================== */
+        .global-search-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+
+        .global-search-wrap > input {
+            width: 100% !important;
+            box-sizing: border-box !important;
+        }
+
+        .global-search-clear-btn {
+            position: absolute;
+            right: 7px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 18px;
+            height: 18px;
+            padding: 0;
+            border: none;
+            border-radius: 50%;
+            background: rgba(148, 163, 184, 0.28);
+            color: #475569;
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 4;
+            transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+        }
+
+        .global-search-clear-btn.visible {
+            display: inline-flex;
+        }
+
+        .global-search-clear-btn:hover {
+            background: rgba(100, 116, 139, 0.42);
+            color: #0f172a;
+            transform: translateY(-50%) scale(1.1);
+        }
+
+        .global-search-clear-btn:active {
+            transform: translateY(-50%) scale(0.95);
+        }
+
+        [data-theme="dark"] .global-search-clear-btn {
+            background: rgba(148, 163, 184, 0.25);
+            color: #cbd5e1;
+        }
+
+        [data-theme="dark"] .global-search-clear-btn:hover {
+            background: rgba(148, 163, 184, 0.45);
+            color: #ffffff;
         }
     </style>
 </head>
@@ -1728,6 +1789,137 @@ body {
                 setTimeout(() => { btn.textContent = '复制'; }, 800);
             });
         }
+        /* 全站搜索栏自动挂载框内右侧 × 清空按钮，清空后自动恢复无输入时的结果 */
+        (function initGlobalSearchClearButtons() {
+            const SEARCH_SELECTOR = [
+                'input[type="search"]',
+                'input[type="text"][placeholder*="搜索"]',
+                'input[type="text"][name="search"]',
+                'input[type="text"][id*="search" i]',
+                'input[type="text"][id="filter-kw"]',
+                'input[type="text"][id="filterPayer"]',
+                'input[type="text"].search-input',
+                'input[type="text"].om-search-input'
+            ].join(', ');
+
+            function enhanceSearchInput(input) {
+                if (!input || input.dataset.globalClearBound || input.type === 'hidden') return;
+                if (input.readOnly || input.disabled) return;
+                input.dataset.globalClearBound = '1';
+
+                const wrap = document.createElement('span');
+                wrap.className = 'global-search-wrap';
+
+                // 继承原输入框在 flex/block 布局中的关键尺寸样式，并为过窄的搜索栏给足舒适宽度
+                const inlineStyle = input.style;
+                const hadFullWidth = inlineStyle.width === '100%';
+                ['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'width', 'minWidth', 'maxWidth', 'margin', 'marginLeft', 'marginRight', 'marginTop', 'marginBottom'].forEach(prop => {
+                    if (inlineStyle[prop]) {
+                        wrap.style[prop] = inlineStyle[prop];
+                        if (prop !== 'minWidth') {
+                            input.style[prop] = '';
+                        }
+                    }
+                });
+
+                const cs = window.getComputedStyle(input);
+                const computedW = parseFloat(cs.width) || 0;
+                const inNarrowPanel = !!input.closest('.sidebar-panel, .db-sidebar, .table-list-panel, .modal-body');
+
+                if (hadFullWidth || inNarrowPanel) {
+                    if (!wrap.style.width && !wrap.style.flex) {
+                        wrap.style.width = '100%';
+                    }
+                } else if (wrap.style.flex) {
+                    // flex 自适应搜索栏（如邮件中心、审批台等）：保证最小宽度不低于 220px
+                    const minW = parseFloat(wrap.style.minWidth) || 0;
+                    if (minW < 220) wrap.style.minWidth = '220px';
+                } else {
+                    // 定宽搜索栏（如报价/询价/订单/采购/客户/员工/供应商顶部搜索）：默认至少 240px，完整显示长型号与 × 按钮
+                    const targetW = Math.max(240, computedW);
+                    wrap.style.width = targetW + 'px';
+                    wrap.style.minWidth = '220px';
+                }
+
+                const existingPr = parseFloat(window.getComputedStyle(input).paddingRight) || 8;
+                if (existingPr < 26) {
+                    input.style.paddingRight = '28px';
+                }
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'global-search-clear-btn';
+                btn.setAttribute('aria-label', '清空搜索');
+                btn.title = '清空搜索并恢复默认列表';
+                btn.textContent = '×';
+
+                input.parentNode.insertBefore(wrap, input);
+                wrap.appendChild(input);
+                wrap.appendChild(btn);
+
+                function syncBtn() {
+                    btn.classList.toggle('visible', (input.value || '').length > 0);
+                }
+
+                ['input', 'change', 'keyup', 'focus'].forEach(evt => {
+                    input.addEventListener(evt, syncBtn);
+                });
+                wrap.addEventListener('mouseenter', syncBtn);
+
+                btn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    input.value = '';
+                    syncBtn();
+
+                    // 1) 触发 input / change（适配实时筛选及 change 监听页面）
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
+
+                    // 2) 若在 GET 搜索表单内（如客户/员工/供应商管理），直接提交表单恢复全部结果
+                    if (input.form && (input.name === 'search' || (input.form.method || 'get').toLowerCase() === 'get')) {
+                        input.form.submit();
+                        return;
+                    }
+
+                    // 3) 触发回车事件（适配按 Enter 搜索的页面：邮件、报价、订单、采购、审批台等）
+                    ['keydown', 'keypress', 'keyup'].forEach(evtType => {
+                        input.dispatchEvent(new KeyboardEvent(evtType, {
+                            key: 'Enter',
+                            code: 'Enter',
+                            keyCode: 13,
+                            which: 13,
+                            bubbles: true,
+                            cancelable: true
+                        }));
+                    });
+
+                    input.focus();
+                });
+
+                syncBtn();
+            }
+
+            function scanAll() {
+                document.querySelectorAll(SEARCH_SELECTOR).forEach(enhanceSearchInput);
+                // 同步一次已有值的按钮状态（兼容页面脚本在 DOMContentLoaded 回填 URL 参数的场景）
+                document.querySelectorAll('.global-search-wrap > input').forEach(inp => {
+                    const btn = inp.parentElement && inp.parentElement.querySelector('.global-search-clear-btn');
+                    if (btn) btn.classList.toggle('visible', (inp.value || '').length > 0);
+                });
+            }
+
+            document.addEventListener('DOMContentLoaded', () => {
+                scanAll();
+                setTimeout(scanAll, 150);
+                setTimeout(scanAll, 600);
+            });
+            document.addEventListener('focusin', (e) => {
+                if (e.target && e.target.matches && e.target.matches(SEARCH_SELECTOR)) {
+                    enhanceSearchInput(e.target);
+                }
+            });
+        })();
     </script>
 </body>
 

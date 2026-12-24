@@ -4798,6 +4798,7 @@
             const searchEl = document.getElementById('searchInput');
             if (searchEl) {
                 searchEl.value = addr;
+                searchEl.dispatchEvent(new Event('input', { bubbles: true }));
                 searchEl.focus();
                 searchEmails({ key: 'Enter' });
             }

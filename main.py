@@ -1688,6 +1688,21 @@ async def get_server_memory_api():
     except Exception as e:
         return {"success": False, "message": str(e)}
 
+@app.post("/api/offer/copy-history")
+async def offer_copy_history_api(request: Request, current_user: dict = Depends(login_required)):
+    """一键拷贝历史报价单的报价信息到当前报价行"""
+    if current_user['rule'] not in ['3', '0']:
+        return {"success": False, "message": "无修改权限"}
+    data = await request.json()
+    target_offer_id = (data.get("target_offer_id") or "").strip()
+    source_offer_id = (data.get("source_offer_id") or "").strip()
+    if not target_offer_id or not source_offer_id:
+        return {"success": False, "message": "缺少报价单编号"}
+    from Sills.db_offer import copy_offer_from_history
+    ok, msg = copy_offer_from_history(target_offer_id, source_offer_id)
+    return {"success": ok, "message": msg}
+
+
 @app.post("/api/offer/update")
 async def offer_update_api(offer_id: str = Form(...), field: str = Form(...), value: str = Form(None), current_user: dict = Depends(login_required)):
     # 空值或空字符串统一处理

@@ -116,47 +116,67 @@ def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="
 
 
 def _attach_mpn_year_history_hints(conn, results):
-    """为报价列表的每一行附加 1 年内历史报价小字提醒（区分同客户 / 其他客户）"""
+    """为报价列表的每一行附加「该条报价之前 1 年内」历史报价小字提醒（仅往前统计，不往后）"""
     if not results:
         return
     from datetime import datetime, timedelta
 
+    def _parse_date(val):
+        s = str(val or "").strip()[:10]
+        if not s:
+            return None
+        try:
+            return datetime.strptime(s, "%Y-%m-%d")
+        except Exception:
+            return None
+
     mpn_set = set()
+    page_dates = []
     for r in results:
         for k in ("inquiry_mpn", "quoted_mpn"):
             val = str(r.get(k) or "").strip().upper()
             if val:
                 mpn_set.add(val)
+        dt = _parse_date(r.get("offer_date"))
+        if dt:
+            page_dates.append(dt)
+
     if not mpn_set:
         for r in results:
             r["mpn_history_hint"] = None
         return
 
-    cutoff_date = (datetime.now() - timedelta(days=365)).strftime("%Y-%m-%d")
+    min_page_dt = min(page_dates) if page_dates else datetime.now()
+    max_page_dt = max(page_dates) if page_dates else datetime.now()
+    cutoff_date = (min_page_dt - timedelta(days=365)).strftime("%Y-%m-%d")
+    upper_date = max_page_dt.strftime("%Y-%m-%d")
+
     mpn_list = list(mpn_set)
     placeholders = ",".join("?" * len(mpn_list))
 
     hist_rows = conn.execute(
         f"""
-        SELECT o.offer_id, o.offer_date, o.inquiry_mpn, o.quoted_mpn,
-               o.offer_price_rmb, o.is_transferred,
+        SELECT o.offer_id, o.offer_date, o.created_at, o.inquiry_mpn, o.quoted_mpn,
+               o.cost_price_rmb, o.offer_price_rmb, o.price_kwr, o.price_usd, o.is_transferred,
                COALESCE(o.cli_id, q.cli_id) AS resolved_cli_id
         FROM uni_offer o
         LEFT JOIN uni_quote q ON o.quote_id = q.quote_id
-        WHERE o.offer_date >= ?
+        WHERE o.offer_date >= ? AND o.offer_date <= ?
           AND (
               UPPER(TRIM(COALESCE(o.inquiry_mpn, ''))) IN ({placeholders})
               OR UPPER(TRIM(COALESCE(o.quoted_mpn, ''))) IN ({placeholders})
           )
         ORDER BY o.offer_date DESC, o.created_at DESC, o.offer_id DESC
         """,
-        [cutoff_date] + mpn_list + mpn_list
+        [cutoff_date, upper_date] + mpn_list + mpn_list
     ).fetchall()
 
     # 按归一化型号建索引
     by_mpn = {}
     for hr in hist_rows:
         hd = dict(hr)
+        hd["_date_str"] = str(hd.get("offer_date") or "").strip()[:10]
+        hd["_created_str"] = str(hd.get("created_at") or "").strip()
         keys = set()
         for k in ("inquiry_mpn", "quoted_mpn"):
             v = str(hd.get(k) or "").strip().upper()
@@ -165,24 +185,59 @@ def _attach_mpn_year_history_hints(conn, results):
         for mk in keys:
             by_mpn.setdefault(mk, []).append(hd)
 
-    def _fmt_price(val):
+    def _fmt_price(val, prefix="¥", decimals=4):
         try:
             num = float(val or 0)
             if num <= 0:
                 return ""
-            return f"¥{num:.4f}".rstrip("0").rstrip(".")
+            return f"{prefix}{num:.{decimals}f}".rstrip("0").rstrip(".")
         except Exception:
             return ""
 
+    def _build_hover_tip(latest):
+        cost_rmb = _fmt_price(latest.get("cost_price_rmb"), "¥", 4) or "-"
+        offer_rmb = _fmt_price(latest.get("offer_price_rmb"), "¥", 4) or "-"
+        offer_krw = _fmt_price(latest.get("price_kwr"), "₩", 1) or "-"
+        offer_usd = _fmt_price(latest.get("price_usd"), "$", 3) or "-"
+        oid = latest.get("offer_id") or ""
+        odate = latest.get("offer_date") or ""
+        return (
+            f"历史报价单 {oid} ({odate})\n"
+            f"成本RMB: {cost_rmb}\n"
+            f"报价RMB: {offer_rmb}\n"
+            f"报价KRW: {offer_krw}\n"
+            f"报价USD: {offer_usd}\n"
+            f"点击一键原样拷贝到当前行"
+        )
+
     for r in results:
-        row_id = r.get("offer_id")
+        row_id = str(r.get("offer_id") or "")
         row_cli = str(r.get("cli_id") or "").strip()
+        row_dt = _parse_date(r.get("offer_date"))
         primary_mpn = str(r.get("inquiry_mpn") or r.get("quoted_mpn") or "").strip().upper()
-        if not primary_mpn or primary_mpn not in by_mpn:
+        if not primary_mpn or primary_mpn not in by_mpn or not row_dt:
             r["mpn_history_hint"] = None
             continue
 
-        matched = [h for h in by_mpn[primary_mpn] if h.get("offer_id") != row_id]
+        row_date_str = row_dt.strftime("%Y-%m-%d")
+        row_created_str = str(r.get("created_at") or "").strip()
+        row_min_date_str = (row_dt - timedelta(days=365)).strftime("%Y-%m-%d")
+
+        # 严格往前统计：[row_date - 365天, row_date]，且早于当前这条记录（不统计之后的报价）
+        matched = []
+        for h in by_mpn[primary_mpn]:
+            h_id = str(h.get("offer_id") or "")
+            if h_id == row_id:
+                continue
+            h_date = h["_date_str"]
+            if not h_date or h_date < row_min_date_str or h_date > row_date_str:
+                continue
+            if h_date == row_date_str:
+                # 同一天的报价仅统计更早创建的记录
+                if (h["_created_str"], h_id) >= (row_created_str, row_id):
+                    continue
+            matched.append(h)
+
         if not matched:
             r["mpn_history_hint"] = None
             continue
@@ -202,6 +257,10 @@ def _attach_mpn_year_history_hints(conn, results):
             r["mpn_history_hint"] = {
                 "type": "same_cli",
                 "count": len(same_cli),
+                "source_offer_id": latest.get("offer_id") or "",
+                "latest_price": price_str,
+                "latest_date": latest.get("offer_date") or "",
+                "hover_tip": _build_hover_tip(latest),
                 "text": " · ".join(parts),
             }
         else:
@@ -218,8 +277,56 @@ def _attach_mpn_year_history_hints(conn, results):
             r["mpn_history_hint"] = {
                 "type": "other_cli",
                 "count": len(matched),
+                "source_offer_id": latest.get("offer_id") or "",
+                "latest_price": price_str,
+                "latest_date": latest.get("offer_date") or "",
+                "hover_tip": _build_hover_tip(latest),
                 "text": " · ".join(parts),
             }
+
+
+def copy_offer_from_history(target_offer_id: str, source_offer_id: str):
+    """将历史报价的字段值原样拷贝到当前报价行（不按当前汇率重算，保持价格字段一模一样）"""
+    src = get_offer_by_id(source_offer_id)
+    if not src:
+        return False, f"未找到历史报价单 {source_offer_id}"
+
+    payload = {}
+    for field in ("quoted_mpn", "quoted_brand", "date_code", "delivery_date", "vendor_id", "remark"):
+        val = src.get(field)
+        if val is not None and str(val).strip() != "":
+            payload[field] = val
+
+    for num_field in ("cost_price_rmb", "offer_price_rmb", "price_kwr", "price_usd", "price_jpy"):
+        val = src.get(num_field)
+        if val is not None and str(val).strip() != "":
+            try:
+                payload[num_field] = float(val)
+            except Exception:
+                pass
+
+    if payload.get("offer_price_rmb", 0) > 0:
+        payload["status"] = "已报价"
+    elif src.get("status"):
+        payload["status"] = src.get("status")
+
+    if not payload:
+        return False, "历史报价单无可用报价数据"
+
+    set_clauses = [f"{k} = ?" for k in payload.keys()]
+    values = list(payload.values()) + [target_offer_id]
+    try:
+        with get_db_connection() as conn:
+            res = conn.execute(
+                f"UPDATE uni_offer SET {', '.join(set_clauses)} WHERE offer_id = ?",
+                values
+            )
+            conn.commit()
+            if res.rowcount <= 0:
+                return False, f"未找到目标报价单 {target_offer_id}"
+        return True, "历史报价已原样拷贝"
+    except Exception as e:
+        return False, f"拷贝失败: {e}"
 
 def get_all_offers():
     """获取全部报价记录（含关联名称、组合信息、汇率补算与利润计算）用于全量导出"""
