@@ -670,6 +670,12 @@
             <option value="已报价" {% if status=='已报价' %}selected{% endif %}>已报价</option>
             <option value="缺货" {% if status=='缺货' %}selected{% endif %}>缺货</option>
         </select>
+        <select id="price_filter" title="按价格筛选">
+            <option value="" {% if price_filter=='' %}selected{% endif %}>全部价格</option>
+            <option value="zero" {% if price_filter=='zero' %}selected{% endif %}>报价(RMB)为0</option>
+            <option value="positive" {% if price_filter=='positive' %}selected{% endif %}>报价(RMB)大于0</option>
+            <option value="cost_zero" {% if price_filter=='cost_zero' %}selected{% endif %}>成本价为0</option>
+        </select>
     </div>
     {% if current_user.rule == '3' or current_user.rule == '0' %}
     <!-- 按钮组：新增报价、加价保持可见，其他整合到加号下拉菜单 -->
@@ -690,6 +696,14 @@
                 加价
             </button>
         </div>
+        {% if current_user.rule == '3' %}
+        <button class="btn" onclick="openSpotBatchModal()" title="查询立创/云汉/圣禾堂国内现货，自动写入最优供应商、库存数量与成本单价（勾选1条即处理单条，可多选或处理本页）" style="background: linear-gradient(135deg, #059669 0%, #10B981 100%); color: white; margin-right: 8px;">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+            </svg>
+            最优现货价
+        </button>
+        {% endif %}
         <div class="page-actions-dropdown">
             <button class="dropdown-toggle" onclick="toggleActionDropdown(this, event)" title="更多操作">
                 <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -796,6 +810,7 @@
                     <th style="display: none;">负责人</th>
                     <th>状态</th>
                     <th>已转</th>
+                    <th>备注</th>
                     {% if current_user.rule == '3' %}
                     <th class="sticky-action-col">操作</th>
                     {% endif %}
@@ -803,7 +818,7 @@
             </thead>
             <tbody>
                 {% for row in items %}
-                <tr data-offer-date="{{ row.offer_date }}" data-cli-id="{{ row.cli_id }}" data-created-at="{{ row.created_at }}">
+                <tr data-offer-id="{{ row.offer_id }}" data-offer-date="{{ row.offer_date }}" data-cli-id="{{ row.cli_id }}" data-created-at="{{ row.created_at }}">
                     {% if current_user.rule == '3' %}
                     <td style="text-align: center;"><input type="checkbox" class="row-checkbox"
                             value="{{ row.offer_id }}"></td>
@@ -824,7 +839,7 @@
                             }}</span><button class="copy-btn" onclick="event.stopPropagation(); copyToClipboard('{{ row.quoted_mpn }}', this)">复制</button></div></td>
                     <td ondblclick="makeEditable(this, '{{ row.offer_id }}', 'quoted_brand')"><span>{{ row.quoted_brand
                             }}</span></td>
-                    <td ondblclick="makeEditable(this, '{{ row.offer_id }}', 'quoted_qty', 'number')"><span>{{
+                    <td data-field="quoted_qty" ondblclick="makeEditable(this, '{{ row.offer_id }}', 'quoted_qty', 'number')"><span>{{
                             row.quoted_qty }}</span></td>
                     <td data-field="date_code" ondblclick="makeEditable(this, '{{ row.offer_id }}', 'date_code')"><span>{{ row.date_code
                             }}</span></td>
@@ -843,14 +858,14 @@
                             style="color:var(--primary);">{{ "%.3f"|format(row.price_usd or 0) }}</span></td>
                     <td data-field="price_jpy" style="display: none;" ondblclick="makeEditablePrice(this, '{{ row.offer_id }}', 'price_jpy', 'JPY')"><span
                             style="color:var(--primary);">{{ "%.2f"|format(row.price_jpy or 0) }}</span></td>
-                    <td><span style="color:#10b981; font-weight:500;">{{ row.profit }}</span></td>
-                    <td><span style="color:#10b981; font-weight:bold;">{{ row.total_profit }}</span></td>
+                    <td data-field="profit"><span style="color:#10b981; font-weight:500;">{{ row.profit }}</span></td>
+                    <td data-field="total_profit"><span style="color:#10b981; font-weight:bold;">{{ row.total_profit }}</span></td>
                     {% if current_user.rule == '3' or current_user.rule == '0' %}
-                    <td ondblclick="makeEditableSelect(this, '{{ row.offer_id }}', 'vendor_id', '{{ row.vendor_id }}', vendorOptions)">
+                    <td data-field="vendor_id" ondblclick="makeEditableSelect(this, '{{ row.offer_id }}', 'vendor_id', '{{ row.vendor_id }}', vendorOptions)">
                         <span>{{ row.vendor_name }}</span>
                     </td>
                     {% else %}
-                    <td>{{ row.vendor_name }}</td>
+                    <td data-field="vendor_id">{{ row.vendor_name }}</td>
                     {% endif %}
                     <td ondblclick="makeEditable(this, '{{ row.offer_id }}', 'inquiry_brand')"><span>{{ row.inquiry_brand }}</span></td>
                     <td ondblclick="makeEditable(this, '{{ row.offer_id }}', 'inquiry_qty', 'number')"><span>{{
@@ -865,6 +880,9 @@
                         <span class="badge {% if row.is_transferred == '已转' %}badge-success{% else %}badge-warning{% endif %}">
                             {{ row.is_transferred }}
                         </span>
+                    </td>
+                    <td data-field="remark" ondblclick="makeRemarkEditable(this, '{{ row.offer_id }}')" title="双击添加/修改备注" style="min-width:130px;max-width:240px;">
+                        <span style="white-space:pre-wrap;word-break:break-word;">{{ row.remark or '' }}</span>
                     </td>
 
                     {% if current_user.rule == '3' %}
@@ -894,7 +912,7 @@
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="22" style="text-align: center; color: var(--secondary); padding: 2rem;">暂无报价记录，请添加新报价。
+                    <td colspan="23" style="text-align: center; color: var(--secondary); padding: 2rem;">暂无报价记录，请添加新报价。
                     </td>
                 </tr>
                 {% endfor %}
@@ -908,14 +926,14 @@
         <span style="color: var(--secondary); font-size: 0.9rem;">共 {{ total }} 条记录</span>
         <div style="display: flex; gap: 0.5rem;">
             {% if page > 1 %}
-            <a href="/offer?page={{ page - 1 }}&search={{ search }}&start_date={{ start_date }}&end_date={{ end_date }}&page_size={{ page_size }}&is_transferred={{ is_transferred }}&status={{ status }}&cli_id={{ cli_id }}"
+            <a href="/offer?page={{ page - 1 }}&search={{ search }}&start_date={{ start_date }}&end_date={{ end_date }}&page_size={{ page_size }}&is_transferred={{ is_transferred }}&status={{ status }}&cli_id={{ cli_id }}&price_filter={{ price_filter }}"
                 class="btn"
                 style="padding: 0.3rem 0.8rem; text-decoration: none; color: var(--text); border: 1px solid var(--border);">上一页</a>
             {% endif %}
             <span style="padding: 0.3rem 0.8rem; background: var(--primary); color: white; border-radius: 4px;">{{ page
                 }} / {{ total_pages if total_pages > 0 else 1 }}</span>
             {% if page < total_pages %} <a
-                href="/offer?page={{ page + 1 }}&search={{ search }}&start_date={{ start_date }}&end_date={{ end_date }}&page_size={{ page_size }}&is_transferred={{ is_transferred }}&status={{ status }}&cli_id={{ cli_id }}"
+                href="/offer?page={{ page + 1 }}&search={{ search }}&start_date={{ start_date }}&end_date={{ end_date }}&page_size={{ page_size }}&is_transferred={{ is_transferred }}&status={{ status }}&cli_id={{ cli_id }}&price_filter={{ price_filter }}"
                 class="btn"
                 style="padding: 0.3rem 0.8rem; text-decoration: none; color: var(--text); border: 1px solid var(--border);">
                 下一页</a>
@@ -1071,6 +1089,13 @@
                     <input type="text" name="delivery_date" id="formDeliveryDate" value="1~3days" placeholder="交期"
                         style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px;">
                 </div>
+
+                <!-- 备注（选填） -->
+                <div>
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">备注（选填）</label>
+                    <textarea name="remark" id="formRemark" rows="2" placeholder="输入该条报价的备注说明（可换行）"
+                        style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px; resize: vertical; box-sizing: border-box;"></textarea>
+                </div>
             </div>
         </form>
     </div>
@@ -1199,6 +1224,7 @@
         formData.append('actual_qty', qty);
         formData.append('date_code', date_code);
         formData.append('delivery_date', delivery_date);
+        formData.append('remark', form.remark ? form.remark.value.trim() : '');
         if (cli_id) formData.append('cli_id', cli_id);
 
         const autoTodo = !!document.getElementById('offerAutoTodoCb')?.checked;
@@ -1998,37 +2024,143 @@
         const isOpening = modal.style.display === 'none';
         if (isOpening && id === 'addModal') {
             document.getElementById('formCliId').value = '';
+            const remarkEl = document.getElementById('formRemark');
+            if (remarkEl) remarkEl.value = '';
             toggleManualOfferFields(false);
         }
         modal.style.display = isOpening ? 'flex' : 'none';
     }
 
     // 编辑RMB价格字段，完成后自动计算 KWR 和 USD
-    async function makeEditableRmb(td, offer_id, field) {
-        if (td.querySelector('input')) return;
+    const _offerMeasureCtx = document.createElement('canvas').getContext('2d');
 
-        const originalValue = td.querySelector('span').innerText.trim();
-        td.innerHTML = `<input type="number" step="0.0001" value="${originalValue}" style="width: 100%; min-width: 60px; padding: 4px; box-sizing: border-box;">`;
-        const input = td.querySelector('input');
+    function createFloatingEditor(td, opts) {
+        if (td.dataset.editing === '1') return null;
+        td.dataset.editing = '1';
+
+        if (!document.getElementById('offerFloatingEditorStyle')) {
+            const st = document.createElement('style');
+            st.id = 'offerFloatingEditorStyle';
+            st.textContent = 'input.offer-floating-editor{transition:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;animation:none !important;}input.offer-floating-editor::-webkit-outer-spin-button,input.offer-floating-editor::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}';
+            document.head.appendChild(st);
+        }
+
+        const rect = td.getBoundingClientRect();
+        const cs = getComputedStyle(td);
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+
+        const input = document.createElement('input');
+        input.type = opts.inputType || 'text';
+        if (opts.step) input.step = opts.step;
+        input.value = opts.value != null ? opts.value : '';
+        if (opts.placeholder) input.placeholder = opts.placeholder;
+        input.className = 'offer-floating-editor';
+        input.style.position = 'fixed';
+        input.style.zIndex = '99999';
+        input.style.padding = '3px 7px';
+        input.style.margin = '0';
+        input.style.boxSizing = 'border-box';
+        input.style.fontSize = cs.fontSize || '13px';
+        input.style.fontFamily = cs.fontFamily || 'inherit';
+        input.style.fontWeight = cs.fontWeight || '400';
+        input.style.lineHeight = '1.35';
+        input.style.background = isDark ? '#1e293b' : '#ffffff';
+        input.style.color = isDark ? '#f1f5f9' : '#0f172a';
+        input.style.border = '2px solid #6366f1';
+        input.style.borderRadius = '6px';
+        input.style.boxShadow = '0 8px 24px rgba(15,23,42,0.24)';
+        input.style.outline = 'none';
+        input.style.height = Math.max(26, Math.min(Math.round(rect.height) - 2, 34)) + 'px';
+
+        let mirrorEl = document.getElementById('offerEditorMeasureMirror');
+        if (!mirrorEl) {
+            mirrorEl = document.createElement('span');
+            mirrorEl.id = 'offerEditorMeasureMirror';
+            mirrorEl.style.cssText = 'position:fixed;left:-99999px;top:0;visibility:hidden;white-space:pre;display:inline-block;padding:0;margin:0;border:0;pointer-events:none;';
+            document.body.appendChild(mirrorEl);
+        }
+
+        const fitWidth = () => {
+            const curRect = td.getBoundingClientRect();
+            const ics = getComputedStyle(input);
+            mirrorEl.style.fontSize = ics.fontSize;
+            mirrorEl.style.fontFamily = ics.fontFamily;
+            mirrorEl.style.fontWeight = ics.fontWeight;
+            mirrorEl.style.letterSpacing = ics.letterSpacing;
+            mirrorEl.textContent = (input.value || input.placeholder || '') + '  ';
+            const textW = mirrorEl.getBoundingClientRect().width;
+            const maxW = Math.min(560, window.innerWidth - 24);
+            const w = Math.min(Math.max(Math.ceil(textW) + 28, 44), maxW);
+            input.style.width = w + 'px';
+            const maxLeft = Math.max(8, window.innerWidth - w - 10);
+            const left = Math.min(curRect.left, maxLeft);
+            const h = input.offsetHeight || 30;
+            const top = Math.max(6, Math.min(curRect.top + Math.max(0, (curRect.height - h) / 2), window.innerHeight - h - 6));
+            input.style.left = Math.max(8, left) + 'px';
+            input.style.top = top + 'px';
+        };
+
+        let closed = false;
+        const cleanup = () => {
+            if (closed) return false;
+            closed = true;
+            delete td.dataset.editing;
+            window.removeEventListener('resize', onWinChange, false);
+            window.removeEventListener('scroll', onWinChange, false);
+            input.removeEventListener('blur', onBlur);
+            if (input.parentNode) input.parentNode.removeChild(input);
+            return true;
+        };
+
+        const onWinChange = (e) => {
+            if (e && e.type === 'scroll' && e.target !== document && e.target !== document.documentElement && e.target !== window) return;
+            fitWidth();
+        };
+
+        const onBlur = async () => {
+            if (closed) return;
+            const val = input.value;
+            cleanup();
+            if (typeof opts.onCommit === 'function') await opts.onCommit(val);
+        };
+
+        input.addEventListener('input', fitWidth);
+        input.addEventListener('blur', onBlur);
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                input.blur();
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                if (cleanup() && typeof opts.onCancel === 'function') opts.onCancel();
+            }
+        });
+
+        document.body.appendChild(input);
+        fitWidth();
         input.focus();
+        input.select();
+
+        window.addEventListener('resize', onWinChange, false);
+        window.addEventListener('scroll', onWinChange, false);
+        return input;
+    }
+
+    async function makeEditableRmb(td, offer_id, field) {
+        const span = td.querySelector('span');
+        const originalValue = (span ? span.innerText : td.innerText).trim();
 
         const saveRmb = async (newValue) => {
             if (newValue === originalValue) {
-                td.innerHTML = `<span>${originalValue}</span>`;
                 return;
             }
-
-            // 只更新 offer_price_rmb，后端会自动计算 price_kwr 和 price_usd
             const formData = new FormData();
             formData.append('offer_id', offer_id);
             formData.append('field', field);
             formData.append('value', newValue);
 
             try {
-                const res = await fetch('/api/offer/update', {
-                    method: 'POST',
-                    body: formData
-                });
+                const res = await fetch('/api/offer/update', { method: 'POST', body: formData });
                 const data = await res.json();
 
                 if (data.success) {
@@ -2054,55 +2186,79 @@
                     }
                 } else {
                     alert('更新失败：' + data.message);
-                    td.innerHTML = `<span>${originalValue}</span>`;
                 }
             } catch (e) {
                 console.error('Error:', e);
                 alert('请求失败，请稍后重试');
-                td.innerHTML = `<span>${originalValue}</span>`;
             }
         };
 
-        input.onblur = () => saveRmb(input.value);
-        input.onkeydown = (e) => {
-            if (e.key === 'Enter') input.blur();
-            if (e.key === 'Escape') {
-                td.innerHTML = `<span>${originalValue}</span>`;
-            }
-        };
+        createFloatingEditor(td, { value: originalValue, inputType: 'number', step: '0.0001', onCommit: saveRmb });
     }
 
     function makeEditable(td, offer_id, field, inputType = 'text') {
-        if (td.querySelector('input')) return;
         const isSpan = td.querySelector('span') !== null;
         const originalValue = (isSpan ? td.querySelector('span').innerText : td.innerText).trim();
-        td.innerHTML = `<input type="${inputType}" value="${originalValue}" style="width: 100%; min-width: 60px; padding: 4px; box-sizing: border-box;">`;
-        const input = td.querySelector('input');
-        input.focus();
-
-        input.onblur = () => saveEdit(td, offer_id, field, input.value, originalValue);
-        input.onkeydown = (e) => {
-            if (e.key === 'Enter') input.blur();
-            if (e.key === 'Escape') td.innerHTML = `<span>${originalValue}</span>`;
-        };
+        createFloatingEditor(td, {
+            value: originalValue,
+            inputType: inputType,
+            onCommit: async (val) => {
+                if (val === originalValue) return;
+                saveEdit(td, offer_id, field, val, originalValue);
+            }
+        });
     }
 
-    // 编辑价格字段（KWR/USD/JPY），完成后自动反算 RMB 并刷新所有价格
-    async function makeEditablePrice(td, offer_id, field, currency) {
-        if (td.querySelector('input')) return;
+    function makeRemarkEditable(td, offerId) {
+        const span = td.querySelector('span');
+        const originalValue = span ? span.innerText.trim() : td.innerText.trim();
 
-        const originalValue = td.querySelector('span').innerText.trim();
-        // 根据货币类型设置合适的步长
+        const saveRemark = async (rawVal) => {
+            const val = rawVal.trim();
+            if (val === originalValue) return;
+            const setSpan = (txt, color) => {
+                td.innerHTML = '';
+                const s = document.createElement('span');
+                s.style.whiteSpace = 'pre-wrap';
+                s.style.wordBreak = 'break-word';
+                if (color) s.style.color = color;
+                s.textContent = txt;
+                td.appendChild(s);
+            };
+            const fd = new FormData();
+            fd.append('offer_id', offerId);
+            fd.append('field', 'remark');
+            fd.append('value', val);
+            try {
+                const r = await fetch('/api/offer/update', { method: 'POST', body: fd });
+                const d = await r.json();
+                if (d.success) {
+                    setSpan(val, 'green');
+                    setTimeout(() => setSpan(val), 1000);
+                } else {
+                    alert('备注保存失败：' + d.message);
+                }
+            } catch (e) {
+                alert('备注保存请求失败');
+            }
+        };
+
+        createFloatingEditor(td, {
+            value: originalValue,
+            inputType: 'text',
+            placeholder: '输入备注，回车或点击外部保存',
+            onCommit: saveRemark
+        });
+    }
+
+    async function makeEditablePrice(td, offer_id, field, currency) {
+        const span = td.querySelector('span');
+        const originalValue = (span ? span.innerText : td.innerText).trim();
         const step = currency === 'KWR' ? '0.1' : (currency === 'JPY' ? '0.01' : '0.001');
-        td.innerHTML = `<input type="number" step="${step}" value="${originalValue}" style="width: 100%; min-width: 60px; padding: 4px; box-sizing: border-box;">`;
-        const input = td.querySelector('input');
-        input.focus();
+        const fmtVal = v => currency === 'KWR' ? parseFloat(v).toFixed(1) : (currency === 'JPY' ? parseFloat(v).toFixed(2) : parseFloat(v).toFixed(3));
 
         const savePrice = async (newValue) => {
             if (newValue === originalValue) {
-                // 根据货币类型格式化显示
-                const fmt = currency === 'KWR' ? parseFloat(originalValue).toFixed(1) : (currency === 'JPY' ? parseFloat(originalValue).toFixed(2) : parseFloat(originalValue).toFixed(3));
-                td.innerHTML = `<span style="color:var(--primary);">${fmt}</span>`;
                 return;
             }
 
@@ -2112,20 +2268,15 @@
             formData.append('value', newValue);
 
             try {
-                const res = await fetch('/api/offer/update', {
-                    method: 'POST',
-                    body: formData
-                });
+                const res = await fetch('/api/offer/update', { method: 'POST', body: formData });
                 const data = await res.json();
 
                 if (data.success) {
-                    // 更新当前编辑的单元格
-                    const fmt = currency === 'KWR' ? parseFloat(newValue).toFixed(1) : (currency === 'JPY' ? parseFloat(newValue).toFixed(2) : parseFloat(newValue).toFixed(3));
+                    const fmt = fmtVal(newValue);
                     td.innerHTML = `<span style="color:var(--primary);">${fmt}</span>`;
                     td.style.backgroundColor = '#dcfce7';
                     setTimeout(() => td.style.backgroundColor = 'transparent', 1000);
 
-                    // 如果返回了更新后的所有价格，按 data-field 精准刷新整行价格单元格（兼容拖拽列排序）
                     if (data.prices) {
                         const row = td.closest('tr');
                         if (row) {
@@ -2150,45 +2301,14 @@
                     }
                 } else {
                     alert('更新失败：' + data.message);
-                    const fmt = currency === 'KWR' ? parseFloat(originalValue).toFixed(1) : (currency === 'JPY' ? parseFloat(originalValue).toFixed(2) : parseFloat(originalValue).toFixed(3));
-                    td.innerHTML = `<span style="color:var(--primary);">${fmt}</span>`;
                 }
             } catch (e) {
                 console.error('Error:', e);
                 alert('请求失败，请稍后重试');
-                const fmt = currency === 'KWR' ? parseFloat(originalValue).toFixed(1) : (currency === 'JPY' ? parseFloat(originalValue).toFixed(2) : parseFloat(originalValue).toFixed(3));
-                td.innerHTML = `<span style="color:var(--primary);">${fmt}</span>`;
             }
         };
 
-        input.onblur = () => savePrice(input.value);
-        input.onkeydown = (e) => {
-            if (e.key === 'Enter') input.blur();
-            if (e.key === 'Escape') {
-                const fmt = currency === 'KWR' ? parseFloat(originalValue).toFixed(1) : (currency === 'JPY' ? parseFloat(originalValue).toFixed(2) : parseFloat(originalValue).toFixed(3));
-                td.innerHTML = `<span style="color:var(--primary);">${fmt}</span>`;
-            }
-        };
-    }
-
-    function makeEditableSelect(td, id, field, originalId, optionsHtml) {
-        if (td.querySelector('select')) return;
-        const originalText = td.querySelector('span').innerText;
-        td.innerHTML = `<select style="width: 100%; padding: 4px; box-sizing: border-box;">${optionsHtml}</select>`;
-        const select = td.querySelector('select');
-        select.value = originalId;
-        select.focus();
-
-        select.onblur = () => {
-            if (select.value !== originalId) {
-                saveEdit(td, id, field, select.value, originalText, select.options[select.selectedIndex].text);
-            } else {
-                td.innerHTML = `<span>${originalText}</span>`;
-            }
-        };
-        select.onkeydown = (e) => {
-            if (e.key === 'Escape') td.innerHTML = `<span>${originalText}</span>`;
-        };
+        createFloatingEditor(td, { value: originalValue, inputType: 'number', step: step, onCommit: savePrice });
     }
 
     function saveEdit(td, offer_id, field, newValue, originalValue, newText = null) {
@@ -3134,7 +3254,7 @@
         }
 
         // 为所有筛选控件添加 change 事件，自动提交
-        ['search', 'start_date', 'end_date', 'cli_id', 'is_transferred', 'status', 'page_size'].forEach(id => {
+        ['search', 'start_date', 'end_date', 'cli_id', 'is_transferred', 'status', 'price_filter', 'page_size'].forEach(id => {
             const el = document.getElementById(id);
             if (el) {
                 el.addEventListener('change', () => {
@@ -3608,10 +3728,11 @@
         const cli_id = document.getElementById('cli_id').value;
         const is_transferred = document.getElementById('is_transferred').value;
         const status = document.getElementById('status').value;
+        const price_filter = document.getElementById('price_filter').value;
         const page_size = document.getElementById('page_size').value;
 
-        // 始终传递 is_transferred 和 status 参数（即使是空值）
-        let url = `/offer?page=${page}&page_size=${page_size}&is_transferred=${encodeURIComponent(is_transferred)}&status=${encodeURIComponent(status)}`;
+        // 始终传递 is_transferred、status 和 price_filter 参数（即使是空值）
+        let url = `/offer?page=${page}&page_size=${page_size}&is_transferred=${encodeURIComponent(is_transferred)}&status=${encodeURIComponent(status)}&price_filter=${encodeURIComponent(price_filter)}`;
         if (search) url += `&search=${search}`;
         if (start_date) url += `&start_date=${start_date}`;
         if (end_date) url += `&end_date=${end_date}`;
@@ -3813,6 +3934,336 @@
             btn.textContent = '确认并打开跟单中心 ↗';
         }
     };
+})();
+</script>
+
+<style>
+    #sppModal {
+        position: fixed; inset: 0; background: rgba(15,23,42,0.62); backdrop-filter: blur(4px);
+        z-index: 3300; display: none; align-items: center; justify-content: center; padding: 1rem;
+    }
+    #sppModal .spp-card {
+        background: #ffffff; color: #0f172a; width: 100%; max-width: 980px; max-height: 92vh; overflow-y: auto;
+        border-radius: 16px; padding: 1.25rem 1.4rem; box-shadow: 0 28px 64px rgba(0,0,0,0.36);
+        border: 1px solid rgba(148,163,184,0.28);
+    }
+    [data-theme="dark"] #sppModal .spp-card { background: #1e293b; color: #f1f5f9; border-color: rgba(148,163,184,0.25); }
+    #sppModal .spp-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; white-space: nowrap;
+        font-size: 0.82rem; font-weight: 600; padding: 8px 15px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.3);
+        background: rgba(148,163,184,0.12); color: inherit; transition: all 0.15s ease;
+    }
+    #sppModal .spp-btn:hover:not(:disabled) { border-color: #059669; transform: translateY(-1px); }
+    #sppModal .spp-btn.primary { background: linear-gradient(135deg, #059669, #10B981); color: #fff; border-color: transparent; }
+    #sppModal .spp-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    #sppModal .spp-scope-opt {
+        display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; cursor: pointer;
+        border: 1px solid rgba(148,163,184,0.28); margin-bottom: 8px; font-size: 0.86rem; font-weight: 600;
+    }
+    #sppModal .spp-scope-opt:has(input:checked) { border-color: #059669; background: rgba(16,185,129,0.07); }
+    #sppModal .spp-track {
+        height: 10px; border-radius: 999px; background: rgba(148,163,184,0.2); overflow: hidden; width: 100%;
+    }
+    #sppModal .spp-bar {
+        height: 100%; width: 0%; background: linear-gradient(90deg, #059669, #10B981); transition: width 0.25s ease;
+    }
+    #sppModal .spp-table-wrap {
+        max-height: 44vh; overflow: auto; border: 1px solid rgba(148,163,184,0.25); border-radius: 10px; margin-top: 0.75rem;
+    }
+    #sppModal .spp-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.78rem; }
+    #sppModal .spp-table th {
+        position: sticky; top: 0; z-index: 1; text-align: left; padding: 8px 10px; font-size: 0.74rem;
+        background: #f1f5f9; color: #475569; border-bottom: 1px solid rgba(148,163,184,0.25); white-space: nowrap;
+    }
+    [data-theme="dark"] #sppModal .spp-table th { background: #0f172a; color: #cbd5e1; }
+    #sppModal .spp-table td { padding: 8px 10px; border-bottom: 1px solid rgba(148,163,184,0.12); vertical-align: top; line-height: 1.5; }
+    #sppModal .spp-tag { display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 0.69rem; font-weight: 700; white-space: nowrap; }
+    #sppModal .spp-tag.ok { background: rgba(16,185,129,0.13); color: #059669; }
+    #sppModal .spp-tag.diff { background: rgba(245,158,11,0.15); color: #d97706; }
+    #sppModal .spp-tag.fail { background: rgba(239,68,68,0.12); color: #dc2626; }
+</style>
+
+<div id="sppModal">
+    <div class="spp-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
+            <h3 style="margin:0;font-size:1.1rem;">最优现货价格（立创 / 云汉 / 圣禾堂）</h3>
+            <button type="button" class="spp-btn" id="sppCloseTopBtn" onclick="closeSppModal()" style="padding:4px 10px;">✕</button>
+        </div>
+
+        <!-- 配置选择视图 -->
+        <div id="sppConfigView">
+            <div style="font-size:0.83rem;color:#64748B;margin-bottom:0.65rem;">请选择本次要处理现货比价的报价范围：</div>
+            <label class="spp-scope-opt" id="sppOptChecked">
+                <input type="radio" name="sppScope" value="checked">
+                <span id="sppCheckedLabel">仅处理当前勾选的报价</span>
+            </label>
+            <label class="spp-scope-opt" id="sppOptPage">
+                <input type="radio" name="sppScope" value="page">
+                <span id="sppPageLabel">处理当前列表页显示的全部报价</span>
+            </label>
+
+            <div style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;margin:4px 0 10px;color:#b45309;font-weight:600;">
+                🔒 安全模式：每条型号连续跑 2 轮实时抓取（第1轮初查 + 第2轮复核，均强制不走缓存），交叉核验通过才写入
+            </div>
+
+            <div style="font-size:0.79rem;line-height:1.65;background:rgba(16,185,129,0.07);border-left:3px solid #059669;padding:0.65rem 0.85rem;border-radius:6px;margin-bottom:1rem;">
+                <strong>两轮核验与谨慎写回规则：</strong><br>
+                • 每轮选优口径与邮件 AI 分析一致：精确型号优先 → 对应阶梯单价低优先 → 库存大优先。<br>
+                • <b>必须全部满足才写入</b>：两轮都有货、最优供应商平台相同、匹配现货型号相同、单价波动 ≤ 2%、库存波动 ≤ 20%。<br>
+                • 通过后谨慎取值：<b>成本单价取两轮中较高的</b>写入成本价（不虚增利润），<b>库存取两轮中较低的</b>写入报价数量（不超卖）；供应商写最优平台。<br>
+                • <b>保护机制</b>：任何一项不满足 → <b>原数据一字不改</b>，结果表并排展示两次结果供你人工判断。<br>
+                • 型号与原型号不同时把实际型号写入报价型号并在备注加核对提示；备注自动行不覆盖你的手写备注，不改动原报价售价。
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+                <button type="button" class="spp-btn" onclick="closeSppModal()">取消</button>
+                <button type="button" class="spp-btn primary" id="sppStartBtn" onclick="startSpotBatchFromConfig()">开始查询并自动写入</button>
+            </div>
+        </div>
+
+        <!-- 执行进度与结果视图 -->
+        <div id="sppRunView" style="display:none;">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;margin-bottom:0.45rem;">
+                <strong id="sppProgressText">正在准备查询...</strong>
+                <span id="sppProgressPct" style="font-weight:700;color:#059669;">0%</span>
+            </div>
+            <div class="spp-track"><div id="sppProgressBar" class="spp-bar"></div></div>
+            <div id="sppSummaryLine" style="font-size:0.79rem;color:#64748B;margin-top:0.55rem;"></div>
+
+            <div class="spp-table-wrap">
+                <table class="spp-table">
+                    <thead>
+                        <tr>
+                            <th>报价编号</th>
+                            <th>原型号</th>
+                            <th>第1轮初查</th>
+                            <th>第2轮复核</th>
+                            <th>写入供应商</th>
+                            <th>报价数量</th>
+                            <th>成本单价</th>
+                            <th>安全核验结论</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sppResultBody"></tbody>
+                </table>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.85rem;">
+
+                <button type="button" class="spp-btn primary" id="sppFinishBtn" onclick="closeSppModal()" disabled>处理中...</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    let sppQueue = [];
+    let sppTotal = 0;
+    let sppDone = 0;
+    let sppApplied = 0;
+    let sppRunning = false;
+    let sppAnyApplied = false;
+
+    function escSpp(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function getSppCheckedIds() {
+        return Array.from(document.querySelectorAll('.row-checkbox:checked')).map(cb => cb.value).filter(Boolean);
+    }
+
+    function getSppPageIds() {
+        return Array.from(document.querySelectorAll('#offerTable tbody tr[data-offer-id]')).map(tr => tr.getAttribute('data-offer-id')).filter(Boolean);
+    }
+
+    window.openSpotBatchModal = function () {
+        if (sppRunning) { notifySpp('已有现货比价任务正在运行中'); return; }
+        const checked = getSppCheckedIds();
+        const pageIds = getSppPageIds();
+        document.getElementById('sppCheckedLabel').textContent = `仅处理当前勾选的 ${checked.length} 条报价` + (checked.length ? '' : '（当前未勾选任何行）');
+        document.getElementById('sppPageLabel').textContent = `处理当前列表页显示的全部 ${pageIds.length} 条报价`;
+        document.getElementById('sppOptChecked').style.opacity = checked.length ? '1' : '0.5';
+        document.querySelector('input[name="sppScope"][value="checked"]').disabled = checked.length === 0;
+        document.querySelector('input[name="sppScope"][value="checked"]').checked = checked.length > 0;
+        document.querySelector('input[name="sppScope"][value="page"]').checked = checked.length === 0;
+
+        document.getElementById('sppConfigView').style.display = 'block';
+        document.getElementById('sppRunView').style.display = 'none';
+        document.getElementById('sppCloseTopBtn').style.display = '';
+        document.getElementById('sppModal').style.display = 'flex';
+    };
+
+    function notifySpp(msg) {
+        if (typeof showToast === 'function') showToast(msg, 'success');
+        else alert(msg);
+    }
+
+    window.closeSppModal = function () {
+        if (sppRunning) return;
+        document.getElementById('sppModal').style.display = 'none';
+        if (sppAnyApplied) {
+            window.location.reload();
+        }
+    };
+
+    window.startSpotBatchFromConfig = function () {
+        const scope = (document.querySelector('input[name="sppScope"]:checked') || {}).value || 'checked';
+        const ids = scope === 'checked' ? getSppCheckedIds() : getSppPageIds();
+        if (!ids.length) { alert('没有可处理的报价记录'); return; }
+        const force = true;
+        document.getElementById('sppConfigView').style.display = 'none';
+        document.getElementById('sppRunView').style.display = 'block';
+        startSppRun(ids, force);
+    };
+
+    async function startSppRun(ids, force) {
+        sppRunning = true;
+        sppAnyApplied = false;
+        sppQueue = ids.slice();
+        sppTotal = sppQueue.length;
+        sppDone = 0;
+        sppApplied = 0;
+
+        document.getElementById('sppResultBody').innerHTML = '';
+        document.getElementById('sppFinishBtn').disabled = true;
+        document.getElementById('sppFinishBtn').textContent = '处理中...';
+        document.getElementById('sppCloseTopBtn').style.display = 'none';
+        updateSppProgress('正在启动三平台现货查询...', 0);
+
+        try {
+            for (let i = 0; i < sppQueue.length; i += 5) {
+                const batch = sppQueue.slice(i, i + 5);
+                const pctBefore = Math.round(sppDone / sppTotal * 100);
+                updateSppProgress(`正在处理第 ${sppDone + 1} ~ ${Math.min(i + 5, sppTotal)} 条 / 共 ${sppTotal} 条：第1轮实时初查 + 第2轮交叉复核（两轮强制不走缓存，单批约需 30~60 秒）...`, pctBefore);
+
+                try {
+                    const res = await fetch('/api/offer/best-spot-price', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ offer_ids: batch, force_refresh: force })
+                    });
+                    const d = await res.json();
+                    if (d && Array.isArray(d.results) && d.results.length) {
+                        d.results.forEach(r => handleSppItemResult(r));
+                    } else {
+                        batch.forEach(oid => handleSppItemResult({ offer_id: oid, ok: false, applied: false, message: d.message || '接口未返回结果' }));
+                    }
+                } catch (err) {
+                    batch.forEach(oid => handleSppItemResult({ offer_id: oid, ok: false, applied: false, message: '请求异常：' + (err.message || err) }));
+                }
+                sppDone += batch.length;
+                updateSppProgress(sppDone >= sppTotal ? '本批次处理完成' : `已完成 ${sppDone} / ${sppTotal} 条，继续下一批...`, Math.round(sppDone / sppTotal * 100));
+                await new Promise(r => setTimeout(r, 150));
+            }
+        } finally {
+            sppRunning = false;
+            document.getElementById('sppCloseTopBtn').style.display = '';
+            const failCnt = sppTotal - sppApplied;
+            document.getElementById('sppSummaryLine').innerHTML = `处理完成：共 <b>${sppTotal}</b> 条，成功写入 <b style="color:#059669;">${sppApplied}</b> 条，未查到/未写入 <b style="color:#d97706;">${failCnt}</b> 条。`;
+            const fin = document.getElementById('sppFinishBtn');
+            fin.disabled = false;
+            fin.textContent = sppAnyApplied ? '完成并刷新列表' : '关闭窗口';
+        }
+    }
+
+    function updateSppProgress(text, pct) {
+        document.getElementById('sppProgressText').textContent = text;
+        document.getElementById('sppProgressBar').style.width = Math.min(100, Math.max(0, pct)) + '%';
+        document.getElementById('sppProgressPct').textContent = pct + '%';
+        if (sppDone === 0 && sppTotal === 1 && pct === 100) {
+            document.getElementById('sppSummaryLine').textContent = '';
+        }
+    }
+
+    function handleSppItemResult(r) {
+        if (r.applied) { sppApplied++; sppAnyApplied = true; }
+        applySpotRowToDom(r);
+
+        const tbody = document.getElementById('sppResultBody');
+        const tr = document.createElement('tr');
+        let statusCell = '';
+        if (r.applied) {
+            const diffTag = r.model_diff ? ' <span class="spp-tag diff">型号不同已改报价型号</span>' : '';
+            const warnTxt = (r.warnings && r.warnings.length) ? `<div style="color:#d97706;font-size:0.73rem;margin-top:2px;">${escSpp(r.warnings.join('；'))}</div>` : '';
+            statusCell = `<span class="spp-tag ok">两轮一致已写入</span>${diffTag}${warnTxt}${r.link ? `<div style="margin-top:3px;"><a href="${escSpp(r.link)}" target="_blank" rel="noopener" style="color:#2563eb;font-size:0.73rem;">现货页核对↗</a></div>` : ''}`;
+        } else {
+            const hasDiff = r.message && (r.message.indexOf('不一致') >= 0 || r.message.indexOf('波动') >= 0 || r.message.indexOf('超过') >= 0);
+            const tagHtml = hasDiff ? '<span class="spp-tag diff">安全保护未写入</span>' : '<span class="spp-tag fail">未查到未写入</span>';
+            statusCell = `${tagHtml} <span style="color:#475569;font-size:0.74rem;">${escSpp(r.message || '')}</span>`;
+        }
+        tr.innerHTML = `
+            <td style="font-family:monospace;font-weight:600;">${escSpp(r.offer_id)}</td>
+            <td>${escSpp(r.query_mpn || '-')}</td>
+            <td style="font-size:0.74rem;">${escSpp(r.pass1_brief || '-')}</td>
+            <td style="font-size:0.74rem;">${escSpp(r.pass2_brief || '-')}</td>
+            <td>${r.applied ? '<strong>' + escSpp(r.vendor_name || r.platform_label) + '</strong>' : '-'}</td>
+            <td>${r.applied ? escSpp(r.quoted_qty) : '-'}</td>
+            <td>${r.applied ? '<span style="color:#dc2626;font-weight:700;">¥' + Number(r.unit_price).toFixed(4) + '</span>' : '-'}</td>
+            <td>${statusCell}</td>
+        `;
+        tbody.appendChild(tr);
+        if (!sppTotal || sppTotal === 1) {
+            document.getElementById('sppSummaryLine').textContent = r.message || '';
+        }
+    }
+
+    function applySpotRowToDom(r) {
+        if (!r.applied) return;
+        const tr = document.querySelector(`#offerTable tbody tr[data-offer-id="${CSS.escape(r.offer_id)}"]`);
+        if (!tr) return;
+
+        const setSpanText = (field, txt, extraStyle) => {
+            const td = tr.querySelector(`td[data-field="${field}"]`);
+            if (!td) return;
+            let span = td.querySelector('span');
+            if (!span) {
+                td.innerHTML = '';
+                span = document.createElement('span');
+                td.appendChild(span);
+            }
+            span.textContent = txt;
+            if (extraStyle) span.style.cssText = extraStyle;
+        };
+
+        if (r.vendor_id) {
+            const vtd = tr.querySelector('td[data-field="vendor_id"]');
+            if (vtd) {
+                const sp = vtd.querySelector('span');
+                if (sp) sp.textContent = r.vendor_name || r.platform_label;
+                const oc = vtd.getAttribute('ondblclick');
+                if (oc && oc.indexOf('vendor_id') >= 0) {
+                    vtd.setAttribute('ondblclick', oc.replace(/('vendor_id',\s*')[^']*(')/, '$1' + (r.vendor_id || '') + '$2'));
+                }
+            }
+        }
+        setSpanText('quoted_qty', String(r.quoted_qty));
+        setSpanText('cost_price_rmb', Number(r.unit_price).toFixed(4));
+
+        if (r.quoted_mpn_new) {
+            const mtd = tr.querySelector('td[data-field="quoted_mpn"]');
+            if (mtd) {
+                const mainSpan = mtd.querySelector('.mpn-main-line > span') || mtd.querySelector('span');
+                if (mainSpan) mainSpan.textContent = r.quoted_mpn_new;
+                mtd.setAttribute('data-mpn', r.quoted_mpn_new);
+            }
+        }
+        setSpanText('remark', r.remark_new || '', 'white-space:pre-wrap;word-break:break-word;');
+
+        // 同步本行利润与总利润显示（报价售价 RMB 未变，成本价与报价数量已变）
+        let offerRmb = NaN;
+        const rmbTd = tr.querySelector('td[ondblclick*="offer_price_rmb"]');
+        if (rmbTd) offerRmb = parseFloat((rmbTd.innerText || '').replace(/[^0-9.]/g, ''));
+        if (!isNaN(offerRmb) && offerRmb > 0) {
+            const profit = (offerRmb - Number(r.unit_price)).toFixed(3);
+            const totalProfit = Math.round((offerRmb - Number(r.unit_price)) * Number(r.quoted_qty));
+            setSpanText('profit', profit, 'color:#10b981;font-weight:500;');
+            setSpanText('total_profit', String(totalProfit), 'color:#10b981;font-weight:bold;');
+        }
+
+        tr.style.backgroundColor = 'rgba(16,185,129,0.10)';
+        setTimeout(() => { tr.style.backgroundColor = ''; }, 1600);
+    }
 })();
 </script>
 
