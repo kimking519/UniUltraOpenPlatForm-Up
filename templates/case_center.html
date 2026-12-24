@@ -1,0 +1,495 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<style>
+/* Swiss Industrial Executive Command Desk — 无 Emoji，字体大小严格对齐报价订单（offer.html）比例 */
+.cc-shell {
+  --cc-ink: #0f172a;
+  --cc-accent: #0284c7;
+  --cc-accent-soft: rgba(2, 132, 199, 0.12);
+  --cc-ok: #059669;
+  --cc-ok-soft: rgba(5, 150, 105, 0.12);
+  --cc-amber: #d97706;
+  --cc-amber-soft: rgba(217, 119, 6, 0.13);
+  --cc-warn: #e11d48;
+  --cc-warn-soft: rgba(225, 29, 72, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  font-size: 0.85rem;
+}
+[data-theme="dark"] .cc-shell {
+  --cc-ink: #f8fafc;
+  --cc-accent: #38bdf8;
+  --cc-accent-soft: rgba(56, 189, 248, 0.16);
+}
+@keyframes ccFadeUp {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ccPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.35); opacity: 0.55; }
+}
+.cc-hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--card-bg, #fff);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 12px;
+  padding: 1rem 1.2rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.cc-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--border, #cbd5e1) 1px, transparent 1px);
+  background-size: 18px 18px;
+  opacity: 0.22;
+  pointer-events: none;
+}
+.cc-hero > * { position: relative; z-index: 1; }
+.cc-hero-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  line-height: 1.25;
+}
+.cc-hero-sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.3rem; }
+.cc-kpi-strip { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; margin-top: 0.55rem; }
+.cc-kpi-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.cc-kpi-chip strong { font-size: 0.95rem; font-weight: 700; }
+.cc-nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.cc-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  flex-wrap: wrap;
+}
+.cc-tab {
+  padding: 0.42rem 0.9rem;
+  border-radius: 7px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.cc-tab:hover { color: var(--text-main); background: var(--bg-main); }
+.cc-tab.active {
+  background: var(--cc-ink);
+  color: var(--card-bg, #fff);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+}
+[data-theme="dark"] .cc-tab.active { color: #0f172a; }
+.cc-funnel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  gap: 0.45rem;
+}
+.cc-funnel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.58rem 0.75rem;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.cc-funnel-card:hover { border-color: var(--cc-accent); transform: translateY(-1px); }
+.cc-funnel-card.active {
+  border-color: var(--cc-accent);
+  background: var(--cc-accent-soft);
+  box-shadow: inset 3px 0 0 var(--cc-accent);
+}
+.cc-funnel-lbl { font-size: 0.8rem; color: var(--text-muted); font-weight: 500; }
+.cc-funnel-num { font-size: 1.2rem; font-weight: 700; color: var(--text-main); font-variant-numeric: tabular-nums; }
+.cc-grid { display: grid; grid-template-columns: 380px 1fr; gap: 0.95rem; align-items: start; }
+@media (max-width: 1080px) { .cc-grid { grid-template-columns: 1fr; } }
+.cc-list { display: flex; flex-direction: column; gap: 0.5rem; max-height: 75vh; overflow-y: auto; padding-right: 3px; }
+.cc-case-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.8rem 0.9rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  animation: ccFadeUp 0.2s ease both;
+}
+.cc-case-card:hover { border-color: var(--cc-accent); transform: translateY(-1px); }
+.cc-case-card.selected {
+  border-color: var(--cc-accent);
+  box-shadow: inset 3.5px 0 0 var(--cc-accent), 0 4px 12px rgba(2, 132, 199, 0.09);
+}
+.cc-case-top { display: flex; justify-content: space-between; align-items: center; gap: 0.45rem; }
+.cc-channel { font-size: 0.75rem; font-weight: 600; padding: 0.1rem 0.45rem; border-radius: 4px; background: var(--bg-main); border: 1px solid var(--border); color: var(--text-main); }
+.cc-case-client { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-stage-badge { font-size: 0.75rem; font-weight: 600; color: var(--cc-accent); white-space: nowrap; }
+.cc-stage-badge.closed { color: var(--cc-ok); }
+.cc-case-title { font-size: 0.85rem; margin-top: 0.35rem; color: var(--text-main); line-height: 1.45; font-weight: 500; }
+.cc-case-foot { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; justify-content: space-between; margin-top: 0.55rem; padding-top: 0.45rem; border-top: 1px dashed var(--border); }
+.cc-panel { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.1rem; }
+.cc-detail-stack { display: flex; flex-direction: column; gap: 0.9rem; }
+.cc-detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.65rem; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: 0.7rem; }
+.cc-detail-title { margin: 0.4rem 0 0; font-size: 1.05rem; font-weight: 700; }
+.cc-meta-kv { font-size: 0.8rem; color: var(--text-muted); }
+.cc-meta-kv a { color: var(--cc-accent); margin-left: 5px; text-decoration: none; font-weight: 600; }
+.cc-section-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--text-muted); font-weight: 600; margin-bottom: 0.4rem; }
+.cc-stage-rail { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.cc-stage-chip { display: inline-flex; align-items: center; border-radius: 6px; border: 1px solid var(--border); overflow: hidden; font-size: 0.8rem; background: var(--bg-main); color: var(--text-muted); transition: all 0.14s; }
+.cc-stage-chip.done { border-color: rgba(5, 150, 105, 0.38); background: var(--cc-ok-soft); color: var(--cc-ok); font-weight: 600; }
+.cc-stage-chip.current { border-color: var(--cc-accent); background: var(--cc-accent); color: #fff; font-weight: 600; }
+.cc-stage-chip button { border: none; background: transparent; color: inherit; padding: 0.3rem 0.55rem; cursor: pointer; font-size: inherit; font-weight: inherit; }
+.cc-stage-chip .rm { padding: 0.3rem 0.4rem; border-left: 1px solid rgba(128,128,128,0.22); opacity: 0.7; }
+.cc-stage-chip .rm:hover { opacity: 1; background: rgba(225, 29, 72, 0.2); }
+.cc-inset { background: var(--bg-main); border: 1px solid var(--border); border-radius: 9px; padding: 0.7rem 0.8rem; }
+.cc-offer-chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.16rem 0.52rem; border-radius: 5px; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 0.78rem; background: var(--card-bg); border: 1px solid var(--border); font-weight: 600; }
+.cc-offer-chip button { border: none; background: transparent; color: var(--cc-warn); cursor: pointer; font-weight: 700; padding: 0 2px; }
+.cc-finance-banner { border: 1px solid var(--border); background: var(--bg-main); border-radius: 9px; padding: 0.7rem 0.85rem; }
+.cc-finance-banner.warn { border-color: rgba(225, 29, 72, 0.45); background: var(--cc-warn-soft); }
+.cc-finance-banner.ok { border-color: rgba(5, 150, 105, 0.4); background: var(--cc-ok-soft); }
+.cc-review-card { background: var(--cc-amber-soft); border: 1.5px solid rgba(217, 119, 6, 0.5); border-radius: 10px; padding: 0.85rem; }
+.cc-review-body { background: var(--card-bg); border: 1px solid var(--border); border-radius: 7px; padding: 0.6rem 0.75rem; font-size: 0.85rem; white-space: pre-wrap; line-height: 1.55; margin-bottom: 0.55rem; }
+.cc-task-row { background: var(--bg-main); border: 1px solid var(--border); border-radius: 8px; padding: 0.55rem 0.72rem; display: flex; justify-content: space-between; align-items: center; gap: 0.55rem; flex-wrap: wrap; font-size: 0.82rem; }
+.cc-dispatch-card { background: var(--bg-main); border: 1.5px solid var(--cc-accent); border-radius: 10px; padding: 0.85rem; }
+.cc-dispatch-grid { display: grid; grid-template-columns: 1.05fr 1.55fr auto; gap: 0.45rem; }
+@media (max-width: 720px) { .cc-dispatch-grid { grid-template-columns: 1fr; } }
+.cc-gate-bar { background: var(--bg-main); border: 1px solid var(--border); border-radius: 9px; padding: 0.7rem 0.85rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem; }
+.cc-gate-item { font-weight: 600; color: var(--text-muted); font-size: 0.8rem; }
+.cc-gate-item.ok { color: var(--cc-ok); }
+.cc-gate-item.wait { color: var(--cc-amber); }
+.cc-timeline { display: flex; flex-direction: column; gap: 0.4rem; border-left: 2px solid var(--border); padding-left: 0.72rem; margin-left: 0.3rem; }
+.cc-tl-item { background: var(--bg-main); border: 1px solid var(--border); border-radius: 7px; padding: 0.52rem 0.7rem; font-size: 0.8rem; }
+.cc-tl-head { display: flex; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.18rem; flex-wrap: wrap; }
+.cc-tl-stage { color: var(--cc-accent); font-weight: 700; }
+.cc-tl-body { color: var(--text-main); white-space: pre-wrap; line-height: 1.5; }
+.cc-agent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 0.8rem; }
+.cc-agent-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 11px; padding: 0.95rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.7rem; transition: all 0.15s ease; animation: ccFadeUp 0.2s ease both; }
+.cc-agent-card:hover { border-color: var(--cc-accent); transform: translateY(-1px); box-shadow: 0 5px 15px rgba(15,23,42,0.06); }
+.cc-agent-card.disabled { opacity: 0.58; }
+.cc-tag { display: inline-flex; align-items: center; gap: 0.28rem; padding: 0.12rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+.cc-tag.primary { background: var(--cc-accent-soft); color: var(--cc-accent); }
+.cc-tag.ok { background: var(--cc-ok-soft); color: var(--cc-ok); }
+.cc-tag.warn { background: var(--cc-warn-soft); color: var(--cc-warn); }
+.cc-tag.amber { background: var(--cc-amber-soft); color: var(--cc-amber); }
+.cc-tag.amber-solid { background: var(--cc-amber); color: #fff; }
+.cc-tag.muted { background: var(--bg-main); color: var(--text-muted); border: 1px solid var(--border); }
+.cc-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+.cc-dot.pulse { animation: ccPulse 1.4s ease-in-out infinite; }
+.cc-mono-id { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 0.75rem; color: var(--text-muted); }
+.cc-mono-pill { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 0.75rem; font-weight: 700; padding: 0.14rem 0.48rem; border-radius: 5px; background: var(--bg-main); border: 1px solid var(--border); }
+.cc-input { width: 100%; box-sizing: border-box; padding: 0.44rem 0.68rem; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-main); color: var(--text-main); font-size: 0.85rem; }
+.cc-input:focus { outline: none; border-color: var(--cc-accent); box-shadow: 0 0 0 2px var(--cc-accent-soft); }
+.cc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; padding: 0.42rem 0.85rem; border-radius: 7px; font-size: 0.8rem; font-weight: 600; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-main); cursor: pointer; text-decoration: none; transition: all 0.14s ease; }
+.cc-btn:hover:not(:disabled) { border-color: var(--cc-accent); transform: translateY(-1px); }
+.cc-btn.sm { padding: 0.26rem 0.6rem; font-size: 0.75rem; }
+.cc-btn.primary { background: var(--cc-ink); color: var(--card-bg, #fff); border-color: var(--cc-ink); }
+[data-theme="dark"] .cc-btn.primary { color: #0f172a; }
+.cc-btn.success { background: var(--cc-ok); color: #fff; border-color: var(--cc-ok); }
+.cc-btn.danger { background: var(--cc-warn-soft); color: var(--cc-warn); border-color: rgba(225, 29, 72, 0.35); }
+.cc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.cc-empty { padding: 3.2rem 1.5rem; text-align: center; color: var(--text-muted); }
+.cc-modal-mask { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(3px); z-index: 2500; align-items: center; justify-content: center; padding: 1rem; }
+.cc-modal { background: var(--card-bg, #fff); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 720px; max-height: 90vh; overflow-y: auto; padding: 1.2rem 1.35rem; box-shadow: 0 24px 60px rgba(0,0,0,0.34); }
+.cc-mcp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.35rem; }
+.cc-mcp-opt { display: flex; align-items: center; gap: 0.45rem; font-size: 0.8rem; padding: 0.28rem 0.42rem; border-radius: 6px; cursor: pointer; }
+.cc-mcp-opt:hover { background: var(--card-bg); }
+</style>
+
+<div class="cc-shell">
+  <!-- 顶部指挥台标题区 -->
+  <div class="cc-hero">
+    <div>
+      <div class="cc-hero-title">
+        <span>全生命周期跟单中心</span>
+        <span class="cc-tag primary">董事长唯一决策 · AI 仅走 MCP 执行</span>
+      </div>
+      <div class="cc-hero-sub">围绕订单运行 · 社媒/邮件随时立项 · 订单关闭强制「全任务验收 + 跟单员 MCP + 财务 MCP」三门禁</div>
+      <div class="cc-kpi-strip">
+        <span class="cc-kpi-chip">待验收任务 <strong id="kpi-pending" style="color:var(--cc-amber);">0</strong></span>
+        <span class="cc-kpi-chip">财务红灯(&lt;5%) <strong id="kpi-warn" style="color:var(--cc-warn);">0</strong></span>
+        <span class="cc-kpi-chip">三门齐待关单 <strong id="kpi-ready" style="color:var(--cc-ok);">0</strong></span>
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">
+      <button class="cc-btn primary" onclick="openIntakeModal(activeMainTab === 'ops' ? 'ops' : 'order')">+ 录 Case（社媒 / BOM / 专项）</button>
+      <button class="cc-btn" id="patrolMailBtn" onclick="triggerMailPatrol()">巡查新邮件</button>
+      <a class="cc-btn" href="/#health-check" target="_blank" rel="noopener" style="text-decoration:none;" title="全局体检已移至总控制台「我的待办」上方">全局体检（去总控制台）↗</a>
+    </div>
+  </div>
+
+  <!-- 统一 4 合 1 导航栏 -->
+  <div class="cc-nav-bar">
+    <div class="cc-tabs">
+      <button id="tab-order" class="cc-tab active" onclick="switchMainTab('order')">订单跟单（<span id="cnt-order">0</span>）</button>
+      <button id="tab-ops" class="cc-tab" onclick="switchMainTab('ops')">专项事务与报表（<span id="cnt-ops">0</span>）</button>
+      <button id="tab-archived" class="cc-tab" onclick="switchMainTab('archived')">已归档（<span id="cnt-archived">0</span>）</button>
+      <button id="tab-agents" class="cc-tab" onclick="switchMainTab('agents')">AI 员工管理（<span id="cnt-agents">0</span>）</button>
+      <button id="tab-charter" class="cc-tab" onclick="switchMainTab('charter')">公司业务宪章（<span id="cnt-charter">0</span>）</button>
+    </div>
+    <div id="ccCaseToolbar" style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+      <input id="ccSearch" class="cc-input" style="width:230px;" placeholder="搜单号 / 客户 / 型号 / 报价编号..." onkeydown="if(event.key==='Enter')loadCases()" />
+      <select id="ccStatusFilter" class="cc-input" style="width:118px;" onchange="loadCases()">
+        <option value="active">仅看活跃</option>
+        <option value="">全部状态</option>
+        <option value="closed">已关闭归档</option>
+      </select>
+      <button class="cc-btn" onclick="loadCases()">搜索</button>
+    </div>
+  </div>
+
+  <!-- TAB 1 专属：8 阶段漏斗栏 -->
+  <div id="orderStageFunnel" class="cc-funnel"></div>
+
+  <!-- TAB 1 & TAB 2 共用：主从跟单工作台 -->
+  <div id="ccCaseWorkspace" class="cc-grid">
+    <div id="ccCaseList" class="cc-list"></div>
+    <div id="ccDetailPanel" class="cc-panel" style="min-height:440px;"></div>
+  </div>
+
+  <!-- TAB 3：AI 员工管理 -->
+  <div id="ccAgentsWorkspace" style="display:none;flex-direction:column;gap:0.8rem;">
+    <div class="cc-panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.65rem;">
+      <div>
+        <strong style="font-size:1rem;">0~7 八大岗位 AI 员工（专属 LLM · Timer 定时 · 手动勾选 MCP 边界）</strong>
+        <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">未勾选的 MCP 工具代码级严禁调用；关闭订单 / 真发邮件 / 删除数据永不入池。</div>
+      </div>
+      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+        <button id="schedToggleBtn" class="cc-btn" onclick="toggleScheduler()">暂停全局定时</button>
+        <button class="cc-btn primary" onclick="openAgentModal('')">+ 新建自定义 AI 员工</button>
+      </div>
+    </div>
+    <div id="agViewAgents" class="cc-agent-grid"></div>
+  </div>
+
+  <!-- TAB 4：公司业务宪章与动态边界 -->
+  <div id="ccCharterWorkspace" style="display:none;flex-direction:column;gap:0.8rem;">
+    <div class="cc-panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.65rem;">
+      <div>
+        <strong style="font-size:1rem;">公司业务宪章与 0~7 岗位动态能力边界</strong>
+        <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">随时动态增删改各岗位职责并实时热注入对应 AI 员工；标记为「待建设(gap)」自动归入 7.系统开发 需求池。</div>
+      </div>
+      <button class="cc-btn primary" onclick="openCapModal('')">+ 动态新增能力</button>
+    </div>
+    <div id="charterContainer" style="display:flex;flex-direction:column;gap:0.7rem;"></div>
+  </div>
+</div>
+
+<!-- 弹窗 1：录入新 Case -->
+<div id="intakeModal" class="cc-modal-mask">
+  <div class="cc-modal" style="max-width:600px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem;">
+      <h3 style="margin:0;font-size:1.05rem;">录入新 Case 并派发 AI 员工</h3>
+      <button class="cc-btn sm" onclick="closeIntakeModal()">×</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-bottom:0.8rem;">
+      <button id="inTypeOrderBtn" class="cc-btn primary" onclick="setIntakeType('order')">订单询价（社媒 / BOM / 邮件）</button>
+      <button id="inTypeOpsBtn" class="cc-btn" onclick="setIntakeType('ops')">非订单专项（审计 / 统计 / 报表）</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:0.6rem;">
+      <div id="inOrderMeta" style="display:grid;grid-template-columns:1fr 1fr;gap:0.55rem;">
+        <div>
+          <label style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:0.2rem;">来源渠道</label>
+          <select id="inChannel" class="cc-input">
+            <option value="微信">微信</option>
+            <option value="KakaoTalk">KakaoTalk</option>
+            <option value="WhatsApp">WhatsApp</option>
+            <option value="邮件">邮件</option>
+            <option value="电话">电话 / 口头</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:0.2rem;">客户名称（选填）</label>
+          <input id="inCliName" class="cc-input" placeholder="如：changsei / SIT" />
+        </div>
+      </div>
+      <div>
+        <label style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:0.2rem;">标题（留空则自动取首行）</label>
+        <input id="inTitle" class="cc-input" placeholder="如：LTM4644 等4型号询价 或 12月韩国客户利润表" />
+      </div>
+      <div>
+        <label style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:0.2rem;">需求原文 / 聊天记录 / 专项要求</label>
+        <textarea id="inRaw" rows="4" class="cc-input" placeholder="直接粘贴客户微信/Kakao/邮件原文、BOM清单或专项统计要求..."></textarea>
+      </div>
+      <div id="inOffersRow">
+        <label style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:0.2rem;">关联报价编号（选填，多个用逗号分隔）</label>
+        <input id="inOfferIds" class="cc-input" placeholder="如：O20261224001, O20261224002" />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.55rem;">
+        <div>
+          <label style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:0.2rem;">首棒立即派发给（可选）</label>
+          <select id="inDispatchAgent" class="cc-input"></select>
+        </div>
+        <div>
+          <label style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:0.2rem;">董事长批示（选填）</label>
+          <input id="inDispatchNote" class="cc-input" placeholder="如：查三平台国内现货，毛利保底10%" />
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.45rem;">
+        <button class="cc-btn" onclick="closeIntakeModal()">取消</button>
+        <button class="cc-btn primary" id="inSubmitBtn" onclick="submitIntake()">创建 Case</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 2：AI 员工编辑 & 手动分配 MCP -->
+<div id="agentModal" class="cc-modal-mask">
+  <div class="cc-modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem;">
+      <h3 id="agentModalTitle" style="margin:0;font-size:1.05rem;">配置 AI 员工</h3>
+      <button class="cc-btn sm" onclick="closeAgentModal()">×</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:0.65rem;">
+      <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:0.55rem;">
+        <div><label style="font-size:0.8rem;color:var(--text-muted);">员工名称</label><input id="fName" class="cc-input" /></div>
+        <div><label style="font-size:0.8rem;color:var(--text-muted);">归属岗位 (0~7)</label><select id="fDept" class="cc-input"></select></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:0.55rem;">
+        <div><label style="font-size:0.8rem;color:var(--text-muted);">绑定专属 LLM</label><select id="fLlm" class="cc-input"></select></div>
+        <div>
+          <label style="font-size:0.8rem;color:var(--text-muted);">Timer 定时模式</label>
+          <select id="fTimerMode" class="cc-input" onchange="onTimerModeChange()">
+            <option value="manual">仅手动 / 董事长派发</option>
+            <option value="interval">每隔 N 分钟定时执行</option>
+            <option value="daily">每天固定时刻执行</option>
+          </select>
+        </div>
+        <div><label style="font-size:0.8rem;color:var(--text-muted);">上班时段（空=24h）</label><input id="fWorkHours" class="cc-input" placeholder="08:30-21:00" /></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.55rem;align-items:center;">
+        <div id="fIntervalWrap"><label style="font-size:0.8rem;color:var(--text-muted);">定时间隔（分钟）</label><input id="fInterval" type="number" min="1" class="cc-input" value="15" /></div>
+        <div id="fDailyWrap"><label style="font-size:0.8rem;color:var(--text-muted);">每日时刻（逗号分隔）</label><input id="fDailyTimes" class="cc-input" placeholder="09:00,17:30" /></div>
+        <div style="display:flex;gap:0.9rem;padding-top:1rem;font-size:0.82rem;">
+          <label style="cursor:pointer;"><input type="checkbox" id="fEnabled" checked /> 在岗启用</label>
+          <label style="cursor:pointer;"><input type="checkbox" id="fTimerEnabled" /> 开启定时</label>
+        </div>
+      </div>
+      <div><label style="font-size:0.8rem;color:var(--text-muted);">岗位简介</label><input id="fDesc" class="cc-input" /></div>
+      <div><label style="font-size:0.8rem;color:var(--text-muted);">专属作业提示词（自动叠加公司业务宪章边界）</label><textarea id="fPrompt" rows="3" class="cc-input"></textarea></div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;">
+          <strong style="font-size:0.85rem;">手动勾选分配 MCP 工具（未勾选 = 代码级严禁调用）</strong>
+          <span id="mcpSelCount" style="font-size:0.8rem;color:var(--cc-accent);font-weight:700;"></span>
+        </div>
+        <div id="fMcpGroups"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-top:0.5rem;border-top:1px solid var(--border);">
+        <button id="fDeleteBtn" class="cc-btn danger" style="display:none;" onclick="deleteCurrentAgent()">删除该自定义员工</button>
+        <div style="display:flex;gap:0.5rem;margin-left:auto;">
+          <button class="cc-btn" onclick="closeAgentModal()">取消</button>
+          <button class="cc-btn primary" onclick="saveAgentForm()">保存配置（立即生效）</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 3：打卡日志 -->
+<div id="logsModal" class="cc-modal-mask">
+  <div class="cc-modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem;">
+      <h3 id="logsModalTitle" style="margin:0;font-size:1.05rem;">员工打卡与 MCP 调用日志</h3>
+      <button class="cc-btn sm" onclick="document.getElementById('logsModal').style.display='none'">×</button>
+    </div>
+    <div id="logsModalBody" style="display:flex;flex-direction:column;gap:0.5rem;"></div>
+  </div>
+</div>
+
+<!-- 弹窗 4：动态能力新增/编辑 -->
+<div id="capModal" class="cc-modal-mask">
+  <div class="cc-modal" style="max-width:560px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem;">
+      <h3 id="capModalTitle" style="margin:0;font-size:1.05rem;">新增岗位业务能力</h3>
+      <button class="cc-btn sm" onclick="document.getElementById('capModal').style.display='none'">×</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:0.65rem;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.55rem;">
+        <div><label style="font-size:0.8rem;color:var(--text-muted);">归属岗位</label><select id="cDept" class="cc-input"></select></div>
+        <div>
+          <label style="font-size:0.8rem;color:var(--text-muted);">当前状态</label>
+          <select id="cStatus" class="cc-input">
+            <option value="active">已上线运作 (active)</option>
+            <option value="manual">人工配合 (manual)</option>
+            <option value="gap">待建设缺口 (gap → 7.开发)</option>
+            <option value="disabled">已停用 (disabled)</option>
+          </select>
+        </div>
+      </div>
+      <div><label style="font-size:0.8rem;color:var(--text-muted);">能力名称</label><input id="cTitle" class="cc-input" /></div>
+      <div><label style="font-size:0.8rem;color:var(--text-muted);">详细业务说明</label><textarea id="cDesc" rows="3" class="cc-input"></textarea></div>
+      <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+        <button class="cc-btn" onclick="document.getElementById('capModal').style.display='none'">取消</button>
+        <button class="cc-btn primary" onclick="saveCapForm()">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 6：一键归档（必填归档原因） -->
+<div id="archiveModal" class="cc-modal-mask">
+  <div class="cc-modal" style="max-width:520px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
+      <h3 style="margin:0;font-size:1.05rem;">一键归档（需填写归档原因）</h3>
+      <button class="cc-btn sm" onclick="closeArchiveModal()">×</button>
+    </div>
+    <div id="archiveCaseHint" style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.65rem;"></div>
+    <div style="margin-bottom:0.6rem;">
+      <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.35rem;">快捷原因（点击填入，可继续补充）：</div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.35rem;">
+        <button type="button" class="cc-btn sm" onclick="fillArchiveReason('已验收通过，正式完结归档')">已验收通过</button>
+        <button type="button" class="cc-btn sm" onclick="fillArchiveReason('客户取消询价/订单')">客户取消</button>
+        <button type="button" class="cc-btn sm" onclick="fillArchiveReason('价格或交期未达成一致，未成交')">价格未成交</button>
+        <button type="button" class="cc-btn sm" onclick="fillArchiveReason('线下已人工处理完结')">线下已完结</button>
+        <button type="button" class="cc-btn sm" onclick="fillArchiveReason('重复录入，合并至其他跟单')">重复录入</button>
+      </div>
+    </div>
+    <div style="margin-bottom:0.85rem;">
+      <label style="font-size:0.8rem;color:var(--text-main);font-weight:600;display:block;margin-bottom:0.25rem;">归档原因 / 备注 <span style="color:var(--cc-danger);">*</span></label>
+      <textarea id="archiveReasonInput" rows="3" class="cc-input" placeholder="请说明归档原因（必填，将记录到该单时间轴与已归档详情中）..."></textarea>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+      <button class="cc-btn" onclick="closeArchiveModal()">取消</button>
+      <button class="cc-btn success" id="archiveSubmitBtn" onclick="submitArchiveCase()">确认归档</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/case_center.js?v=20261225"></script>
+{% endblock %}
