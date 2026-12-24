@@ -776,6 +776,133 @@ CREATE INDEX IF NOT EXISTS idx_ai_wo_stage ON uni_ai_work_order(biz_stage);
 CREATE INDEX IF NOT EXISTS idx_ai_wo_owner ON uni_ai_work_order(owner_emp_id);
 CREATE INDEX IF NOT EXISTS idx_ai_wo_updated ON uni_ai_work_order(updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_ai_log_work ON uni_ai_audit_log(work_id, log_id DESC);
+
+-- ============ 全生命周期跟单中心 & AI 员工动态边界治理（5张独立新表） ============
+
+-- 1. 公司业务宪章与 0~7 岗位动态能力边界表
+CREATE TABLE IF NOT EXISTS uni_biz_capability (
+    cap_id TEXT PRIMARY KEY,
+    dept_code TEXT NOT NULL,
+    dept_name TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    boundary_note TEXT DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'active',
+    trigger_mode TEXT NOT NULL DEFAULT 'event',
+    linked_mcp_tools TEXT NOT NULL DEFAULT '[]',
+    sort_order INTEGER NOT NULL DEFAULT 100,
+    is_builtin INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- 2. AI 员工档案、专属 LLM、Timer 定时与手动分配 MCP 权限表
+CREATE TABLE IF NOT EXISTS uni_agent_employee (
+    agent_id TEXT PRIMARY KEY,
+    dept_code TEXT NOT NULL DEFAULT '0_ceo',
+    name TEXT NOT NULL,
+    role_type TEXT NOT NULL DEFAULT 'custom',
+    avatar TEXT DEFAULT '🤖',
+    description TEXT DEFAULT '',
+    system_prompt TEXT DEFAULT '',
+    llm_account_id TEXT DEFAULT '',
+    allowed_mcp_tools_json TEXT NOT NULL DEFAULT '[]',
+    is_enabled INTEGER NOT NULL DEFAULT 1,
+    timer_enabled INTEGER NOT NULL DEFAULT 0,
+    timer_mode TEXT NOT NULL DEFAULT 'manual',
+    timer_interval_minutes INTEGER NOT NULL DEFAULT 15,
+    timer_daily_times TEXT DEFAULT '',
+    work_hours TEXT DEFAULT '08:30-21:00',
+    config_json TEXT NOT NULL DEFAULT '{}',
+    last_run_at TIMESTAMP,
+    next_run_at TIMESTAMP,
+    last_run_status TEXT DEFAULT 'idle',
+    last_run_summary TEXT DEFAULT '',
+    total_runs INTEGER NOT NULL DEFAULT 0,
+    is_builtin INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- 3. AI 员工打卡与 MCP 调用审计日志表
+CREATE TABLE IF NOT EXISTS uni_agent_run_log (
+    run_id SERIAL PRIMARY KEY,
+    agent_id TEXT NOT NULL REFERENCES uni_agent_employee(agent_id) ON DELETE CASCADE,
+    case_id TEXT DEFAULT '',
+    trigger_type TEXT NOT NULL DEFAULT 'manual',
+    llm_account_name TEXT DEFAULT '',
+    llm_model TEXT DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'success',
+    cases_processed INTEGER NOT NULL DEFAULT 0,
+    mcp_calls_json TEXT NOT NULL DEFAULT '[]',
+    summary TEXT DEFAULT '',
+    detail_json TEXT NOT NULL DEFAULT '{}',
+    latency_ms INTEGER NOT NULL DEFAULT 0,
+    started_at TIMESTAMP DEFAULT NOW(),
+    finished_at TIMESTAMP
+);
+
+-- 4. 全生命周期跟单主表（支持 order 订单跟单 / rma 老单退货 / ops 非订单专项与报表）
+CREATE TABLE IF NOT EXISTS uni_case (
+    case_id TEXT PRIMARY KEY,
+    case_type TEXT NOT NULL DEFAULT 'order',
+    parent_case_id TEXT DEFAULT '',
+    source_channel TEXT NOT NULL DEFAULT 'manual',
+    source_mail_id INTEGER,
+    cli_id TEXT DEFAULT '',
+    cli_name TEXT DEFAULT '',
+    contact_name TEXT DEFAULT '',
+    order_no TEXT DEFAULT '',
+    title TEXT NOT NULL,
+    raw_requirement TEXT DEFAULT '',
+    items_json TEXT NOT NULL DEFAULT '[]',
+    stages_json TEXT NOT NULL DEFAULT '[]',
+    stage TEXT NOT NULL DEFAULT 'inquiry',
+    tasks_json TEXT NOT NULL DEFAULT '[]',
+    offer_ids_json TEXT NOT NULL DEFAULT '[]',
+    order_ids_json TEXT NOT NULL DEFAULT '[]',
+    buy_ids_json TEXT NOT NULL DEFAULT '[]',
+    bank_tx_ids_json TEXT NOT NULL DEFAULT '[]',
+    finance_status TEXT NOT NULL DEFAULT 'pending',
+    finance_report TEXT DEFAULT '',
+    finance_confirmed INTEGER NOT NULL DEFAULT 0,
+    finance_confirm_note TEXT DEFAULT '',
+    finance_confirmed_at TIMESTAMP,
+    tracker_confirmed INTEGER NOT NULL DEFAULT 0,
+    tracker_confirm_note TEXT DEFAULT '',
+    tracker_confirmed_at TIMESTAMP,
+    priority INTEGER NOT NULL DEFAULT 2,
+    auto_close_after DATE,
+    status TEXT NOT NULL DEFAULT 'active',
+    created_by TEXT DEFAULT '',
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- 5. 全生命周期时间轴与董事长批示审计表（只增不改）
+CREATE TABLE IF NOT EXISTS uni_case_event (
+    event_id SERIAL PRIMARY KEY,
+    case_id TEXT NOT NULL REFERENCES uni_case(case_id) ON DELETE CASCADE,
+    stage TEXT NOT NULL DEFAULT '',
+    actor_role TEXT NOT NULL DEFAULT 'system',
+    agent_id TEXT DEFAULT '',
+    llm_model TEXT DEFAULT '',
+    event_type TEXT NOT NULL,
+    title TEXT NOT NULL,
+    content TEXT DEFAULT '',
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    ref_type TEXT DEFAULT '',
+    ref_id TEXT DEFAULT '',
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_biz_cap_dept ON uni_biz_capability(dept_code, sort_order);
+CREATE INDEX IF NOT EXISTS idx_agent_emp_timer ON uni_agent_employee(is_enabled, timer_enabled, next_run_at);
+CREATE INDEX IF NOT EXISTS idx_agent_log_agent ON uni_agent_run_log(agent_id, run_id DESC);
+CREATE INDEX IF NOT EXISTS idx_case_type_status ON uni_case(case_type, status, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_case_stage ON uni_case(stage);
+CREATE INDEX IF NOT EXISTS idx_case_mail ON uni_case(source_mail_id);
+CREATE INDEX IF NOT EXISTS idx_case_event_case ON uni_case_event(case_id, event_id DESC);
 """
 
 # 默认管理员插入语句
