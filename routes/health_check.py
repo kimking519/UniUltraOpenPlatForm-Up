@@ -19,10 +19,14 @@ def create_health_check_router(login_required) -> APIRouter:
     router = APIRouter()
 
     @router.get("/api/health-check/run")
-    def api_health_check_run(current_user: dict = Depends(login_required)):
-        """一键系统测试：实时运行全部 8 项全局体检并返回摘要。"""
+    def api_health_check_run(
+        low_margin_pct: float = 5.0,
+        quote_days: int = 90,
+        current_user: dict = Depends(login_required),
+    ):
+        """一键系统测试：实时运行全部体检项并返回摘要（支持低毛利阈值与报价统计天数配置）。"""
         try:
-            return run_global_health_check(force_refresh=True)
+            return run_global_health_check(force_refresh=True, cfg={"low_margin_pct": low_margin_pct, "quote_days": quote_days})
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"系统测试执行失败：{e}")
 

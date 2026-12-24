@@ -1,203 +1,323 @@
 <style>
     .hc-panel {
-        background: var(--bg-glass, rgba(255, 255, 255, 0.75));
-        border: 1px solid var(--border, rgba(148, 163, 184, 0.3));
-        border-radius: 14px;
-        padding: 1.1rem 1.25rem;
-        margin-bottom: 1.25rem;
-        backdrop-filter: blur(8px);
+        position: relative;
+        background: var(--bg-glass, rgba(255, 255, 255, 0.85));
+        border: 1px solid var(--border, rgba(148, 163, 184, 0.24));
+        border-radius: 18px;
+        padding: 1.35rem 1.45rem 1.3rem;
+        margin-bottom: 1.35rem;
+        backdrop-filter: blur(12px);
+        overflow: hidden;
+        box-shadow: 0 4px 24px -8px rgba(15, 23, 42, 0.06);
+    }
+    .hc-panel::before {
+        content: '';
+        position: absolute; top: 0; left: 0; right: 0; height: 3px;
+        background: linear-gradient(90deg, #6366F1 0%, #3B82F6 45%, #10B981 100%);
+        opacity: 0.9;
     }
     .hc-header {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.85rem;
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.9rem;
     }
-    .hc-title-wrap { display: flex; align-items: flex-start; gap: 0.7rem; }
+    .hc-title-wrap { display: flex; align-items: center; gap: 0.85rem; }
     .hc-icon {
-        width: 36px; height: 36px; border-radius: 10px;
+        width: 44px; height: 44px; border-radius: 13px;
         background: linear-gradient(135deg, #6366F1 0%, #3B82F6 100%);
-        color: #fff; display: flex; align-items: center; justify-content: center;
-        flex-shrink: 0;
+        box-shadow: 0 6px 16px -4px rgba(99, 102, 241, 0.45);
+        color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
     .hc-title {
-        margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--text-main, #0F172A);
-        display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+        margin: 0; font-size: 1.14rem; font-weight: 700; letter-spacing: -0.01em;
+        color: var(--text-main, #0F172A); display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem;
     }
     .hc-module-tag {
-        font-size: 0.7rem; font-weight: 600; padding: 2px 8px; border-radius: 999px;
-        background: rgba(99, 102, 241, 0.13); color: var(--primary, #6366F1);
+        font-size: 0.68rem; font-weight: 600; padding: 2px 9px; border-radius: 999px;
+        background: rgba(99, 102, 241, 0.11); color: var(--primary, #6366F1); letter-spacing: 0;
     }
-    .hc-subtitle { margin: 4px 0 0; font-size: 0.78rem; color: var(--text-muted, #64748B); }
-    .hc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    .hc-subtitle { margin: 5px 0 0; font-size: 0.79rem; color: var(--text-muted, #64748B); line-height: 1.5; }
+    .hc-subtitle b { color: var(--text-main, #0F172A); font-weight: 600; }
+    .hc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
+
     .hc-status-pill {
-        font-size: 0.78rem; font-weight: 600; padding: 5px 11px; border-radius: 999px;
-        border: 1px solid var(--border, rgba(148,163,184,0.3)); color: var(--text-muted, #64748B);
+        display: inline-flex; align-items: center; gap: 7px;
+        font-size: 0.79rem; font-weight: 600; padding: 7px 13px; border-radius: 999px;
+        border: 1px solid var(--border, rgba(148,163,184,0.25)); color: var(--text-muted, #64748B);
+        background: rgba(148,163,184,0.06); white-space: nowrap;
     }
-    .hc-status-pill.ok { background: rgba(16,185,129,0.12); color: #059669; border-color: rgba(16,185,129,0.3); }
-    .hc-status-pill.warn { background: rgba(245,158,11,0.13); color: #D97706; border-color: rgba(245,158,11,0.3); }
-    .hc-status-pill.err { background: rgba(239,68,68,0.12); color: #DC2626; border-color: rgba(239,68,68,0.3); }
+    .hc-status-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .hc-status-pill.ok { background: rgba(16,185,129,0.1); color: #059669; border-color: rgba(16,185,129,0.25); }
+    .hc-status-pill.warn { background: rgba(245,158,11,0.11); color: #D97706; border-color: rgba(245,158,11,0.25); }
+    .hc-status-pill.err { background: rgba(239,68,68,0.09); color: #DC2626; border-color: rgba(239,68,68,0.22); }
+
     .hc-btn {
-        display: inline-flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap;
-        font-size: 0.82rem; font-weight: 600; padding: 7px 13px; border-radius: 8px;
+        display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; white-space: nowrap;
+        font-size: 0.8rem; font-weight: 600; padding: 7px 13px; border-radius: 9px;
         border: 1px solid var(--border, rgba(148,163,184,0.3));
-        background: transparent; color: var(--text-main, #0F172A);
-        text-decoration: none; transition: all 0.15s ease;
+        background: var(--bg-glass, rgba(255,255,255,0.7)); color: var(--text-main, #0F172A);
+        text-decoration: none; transition: all 0.18s ease;
     }
-    .hc-btn:hover { opacity: 0.86; }
-    .hc-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .hc-btn:hover { border-color: rgba(99,102,241,0.45); transform: translateY(-1px); }
+    .hc-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
     .hc-btn-primary {
-        background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%);
-        color: #fff; border-color: transparent; padding: 8px 18px; font-size: 0.86rem;
+        background: linear-gradient(135deg, #6366F1 0%, #4F46E5 100%);
+        color: #fff; border-color: transparent; padding: 9px 20px; font-size: 0.86rem; border-radius: 11px;
+        box-shadow: 0 6px 16px -4px rgba(99, 102, 241, 0.45);
     }
-    .hc-btn-sm { font-size: 0.75rem; padding: 4px 9px; border-radius: 6px; }
+    .hc-btn-primary:hover { box-shadow: 0 10px 22px -5px rgba(99, 102, 241, 0.55); filter: brightness(1.03); }
+    .hc-btn-sm { font-size: 0.75rem; padding: 5px 11px; border-radius: 7px; }
     .hc-btn-link {
-        background: rgba(99,102,241,0.1); color: var(--primary, #6366F1); border-color: rgba(99,102,241,0.2);
+        background: rgba(99,102,241,0.08); color: var(--primary, #6366F1); border-color: rgba(99,102,241,0.18);
     }
     .hc-btn-link.primary { background: var(--primary, #6366F1); color: #fff; border-color: transparent; }
 
-    .hc-overview-bar {
-        margin-top: 0.9rem; padding: 0.7rem 0.95rem; border-radius: 10px;
-        background: rgba(148,163,184,0.08); border: 1px solid var(--border, rgba(148,163,184,0.2));
-        font-size: 0.8rem; color: var(--text-main, #0F172A);
-        display: flex; flex-wrap: wrap; gap: 0.4rem 1.3rem; align-items: center;
+    /* 概览统计 + 分段进度条 */
+    .hc-summary-box {
+        margin-top: 1.15rem; padding: 0.95rem 1.05rem; border-radius: 13px;
+        background: rgba(148,163,184,0.06); border: 1px solid var(--border, rgba(148,163,184,0.16));
     }
-    .hc-overview-bar b { font-weight: 700; }
+    .hc-stats-row {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.1rem;
+    }
+    .hc-stat-items { display: flex; flex-wrap: wrap; align-items: center; gap: 1.3rem; }
+    .hc-stat-item { display: flex; flex-direction: column; gap: 2px; }
+    .hc-stat-lbl { font-size: 0.71rem; font-weight: 500; color: var(--text-muted, #64748B); display: flex; align-items: center; gap: 5px; }
+    .hc-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .hc-stat-val { font-size: 1.25rem; font-weight: 800; color: var(--text-main, #0F172A); line-height: 1.15; }
+    .hc-stat-val small { font-size: 0.74rem; font-weight: 500; color: var(--text-muted, #64748B); margin-left: 3px; }
+    .hc-meta-time { font-size: 0.75rem; color: var(--text-muted, #64748B); text-align: right; line-height: 1.6; }
+    .hc-meta-time b { color: var(--text-main, #0F172A); font-weight: 600; }
+
+    .hc-progress-track {
+        margin-top: 0.8rem; height: 7px; border-radius: 999px; overflow: hidden;
+        display: flex; background: rgba(148,163,184,0.16); width: 100%;
+    }
+    .hc-progress-seg { height: 100%; transition: width 0.45s ease; }
+    .hc-progress-seg.ok { background: linear-gradient(90deg, #10B981, #34D399); }
+    .hc-progress-seg.err { background: #EF4444; }
+    .hc-progress-seg.warn { background: #A855F7; }
+    .hc-progress-seg.follow { background: #F59E0B; }
+    .hc-progress-seg.audit { background: #3B82F6; }
     .hc-legend {
-        margin-top: 0.55rem; font-size: 0.74rem; color: var(--text-muted, #64748B); line-height: 1.55;
+        margin-top: 0.6rem; font-size: 0.73rem; color: var(--text-muted, #64748B);
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1rem;
     }
+    .hc-legend-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.9rem; }
+    .hc-legend-item { display: inline-flex; align-items: center; gap: 5px; }
 
-    .hc-grid {
-        margin-top: 0.95rem;
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 0.7rem;
-    }
-    @media (max-width: 1280px) { .hc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 720px) { .hc-grid { grid-template-columns: 1fr; } }
-
-    .hc-card {
-        border: 1px solid var(--border, rgba(148,163,184,0.25));
-        border-radius: 11px; padding: 0.8rem 0.9rem;
-        background: var(--bg-glass, rgba(255,255,255,0.6));
-        cursor: pointer; transition: box-shadow 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
-        display: flex; flex-direction: column; gap: 0.45rem;
-    }
-    .hc-card:hover { box-shadow: 0 4px 14px rgba(99,102,241,0.12); border-color: rgba(99,102,241,0.45); }
-    .hc-card.is-open {
-        grid-column: 1 / -1; cursor: default; padding: 1rem 1.1rem;
-        border-color: rgba(99,102,241,0.5); box-shadow: 0 8px 24px rgba(15,23,42,0.08);
-    }
-    .hc-card-top { display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; }
-    .hc-card-name { font-size: 0.86rem; font-weight: 700; color: var(--text-main, #0F172A); display: flex; align-items: center; gap: 6px; }
-    .hc-idx {
-        width: 20px; height: 20px; border-radius: 6px; font-size: 0.72rem;
-        background: rgba(99,102,241,0.12); color: var(--primary, #6366F1);
-        display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-    }
-    .hc-badge { font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
-    .hc-badge.ok { background: rgba(16,185,129,0.13); color: #059669; }
-    .hc-badge.err { background: rgba(239,68,68,0.12); color: #DC2626; }
-    .hc-badge.follow { background: rgba(245,158,11,0.15); color: #D97706; }
-    .hc-badge.warn { background: rgba(168,85,247,0.15); color: #9333EA; }
-
+    /* Tab 栏 */
     .hc-tabs-bar {
-        margin-top: 0.85rem; display: flex; flex-wrap: wrap; align-items: center;
-        justify-content: space-between; gap: 0.5rem;
-        border-bottom: 1px solid var(--border, rgba(148,163,184,0.22)); padding-bottom: 0.55rem;
+        margin-top: 1rem; display: flex; flex-wrap: wrap; align-items: center;
+        justify-content: space-between; gap: 0.65rem;
     }
-    .hc-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .hc-tabs {
+        display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px;
+        padding: 4px; border-radius: 12px; background: rgba(148,163,184,0.1);
+        border: 1px solid rgba(148,163,184,0.1);
+    }
     .hc-tab {
-        display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
-        font-size: 0.8rem; font-weight: 600; padding: 5px 11px; border-radius: 8px;
+        display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+        font-size: 0.8rem; font-weight: 600; padding: 6px 13px; border-radius: 9px;
         border: 1px solid transparent; background: transparent; color: var(--text-muted, #64748B);
-        transition: all 0.15s ease; white-space: nowrap;
+        transition: all 0.16s ease; white-space: nowrap;
     }
-    .hc-tab:hover { color: var(--text-main, #0F172A); background: rgba(99,102,241,0.06); }
+    .hc-tab:hover { color: var(--text-main, #0F172A); }
     .hc-tab.active {
-        background: rgba(99,102,241,0.13); color: var(--primary, #6366F1);
-        border-color: rgba(99,102,241,0.28);
+        background: var(--bg-main, #fff); color: var(--primary, #6366F1);
+        box-shadow: 0 2px 8px rgba(15,23,42,0.08); border-color: rgba(99,102,241,0.12);
     }
+    [data-theme="dark"] .hc-tab.active { background: #1E293B; color: #A5B4FC; }
     .hc-tab-cnt {
-        font-size: 0.7rem; font-weight: 700; padding: 0 6px; border-radius: 999px; min-width: 18px; text-align: center;
-        background: rgba(148,163,184,0.15); color: var(--text-muted, #64748B);
+        font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 999px; min-width: 19px; text-align: center;
+        background: rgba(148,163,184,0.18); color: var(--text-muted, #64748B);
     }
     .hc-tab-cnt.bad { background: rgba(239,68,68,0.13); color: #DC2626; }
-    .hc-tab-cnt.good { background: rgba(16,185,129,0.13); color: #059669; }
-    .hc-only-failed {
-        display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem;
-        color: var(--text-muted, #64748B); cursor: pointer; user-select: none;
+    .hc-tab-cnt.good { background: rgba(16,185,129,0.14); color: #059669; }
+
+    .hc-cfg-group {
+        display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.8rem;
+        font-size: 0.77rem; color: var(--text-muted, #64748B);
     }
-    .hc-card-body { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
-    .hc-count { font-size: 1.45rem; font-weight: 800; color: var(--text-main, #0F172A); line-height: 1.1; }
-    .hc-count small { font-size: 0.75rem; font-weight: 500; color: var(--text-muted, #64748B); margin-left: 3px; }
-    .hc-count.ok { color: #10B981; }
-    .hc-cat-tag { font-size: 0.7rem; color: var(--text-muted, #64748B); }
-    .hc-detail-line { font-size: 0.75rem; color: var(--text-muted, #64748B); line-height: 1.45; }
+    .hc-cfg-group > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .hc-cfg-input, .hc-cfg-select {
+        padding: 5px 7px; font-size: 0.77rem; border-radius: 7px; font-weight: 600;
+        border: 1px solid var(--border, rgba(148,163,184,0.35));
+        background: var(--bg-main, #fff); color: var(--text-main, #0F172A); outline: none;
+        transition: border-color 0.15s ease;
+    }
+    .hc-cfg-input:focus, .hc-cfg-select:focus, .hc-search:focus { border-color: var(--primary, #6366F1); }
+    .hc-cfg-group input[type="number"].hc-cfg-input { width: 58px; min-width: 58px; max-width: 58px; text-align: center; padding: 5px 4px; }
+
+    .hc-switch { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; white-space: nowrap; }
+    .hc-switch input { display: none; }
+    .hc-switch-track {
+        width: 32px; height: 18px; border-radius: 999px; background: rgba(148,163,184,0.4); position: relative; transition: background 0.2s ease;
+    }
+    .hc-switch-track::after {
+        content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff;
+        transition: transform 0.2s ease; box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    .hc-switch input:checked + .hc-switch-track { background: var(--primary, #6366F1); }
+    .hc-switch input:checked + .hc-switch-track::after { transform: translateX(14px); }
+
+    /* 指标卡片（一行 6 个紧凑排布） */
+    .hc-grid {
+        margin-top: 0.8rem;
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 0.65rem;
+        align-items: start;
+    }
+    @media (max-width: 1100px) { .hc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @media (max-width: 760px) { .hc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 460px) { .hc-grid { grid-template-columns: 1fr; } }
+
+    .hc-card {
+        position: relative; border-radius: 11px; padding: 0.7rem 0.78rem;
+        background: rgba(255,255,255,0.78); border: 1px solid rgba(148,163,184,0.22);
+        transition: transform 0.16s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        display: flex; flex-direction: column; gap: 0.35rem; min-height: 0; overflow: hidden;
+    }
+    [data-theme="dark"] .hc-card { background: rgba(30,41,59,0.55); }
+    .hc-card[data-action="toggle"] { cursor: pointer; }
+    .hc-card[data-action="toggle"]:hover {
+        transform: translateY(-2px); border-color: rgba(99,102,241,0.4);
+        box-shadow: 0 10px 24px -10px rgba(99,102,241,0.22);
+    }
+    .hc-card.is-pass { border-left: 3px solid #10B981; }
+    .hc-card.is-data { border-left: 3px solid #EF4444; }
+    .hc-card.is-warn { border-left: 3px solid #A855F7; }
+    .hc-card.is-followup { border-left: 3px solid #F59E0B; }
+    .hc-card.is-audit { border-left: 3px solid #3B82F6; }
+    .hc-card.is-active {
+        border-color: var(--primary, #6366F1); box-shadow: 0 0 0 2px rgba(99,102,241,0.22), 0 8px 20px -10px rgba(99,102,241,0.3);
+    }
+    .hc-detail-dock-panel {
+        margin-top: 0.85rem; border-radius: 13px; padding: 1.1rem 1.25rem;
+        border: 1px solid rgba(99,102,241,0.4); border-left: 4px solid var(--primary, #6366F1);
+        background: var(--bg-glass, rgba(255,255,255,0.92));
+        box-shadow: 0 12px 32px -12px rgba(15,23,42,0.14);
+        animation: hcFadeSlide 0.2s ease;
+    }
+    [data-theme="dark"] .hc-detail-dock-panel { background: rgba(30,41,59,0.92); }
+
+    .hc-card-top { display: flex; justify-content: space-between; align-items: center; gap: 5px; }
+    .hc-card-name { font-size: 0.88rem; font-weight: 700; color: var(--text-main, #0F172A); display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .hc-card-title-txt {
+        font-size: 0.8rem; font-weight: 700; color: var(--text-main, #0F172A);
+        flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    }
+    .hc-idx {
+        font-size: 0.68rem; font-weight: 700; font-family: ui-monospace, monospace;
+        color: var(--text-muted, #64748B); opacity: 0.75; flex-shrink: 0;
+    }
+    .hc-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .hc-badge { font-size: 0.7rem; font-weight: 600; padding: 3px 8px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
+    .hc-badge.ok { background: rgba(16,185,129,0.12); color: #059669; }
+    .hc-badge.err { background: rgba(239,68,68,0.11); color: #DC2626; }
+    .hc-badge.follow { background: rgba(245,158,11,0.14); color: #D97706; }
+    .hc-badge.warn { background: rgba(168,85,247,0.13); color: #9333EA; }
+    .hc-badge.audit { background: rgba(37,99,235,0.11); color: #2563EB; }
+    .hc-mini-tag { font-size: 0.65rem; font-weight: 600; padding: 1px 6px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
+
+    .hc-card-body { display: flex; justify-content: space-between; align-items: baseline; gap: 0.3rem; }
+    .hc-count { font-size: 1.38rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text-main, #0F172A); line-height: 1.1; }
+    .hc-count small { font-size: 0.68rem; font-weight: 500; color: var(--text-muted, #64748B); margin-left: 2px; letter-spacing: 0; }
+    .hc-count.ok { color: #10B981; font-size: 1.15rem; letter-spacing: 0.01em; }
+    .hc-count.audit-num { color: #2563EB; }
+    .hc-cat-tag { font-size: 0.66rem; color: var(--text-muted, #64748B); white-space: nowrap; }
+
     .hc-card-foot {
-        margin-top: auto; padding-top: 0.3rem; font-size: 0.73rem; font-weight: 600;
+        margin-top: auto; padding-top: 0.35rem; font-size: 0.69rem; font-weight: 600;
+        border-top: 1px solid rgba(148,163,184,0.12);
         color: var(--primary, #6366F1); display: flex; justify-content: space-between; align-items: center;
     }
+    .hc-chevron { display: inline-block; transition: transform 0.2s ease; font-style: normal; }
+
     .hc-card-openbar {
         display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem;
-        padding-bottom: 0.65rem; border-bottom: 1px solid var(--border, rgba(148,163,184,0.2)); cursor: pointer;
+        padding-bottom: 0.75rem; border-bottom: 1px solid var(--border, rgba(148,163,184,0.2)); cursor: pointer;
     }
+    .hc-card-openbar .hc-card-name { font-size: 0.95rem; }
+    .hc-open-right { display: flex; align-items: center; gap: 0.8rem; font-size: 0.78rem; color: var(--text-muted, #64748B); }
 
-    .hc-guide-wrap { padding-top: 0.8rem; display: flex; flex-direction: column; gap: 0.6rem; }
-    .hc-guide-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 0.7rem; }
+    .hc-guide-wrap {
+        padding-top: 0.85rem; display: flex; flex-direction: column; gap: 0.75rem;
+        animation: hcFadeSlide 0.22s ease;
+    }
+    @keyframes hcFadeSlide { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+
+    .hc-guide-grid { display: grid; grid-template-columns: 1fr 1.8fr; gap: 0.75rem; }
     @media (max-width: 900px) { .hc-guide-grid { grid-template-columns: 1fr; } }
     .hc-guide-box {
-        padding: 0.65rem 0.85rem; border-radius: 9px; font-size: 0.8rem; line-height: 1.6;
-        background: rgba(148,163,184,0.07); color: var(--text-main, #0F172A);
+        padding: 0.8rem 1rem; border-radius: 11px; font-size: 0.81rem; line-height: 1.65;
+        background: rgba(59,130,246,0.06); border: 1px solid rgba(59,130,246,0.1);
+        color: var(--text-main, #0F172A);
     }
-    .hc-guide-box.fix-guide { background: rgba(16,185,129,0.07); border-left: 3px solid #10B981; }
-    .hc-guide-box strong { display: block; margin-bottom: 3px; font-size: 0.79rem; }
+    .hc-guide-box.fix-guide { background: rgba(16,185,129,0.07); border-color: rgba(16,185,129,0.14); }
+    .hc-guide-box strong { display: flex; align-items: center; gap: 5px; margin-bottom: 5px; font-size: 0.8rem; }
 
     .hc-detail-toolbar {
-        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem;
+        padding: 0.25rem 0;
     }
-    .hc-toolbar-left, .hc-toolbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+    .hc-toolbar-left, .hc-toolbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; }
+    .hc-search-wrap { position: relative; display: inline-flex; align-items: center; }
+    .hc-search-icon { position: absolute; left: 10px; color: var(--text-muted, #64748B); pointer-events: none; }
     .hc-search {
-        padding: 6px 10px; font-size: 0.8rem; border-radius: 7px;
+        padding: 7px 12px 7px 31px; font-size: 0.8rem; border-radius: 9px;
         border: 1px solid var(--border, rgba(148,163,184,0.35));
-        background: var(--bg-main, #fff); color: var(--text-main, #0F172A); width: 260px; max-width: 100%;
+        background: var(--bg-main, #fff); color: var(--text-main, #0F172A); width: 265px; max-width: 100%; outline: none;
     }
-    .hc-tip-text { font-size: 0.75rem; color: var(--text-muted, #64748B); }
+    .hc-tip-text { font-size: 0.77rem; color: var(--text-muted, #64748B); }
+    .hc-tip-text b { color: var(--text-main, #0F172A); }
 
-    .hc-table-wrap { overflow-x: auto; border: 1px solid var(--border, rgba(148,163,184,0.2)); border-radius: 10px; }
-    .hc-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; min-width: 980px; }
+    .hc-table-wrap {
+        overflow: auto; max-height: 520px; border: 1px solid var(--border, rgba(148,163,184,0.22)); border-radius: 11px;
+        background: var(--bg-main, #fff);
+    }
+    [data-theme="dark"] .hc-table-wrap { background: rgba(15,23,42,0.35); }
+    .hc-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8rem; min-width: 1020px; }
     .hc-table th {
-        text-align: left; padding: 9px 10px; font-weight: 600; color: var(--text-muted, #64748B);
-        background: rgba(148,163,184,0.09); border-bottom: 1px solid var(--border, rgba(148,163,184,0.2)); white-space: nowrap;
+        position: sticky; top: 0; z-index: 1;
+        text-align: left; padding: 10px 12px; font-size: 0.75rem; font-weight: 600; color: var(--text-muted, #64748B);
+        background: var(--bg-glass, #F8FAFC); backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--border, rgba(148,163,184,0.25)); white-space: nowrap;
     }
+    [data-theme="dark"] .hc-table th { background: #1E293B; }
     .hc-table td {
-        padding: 9px 10px; border-bottom: 1px solid var(--border-light, rgba(148,163,184,0.12));
-        color: var(--text-main, #0F172A); vertical-align: top; line-height: 1.55;
+        padding: 11px 12px; border-bottom: 1px solid rgba(148,163,184,0.12);
+        color: var(--text-main, #0F172A); vertical-align: top; line-height: 1.6;
     }
-    .hc-table tr:last-child td { border-bottom: none; }
-    .hc-table tr:hover td { background: rgba(99,102,241,0.03); }
-    .hc-rec-id { font-weight: 700; color: var(--primary, #6366F1); word-break: break-all; }
-    .hc-rec-title { font-size: 0.75rem; color: var(--text-muted, #64748B); margin-top: 2px; word-break: break-all; }
-    .hc-field-line { display: flex; flex-wrap: wrap; gap: 3px 8px; font-size: 0.74rem; }
-    .hc-field-item { white-space: nowrap; }
-    .hc-field-label { color: var(--text-muted, #64748B); }
-    .hc-field-miss { color: #DC2626; font-weight: 600; background: rgba(239,68,68,0.08); padding: 0 4px; border-radius: 3px; }
-    .hc-empty-state { padding: 1.6rem; text-align: center; font-size: 0.86rem; color: #059669; font-weight: 600; }
-    .hc-loading { padding: 1.2rem; text-align: center; font-size: 0.82rem; color: var(--text-muted, #64748B); }
+    .hc-table tbody tr:last-child td { border-bottom: none; }
+    .hc-table tbody tr { transition: background 0.12s ease; }
+    .hc-table tbody tr:hover td { background: rgba(99,102,241,0.045); }
+    .hc-rec-id { font-weight: 700; color: var(--primary, #6366F1); word-break: break-all; font-size: 0.82rem; }
+    .hc-rec-title { font-size: 0.75rem; color: var(--text-muted, #64748B); margin-top: 3px; word-break: break-all; }
+    .hc-field-line { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; font-size: 0.74rem; }
+    .hc-field-item {
+        display: flex; align-items: baseline; gap: 4px; background: rgba(148,163,184,0.08);
+        padding: 2px 6px; border-radius: 5px; line-height: 1.4;
+    }
+    .hc-field-label { color: var(--text-muted, #64748B); flex-shrink: 0; }
+    .hc-field-miss {
+        color: #DC2626; font-weight: 600; background: rgba(239,68,68,0.09);
+        padding: 1px 6px; border-radius: 4px; font-size: 0.72rem;
+    }
+    .hc-empty-state { padding: 1.8rem; text-align: center; font-size: 0.88rem; color: #059669; font-weight: 600; background: rgba(16,185,129,0.04); border-radius: 11px; }
+    .hc-loading { padding: 1.4rem; text-align: center; font-size: 0.83rem; color: var(--text-muted, #64748B); }
 
     .hc-pager {
         display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem;
-        font-size: 0.78rem; color: var(--text-muted, #64748B);
+        font-size: 0.78rem; color: var(--text-muted, #64748B); padding-top: 0.15rem;
     }
-    .hc-pager-controls { display: flex; align-items: center; gap: 0.4rem; }
+    .hc-pager-controls { display: flex; align-items: center; gap: 0.45rem; }
     .hc-pager select {
-        padding: 4px 6px; font-size: 0.76rem; border-radius: 6px;
+        padding: 5px 8px; font-size: 0.77rem; border-radius: 7px;
         border: 1px solid var(--border, rgba(148,163,184,0.35));
         background: var(--bg-main, #fff); color: var(--text-main, #0F172A);
     }
     .hc-spin {
-        display: inline-block; width: 12px; height: 12px; border: 2px solid rgba(255,255,255,0.45);
+        display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255,255,255,0.4);
         border-top-color: #fff; border-radius: 50%; animation: hcSpin 0.7s linear infinite;
     }
     @keyframes hcSpin { to { transform: rotate(360deg); } }
@@ -207,49 +327,69 @@
     <div class="hc-header">
         <div class="hc-title-wrap">
             <div class="hc-icon" aria-hidden="true">
-                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.6-5.6A11.95 11.95 0 0112 3 11.95 11.95 0 013.4 4.4 11.95 11.95 0 013 12c0 4.9 3.3 9.06 8.05 10.44L12 23l.95-.56C17.7 21.06 21 16.9 21 12c0-2.2-.34-3.95-.99-5.6z"/>
+                <svg width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 3.2v5.3c0 4.6-3.2 8.4-7.5 9.5-4.3-1.1-7.5-4.9-7.5-9.5V6.2L12 3z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 12h2l1.5-3 2 6 1.5-3h2"/>
                 </svg>
             </div>
             <div>
                 <h2 class="hc-title">全局健康体检 · 系统测试中心 <span class="hc-module-tag">独立测试模块</span></h2>
-                <p class="hc-subtitle">覆盖报价、订单采购、资金汇率、交付售后共 16 项指标。点击任意检查项，展开查看<b>具体哪些记录有问题、问题原因、怎么修改</b>（新标签页改完回来一键复测）。</p>
+                <p class="hc-subtitle">覆盖报价、客户、订单采购、资金汇率、交付门禁共 <b>27 项指标</b>。点击任一卡片查看<b>问题记录、原因与具体改法</b>（新标签页修改后回来一键复测）。</p>
             </div>
         </div>
         <div class="hc-actions">
             <span id="hc-status-pill" class="hc-status-pill">准备测试中</span>
             <button type="button" id="hc-run-btn" class="hc-btn hc-btn-primary">▶ 一键系统测试</button>
-            <button type="button" id="hc-expand-failed-btn" class="hc-btn" style="display:none;">展开异常项</button>
-            <button type="button" id="hc-collapse-btn" class="hc-btn" style="display:none;">全部收起</button>
         </div>
     </div>
 
-    <div id="hc-overview-bar" class="hc-overview-bar" style="display:none;"></div>
-    <div class="hc-legend">
-        口径说明：<span class="hc-badge err">数据异常</span> 状态断链、必填字段或报价缺失等数据问题（建议修改）；<span class="hc-badge warn">风险预警</span> 亏本、KRW为0、汇率超期等需人工核对金额口径的事项（不盲目批量改）；<span class="hc-badge follow">业务跟进</span> 在途业务流程提醒。本模块只读检查，绝不自动改库。
+    <div id="hc-overview-wrap" class="hc-summary-box" style="display:none;">
+        <div id="hc-overview-bar" class="hc-stats-row"></div>
+        <div id="hc-progress-track" class="hc-progress-track"></div>
+        <div class="hc-legend">
+            <div class="hc-legend-tags">
+                <span class="hc-legend-item"><i class="hc-dot" style="background:#EF4444;"></i>数据异常（建议修改数据）</span>
+                <span class="hc-legend-item"><i class="hc-dot" style="background:#A855F7;"></i>风险预警（核对金额口径，不盲目批量改）</span>
+                <span class="hc-legend-item"><i class="hc-dot" style="background:#F59E0B;"></i>业务跟进（在途流程提醒）</span>
+                <span class="hc-legend-item"><i class="hc-dot" style="background:#3B82F6;"></i>知情审计（强归留痕，非程序错误）</span>
+            </div>
+            <span>只读检查 · 绝不自动改库</span>
+        </div>
     </div>
 
     <div class="hc-tabs-bar" id="hc-tabs-bar" style="display:none;">
         <div class="hc-tabs" id="hc-tabs"></div>
-        <label class="hc-only-failed"><input type="checkbox" id="hc-only-failed-cb"> 只看未通过项</label>
+        <div class="hc-cfg-group">
+            <span title="用于低毛利报价与低毛利订单检查">低毛利阈值 <input type="number" id="hc-margin-pct" class="hc-cfg-input" value="5" min="0.1" max="100" step="0.5"> %</span>
+            <span title="用于亏本报价与低毛利报价的统计时间范围">报价范围 <select id="hc-quote-days" class="hc-cfg-select"><option value="90">近90天</option><option value="180">近180天</option><option value="365">近一年</option><option value="0">全部历史</option></select></span>
+            <label class="hc-switch" title="阈值或范围改好后点「一键系统测试」生效">
+                <input type="checkbox" id="hc-only-failed-cb">
+                <span class="hc-switch-track"></span>
+                <span>只看未通过</span>
+            </label>
+        </div>
     </div>
 
     <div id="hc-grid" class="hc-grid">
         <div class="hc-loading" style="grid-column:1/-1;">正在准备体检模块...</div>
     </div>
+    <div id="hc-detail-dock"></div>
 </section>
 
 <script>
 (function () {
     const gridEl = document.getElementById('hc-grid');
+    const dockEl = document.getElementById('hc-detail-dock');
+    const wrapEl = document.getElementById('hc-overview-wrap');
     const barEl = document.getElementById('hc-overview-bar');
+    const trackEl = document.getElementById('hc-progress-track');
     const pillEl = document.getElementById('hc-status-pill');
     const runBtn = document.getElementById('hc-run-btn');
-    const expandFailedBtn = document.getElementById('hc-expand-failed-btn');
-    const collapseBtn = document.getElementById('hc-collapse-btn');
     const tabsBarEl = document.getElementById('hc-tabs-bar');
     const tabsEl = document.getElementById('hc-tabs');
     const onlyFailedCb = document.getElementById('hc-only-failed-cb');
+    const marginPctInput = document.getElementById('hc-margin-pct');
+    const quoteDaysSel = document.getElementById('hc-quote-days');
 
     const state = {
         runId: '',
@@ -257,6 +397,7 @@
         elapsedMs: 0,
         checks: [],
         groups: [],
+        cfg: { low_margin_pct: 5, quote_days: 90 },
         activeGroup: 'all',
         onlyFailed: false,
         keyState: {},
@@ -265,7 +406,7 @@
 
     function ks(key) {
         if (!state.keyState[key]) {
-            state.keyState[key] = { open: false, page: 1, pageSize: 20, q: '', data: null, loading: false, searchTimer: null };
+            state.keyState[key] = { open: false, page: 1, pageSize: 10, q: '', data: null, loading: false, searchTimer: null };
         }
         return state.keyState[key];
     }
@@ -276,6 +417,10 @@
             .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
+    function accentOf(c) {
+        return c.passed ? 'pass' : (c.category === 'data' || c.error ? 'data' : c.category);
+    }
+
     function renderSummary() {
         const checks = state.checks || [];
         if (!checks.length) return;
@@ -283,45 +428,79 @@
         const dataFail = checks.filter(c => !c.passed && c.category === 'data').length;
         const warnFail = checks.filter(c => !c.passed && c.category === 'warn').length;
         const followFail = checks.filter(c => !c.passed && c.category === 'followup').length;
-        const totalRecords = checks.reduce((acc, c) => acc + (c.passed ? 0 : (c.count || 0)), 0);
+        const auditCnt = checks.filter(c => !c.passed && c.category === 'audit').length;
+        const totalRecords = checks.reduce((acc, c) => acc + (!c.passed && c.category !== 'audit' ? (c.count || 0) : 0), 0);
+        const total = checks.length;
 
-        if (passed === checks.length) {
-            pillEl.textContent = `全部通过 (${passed}/${checks.length})`;
+        if (dataFail === 0 && warnFail === 0) {
+            pillEl.textContent = followFail === 0
+                ? (auditCnt > 0 ? `指标全达标 · ${auditCnt} 项审计留痕` : `全部通过 (${passed}/${total})`)
+                : `数据健康 · ${followFail} 项业务跟进`;
             pillEl.className = 'hc-status-pill ok';
         } else if (dataFail > 0) {
             pillEl.textContent = `发现 ${dataFail} 类数据异常`;
             pillEl.className = 'hc-status-pill err';
         } else {
-            pillEl.textContent = `${passed}/${checks.length} 项通过 · 有预警/提醒`;
+            pillEl.textContent = `${passed}/${total} 项通过 · ${warnFail} 类风险预警`;
             pillEl.className = 'hc-status-pill warn';
         }
 
-        barEl.style.display = 'flex';
+        wrapEl.style.display = '';
         barEl.innerHTML = `
-            <span>🕒 测试时间：<b>${esc(state.checkedAt)}</b></span>
-            <span>⚡ 耗时：<b>${esc(state.elapsedMs)} ms</b></span>
-            <span>✅ 通过项：<b style="color:#059669;">${passed} / ${checks.length}</b></span>
-            <span>🔴 数据异常：<b style="color:#DC2626;">${dataFail}</b></span>
-            <span>🟣 风险预警：<b style="color:#9333EA;">${warnFail}</b></span>
-            <span>🟠 业务跟进：<b style="color:#D97706;">${followFail}</b></span>
-            <span>📋 待核对记录合计：<b>${totalRecords.toLocaleString()}</b> 条</span>
+            <div class="hc-stat-items">
+                <div class="hc-stat-item">
+                    <span class="hc-stat-lbl">通过指标</span>
+                    <span class="hc-stat-val" style="color:#10B981;">${passed}<small>/ ${total} 项</small></span>
+                </div>
+                <div class="hc-stat-item">
+                    <span class="hc-stat-lbl"><i class="hc-dot" style="background:#EF4444;"></i>数据异常</span>
+                    <span class="hc-stat-val" style="color:#DC2626;">${dataFail}<small>项</small></span>
+                </div>
+                <div class="hc-stat-item">
+                    <span class="hc-stat-lbl"><i class="hc-dot" style="background:#A855F7;"></i>风险预警</span>
+                    <span class="hc-stat-val" style="color:#9333EA;">${warnFail}<small>项</small></span>
+                </div>
+                <div class="hc-stat-item">
+                    <span class="hc-stat-lbl"><i class="hc-dot" style="background:#F59E0B;"></i>业务跟进</span>
+                    <span class="hc-stat-val" style="color:#D97706;">${followFail}<small>项</small></span>
+                </div>
+                <div class="hc-stat-item">
+                    <span class="hc-stat-lbl"><i class="hc-dot" style="background:#3B82F6;"></i>知情审计</span>
+                    <span class="hc-stat-val" style="color:#2563EB;">${auditCnt}<small>项</small></span>
+                </div>
+                <div class="hc-stat-item">
+                    <span class="hc-stat-lbl">待核对记录</span>
+                    <span class="hc-stat-val">${totalRecords.toLocaleString()}<small>条</small></span>
+                </div>
+            </div>
+            <div class="hc-meta-time">
+                <div>最近测试：<b>${esc(state.checkedAt)}</b></div>
+                <div>本次耗时：<b>${esc(state.elapsedMs)} ms</b> · 阈值 ${esc(state.cfg.low_margin_pct)}% / ${state.cfg.quote_days > 0 ? '近' + state.cfg.quote_days + '天' : '全部历史'}</div>
+            </div>
+        `;
+
+        const pct = v => total > 0 ? (v / total * 100) : 0;
+        trackEl.innerHTML = `
+            <div class="hc-progress-seg ok" style="width:${pct(passed)}%" title="通过 ${passed} 项"></div>
+            <div class="hc-progress-seg err" style="width:${pct(dataFail)}%" title="数据异常 ${dataFail} 项"></div>
+            <div class="hc-progress-seg warn" style="width:${pct(warnFail)}%" title="风险预警 ${warnFail} 项"></div>
+            <div class="hc-progress-seg follow" style="width:${pct(followFail)}%" title="业务跟进 ${followFail} 项"></div>
+            <div class="hc-progress-seg audit" style="width:${pct(auditCnt)}%" title="知情审计 ${auditCnt} 项"></div>
         `;
 
         tabsBarEl.style.display = 'flex';
-        expandFailedBtn.style.display = checks.some(c => !c.passed) ? '' : 'none';
-        collapseBtn.style.display = '';
-
         renderTabs();
-        renderGrid();
+        renderAll();
     }
 
     function renderTabs() {
-        const groups = state.groups && state.groups.length ? state.groups : [{ key: 'all', label: '全部指标', total: state.checks.length, failed: state.checks.filter(c => !c.passed).length }];
-        tabsEl.innerHTML = groups.map(g => {
+        const rawGroups = state.groups && state.groups.length ? state.groups : [{ key: 'all', label: '全部指标', total: state.checks.length }];
+        tabsEl.innerHTML = rawGroups.map(g => {
             const active = state.activeGroup === g.key;
-            const cntCls = g.failed > 0 ? 'hc-tab-cnt bad' : 'hc-tab-cnt good';
-            const cntTxt = g.failed > 0 ? String(g.failed) : '✓';
-            return `<button type="button" class="hc-tab ${active ? 'active' : ''}" data-tab="${esc(g.key)}">${esc(g.label)} <span class="${cntCls}" title="${g.failed > 0 ? '未通过项数' : '全部通过'}">${cntTxt}</span> <span style="font-size:0.7rem;opacity:0.75;">/ ${g.total}</span></button>`;
+            const realFailed = state.checks.filter(c => (g.key === 'all' || (c.group || '') === g.key) && !c.passed && c.category !== 'audit').length;
+            const cntCls = realFailed > 0 ? 'hc-tab-cnt bad' : 'hc-tab-cnt good';
+            const cntTxt = realFailed > 0 ? String(realFailed) : '✓';
+            return `<button type="button" class="hc-tab ${active ? 'active' : ''}" data-tab="${esc(g.key)}">${esc(g.label)}<span class="${cntCls}">${cntTxt}</span></button>`;
         }).join('');
     }
 
@@ -333,77 +512,119 @@
         });
     }
 
+    function renderAll() {
+        renderGrid();
+        renderDock();
+    }
+
     function renderGrid() {
         const list = visibleChecks();
         if (!list.length) {
-            gridEl.innerHTML = '<div class="hc-loading" style="grid-column:1/-1;">当前分类下没有符合条件的检查项。</div>';
+            gridEl.innerHTML = '<div class="hc-empty-state" style="grid-column:1/-1;">当前筛选条件下没有需要展示的检查项。</div>';
             return;
         }
+
+        const dotColors = { pass: '#10B981', data: '#EF4444', warn: '#A855F7', followup: '#F59E0B', audit: '#3B82F6' };
         gridEl.innerHTML = list.map(c => {
             const st = ks(c.key);
-            const badge = c.passed
-                ? '<span class="hc-badge ok">✓ 通过</span>'
-                : (c.error
-                    ? '<span class="hc-badge err">执行报错</span>'
-                    : (c.category === 'data'
-                        ? `<span class="hc-badge err">${c.count} 条异常</span>`
-                        : (c.category === 'warn'
-                            ? `<span class="hc-badge warn">${c.count} 条预警</span>`
-                            : `<span class="hc-badge follow">${c.count} 条待跟进</span>`)));
+            const accent = accentOf(c);
             const countHtml = c.passed
-                ? '<div class="hc-count ok">PASS</div>'
+                ? '<div class="hc-count ok">✓ 正常</div>'
                 : (c.error
-                    ? '<div class="hc-count" style="font-size:1rem;color:#DC2626;">ERROR</div>'
-                    : `<div class="hc-count">${Number(c.count || 0).toLocaleString()}<small>条记录</small></div>`);
-            const openHint = st.open ? '收起详情 ▲' : (c.passed ? '点击查看判定规则与详情 ▸' : '点击查看问题记录与修改方法 ▸');
-            const catLabel = c.category === 'data' ? '数据一致性检查' : (c.category === 'warn' ? '风险预警检查' : '业务流程跟进检查');
-
-            let detailHtml = '';
-            if (st.open) {
-                detailHtml = `<div class="hc-guide-wrap">${buildDetailInnerHtml(c, st)}</div>`;
-                return `
-                    <div class="hc-card is-open" data-key="${esc(c.key)}">
-                        <div class="hc-card-openbar" data-action="toggle" data-key="${esc(c.key)}">
-                            <div class="hc-card-name"><span class="hc-idx">${c.index}</span>${esc(c.item)} ${badge}</div>
-                            <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
-                                <span class="hc-detail-line">${esc(c.detail)}</span>
-                                <span class="hc-card-foot" style="margin:0;padding:0;">${openHint}</span>
-                            </div>
-                        </div>
-                        ${detailHtml}
-                    </div>
-                `;
-            }
+                    ? '<div class="hc-count" style="font-size:0.95rem;color:#DC2626;letter-spacing:0;">ERROR</div>'
+                    : `<div class="hc-count ${c.category === 'audit' ? 'audit-num' : ''}">${Number(c.count || 0).toLocaleString()}<small> 条</small></div>`);
+            const catLabel = c.category === 'data' ? '数据一致性' : (c.category === 'warn' ? '风险预警' : (c.category === 'audit' ? '知情审计' : '业务跟进'));
+            const miniTag = c.passed
+                ? '<span class="hc-mini-tag hc-badge ok">通过</span>'
+                : (c.error
+                    ? '<span class="hc-mini-tag hc-badge err">报错</span>'
+                    : (c.category === 'data'
+                        ? '<span class="hc-mini-tag hc-badge err">异常</span>'
+                        : (c.category === 'warn'
+                            ? '<span class="hc-mini-tag hc-badge warn">预警</span>'
+                            : (c.category === 'audit'
+                                ? '<span class="hc-mini-tag hc-badge audit">审计</span>'
+                                : '<span class="hc-mini-tag hc-badge follow">跟进</span>'))));
+            const footText = st.open ? '收起详情' : (c.passed ? '查看规则' : '明细与改法');
+            const footArrow = st.open ? '⌃' : '⌄';
 
             return `
-                <div class="hc-card" data-action="toggle" data-key="${esc(c.key)}" role="button" tabindex="0" title="点击查看详情">
+                <div class="hc-card hc-card-${accent} ${st.open ? 'is-active' : ''}" data-action="toggle" data-key="${esc(c.key)}" role="button" tabindex="0" title="${esc(c.item)}&#10;${esc(c.rule_desc)}">
                     <div class="hc-card-top">
-                        <div class="hc-card-name"><span class="hc-idx">${c.index}</span>${esc(c.short_name || c.item)}</div>
-                        ${badge}
+                        <span class="hc-dot" style="background:${dotColors[accent] || '#94A3B8'};"></span>
+                        <div class="hc-card-title-txt">${esc(c.short_name || c.item)}</div>
+                        ${miniTag}
                     </div>
                     <div class="hc-card-body">
                         ${countHtml}
                         <span class="hc-cat-tag">${catLabel}</span>
                     </div>
-                    <div class="hc-detail-line">${esc(c.detail)}</div>
-                    <div class="hc-card-foot"><span>${openHint}</span></div>
+                    <div class="hc-card-foot"><span>${footText}</span><i class="hc-chevron">${footArrow}</i></div>
                 </div>
             `;
         }).join('');
     }
 
+    function renderDock() {
+        let focusInfo = null;
+        const active = document.activeElement;
+        if (active && dockEl.contains(active) && active.getAttribute('data-role') === 'filter') {
+            focusInfo = { key: active.getAttribute('data-key'), pos: active.selectionStart };
+        }
+
+        const openC = (state.checks || []).find(c => ks(c.key).open);
+        if (!openC) {
+            dockEl.innerHTML = '';
+            return;
+        }
+        const st = ks(openC.key);
+        const accent = accentOf(openC);
+        const badge = openC.passed
+            ? '<span class="hc-badge ok">✓ 通过</span>'
+            : (openC.error
+                ? '<span class="hc-badge err">执行报错</span>'
+                : (openC.category === 'data'
+                    ? `<span class="hc-badge err">${openC.count} 条异常</span>`
+                    : (openC.category === 'warn'
+                        ? `<span class="hc-badge warn">${openC.count} 条预警</span>`
+                        : (openC.category === 'audit'
+                            ? `<span class="hc-badge audit">${openC.count} 条审计</span>`
+                            : `<span class="hc-badge follow">${openC.count} 条待跟进</span>`))));
+
+        dockEl.innerHTML = `
+            <div class="hc-detail-dock-panel hc-card-${accent}">
+                <div class="hc-card-openbar" data-dock-toggle="${esc(openC.key)}" title="点击收起详情">
+                    <div class="hc-card-name"><span class="hc-idx">#${String(openC.index).padStart(2, '0')}</span>${esc(openC.item)} ${badge}</div>
+                    <div class="hc-open-right">
+                        <span>${esc(openC.group_label || '')}</span>
+                        <button type="button" class="hc-btn hc-btn-sm">收起 ✕</button>
+                    </div>
+                </div>
+                <div class="hc-guide-wrap">${buildDetailInnerHtml(openC, st)}</div>
+            </div>
+        `;
+
+        if (focusInfo) {
+            const input = dockEl.querySelector(`input[data-role="filter"][data-key="${CSS.escape(focusInfo.key)}"]`);
+            if (input) {
+                input.focus();
+                try { input.setSelectionRange(focusInfo.pos, focusInfo.pos); } catch (_) {}
+            }
+        }
+    }
+
     function buildDetailInnerHtml(c, st) {
         const guide = `
             <div class="hc-guide-grid">
-                <div class="hc-guide-box"><strong>🔍 判定规则（这项查的是什么）</strong>${esc(c.rule_desc)}</div>
+                <div class="hc-guide-box"><strong>🔍 判定规则（查的是什么）</strong>${esc(c.rule_desc)}</div>
                 <div class="hc-guide-box fix-guide"><strong>🛠️ 要怎么改（处理指南）</strong>${esc(c.how_to_fix)}</div>
             </div>
         `;
         if (!st.data && st.loading) {
             return guide + '<div class="hc-loading">正在从数据库读取具体问题记录...</div>';
         }
-        if (!st.data && !st.loading) {
-            return guide + '<div class="hc-loading">点击展开后加载问题记录。</div>';
+        if (!st.data) {
+            return guide + '<div class="hc-loading">正在准备加载...</div>';
         }
 
         const d = st.data;
@@ -417,28 +638,29 @@
         const toolbar = `
             <div class="hc-detail-toolbar">
                 <div class="hc-toolbar-left">
-                    <input type="text" class="hc-search" data-role="filter" data-key="${esc(c.key)}" value="${esc(st.q)}" placeholder="筛选本项记录（编号 / 型号 / 客户名）...">
-                    <span class="hc-tip-text">符合条件的共 <b>${d.total}</b> 条记录${d.unfiltered_total !== d.total ? `（全部 ${d.unfiltered_total} 条）` : ''}</span>
+                    <div class="hc-search-wrap">
+                        <svg class="hc-search-icon" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+                        <input type="text" class="hc-search" data-role="filter" data-key="${esc(c.key)}" value="${esc(st.q)}" placeholder="筛选本项（编号 / 型号 / 客户名）...">
+                    </div>
+                    <span class="hc-tip-text">匹配 <b>${d.total}</b> 条${d.unfiltered_total !== d.total ? ` / 共 ${d.unfiltered_total} 条` : ''}</span>
                 </div>
                 <div class="hc-toolbar-right">
-                    <a class="hc-btn hc-btn-sm hc-btn-link" href="${esc(exportUrl)}" target="_blank" rel="noopener">⬇ 导出清单 CSV（含原因与改法）</a>
-                    <a class="hc-btn hc-btn-sm" href="${esc(c.action_url)}" target="_blank" rel="noopener">前往${esc(c.action_label || '业务页面')}</a>
+                    <a class="hc-btn hc-btn-sm hc-btn-link" href="${esc(exportUrl)}" target="_blank" rel="noopener">⬇ 导出 CSV</a>
+                    <a class="hc-btn hc-btn-sm" href="${esc(c.action_url)}" target="_blank" rel="noopener">前往${esc(c.action_label || '业务页面')} ↗</a>
                 </div>
             </div>
         `;
 
         let tableHtml = '';
-        if (c.passed && d.total === 0 && !st.q) {
-            tableHtml = `<div class="hc-empty-state">🎉 本项体检通过！当前数据库中没有发现不符合该检查项的记录。</div>`;
+        if (d.total === 0 && !st.q) {
+            tableHtml = `<div class="hc-empty-state">${c.category === 'audit' ? '暂无相关审计记录。' : '🎉 本项检查全部通过，当前数据库中没有发现问题记录。'}</div>`;
         } else if (!records.length) {
-            tableHtml = `<div class="hc-loading">当前筛选条件下没有匹配记录。</div>`;
+            tableHtml = `<div class="hc-loading">当前搜索条件下没有匹配的记录。</div>`;
         } else {
             const rows = records.map(r => {
                 const fieldChips = (r.fields || []).map(f => {
-                    const valHtml = f.missing
-                        ? '<span class="hc-field-miss">未填写</span>'
-                        : esc(f.value || '-');
-                    return `<span class="hc-field-item"><span class="hc-field-label">${esc(f.label)}:</span> ${valHtml}</span>`;
+                    const valHtml = f.missing ? '<span class="hc-field-miss">未填写</span>' : esc(f.value || '-');
+                    return `<div class="hc-field-item"><span class="hc-field-label">${esc(f.label)}</span><span>${valHtml}</span></div>`;
                 }).join('');
                 const links = (r.links || []).map(l =>
                     `<a class="hc-btn hc-btn-sm hc-btn-link ${l.primary ? 'primary' : ''}" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`
@@ -449,10 +671,10 @@
                             <div class="hc-rec-id">${esc(r.record_id)}</div>
                             <div class="hc-rec-title">${esc(r.title)}</div>
                         </td>
-                        <td style="width:20%;"><div class="hc-field-line">${fieldChips}</div></td>
-                        <td style="width:22%;">${esc(r.reason)}</td>
-                        <td style="width:34%;">${esc(r.fix)}</td>
-                        <td style="width:12%; white-space:nowrap;"><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;">${links}</div></td>
+                        <td style="width:21%;"><div class="hc-field-line">${fieldChips}</div></td>
+                        <td style="width:23%;">${esc(r.reason)}</td>
+                        <td style="width:32%;">${esc(r.fix)}</td>
+                        <td style="width:12%;"><div style="display:flex;flex-direction:column;gap:5px;align-items:flex-start;">${links}</div></td>
                     </tr>
                 `;
             }).join('');
@@ -462,10 +684,10 @@
                         <thead>
                             <tr>
                                 <th>记录编号 / 标题</th>
-                                <th>当前字段数据（缺失标红）</th>
-                                <th>问题原因（为什么有问题）</th>
+                                <th>当前字段数据</th>
+                                <th>问题原因（为什么列出）</th>
                                 <th>具体怎么修改</th>
-                                <th>去修改</th>
+                                <th>操作入口</th>
                             </tr>
                         </thead>
                         <tbody>${rows}</tbody>
@@ -476,12 +698,12 @@
 
         const pager = d.total > 0 ? `
             <div class="hc-pager">
-                <span>第 ${d.page} / ${d.pages} 页（共 ${d.total} 条）</span>
+                <span>第 ${d.page} / ${d.pages} 页 · 共 ${d.total} 条</span>
                 <div class="hc-pager-controls">
-                    <button type="button" class="hc-btn hc-btn-sm" data-action="prev" data-key="${esc(c.key)}" ${d.page <= 1 ? 'disabled' : ''}>上一页</button>
-                    <button type="button" class="hc-btn hc-btn-sm" data-action="next" data-key="${esc(c.key)}" ${d.page >= d.pages ? 'disabled' : ''}>下一页</button>
+                    <button type="button" class="hc-btn hc-btn-sm" data-action="prev" data-key="${esc(c.key)}" ${d.page <= 1 ? 'disabled' : ''}>‹ 上一页</button>
+                    <button type="button" class="hc-btn hc-btn-sm" data-action="next" data-key="${esc(c.key)}" ${d.page >= d.pages ? 'disabled' : ''}>下一页 ›</button>
                     <select data-role="pagesize" data-key="${esc(c.key)}">
-                        ${[20, 50, 100].map(n => `<option value="${n}" ${st.pageSize === n ? 'selected' : ''}>每页 ${n} 条</option>`).join('')}
+                        ${[10, 20, 50].map(n => `<option value="${n}" ${st.pageSize === n ? 'selected' : ''}>${n} 条/页</option>`).join('')}
                     </select>
                 </div>
             </div>
@@ -494,8 +716,7 @@
         const st = ks(key);
         if (resetPage) st.page = 1;
         st.loading = true;
-        st.data = null;
-        renderGrid();
+        if (!st.data) renderDock();
 
         const params = new URLSearchParams({
             run_id: state.runId || '',
@@ -516,24 +737,43 @@
             st.data = { error: '网络请求失败：' + e.message };
         } finally {
             st.loading = false;
-            renderGrid();
-            const input = gridEl.querySelector(`input[data-role="filter"][data-key="${CSS.escape(key)}"]`);
-            if (input && document.activeElement === document.body && st.q) {
-                input.focus();
-            }
+            renderDock();
         }
+    }
+
+    function toggleCard(key) {
+        const st = ks(key);
+        if (st.open) {
+            st.open = false;
+            renderAll();
+            return;
+        }
+        Object.values(state.keyState).forEach(s => { s.open = false; });
+        st.open = true;
+        renderAll();
+        if (!st.data) loadDetail(key, false);
+        setTimeout(() => {
+            const panel = dockEl.querySelector('.hc-detail-dock-panel');
+            if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 80);
     }
 
     async function runSystemTest() {
         if (state.running) return;
         state.running = true;
         runBtn.disabled = true;
-        runBtn.innerHTML = '<span class="hc-spin"></span> 正在测试指标...';
-        pillEl.textContent = '测试中...';
+        runBtn.innerHTML = '<span class="hc-spin"></span> 正在体检...';
+        pillEl.textContent = '正在实时查库测试...';
         pillEl.className = 'hc-status-pill';
 
         try {
-            const res = await fetch('/api/health-check/run');
+            const pctVal = parseFloat(marginPctInput.value);
+            const daysVal = parseInt(quoteDaysSel.value, 10);
+            const qs = new URLSearchParams({
+                low_margin_pct: String(isNaN(pctVal) ? 5 : pctVal),
+                quote_days: String(isNaN(daysVal) ? 90 : daysVal),
+            });
+            const res = await fetch('/api/health-check/run?' + qs.toString());
             const d = await res.json();
             if (!res.ok || !d.success) {
                 throw new Error(d.detail || ('HTTP ' + res.status));
@@ -543,6 +783,11 @@
             state.elapsedMs = d.elapsed_ms;
             state.checks = d.checks || [];
             state.groups = d.groups || [];
+            if (d.cfg) {
+                state.cfg = d.cfg;
+                marginPctInput.value = String(d.cfg.low_margin_pct);
+                quoteDaysSel.value = String(d.cfg.quote_days);
+            }
 
             const openKeys = Object.keys(state.keyState).filter(k => state.keyState[k].open);
             renderSummary();
@@ -550,10 +795,11 @@
                 if (state.checks.some(c => c.key === k)) loadDetail(k, true);
             });
         } catch (e) {
-            pillEl.textContent = '测试失败';
+            pillEl.textContent = '测试执行失败';
             pillEl.className = 'hc-status-pill err';
-            barEl.style.display = 'flex';
-            barEl.innerHTML = `<span style="color:#DC2626;">一键系统测试执行失败：${esc(e.message)}（请确认已登录且有访问权限）</span>`;
+            wrapEl.style.display = '';
+            barEl.innerHTML = `<div style="color:#DC2626;font-size:0.84rem;">一键系统测试执行失败：${esc(e.message)}（请确认已登录并有访问权限）</div>`;
+            trackEl.innerHTML = '';
         } finally {
             state.running = false;
             runBtn.disabled = false;
@@ -562,90 +808,72 @@
     }
 
     gridEl.addEventListener('click', function (e) {
-        const actionEl = e.target.closest('[data-action]');
-        if (!actionEl) return;
-        const action = actionEl.getAttribute('data-action');
-        const key = actionEl.getAttribute('data-key');
-        if (!key) return;
-        const st = ks(key);
-
-        if (action === 'toggle') {
-            st.open = !st.open;
-            if (st.open && !st.data) {
-                loadDetail(key, false);
-            } else {
-                renderGrid();
-            }
-        } else if (action === 'prev' || action === 'next') {
-            e.stopPropagation();
-            const maxPage = st.data ? st.data.pages : 1;
-            st.page = action === 'prev' ? Math.max(1, st.page - 1) : Math.min(maxPage, st.page + 1);
-            loadDetail(key, false);
-        }
+        const card = e.target.closest('.hc-card[data-key]');
+        if (card) toggleCard(card.getAttribute('data-key'));
     });
-
     gridEl.addEventListener('keydown', function (e) {
         if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('hc-card')) {
             e.preventDefault();
-            e.target.click();
+            toggleCard(e.target.getAttribute('data-key'));
         }
     });
 
-    gridEl.addEventListener('input', function (e) {
+    dockEl.addEventListener('click', function (e) {
+        const btn = e.target.closest('button[data-action="prev"], button[data-action="next"]');
+        if (btn) {
+            const key = btn.getAttribute('data-key');
+            const st = ks(key);
+            const maxPage = st.data ? st.data.pages : 1;
+            st.page = btn.getAttribute('data-action') === 'prev' ? Math.max(1, st.page - 1) : Math.min(maxPage, st.page + 1);
+            loadDetail(key, false);
+            return;
+        }
+        const bar = e.target.closest('[data-dock-toggle]');
+        if (bar && !e.target.closest('a, input, select, textarea')) {
+            const key = bar.getAttribute('data-dock-toggle');
+            ks(key).open = false;
+            renderAll();
+        }
+    });
+    dockEl.addEventListener('input', function (e) {
         if (e.target.getAttribute('data-role') !== 'filter') return;
         const key = e.target.getAttribute('data-key');
         const st = ks(key);
         st.q = e.target.value;
         clearTimeout(st.searchTimer);
-        const cursorPos = e.target.selectionStart;
-        st.searchTimer = setTimeout(async () => {
+        st.searchTimer = setTimeout(() => {
             st.page = 1;
-            await loadDetail(key, false);
-            const input = gridEl.querySelector(`input[data-role="filter"][data-key="${CSS.escape(key)}"]`);
-            if (input) {
-                input.focus();
-                try { input.setSelectionRange(cursorPos, cursorPos); } catch (_) {}
-            }
+            loadDetail(key, false);
         }, 350);
     });
-
-    gridEl.addEventListener('change', function (e) {
+    dockEl.addEventListener('change', function (e) {
         if (e.target.getAttribute('data-role') !== 'pagesize') return;
-        const key = e.target.getAttribute('data-key');
-        const st = ks(key);
-        st.pageSize = parseInt(e.target.value, 10) || 20;
-        loadDetail(key, true);
+        const st = ks(e.target.getAttribute('data-key'));
+        st.pageSize = parseInt(e.target.value, 10) || 10;
+        loadDetail(e.target.getAttribute('data-key'), true);
     });
 
     runBtn.addEventListener('click', runSystemTest);
-    collapseBtn.addEventListener('click', function () {
-        Object.values(state.keyState).forEach(st => { st.open = false; });
-        renderGrid();
-    });
-    expandFailedBtn.addEventListener('click', function () {
-        visibleChecks().forEach(c => {
-            if (!c.passed) {
-                const st = ks(c.key);
-                st.open = true;
-                if (!st.data) loadDetail(c.key, true);
-            }
-        });
-        renderGrid();
-    });
-
     tabsEl.addEventListener('click', function (e) {
         const btn = e.target.closest('[data-tab]');
         if (!btn) return;
         state.activeGroup = btn.getAttribute('data-tab') || 'all';
+        Object.values(state.keyState).forEach(s => { s.open = false; });
         renderTabs();
-        renderGrid();
+        renderAll();
     });
-
     onlyFailedCb.addEventListener('change', function () {
         state.onlyFailed = onlyFailedCb.checked;
-        renderGrid();
+        if (state.onlyFailed) {
+            Object.entries(state.keyState).forEach(([k, s]) => {
+                const c = state.checks.find(x => x.key === k);
+                if (s.open && c && c.passed) s.open = false;
+            });
+        }
+        renderAll();
     });
 
+    // 每次加载页面或刷新页面自动执行一键系统测试
     runSystemTest();
     if (window.location.hash === '#health-check') {
         setTimeout(() => {
