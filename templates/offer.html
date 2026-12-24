@@ -721,6 +721,10 @@
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
                     批量转客户订单
                 </button>
+                <button class="dropdown-item" onclick="openCaseFromOffers(event)" style="background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%); color: white;">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                    一键转入跟单 Case
+                </button>
                 <button class="dropdown-item" onclick="exportAllOffers()">
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                     批量导出
@@ -3623,4 +3627,193 @@
         initColumnDragger('offerTable', 'offer_column_order');
     });
 </script>
+<style>
+    #cfoModal {
+        position: fixed; inset: 0; background: rgba(15,23,42,0.62); backdrop-filter: blur(4px);
+        z-index: 3200; display: none; align-items: center; justify-content: center; padding: 1rem;
+    }
+    #cfoModal .cfo-card {
+        background: #ffffff; color: #0f172a; width: 100%; max-width: 640px; max-height: 90vh; overflow-y: auto;
+        border-radius: 15px; padding: 1.25rem 1.35rem; box-shadow: 0 26px 60px rgba(0,0,0,0.35);
+        border: 1px solid rgba(148,163,184,0.28);
+    }
+    [data-theme="dark"] #cfoModal .cfo-card { background: #1e293b; color: #f1f5f9; border-color: rgba(148,163,184,0.25); }
+    #cfoModal .cfo-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; white-space: nowrap;
+        font-size: 0.82rem; font-weight: 600; padding: 7px 14px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.3);
+        background: rgba(148,163,184,0.12); color: inherit; transition: all 0.15s ease;
+    }
+    #cfoModal .cfo-btn:hover { border-color: #6366F1; }
+    #cfoModal .cfo-btn.primary { background: #6366F1; color: #fff; border-color: #6366F1; }
+    #cfoModal .cfo-btn.primary:hover { background: #4F46E5; }
+    #cfoModal .cfo-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    #cfoModal .cfo-input {
+        width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; font-size: 0.85rem;
+        border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a;
+    }
+    [data-theme="dark"] #cfoModal .cfo-input { background: #0f172a; color: #f1f5f9; border-color: #334155; }
+    #cfoModal .cfo-opt {
+        display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; cursor: pointer;
+        border: 1px solid rgba(148,163,184,0.25); margin-bottom: 8px; font-size: 0.86rem; font-weight: 600;
+    }
+    #cfoModal .cfo-opt:has(input:checked) { border-color: #6366F1; background: rgba(99,102,241,0.07); }
+    #cfoModal .cfo-chip {
+        display: inline-block; margin: 3px 4px 0 0; padding: 2px 8px; border-radius: 6px; font-size: 0.73rem;
+        background: rgba(99,102,241,0.1); color: #4F46E5; font-weight: 600;
+    }
+    [data-theme="dark"] #cfoModal .cfo-chip { color: #A5B4FC; }
+</style>
+<div id="cfoModal">
+    <div class="cfo-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem;">
+            <h3 style="margin:0;font-size:1.08rem;">一键转入跟单 Case</h3>
+            <button type="button" class="cfo-btn" onclick="closeCfoModal()" style="padding:4px 10px;">✕</button>
+        </div>
+        <div id="cfoSummary" style="font-size:0.8rem;color:#64748B;margin-bottom:0.5rem;">正在读取勾选报价信息...</div>
+        <div id="cfoPreview" style="max-height:96px;overflow-y:auto;margin-bottom:0.75rem;line-height:1.4;"></div>
+
+        <label class="cfo-opt">
+            <input type="radio" name="cfoMode" value="existing" checked onchange="cfoOnModeChange()">
+            <span>关联到已有进行中的跟单 Case</span>
+        </label>
+        <div id="cfoExistingWrap" style="margin:0 0 0.75rem 24px;">
+            <select id="cfoExistingSel" class="cfo-input"></select>
+        </div>
+
+        <label class="cfo-opt">
+            <input type="radio" name="cfoMode" value="new" onchange="cfoOnModeChange()">
+            <span>新建订单跟单 Case 并自动关联这些报价</span>
+        </label>
+        <div id="cfoNewWrap" style="margin:0 0 0.75rem 24px;display:none;">
+            <input id="cfoNewTitle" class="cfo-input" placeholder="输入新建跟单标题">
+        </div>
+
+        <div style="font-size:0.76rem;color:#64748B;margin-bottom:0.85rem;">确认后会在新标签页打开跟单中心并自动定位到该 Case（本报价页筛选与勾选状态保留）。</div>
+        <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+            <button type="button" class="cfo-btn" onclick="closeCfoModal()">取消</button>
+            <button type="button" class="cfo-btn primary" id="cfoSubmitBtn" onclick="submitCfoLink()">确认并打开跟单中心 ↗</button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    let cfoOfferIds = [];
+    let cfoCommonCliId = '';
+    let cfoCommonCliName = '';
+
+    window.openCaseFromOffers = async function (evt) {
+        if (evt) evt.stopPropagation();
+        document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+
+        const selected = Array.from(document.querySelectorAll('.row-checkbox:checked')).map(cb => cb.value);
+        if (!selected.length) {
+            alert('请先勾选要转入跟单的报价记录');
+            return;
+        }
+        cfoOfferIds = selected;
+        document.getElementById('cfoModal').style.display = 'flex';
+        document.getElementById('cfoSummary').textContent = `已勾选 ${selected.length} 条报价，正在加载预览与候选跟单...`;
+        document.getElementById('cfoPreview').innerHTML = '';
+
+        try {
+            const r = await fetch('/api/case-offers/by-ids?ids=' + encodeURIComponent(selected.join(',')));
+            const d = await r.json();
+            const items = d.items || [];
+            if (!items.length) {
+                document.getElementById('cfoSummary').textContent = '未在报价库中找到勾选的报价记录';
+                return;
+            }
+            const cliNames = Array.from(new Set(items.map(x => x.cli_name).filter(Boolean)));
+            const cliIds = Array.from(new Set(items.map(x => x.cli_id).filter(Boolean)));
+            cfoCommonCliId = cliIds.length === 1 ? cliIds[0] : '';
+            cfoCommonCliName = cliNames.length === 1 ? cliNames[0] : '';
+
+            document.getElementById('cfoSummary').textContent = `勾选报价 ${items.length} 条 · 客户：${cliNames.length ? cliNames.join('、') : '未识别'}`;
+            document.getElementById('cfoPreview').innerHTML = items.map(x =>
+                `<span class="cfo-chip">${escCfo(x.mpn || x.offer_id)} · ${escCfo(x.offer_id)}</span>`
+            ).join('');
+
+            const firstMpn = items[0].mpn || items[0].offer_id;
+            const defTitle = `${cfoCommonCliName ? cfoCommonCliName + ' · ' : ''}${firstMpn}${items.length > 1 ? ' 等' + items.length + '项' : ''} 报价跟单`;
+            document.getElementById('cfoNewTitle').value = defTitle;
+
+            // 若同客户有进行中 Case，默认选中「追加到已有」；否则默认「新建」
+            const rc = await fetch(`/api/case-offers/candidate-cases?cli_id=${encodeURIComponent(cfoCommonCliId)}&cli_name=${encodeURIComponent(cfoCommonCliName)}`);
+            const dc = await rc.json();
+            const cands = (dc.items || []);
+            const sel = document.getElementById('cfoExistingSel');
+            if (!cands.length) {
+                sel.innerHTML = '<option value="">暂无进行中的订单跟单</option>';
+            } else {
+                sel.innerHTML = cands.map(c =>
+                    `<option value="${escCfo(c.case_id)}">${c.same_client ? '【同客户】' : ''}${escCfo(c.title)}（已关联 ${c.offer_count} 报价 · ${escCfo(c.case_id)}）</option>`
+                ).join('');
+            }
+            const preferNew = !(cands.length && cands[0].same_client);
+            document.querySelector(`input[name="cfoMode"][value="${preferNew ? 'new' : 'existing'}"]`).checked = true;
+            cfoOnModeChange();
+        } catch (e) {
+            document.getElementById('cfoSummary').textContent = '加载失败：' + (e.message || e);
+        }
+    };
+
+    function escCfo(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    window.closeCfoModal = function () {
+        document.getElementById('cfoModal').style.display = 'none';
+    };
+
+    window.cfoOnModeChange = function () {
+        const mode = (document.querySelector('input[name="cfoMode"]:checked') || {}).value || 'new';
+        document.getElementById('cfoExistingWrap').style.display = mode === 'existing' ? 'block' : 'none';
+        document.getElementById('cfoNewWrap').style.display = mode === 'new' ? 'block' : 'none';
+    };
+
+    window.submitCfoLink = async function () {
+        if (!cfoOfferIds.length) return;
+        const mode = (document.querySelector('input[name="cfoMode"]:checked') || {}).value || 'new';
+        const btn = document.getElementById('cfoSubmitBtn');
+        btn.disabled = true;
+        btn.textContent = '正在处理...';
+        try {
+            if (mode === 'existing') {
+                const targetId = document.getElementById('cfoExistingSel').value;
+                if (!targetId) { alert('请选择要关联到的进行中跟单 Case'); return; }
+                const res = await fetch('/api/case-offers/append', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ case_id: targetId, offer_ids: cfoOfferIds })
+                });
+                const d = await res.json();
+                if (!d.success) { alert(d.message || '关联失败'); return; }
+                closeCfoModal();
+                window.open('/case-center?open_case=' + encodeURIComponent(targetId), '_blank');
+            } else {
+                const title = document.getElementById('cfoNewTitle').value.trim();
+                if (!title) { alert('请填写新跟单的标题'); return; }
+                const res = await fetch('/api/case-offers/create-with-offers', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        title, offer_ids: cfoOfferIds,
+                        cli_id: cfoCommonCliId, cli_name: cfoCommonCliName,
+                        source_channel: '报价页转入'
+                    })
+                });
+                const d = await res.json();
+                if (!d.success || !d.case) { alert(d.message || '创建失败'); return; }
+                closeCfoModal();
+                window.open('/case-center?open_case=' + encodeURIComponent(d.case.case_id), '_blank');
+            }
+        } catch (e) {
+            alert('操作异常：' + (e.message || e));
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '确认并打开跟单中心 ↗';
+        }
+    };
+})();
+</script>
+
 {% endblock %}
