@@ -121,7 +121,7 @@ def _fld(label: str, value: Any, missing: bool = False) -> dict[str, Any]:
 # ==================== 8 项检查构建函数 ====================
 
 
-def _build_c1_untransferred(cur, today: date) -> list[dict[str, Any]]:
+def _build_c1_untransferred(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     cur.execute(
         """
         SELECT o.offer_id, o.offer_date, o.status, o.is_transferred, o.cli_id, c.cli_name,
@@ -175,7 +175,7 @@ def _build_c1_untransferred(cur, today: date) -> list[dict[str, Any]]:
     return records
 
 
-def _build_c2_transferred_no_order(cur, today: date) -> list[dict[str, Any]]:
+def _build_c2_transferred_no_order(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     cur.execute(
         """
         SELECT o.offer_id, o.offer_date, o.cli_id, c.cli_name, o.manager_id,
@@ -226,7 +226,7 @@ def _build_c2_transferred_no_order(cur, today: date) -> list[dict[str, Any]]:
     return records
 
 
-def _build_c3_order_no_buy(cur, today: date) -> list[dict[str, Any]]:
+def _build_c3_order_no_buy(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     cur.execute(
         """
         SELECT ord.order_id, ord.order_no, ord.order_date, ord.offer_id, ord.inquiry_mpn,
@@ -273,7 +273,7 @@ def _build_c3_order_no_buy(cur, today: date) -> list[dict[str, Any]]:
     return records
 
 
-def _build_c4_income_unmatched(cur, today: date) -> list[dict[str, Any]]:
+def _build_c4_income_unmatched(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     cur.execute(
         """
         SELECT bt.transaction_id, bt.transaction_time, bt.transaction_no, bt.payer_name,
@@ -337,7 +337,7 @@ def _build_c4_income_unmatched(cur, today: date) -> list[dict[str, Any]]:
     return records
 
 
-def _build_c5_buy_unshipped(cur, today: date) -> list[dict[str, Any]]:
+def _build_c5_buy_unshipped(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     cur.execute(
         """
         SELECT b.buy_id, b.buy_date, b.order_id, b.vendor_id, v.vendor_name,
@@ -399,7 +399,7 @@ def _build_c5_buy_unshipped(cur, today: date) -> list[dict[str, Any]]:
     return records
 
 
-def _build_c6_cli_missing(cur, today: date) -> list[dict[str, Any]]:
+def _build_c6_cli_missing(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     cur.execute(
         """
         SELECT cli_id, cli_name, cli_full_name, email, region
@@ -443,7 +443,7 @@ def _build_c6_cli_missing(cur, today: date) -> list[dict[str, Any]]:
     return records
 
 
-def _build_c7_shipment_due_close(cur, today: date) -> list[dict[str, Any]]:
+def _build_c7_shipment_due_close(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     records = []
     today_str = today.strftime("%Y-%m-%d")
 
@@ -539,7 +539,7 @@ def _build_c7_shipment_due_close(cur, today: date) -> list[dict[str, Any]]:
     return records[:MAX_RECORDS_PER_CHECK]
 
 
-def _build_c8_rma_pending(cur, today: date) -> list[dict[str, Any]]:
+def _build_c8_rma_pending(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     records = []
     cur.execute(
         """
@@ -617,7 +617,7 @@ def _build_c8_rma_pending(cur, today: date) -> list[dict[str, Any]]:
 # ==================== 第一批新增 8 项检查构建函数 ====================
 
 
-def _build_offer_price_zero(cur, today: date) -> list[dict[str, Any]]:
+def _build_offer_price_zero(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     cur.execute(
         """
         SELECT o.offer_id, o.offer_date, o.cli_id, c.cli_name, o.status,
@@ -665,7 +665,7 @@ def _build_offer_price_zero(cur, today: date) -> list[dict[str, Any]]:
     return records
 
 
-def _build_offer_cost_zero(cur, today: date) -> list[dict[str, Any]]:
+def _build_offer_cost_zero(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     cur.execute(
         """
         SELECT o.offer_id, o.offer_date, o.cli_id, c.cli_name, o.status,
@@ -708,7 +708,7 @@ def _build_offer_cost_zero(cur, today: date) -> list[dict[str, Any]]:
     return records
 
 
-def _build_offer_no_customer(cur, today: date) -> list[dict[str, Any]]:
+def _build_offer_no_customer(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     cur.execute(
         """
         SELECT o.offer_id, o.offer_date, o.quote_id, o.cli_id, o.status,
@@ -751,7 +751,7 @@ def _build_offer_no_customer(cur, today: date) -> list[dict[str, Any]]:
     return records
 
 
-def _build_offer_krw_zero(cur, today: date) -> list[dict[str, Any]]:
+def _build_offer_krw_zero(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     cur.execute(
         """
         SELECT o.offer_id, o.offer_date, o.cli_id, c.cli_name, o.status,
@@ -793,7 +793,7 @@ def _build_offer_krw_zero(cur, today: date) -> list[dict[str, Any]]:
     return records
 
 
-def _build_buy_no_vendor(cur, today: date) -> list[dict[str, Any]]:
+def _build_buy_no_vendor(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     cur.execute(
         """
         SELECT b.buy_id, b.buy_date, b.order_id, b.buy_mpn, b.buy_qty, b.vendor_id,
@@ -839,7 +839,7 @@ def _build_buy_no_vendor(cur, today: date) -> list[dict[str, Any]]:
     return records
 
 
-def _build_order_loss(cur, today: date) -> list[dict[str, Any]]:
+def _build_order_loss(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     cur.execute(
         """
         SELECT o.order_id, o.order_no, o.order_date, o.inquiry_mpn, o.price_rmb,
@@ -886,7 +886,7 @@ def _build_order_loss(cur, today: date) -> list[dict[str, Any]]:
     return records
 
 
-def _build_income_over_allocated(cur, today: date) -> list[dict[str, Any]]:
+def _build_income_over_allocated(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     cur.execute(
         """
         SELECT bt.transaction_id, bt.transaction_time, bt.transaction_no, bt.payer_name,
@@ -937,7 +937,7 @@ def _build_income_over_allocated(cur, today: date) -> list[dict[str, Any]]:
 CURRENCY_LABELS = {1: "USD 美元", 2: "KRW 韩元", 3: "JPY 日元", 4: "EUR 欧元"}
 
 
-def _build_exchange_rate_stale(cur, today: date) -> list[dict[str, Any]]:
+def _build_exchange_rate_stale(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     cur.execute(
         "SELECT currency_code, MAX(record_date) AS max_date FROM uni_daily GROUP BY currency_code"
     )
@@ -985,12 +985,479 @@ def _build_exchange_rate_stale(cur, today: date) -> list[dict[str, Any]]:
     return records
 
 
+# ==================== 第二批补全 11 项检查构建函数 ====================
+
+
+def _build_offer_loss(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    cfg = cfg or {}
+    days = int(cfg.get("quote_days", 90) or 0)
+    sql = """
+        SELECT o.offer_id, o.offer_date, c.cli_name, o.cli_id, o.status,
+               COALESCE(NULLIF(o.quoted_mpn, ''), o.inquiry_mpn, '') AS mpn,
+               o.offer_price_rmb, o.cost_price_rmb, o.created_at
+        FROM uni_offer o
+        LEFT JOIN uni_cli c ON c.cli_id = o.cli_id
+        WHERE COALESCE(o.offer_price_rmb, 0) > 0 AND COALESCE(o.cost_price_rmb, 0) > o.offer_price_rmb
+    """
+    params: list[Any] = []
+    if days > 0:
+        sql += " AND o.created_at >= ?"
+        params.append(datetime.now() - timedelta(days=days))
+    sql += " ORDER BY o.created_at DESC LIMIT ?"
+    params.append(MAX_RECORDS_PER_CHECK + 1)
+    cur.execute(sql, tuple(params))
+    scope_txt = f"近 {days} 天" if days > 0 else "全部历史"
+    records = []
+    for r in cur.fetchall()[:MAX_RECORDS_PER_CHECK]:
+        oid = _s(r["offer_id"])
+        price = _f(r["offer_price_rmb"])
+        cost = _f(r["cost_price_rmb"])
+        margin = (price - cost) / price * 100.0 if price > 0 else 0
+        fields = [
+            _fld("报价编号", oid),
+            _fld("型号", r["mpn"] or "-"),
+            _fld("客户", r["cli_name"] or r["cli_id"] or "-"),
+            _fld("报价RMB", _num_str(price)),
+            _fld("成本RMB", _num_str(cost)),
+            _fld("毛利率", f"{margin:.2f}%"),
+            _fld("报价状态", r["status"] or "-"),
+        ]
+        reason = f"{scope_txt}报价 {oid} 报价单价 RMB {_num_str(price)} 低于成本价 RMB {_num_str(cost)}（毛利率 {margin:.2f}%）。"
+        fix = (
+            f"① 点「去报价核对」打开 {oid}，确认是否成本价填错或报价单价漏改；"
+            f"② 若只是录入错误，单独修正错误单价字段（注意检查 KRW 列是否需同步调整）；"
+            f"③ 若为特批引流/清货价，备注说明原因后忽略即可。"
+        )
+        records.append(_rec(
+            oid,
+            _s(r["mpn"]) or oid,
+            fields,
+            reason,
+            fix,
+            [{"label": "去报价核对", "url": _quote_url("/offer", "search", oid), "primary": True}],
+        ))
+    return records
+
+
+def _build_offer_low_margin(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    cfg = cfg or {}
+    pct = float(cfg.get("low_margin_pct", 5.0) or 5.0)
+    days = int(cfg.get("quote_days", 90) or 0)
+    sql = """
+        SELECT o.offer_id, o.offer_date, c.cli_name, o.cli_id, o.status,
+               COALESCE(NULLIF(o.quoted_mpn, ''), o.inquiry_mpn, '') AS mpn,
+               o.offer_price_rmb, o.cost_price_rmb
+        FROM uni_offer o
+        LEFT JOIN uni_cli c ON c.cli_id = o.cli_id
+        WHERE o.offer_price_rmb > 0 AND o.cost_price_rmb > 0 AND o.offer_price_rmb >= o.cost_price_rmb
+          AND (o.offer_price_rmb - o.cost_price_rmb) / o.offer_price_rmb < ?
+    """
+    params: list[Any] = [pct / 100.0]
+    if days > 0:
+        sql += " AND o.created_at >= ?"
+        params.append(datetime.now() - timedelta(days=days))
+    sql += " ORDER BY o.created_at DESC LIMIT ?"
+    params.append(MAX_RECORDS_PER_CHECK + 1)
+    cur.execute(sql, tuple(params))
+    scope_txt = f"近 {days} 天" if days > 0 else "全部历史"
+    records = []
+    for r in cur.fetchall()[:MAX_RECORDS_PER_CHECK]:
+        oid = _s(r["offer_id"])
+        price = _f(r["offer_price_rmb"])
+        cost = _f(r["cost_price_rmb"])
+        margin = (price - cost) / price * 100.0 if price > 0 else 0
+        fields = [
+            _fld("报价编号", oid),
+            _fld("型号", r["mpn"] or "-"),
+            _fld("客户", r["cli_name"] or r["cli_id"] or "-"),
+            _fld("报价RMB", _num_str(price)),
+            _fld("成本RMB", _num_str(cost)),
+            _fld("毛利率", f"{margin:.2f}%"),
+        ]
+        reason = f"{scope_txt}报价 {oid} 毛利率为 {margin:.2f}%，低于设定的 {pct:g}% 预警阈值（不含亏本单，亏本单另列一项）。"
+        fix = (
+            f"① 点「去报价调价」查看 {oid}，确认是否还有加价空间或能否换更便宜的货源；"
+            f"② 若认为该型号本身就是薄利多销的常规料，可点模块顶部调整「低毛利阈值%」或勾选「只看未通过」过滤管理，无需强行改价。"
+        )
+        records.append(_rec(
+            oid,
+            _s(r["mpn"]) or oid,
+            fields,
+            reason,
+            fix,
+            [{"label": "去报价调价", "url": _quote_url("/offer", "search", oid), "primary": True}],
+        ))
+    return records
+
+
+def _build_order_low_margin(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    cfg = cfg or {}
+    pct = float(cfg.get("low_margin_pct", 5.0) or 5.0)
+    cur.execute(
+        """
+        SELECT o.order_id, o.order_no, o.order_date, o.inquiry_mpn, o.price_rmb,
+               o.cost_price_rmb, o.is_finished, c.cli_name
+        FROM uni_order o
+        LEFT JOIN uni_cli c ON c.cli_id = o.cli_id
+        WHERE o.price_rmb > 0 AND o.cost_price_rmb > 0 AND o.price_rmb >= o.cost_price_rmb
+          AND (o.price_rmb - o.cost_price_rmb) / o.price_rmb < ?
+          AND COALESCE(o.is_finished, 0) = 0
+        ORDER BY o.order_date DESC
+        LIMIT ?
+        """,
+        (pct / 100.0, MAX_RECORDS_PER_CHECK + 1),
+    )
+    records = []
+    for r in cur.fetchall()[:MAX_RECORDS_PER_CHECK]:
+        oid = _s(r["order_id"])
+        price = _f(r["price_rmb"])
+        cost = _f(r["cost_price_rmb"])
+        margin = (price - cost) / price * 100.0 if price > 0 else 0
+        fields = [
+            _fld("订单号", _s(r["order_no"]) or oid),
+            _fld("型号", r["inquiry_mpn"] or "-"),
+            _fld("客户", r["cli_name"] or "-"),
+            _fld("售价RMB", _num_str(price)),
+            _fld("成本RMB", _num_str(cost)),
+            _fld("毛利率", f"{margin:.2f}%"),
+        ]
+        reason = f"未完结订单毛利率为 {margin:.2f}%，低于设定的 {pct:g}% 红线（薄利跟单中，注意控制杂费与汇率损耗）。"
+        fix = (
+            f"① 点「去订单查看」核对 {oid} 的成本与售价口径是否准确（是否含税、含运费）；"
+            f"② 若口径无误属于薄利单，跟单中注意物流/结汇成本不要超支，也可调整顶部阈值过滤。"
+        )
+        records.append(_rec(
+            oid,
+            _s(r["inquiry_mpn"]) or oid,
+            fields,
+            reason,
+            fix,
+            [{"label": "去订单查看", "url": _quote_url("/order", "search", oid), "primary": True}],
+        ))
+    return records
+
+
+def _build_cli_dup_contact(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    records = []
+    for field, label in (("email", "邮箱"), ("domain", "域名")):
+        cur.execute(
+            f"SELECT LOWER(TRIM({field})) AS k FROM uni_cli WHERE COALESCE(TRIM({field}), '') <> '' GROUP BY 1 HAVING COUNT(*) > 1 LIMIT 200"
+        )
+        keys = [_s(r["k"]) for r in cur.fetchall()]
+        for k in keys:
+            cur.execute(
+                f"SELECT cli_id, cli_name, cli_full_name, {field} AS v FROM uni_cli WHERE LOWER(TRIM({field})) = ? ORDER BY cli_id",
+                (k,),
+            )
+            members = cur.fetchall()
+            member_ids = ", ".join(_s(m["cli_id"]) for m in members)
+            member_desc = "；".join(f"{m['cli_id']}({_s(m['cli_name']) or '-'})" for m in members)
+            fields = [
+                _fld("重复类型", f"重复{label}"),
+                _fld(f"相同{label}", k),
+                _fld("涉及客户编号", member_ids),
+                _fld("档案数量", len(members)),
+            ]
+            reason = f"有 {len(members)} 条客户档案共用同一个{label}「{k}」：{member_desc}。容易造成客户归属混淆、开发信发重或回款挂错客户。"
+            fix = (
+                f"① 点击「去客户表核对」按该{label}搜索出这几条客户（{member_ids}）；"
+                f"② 若其实是同一家公司重复建档：把历史业务尽量归并到一个客户编号下，多余档案可清理；"
+                f"③ 若确实是不同部门/不同主体共用一个公共邮箱（如采购部共用 info 邮箱）：属于合理共用，在客户备注里注明关系后忽略本提醒即可。"
+            )
+            records.append(_rec(
+                f"{label}:{k}",
+                member_desc,
+                fields,
+                reason,
+                fix,
+                [{"label": "去客户表核对", "url": _quote_url("/cli", "search", k), "primary": True}],
+            ))
+    return records
+
+
+def _build_dup_order_offer(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    cur.execute(
+        """
+        SELECT offer_id, COUNT(*) AS c FROM uni_order
+        WHERE COALESCE(TRIM(offer_id), '') <> ''
+        GROUP BY offer_id HAVING COUNT(*) > 1 ORDER BY c DESC LIMIT 200
+        """
+    )
+    groups = cur.fetchall()
+    records = []
+    for g in groups:
+        oid = _s(g["offer_id"])
+        cur.execute("SELECT order_id, order_no, order_date, price_rmb, is_finished FROM uni_order WHERE offer_id = ? ORDER BY created_at", (oid,))
+        ords = cur.fetchall()
+        ids_txt = ", ".join(_s(o["order_id"]) for o in ords)
+        fields = [
+            _fld("报价编号", oid),
+            _fld("重复订单数", len(ords)),
+            _fld("关联订单ID列表", ids_txt),
+        ]
+        reason = f"报价 {oid} 在订单表中对应了 {len(ords)} 张销售订单（{ids_txt}），会导致销售额和利润被重复计算。"
+        fix = (
+            f"① 核对列出的订单（{ids_txt}）是不是重复转单产生的重复单；"
+            f"② 保留真实执行的那一张（且优先保留有采购/回款记录的那张），其余多余订单确认无采购引用后去订单管理删除，或解除多余订单的 offer_id 关联。"
+        )
+        first_id = _s(ords[0]["order_id"]) if ords else ""
+        records.append(_rec(
+            oid,
+            f"{len(ords)} 张订单共用同一报价",
+            fields,
+            reason,
+            fix,
+            [
+                {"label": "去订单处理", "url": _quote_url("/order", "search", first_id), "primary": True},
+                {"label": "查报价", "url": _quote_url("/offer", "search", oid)},
+            ],
+        ))
+    return records
+
+
+def _build_order_bad_offer_ref(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    cur.execute(
+        """
+        SELECT o.order_id, o.order_no, o.order_date, o.offer_id, o.inquiry_mpn, c.cli_name
+        FROM uni_order o
+        LEFT JOIN uni_cli c ON c.cli_id = o.cli_id
+        WHERE COALESCE(TRIM(o.offer_id), '') <> ''
+          AND NOT EXISTS (SELECT 1 FROM uni_offer off WHERE off.offer_id = o.offer_id)
+        ORDER BY o.created_at DESC LIMIT ?
+        """,
+        (MAX_RECORDS_PER_CHECK + 1,),
+    )
+    records = []
+    for r in cur.fetchall()[:MAX_RECORDS_PER_CHECK]:
+        oid = _s(r["order_id"])
+        fields = [
+            _fld("订单ID", oid),
+            _fld("订单号", r["order_no"] or oid),
+            _fld("失效报价编号", r["offer_id"], missing=True),
+            _fld("型号", r["inquiry_mpn"] or "-"),
+            _fld("客户", r["cli_name"] or "-"),
+        ]
+        reason = f"订单 {oid} 填写的关联报价编号「{r['offer_id']}」在报价表中不存在（报价可能已被删除）。"
+        fix = f"去订单管理编辑该订单，把「关联报价(offer_id)」改为真实存在的报价编号，若无需关联则清空该字段，然后保存。"
+        records.append(_rec(
+            oid,
+            _s(r["inquiry_mpn"]) or oid,
+            fields,
+            reason,
+            fix,
+            [{"label": "去订单修正", "url": _quote_url("/order", "search", oid), "primary": True}],
+        ))
+    return records
+
+
+def _build_order_bad_cli_ref(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    cur.execute(
+        """
+        SELECT o.order_id, o.order_no, o.order_date, o.cli_id, o.inquiry_mpn
+        FROM uni_order o
+        WHERE COALESCE(TRIM(o.cli_id), '') = ''
+           OR NOT EXISTS (SELECT 1 FROM uni_cli c WHERE c.cli_id = o.cli_id)
+        ORDER BY o.created_at DESC LIMIT ?
+        """,
+        (MAX_RECORDS_PER_CHECK + 1,),
+    )
+    records = []
+    for r in cur.fetchall()[:MAX_RECORDS_PER_CHECK]:
+        oid = _s(r["order_id"])
+        cid = _s(r["cli_id"])
+        fields = [
+            _fld("订单ID", oid),
+            _fld("订单号", r["order_no"] or oid),
+            _fld("型号", r["inquiry_mpn"] or "-"),
+            _fld("客户编号", cid or "未填写", missing=True),
+        ]
+        reason = f"订单 {oid} 的客户编号（cli_id）{'为空' if not cid else f'「{cid}」在客户表中不存在'}，无法正常归属客户。"
+        fix = f"去订单管理编辑该订单，选择真实存在的客户；若客户档案被误删，先在客户表恢复/重建该客户档案。"
+        records.append(_rec(
+            oid,
+            _s(r["inquiry_mpn"]) or oid,
+            fields,
+            reason,
+            fix,
+            [{"label": "去订单改客户", "url": _quote_url("/order", "search", oid), "primary": True}],
+        ))
+    return records
+
+
+def _build_buy_bad_order_ref(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    cur.execute(
+        """
+        SELECT b.buy_id, b.buy_date, b.order_id, b.buy_mpn, b.buy_qty
+        FROM uni_buy b
+        WHERE COALESCE(TRIM(b.order_id), '') = ''
+           OR NOT EXISTS (SELECT 1 FROM uni_order o WHERE o.order_id = b.order_id)
+        ORDER BY b.buy_date DESC LIMIT ?
+        """,
+        (MAX_RECORDS_PER_CHECK + 1,),
+    )
+    records = []
+    for r in cur.fetchall()[:MAX_RECORDS_PER_CHECK]:
+        bid = _s(r["buy_id"])
+        oid = _s(r["order_id"])
+        fields = [
+            _fld("采购单号", bid),
+            _fld("型号", r["buy_mpn"] or "-"),
+            _fld("采购数量", _num_str(r["buy_qty"])),
+            _fld("订单ID引用", oid or "未填写", missing=True),
+            _fld("采购日期", r["buy_date"]),
+        ]
+        reason = f"采购单 {bid} 的关联订单（order_id）{'为空' if not oid else f'指向了不存在的订单「{oid}」'}，采购成本无法归属到销售订单。"
+        fix = f"去采购管理编辑采购单 {bid}，在「关联订单」下拉框中选择对应的有效订单（或输入正确订单号），让成本与订单对应上。"
+        records.append(_rec(
+            bid,
+            _s(r["buy_mpn"]) or bid,
+            fields,
+            reason,
+            fix,
+            [{"label": "去采购关联订单", "url": _quote_url("/buy", "search", bid), "primary": True}],
+        ))
+    return records
+
+
+def _build_order_finished_no_buy(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    cur.execute(
+        """
+        SELECT o.order_id, o.order_no, o.order_date, o.inquiry_mpn, c.cli_name
+        FROM uni_order o
+        LEFT JOIN uni_cli c ON c.cli_id = o.cli_id
+        WHERE COALESCE(o.is_finished, 0) = 1
+          AND NOT EXISTS (SELECT 1 FROM uni_buy b WHERE b.order_id = o.order_id)
+        ORDER BY o.order_date DESC LIMIT ?
+        """,
+        (MAX_RECORDS_PER_CHECK + 1,),
+    )
+    records = []
+    for r in cur.fetchall()[:MAX_RECORDS_PER_CHECK]:
+        oid = _s(r["order_id"])
+        fields = [
+            _fld("订单ID", oid),
+            _fld("订单号", r["order_no"] or oid),
+            _fld("型号", r["inquiry_mpn"] or "-"),
+            _fld("客户", r["cli_name"] or "-"),
+            _fld("完结状态", "已完结"),
+        ]
+        reason = f"订单 {oid} 已标记完结（is_finished=1），但系统里没有对应的采购单（uni_buy）记录。"
+        fix = "① 若该订单是自有库存现货直发、不需要外购 → 属正常流程，忽略即可；② 若实际有外购只是漏登记采购 → 去采购管理补录对应采购单。"
+        records.append(_rec(
+            oid,
+            _s(r["inquiry_mpn"]) or oid,
+            fields,
+            reason,
+            fix,
+            [{"label": "去订单核对", "url": _quote_url("/order", "search", oid), "primary": True}],
+        ))
+    return records
+
+
+def _build_manager_ledger_gap(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    cur.execute(
+        """
+        SELECT m.manager_id, m.customer_order_no, m.order_date, m.is_finished,
+               m.total_price_rmb, cl.cli_name,
+               COALESCE((SELECT SUM(bl.allocation_amount) FROM uni_bank_ledger bl
+                         WHERE bl.manager_id = m.manager_id), 0) AS paid_sum
+        FROM uni_order_manager m
+        LEFT JOIN uni_cli cl ON cl.cli_id = m.cli_id
+        WHERE COALESCE(m.total_price_rmb, 0) > 0
+          AND (m.total_price_rmb - COALESCE((
+              SELECT SUM(bl.allocation_amount) FROM uni_bank_ledger bl
+              WHERE bl.manager_id = m.manager_id
+          ), 0)) > 0.01
+        ORDER BY m.order_date DESC LIMIT ?
+        """,
+        (MAX_RECORDS_PER_CHECK + 1,),
+    )
+    records = []
+    for r in cur.fetchall()[:MAX_RECORDS_PER_CHECK]:
+        mid = _s(r["manager_id"])
+        pono = _s(r["customer_order_no"]) or mid
+        total = _f(r["total_price_rmb"])
+        paid = _f(r["paid_sum"])
+        gap = total - paid
+        fields = [
+            _fld("管理器ID", mid),
+            _fld("客户PO/单号", pono),
+            _fld("客户", r["cli_name"] or "-"),
+            _fld("管理器汇总RMB", _num_str(total)),
+            _fld("台账已分摊RMB", _num_str(paid)),
+            _fld("差额RMB", _num_str(gap)),
+            _fld("完结标记", "已完结" if r["is_finished"] else "未完结"),
+        ]
+        reason = f"客户订单管理器 {pono} 汇总金额为 RMB {_num_str(total)}，但银行台账分摊合计只有 RMB {_num_str(paid)}，尚有差额 RMB {_num_str(gap)} 未对账匹配。"
+        fix = (
+            f"① 点击「去客户订单核对」打开管理器 {pono} 查看关联订单与水单状态；"
+            f"② 去银行流水检查该客户是否有一笔回款未做分摊，或差额是否属于运费/手续费/汇率尾差；"
+            f"③ 注意管理器汇总取自关联报价口径，历史特殊价单若汇总本身有偏差，先核实实际应收金额，不要盲目按汇总数字补钱。"
+        )
+        records.append(_rec(
+            mid,
+            pono,
+            fields,
+            reason,
+            fix,
+            [
+                {"label": "去客户订单核对", "url": _quote_url("/order_manager", "search", pono), "primary": True},
+                {"label": "去银行流水", "url": "/bank"},
+            ],
+        ))
+    return records
+
+
+def _build_case_closed_gate_audit(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    cur.execute(
+        """
+        SELECT case_id, title, cli_name, order_no, finance_confirmed, tracker_confirmed, updated_at
+        FROM uni_case
+        WHERE status = 'closed'
+          AND (COALESCE(finance_confirmed, 0) = 0 OR COALESCE(tracker_confirmed, 0) = 0)
+        ORDER BY updated_at DESC LIMIT ?
+        """,
+        (MAX_RECORDS_PER_CHECK + 1,),
+    )
+    records = []
+    for r in cur.fetchall()[:MAX_RECORDS_PER_CHECK]:
+        cid = _s(r["case_id"])
+        missing = []
+        if not r["tracker_confirmed"]:
+            missing.append("跟单员 MCP 确认")
+        if not r["finance_confirmed"]:
+            missing.append("财务 MCP 确认")
+        cur.execute(
+            "SELECT title, content, created_at FROM uni_case_event WHERE case_id = ? AND event_type = 'closed' ORDER BY event_id DESC LIMIT 1",
+            (cid,),
+        )
+        ev = cur.fetchone() or {}
+        fields = [
+            _fld("Case编号", cid),
+            _fld("客户", r["cli_name"] or "-"),
+            _fld("未满足门禁", "、".join(missing)),
+            _fld("关闭时间", str(ev.get("created_at") or r["updated_at"] or "")[:16]),
+            _fld("关闭说明", _s(ev.get("content"))[:60] or "-"),
+        ]
+        reason = f"该 Case 已通过「一键归档」强制关闭（未走完整三门禁：缺 {'、'.join(missing)}），属于管理员主动强归的知情留痕记录，非程序故障。"
+        fix = "此条仅作审计复查参考，通常无需修改。点开「关闭说明」可回看当时填写的一键归档原因（如客户取消、线下完结等）。以后希望严格三门禁流转的订单，走正常验收关单即可。"
+        records.append(_rec(
+            cid,
+            _s(r["title"]) or cid,
+            fields,
+            reason,
+            fix,
+            [{"label": "去跟单中心查看", "url": "/case-center", "primary": True}],
+        ))
+    return records
+
+
 CHECK_GROUPS: list[dict[str, str]] = [
     {"key": "all", "label": "全部指标"},
     {"key": "quote", "label": "报价与客户资料"},
     {"key": "order_buy", "label": "订单与采购"},
     {"key": "finance", "label": "资金与汇率"},
-    {"key": "delivery", "label": "交付与售后"},
+    {"key": "delivery", "label": "交付与门禁审计"},
 ]
 
 CHECK_DEFS: list[dict[str, Any]] = [
@@ -1011,7 +1478,7 @@ CHECK_DEFS: list[dict[str, Any]] = [
         "key": "offer_price_zero",
         "index": 2,
         "group": "quote",
-        "short_name": "报价价为0",
+        "short_name": "报价金额缺失",
         "item": "报价金额缺失核查（各币种价格均为0）",
         "category": "data",
         "rule_desc": "报价表 uni_offer 中 RMB 报价 <=0，且韩元 price_kwr、美元 price_usd、日元 price_jpy 也全部 <=0（含未填）的记录；已填外币价只是 RMB 列未填的记录不算缺失。",
@@ -1204,6 +1671,168 @@ CHECK_DEFS: list[dict[str, Any]] = [
     },
 ]
 
+_EXTRA_CHECK_DEFS: list[dict[str, Any]] = [
+    {
+        "key": "offer_loss",
+        "group": "quote",
+        "short_name": "亏本报价",
+        "item": "亏本报价核查（成本价 > 报价价，范围可调）",
+        "category": "warn",
+        "rule_desc": "统计报价价 offer_price_rmb > 0 且成本价 cost_price_rmb > 报价价的记录（默认近 90 天，可在顶部调整报价统计范围）。",
+        "how_to_fix": "报价阶段亏本要提前拦截。优先点开看是否成本价填错或报价漏改单价；确属引流特批单在备注写明原因后忽略。",
+        "action_label": "去报价管理",
+        "action_url": "/offer",
+        "builder": _build_offer_loss,
+    },
+    {
+        "key": "offer_low_margin",
+        "group": "quote",
+        "short_name": "低毛利报价",
+        "item": "低毛利报价核查（阈值可调，不含亏本单）",
+        "category": "warn",
+        "rule_desc": "报价毛利率大于等于 0 但低于设定阈值（默认 5%）的报价，统计范围与顶部「报价范围」联动（默认近 90 天）。",
+        "how_to_fix": "仅作薄利提醒，与「亏本报价」互不重叠。有议价空间的去调价或换更优货源；属于行业常规薄利单的可调整顶部阈值后重跑。",
+        "action_label": "去报价管理",
+        "action_url": "/offer",
+        "builder": _build_offer_low_margin,
+    },
+    {
+        "key": "cli_dup_contact",
+        "group": "quote",
+        "short_name": "客户邮箱/域名重复",
+        "item": "客户邮箱或域名重复档案核查",
+        "category": "data",
+        "rule_desc": "uni_cli 客户表中同一个非空邮箱（忽略大小写）对应多条客户档案，或同一个非空域名对应多条客户档案。",
+        "how_to_fix": "点「去客户表核对」会按该邮箱/域名筛出重复的几条客户：重复建档的归并清理，共用公共邮箱属实的写备注说明后忽略即可。",
+        "action_label": "去客户表",
+        "action_url": "/cli",
+        "builder": _build_cli_dup_contact,
+    },
+    {
+        "key": "order_low_margin",
+        "group": "order_buy",
+        "short_name": "低毛利未完结订单",
+        "item": "低毛利未完结订单核查（阈值可调）",
+        "category": "warn",
+        "rule_desc": "未完结客户订单（is_finished=0）中，毛利率大于等于 0 但低于设定阈值（默认 5%，与顶部输入框联动）的订单。",
+        "how_to_fix": "薄利在途单注意控制物流、杂费与结汇损耗；核对成本与售价是否含税口径一致。不含已完结历史单与亏本单。",
+        "action_label": "去订单管理",
+        "action_url": "/order",
+        "builder": _build_order_low_margin,
+    },
+    {
+        "key": "dup_order_offer",
+        "group": "order_buy",
+        "short_name": "报价重复转订单",
+        "item": "同一报价重复生成多张订单防线核查",
+        "category": "data",
+        "rule_desc": "同一个非空 offer_id 在 uni_order 中出现次数大于 1（一对一转单流程出现了一对多重复单）。",
+        "how_to_fix": "按详情列出的全部订单ID逐一核对，保留真实有采购/回款的那张订单，删除重复转单产生的多余订单（先确认无采购引用）。",
+        "action_label": "去订单管理",
+        "action_url": "/order",
+        "builder": _build_dup_order_offer,
+    },
+    {
+        "key": "order_bad_offer_ref",
+        "group": "order_buy",
+        "short_name": "订单失效报价引用",
+        "item": "订单引用不存在的报价编号核查（防线）",
+        "category": "data",
+        "rule_desc": "uni_order.offer_id 非空，但 uni_offer 中已不存在该报价编号的订单记录。",
+        "how_to_fix": "编辑该订单把关联报价(offer_id)改为有效报价编号，或清空不需要的关联，消除指向已删除报价的失效引用。",
+        "action_label": "去订单管理",
+        "action_url": "/order",
+        "builder": _build_order_bad_offer_ref,
+    },
+    {
+        "key": "order_bad_cli_ref",
+        "group": "order_buy",
+        "short_name": "订单客户失效",
+        "item": "订单客户为空或客户编号不存在核查（防线）",
+        "category": "data",
+        "rule_desc": "uni_order 中 cli_id 为空，或填写的 cli_id 在 uni_cli 客户表中已不存在。",
+        "how_to_fix": "编辑订单选择有效客户；若客户档案被误删，先在客户表恢复档案再关联。",
+        "action_label": "去订单管理",
+        "action_url": "/order",
+        "builder": _build_order_bad_cli_ref,
+    },
+    {
+        "key": "buy_bad_order_ref",
+        "group": "order_buy",
+        "short_name": "采购孤儿单",
+        "item": "采购未关联有效订单核查（防线）",
+        "category": "data",
+        "rule_desc": "uni_buy 中 order_id 为空，或填写的 order_id 在 uni_order 中已不存在。",
+        "how_to_fix": "编辑采购单选择正确的销售订单号关联，避免采购支出成为无主成本。",
+        "action_label": "去采购管理",
+        "action_url": "/buy",
+        "builder": _build_buy_bad_order_ref,
+    },
+    {
+        "key": "order_finished_no_buy",
+        "group": "order_buy",
+        "short_name": "已完结无采购",
+        "item": "已完结订单无采购记录核查",
+        "category": "followup",
+        "rule_desc": "客户订单已标记完结（is_finished=1），但 uni_buy 中没有任何 order_id 指向它的采购单。",
+        "how_to_fix": "现货/自有库存直发不需要采购属正常情况，忽略即可；若实际有外购只是漏登记，去采购管理补录对应采购单。",
+        "action_label": "去订单管理",
+        "action_url": "/order",
+        "builder": _build_order_finished_no_buy,
+    },
+    {
+        "key": "manager_ledger_gap",
+        "group": "finance",
+        "short_name": "管理器台账差额",
+        "item": "客户订单管理器与银行台账分摊差额核查",
+        "category": "warn",
+        "rule_desc": "uni_order_manager 汇总金额(total_price_rmb) 大于该管理器在银行台账 uni_bank_ledger 已分摊金额之和（差额 > 0.01）。",
+        "how_to_fix": "去客户订单管理器和银行流水双向核对：看是否有回款漏分摊、分笔尾款未到、还是历史管理器汇总口径偏差；先核实再调整分摊，不要盲目改数字。",
+        "action_label": "去客户订单管理器",
+        "action_url": "/order_manager",
+        "builder": _build_manager_ledger_gap,
+    },
+    {
+        "key": "case_closed_gate_audit",
+        "group": "delivery",
+        "short_name": "强归三门禁审计",
+        "item": "已关闭 Case 三门禁完整性知情审计",
+        "category": "audit",
+        "rule_desc": "status='closed' 的 Case 中，tracker_confirmed 或 finance_confirmed 未同时达成的记录（均来自管理员「一键归档（填原因）」强归）。",
+        "how_to_fix": "这是知情审计项（蓝标），展示强制归档记录及其填写的归档原因，不算程序错误，一般无需处理；供你复查哪些单子是线下人工结清而非流程闭环的。",
+        "action_label": "去跟单中心",
+        "action_url": "/case-center",
+        "builder": _build_case_closed_gate_audit,
+    },
+]
+
+_CHECK_ORDER_BY_GROUP = {
+    "quote": [
+        "inquiry_backlog", "offer_price_zero", "offer_cost_zero", "offer_no_customer",
+        "offer_krw_zero", "offer_loss", "offer_low_margin", "cli_missing_fields", "cli_dup_contact",
+    ],
+    "order_buy": [
+        "transferred_missing_order", "order_missing_purchase", "buy_no_vendor", "dup_order_offer",
+        "order_bad_offer_ref", "order_bad_cli_ref", "buy_bad_order_ref", "order_finished_no_buy",
+        "order_loss", "order_low_margin",
+    ],
+    "finance": [
+        "income_unmatched", "income_over_allocated", "manager_ledger_gap", "exchange_rate_stale",
+    ],
+    "delivery": [
+        "buy_unshipped", "shipment_due_close", "rma_pending", "case_closed_gate_audit",
+    ],
+}
+
+_ALL_DEF_MAP = {d["key"]: d for d in (CHECK_DEFS + _EXTRA_CHECK_DEFS)}
+CHECK_DEFS = []
+for _g, _keys in _CHECK_ORDER_BY_GROUP.items():
+    for _k in _keys:
+        _d = dict(_ALL_DEF_MAP[_k])
+        _d["group"] = _g
+        _d["index"] = len(CHECK_DEFS) + 1
+        CHECK_DEFS.append(_d)
+
 CHECK_MAP = {d["key"]: d for d in CHECK_DEFS}
 GROUP_LABEL_MAP = {g["key"]: g["label"] for g in CHECK_GROUPS}
 
@@ -1226,9 +1855,41 @@ class _CurAdapter:
         return self._last_cur.fetchone() if self._last_cur else None
 
 
-def run_global_health_check(force_refresh: bool = True) -> dict[str, Any]:
+def normalize_health_cfg(cfg: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    cfg = cfg or {}
+    try:
+        pct = float(cfg.get("low_margin_pct", 5.0))
+    except (TypeError, ValueError):
+        pct = 5.0
+    if pct <= 0 or pct > 100:
+        pct = 5.0
+    try:
+        days = int(cfg.get("quote_days", 90))
+    except (TypeError, ValueError):
+        days = 90
+    if days < 0:
+        days = 0
+    return {"low_margin_pct": round(pct, 2), "quote_days": days}
+
+
+def _dynamic_rule_desc(d: dict[str, Any], norm_cfg: dict[str, Any]) -> str:
+    k = d["key"]
+    days = norm_cfg["quote_days"]
+    scope = f"近 {days} 天" if days > 0 else "全部历史"
+    pct = norm_cfg["low_margin_pct"]
+    if k == "offer_loss":
+        return f"统计范围「{scope}」内报价价 offer_price_rmb > 0 且成本价 cost_price_rmb > 报价价的记录。"
+    if k == "offer_low_margin":
+        return f"统计范围「{scope}」内毛利率 >= 0 且低于设定阈值 {pct:g}% 的报价（不含亏本单，亏本单单独列一项）。"
+    if k == "order_low_margin":
+        return f"未完结客户订单（is_finished=0）中毛利率 >= 0 且低于设定阈值 {pct:g}% 的订单（不含亏本单与已完结历史单）。"
+    return d["rule_desc"]
+
+
+def run_global_health_check(force_refresh: bool = True, cfg: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     """执行全部已注册体检项并生成内存快照（供后续详情分页/筛选/导出使用）。"""
     t0 = time.time()
+    norm_cfg = normalize_health_cfg(cfg)
     today = date.today()
     checked_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     run_id = uuid.uuid4().hex[:12]
@@ -1238,8 +1899,9 @@ def run_global_health_check(force_refresh: bool = True) -> dict[str, Any]:
     with get_db_connection() as conn:
         for d in CHECK_DEFS:
             builder: Callable = d["builder"]
+            rule_desc = _dynamic_rule_desc(d, norm_cfg)
             try:
-                records = builder(_CurAdapter(conn), today)
+                records = builder(_CurAdapter(conn), today, norm_cfg)
             except Exception as e:
                 conn.rollback()
                 records = []
@@ -1258,7 +1920,7 @@ def run_global_health_check(force_refresh: bool = True) -> dict[str, Any]:
                     "total_fetched": 0,
                     "truncated": False,
                     "detail": summary_err,
-                    "rule_desc": d["rule_desc"],
+                    "rule_desc": rule_desc,
                     "how_to_fix": "本项 SQL 执行报错，未得出真实计数，请查看详情中的报错信息或联系技术人员排查后再重跑。",
                     "action_label": d["action_label"],
                     "action_url": d["action_url"],
@@ -1269,7 +1931,12 @@ def run_global_health_check(force_refresh: bool = True) -> dict[str, Any]:
             count = len(records)
             truncated = count >= MAX_RECORDS_PER_CHECK
             passed = count == 0
-            detail = "未发现问题记录，本项通过 ✓" if passed else f"发现 {count} 条需核对记录，点击本卡片查看具体是哪些、怎么改"
+            if passed:
+                detail = "未发现问题记录，本项通过 ✓"
+            elif d["category"] == "audit":
+                detail = f"共 {count} 条知情审计记录（非程序故障），点击查看明细"
+            else:
+                detail = f"发现 {count} 条需核对记录，点击本卡片查看具体是哪些、怎么改"
             checks_out.append({
                 "key": d["key"],
                 "index": d["index"],
@@ -1284,7 +1951,7 @@ def run_global_health_check(force_refresh: bool = True) -> dict[str, Any]:
                 "total_fetched": count,
                 "truncated": truncated,
                 "detail": detail,
-                "rule_desc": d["rule_desc"],
+                "rule_desc": rule_desc,
                 "how_to_fix": d["how_to_fix"],
                 "action_label": d["action_label"],
                 "action_url": d["action_url"],
@@ -1296,6 +1963,7 @@ def run_global_health_check(force_refresh: bool = True) -> dict[str, Any]:
     data_issue_items = sum(1 for c in failed if c["category"] == "data")
     warn_items = sum(1 for c in failed if c["category"] == "warn")
     followup_items = sum(1 for c in failed if c["category"] == "followup")
+    audit_items = sum(1 for c in checks_out if c["category"] == "audit" and not c["passed"])
     groups_out = []
     for g in CHECK_GROUPS:
         g_checks = checks_out if g["key"] == "all" else [c for c in checks_out if c["group"] == g["key"]]
@@ -1311,13 +1979,15 @@ def run_global_health_check(force_refresh: bool = True) -> dict[str, Any]:
         "run_id": run_id,
         "checked_at": checked_at,
         "elapsed_ms": elapsed_ms,
+        "cfg": norm_cfg,
         "total_checks": len(checks_out),
         "passed_count": sum(1 for c in checks_out if c["passed"]),
         "failed_count": len(failed),
         "data_issue_items": data_issue_items,
         "warn_items": warn_items,
         "followup_items": followup_items,
-        "total_issue_records": sum(int(c["count"]) for c in failed),
+        "audit_items": audit_items,
+        "total_issue_records": sum(int(c["count"]) for c in failed if c["category"] != "audit"),
         "all_passed": len(failed) == 0,
         "groups": groups_out,
         "checks": checks_out,
@@ -1329,7 +1999,7 @@ def run_global_health_check(force_refresh: bool = True) -> dict[str, Any]:
     return report
 
 
-def _get_snapshot_records(run_id: str, item_key: str) -> tuple[list[dict[str, Any]], str]:
+def _get_snapshot_records(run_id: str, item_key: str) -> tuple[list[dict[str, Any]], str, Optional[dict[str, Any]]]:
     if item_key not in CHECK_MAP:
         raise KeyError(f"未知的体检项: {item_key}")
     snap = _SNAPSHOT_CACHE.get(run_id) if run_id else None
@@ -1337,7 +2007,7 @@ def _get_snapshot_records(run_id: str, item_key: str) -> tuple[list[dict[str, An
         report = run_global_health_check(force_refresh=True)
         run_id = report["run_id"]
         snap = _SNAPSHOT_CACHE[run_id]
-    return snap["records_map"].get(item_key, []), run_id
+    return snap["records_map"].get(item_key, []), run_id, snap
 
 
 def get_check_detail(
@@ -1348,7 +2018,7 @@ def get_check_detail(
     q: str = "",
 ) -> dict[str, Any]:
     """返回单个检查项的分页问题记录详情（支持按编号/型号/客户关键词过滤）。"""
-    all_records, effective_run_id = _get_snapshot_records(run_id, item_key)
+    all_records, effective_run_id, snap = _get_snapshot_records(run_id, item_key)
     kw = (q or "").strip().lower()
     filtered = [r for r in all_records if kw in r["search_text"]] if kw else all_records
 
@@ -1360,6 +2030,10 @@ def get_check_detail(
     page_records = filtered[start:start + page_size]
 
     meta = CHECK_MAP[item_key]
+    if snap:
+        snap_meta = next((x for x in snap["report"]["checks"] if x["key"] == item_key), None)
+        if snap_meta:
+            meta = {**meta, **snap_meta}
     return {
         "success": True,
         "run_id": effective_run_id,
@@ -1386,7 +2060,7 @@ CSV_HEADERS = ["序号", "记录编号", "标题", "关键字段详情", "问题
 def export_check_csv(item_key: str, run_id: str = "", q: str = "") -> tuple[str, str]:
     """导出某检查项筛选后的全部问题记录为 CSV（带 BOM，Excel 直接打开中文不乱码），返回 (csv_text, 文件名)。"""
     detail_all = get_check_detail(item_key, run_id=run_id, page=1, page_size=200, q=q)
-    all_records, _ = _get_snapshot_records(detail_all["run_id"], item_key)
+    all_records, _, _ = _get_snapshot_records(detail_all["run_id"], item_key)
     kw = (q or "").strip().lower()
     records = [r for r in all_records if kw in r["search_text"]] if kw else all_records
 
