@@ -27,6 +27,7 @@ if os.getcwd() != _PROJECT_ROOT:
 
 from mcp.server.mcpserver import MCPServer
 
+from mcp_server.tools_case import register_case_tools
 from mcp_server.tools_entities import register_entity_tools
 from mcp_server.tools_finance import register_finance_tools
 from mcp_server.tools_governance import register_governance_tools
@@ -44,6 +45,9 @@ VALID_ROLES = (
     "finance",
     "fulfillment",
     "marketing",
+    "warehouse",
+    "tracker",
+    "dev",
     "chairman",
     "full",
 )
@@ -76,6 +80,7 @@ def create_server(role: str = "readonly") -> MCPServer:
     register_mail_todo_tools(mcp, role=normalized_role)
     register_marketing_tools(mcp)
     register_governance_tools(mcp, role=normalized_role)
+    register_case_tools(mcp, role=normalized_role)
     return mcp
 
 
