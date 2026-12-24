@@ -55,8 +55,10 @@ from Sills.db_task_board import get_all_tasks, get_task_counts, update_task_stat
 from Sills.db_todo import init_todo_table
 from Sills.db_ai_governance import init_ai_governance_tables
 from routes.todo import create_todo_router
-from routes.approval import create_approval_router
 from routes.operator import create_operator_router
+from routes.case_center import create_case_center_router
+from routes.agent_manager import create_agent_manager_router
+from routes.health_check import create_health_check_router
 from utils.price_engine import PriceEngine
 
 from typing import Optional
@@ -150,6 +152,17 @@ async def lifespan(app: FastAPI):
     init_db()
     init_todo_table()
     init_ai_governance_tables()
+    try:
+        from Sills.db_biz_capability import seed_default_capabilities
+        from Sills.db_agent_employee import seed_default_agents
+        from Sills.db_case import ensure_case_tables
+        from Sills.agent_scheduler import start_agent_scheduler
+        ensure_case_tables()
+        seed_default_capabilities()
+        seed_default_agents()
+        start_agent_scheduler()
+    except Exception as _e:
+        print(f"[Startup] 初始化跟单中心与AI员工调度失败: {_e}")
     start_auto_backup()
 
     # 检查并恢复中断的邮件任务
@@ -372,8 +385,10 @@ async def login_required(request: Request, current_user: dict = Depends(get_curr
 
 # 注册任务管理 API 路由（嵌入总控制台空白区）
 app.include_router(create_todo_router(login_required))
-app.include_router(create_approval_router(templates, login_required))
 app.include_router(create_operator_router(templates, login_required))
+app.include_router(create_case_center_router(templates, login_required))
+app.include_router(create_agent_manager_router(templates, login_required))
+app.include_router(create_health_check_router(login_required))
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request, current_user: dict = Depends(get_current_user)):
