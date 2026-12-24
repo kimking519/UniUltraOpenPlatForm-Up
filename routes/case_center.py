@@ -29,6 +29,7 @@ from Sills.db_case import (
     get_case_stats,
     list_cases,
     reject_case_task,
+    restore_case,
     update_case_fields,
 )
 from mcp_server.tools_case import _standard_tracker_audit_logic
@@ -321,6 +322,18 @@ def create_case_center_router(templates, login_required) -> APIRouter:
             pass
         ok, msg = close_case_strict(case_id, note=note, force=force)
         return {"success": ok, "message": msg, "case": get_case_detail(case_id)}
+
+    @router.post("/api/case/{case_id}/restore")
+    async def api_case_restore(case_id: str, request: Request, current_user: dict = Depends(login_required)):
+        """恢复已归档 Case 至正式跟单区（必须填写恢复原因）。"""
+        reason = ""
+        try:
+            data = await request.json()
+            reason = str(data.get("reason") or "").strip()
+        except Exception:
+            pass
+        ok, msg = restore_case(case_id, reason=reason, actor=current_user.get("emp_name") or "chairman")
+        return {"success": ok, "message": msg, "case": get_case_detail(case_id), "stats": get_case_stats()}
 
     @router.post("/api/case/patrol-mail")
     async def api_case_patrol_mail(current_user: dict = Depends(login_required)):

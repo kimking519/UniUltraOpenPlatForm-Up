@@ -492,5 +492,36 @@
   </div>
 </div>
 
-<script src="/static/js/case_center.js?v=20261225b"></script>
+<!-- 弹窗 7：恢复已归档跟单（必填恢复原因） -->
+<div id="restoreModal" class="cc-modal-mask">
+  <div class="cc-modal" style="max-width:520px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
+      <h3 style="margin:0;font-size:1.05rem;">恢复已归档跟单（需填写恢复原因）</h3>
+      <button class="cc-btn sm" onclick="closeRestoreModal()">×</button>
+    </div>
+    <div id="restoreCaseHint" style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.65rem;"></div>
+    <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.7rem;line-height:1.5;background:rgba(16,185,129,0.07);padding:0.5rem 0.7rem;border-radius:6px;">
+      恢复后该单将回到「进行中」的正式跟单列表（按类型回到订单跟单或专项事务），历史任务、验收确认记录与关联报价均保留。
+    </div>
+    <div style="margin-bottom:0.6rem;">
+      <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.35rem;">快捷原因（点击填入，可继续补充）：</div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.35rem;">
+        <button type="button" class="cc-btn sm" onclick="fillRestoreReason('误归档，客户仍在跟进中')">误归档</button>
+        <button type="button" class="cc-btn sm" onclick="fillRestoreReason('客户追加订单或需求变更，需重新跟单')">追加/变更</button>
+        <button type="button" class="cc-btn sm" onclick="fillRestoreReason('尾款或售后事项尚未处理完结')">款项/售后未完</button>
+        <button type="button" class="cc-btn sm" onclick="fillRestoreReason('线下核实未完成，需重新办理')">需重新办理</button>
+      </div>
+    </div>
+    <div style="margin-bottom:0.85rem;">
+      <label style="font-size:0.8rem;color:var(--text-main);font-weight:600;display:block;margin-bottom:0.25rem;">恢复原因 <span style="color:var(--cc-danger);">*</span></label>
+      <textarea id="restoreReasonInput" rows="3" class="cc-input" placeholder="请说明为什么恢复这单（必填，将记录到该单时间轴）..." onkeydown="if(event.key==='Enter' && (event.ctrlKey || event.metaKey))submitRestoreCase()"></textarea>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+      <button class="cc-btn" onclick="closeRestoreModal()">取消</button>
+      <button class="cc-btn success" id="restoreSubmitBtn" onclick="submitRestoreCase()">确认恢复</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/case_center.js?v=20261225c"></script>
 {% endblock %}

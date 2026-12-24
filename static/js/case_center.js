@@ -192,6 +192,7 @@ function renderCaseList() {
           <div style="display:flex;flex-wrap:wrap;gap:0.3rem;">${revBadge}${finBadge}${trkBadge}</div>
           <span class="cc-mono-id">${esc(c.case_id)}</span>
         </div>
+        ${activeMainTab === 'archived' ? `<div style="margin-top:0.45rem;text-align:right;"><button type="button" class="cc-btn sm" onclick="event.stopPropagation();openRestoreModal('${esc(c.case_id)}')">↩ 恢复归档</button></div>` : ''}
       </div>`;
   }).join('');
 }
@@ -261,10 +262,12 @@ function renderDetail(c) {
           ${c.status === 'pending_review' ? `
             <button class="cc-btn success" onclick="approvePendingCase('${esc(c.case_id)}')">✔ 同意进入正式区</button>
             <button class="cc-btn" style="color:#DC2626;" onclick="deletePendingCase('${esc(c.case_id)}')">🗑 删除</button>
+          ` : (c.status === 'closed' ? `
+            <button class="cc-btn primary" onclick="openRestoreModal('${esc(c.case_id)}')">↩ 恢复归档</button>
           ` : `
             ${c.status !== 'closed' ? `<button class="cc-btn ${canClose || c.stage === 'accepted' || c.stage === 'done' ? 'success' : ''}" onclick="openArchiveModal('${esc(c.case_id)}')">一键归档</button>` : ''}
             ${isOrder && c.status !== 'closed' ? `<button class="cc-btn" onclick="splitPartialCase('${esc(c.case_id)}')">部分成交拆分</button>` : ''}
-          `}
+          `)}
         </div>
       </div>
 
@@ -644,6 +647,73 @@ async function addManualNote(caseId) {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: content.trim() })
   });
   await selectCase(caseId);
+}
+
+let restoringCaseId = '';
+
+function openRestoreModal(caseId) {
+  restoringCaseId = caseId;
+  const c = selectedCaseObj && selectedCaseObj.case_id === caseId ? selectedCaseObj : null;
+  const hint = document.getElementById('restoreCaseHint');
+  if (hint) {
+    hint.textContent = c
+      ? `待恢复跟单：${c.case_id} · ${(c.cli_name ? c.cli_name + ' · ' : '')}${c.title}`
+      : `待恢复跟单：${caseId}`;
+  }
+  const input = document.getElementById('restoreReasonInput');
+  if (input) input.value = '';
+  document.getElementById('restoreModal').style.display = 'flex';
+  setTimeout(() => { if (input) input.focus(); }, 30);
+}
+
+function closeRestoreModal() {
+  restoringCaseId = '';
+  document.getElementById('restoreModal').style.display = 'none';
+}
+
+function fillRestoreReason(text) {
+  const input = document.getElementById('restoreReasonInput');
+  if (!input) return;
+  input.value = text;
+  input.focus();
+}
+
+async function submitRestoreCase() {
+  if (!restoringCaseId) return;
+  const input = document.getElementById('restoreReasonInput');
+  const reason = (input && input.value || '').trim();
+  if (!reason) {
+    notify('请填写恢复原因', 'error');
+    if (input) input.focus();
+    return;
+  }
+  const btn = document.getElementById('restoreSubmitBtn');
+  btn.disabled = true;
+  btn.textContent = '恢复中...';
+  try {
+    const caseId = restoringCaseId;
+    const res = await fetch(`/api/case/${encodeURIComponent(caseId)}/restore`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason })
+    });
+    const d = await res.json();
+    if (!d.success) {
+      notify(d.message || '恢复失败', 'error');
+      return;
+    }
+    closeRestoreModal();
+    const ctype = d.case && d.case.case_type ? d.case.case_type : 'order';
+    notify(d.message || '已恢复至进行中');
+    const targetTab = ctype === 'ops' ? 'ops' : 'order';
+    selectedCaseId = caseId;
+    switchMainTab(targetTab);
+  } catch (e) {
+    notify('恢复异常：' + (e.message || e), 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '确认恢复';
+  }
 }
 
 async function triggerMailPatrol() {
