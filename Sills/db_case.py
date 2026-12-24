@@ -325,7 +325,33 @@ def get_case_detail(case_id: str) -> Optional[dict[str, Any]]:
                 events.append(ed)
     case_obj = _case_row_to_dict(row)
     case_obj["events"] = events
+    details_map = {}
+    try:
+        from Sills.db_offer import get_offers_by_ids
+        details_map = {d["offer_id"]: d for d in get_offers_by_ids(case_obj.get("offer_ids") or [])}
+    except Exception:
+        details_map = {}
+    case_obj["offer_details_map"] = details_map
     return case_obj
+
+
+def sanitize_offer_ids(offer_ids: Any) -> tuple[list[str], list[str]]:
+    """清洗并校验报价编号是否在报价库中存在，返回 (有效编号列表去重保序, 无效编号列表)。"""
+    raw_list = offer_ids if isinstance(offer_ids, (list, tuple)) else []
+    seen = set()
+    clean = []
+    for x in raw_list:
+        s = str(x or "").strip()
+        if s and s not in seen:
+            seen.add(s)
+            clean.append(s)
+    if not clean:
+        return [], []
+    from Sills.db_offer import get_offers_by_ids
+    found_ids = {d["offer_id"] for d in get_offers_by_ids(clean)}
+    valid = [x for x in clean if x in found_ids]
+    invalid = [x for x in clean if x not in found_ids]
+    return valid, invalid
 
 
 def list_cases(

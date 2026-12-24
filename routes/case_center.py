@@ -30,8 +30,10 @@ from Sills.db_case import (
     list_cases,
     reject_case_task,
     restore_case,
+    sanitize_offer_ids,
     update_case_fields,
 )
+from Sills.db_offer import extract_mpn_candidates, get_offers_by_ids, search_offers_for_link
 from mcp_server.tools_case import _standard_tracker_audit_logic
 
 
@@ -122,6 +124,7 @@ def create_case_center_router(templates, login_required) -> APIRouter:
             title = first_line[:60] or "新客户需求"
 
         offer_ids = data.get("offer_ids") if isinstance(data.get("offer_ids"), list) else []
+        valid_offer_ids, invalid_offer_ids = sanitize_offer_ids(offer_ids)
         case_obj = create_case(
             title=title,
             case_type=case_type,
@@ -132,7 +135,7 @@ def create_case_center_router(templates, login_required) -> APIRouter:
             contact_name=str(data.get("contact_name") or "").strip(),
             order_no=str(data.get("order_no") or "").strip(),
             raw_requirement=raw_req,
-            offer_ids=[str(x).strip() for x in offer_ids if str(x).strip()],
+            offer_ids=valid_offer_ids,
             created_by=actor if manual_flag else (data.get("created_by") or "agent"),
             manual_create=manual_flag,
         )
@@ -154,7 +157,9 @@ def create_case_center_router(templates, login_required) -> APIRouter:
             ).start()
 
         msg = "已创建并进入正式跟单" if manual_flag else "非手动创建，已放入待转区，等待董事长审核"
-        return {"success": True, "case": case_obj, "dispatched": dispatched, "message": msg}
+        if invalid_offer_ids:
+            msg += f"（已忽略 {len(invalid_offer_ids)} 个库中不存在的编号：{', '.join(invalid_offer_ids[:5])}）"
+        return {"success": True, "case": case_obj, "dispatched": dispatched, "message": msg, "invalid_offer_ids": invalid_offer_ids}
 
     @router.post("/api/case/{case_id}/update")
     async def api_case_update(case_id: str, request: Request, current_user: dict = Depends(login_required)):
@@ -166,8 +171,11 @@ def create_case_center_router(templates, login_required) -> APIRouter:
 
         allowed_keys = ("stage", "stages", "offer_ids", "order_no", "cli_id", "cli_name", "title", "raw_requirement", "priority")
         updates = {k: data[k] for k in allowed_keys if k in data}
+        invalid_offer_ids = []
+        if "offer_ids" in updates:
+            updates["offer_ids"], invalid_offer_ids = sanitize_offer_ids(updates["offer_ids"])
         if not updates:
-            return {"success": True, "case": c}
+            return {"success": True, "case": c, "invalid_offer_ids": invalid_offer_ids}
 
         updated = update_case_fields(case_id, updates)
         if "stage" in updates and updates["stage"] != c.get("stage"):
@@ -190,7 +198,7 @@ def create_case_center_router(templates, login_required) -> APIRouter:
                 title="更新关联报价编号",
                 content="当前关联报价编号：" + (", ".join(updates["offer_ids"]) or "无"),
             )
-        return {"success": True, "case": get_case_detail(case_id)}
+        return {"success": True, "case": get_case_detail(case_id), "invalid_offer_ids": invalid_offer_ids}
 
     @router.post("/api/case/{case_id}/dispatch")
     async def api_case_dispatch(case_id: str, request: Request, current_user: dict = Depends(login_required)):
@@ -339,5 +347,185 @@ def create_case_center_router(templates, login_required) -> APIRouter:
     async def api_case_patrol_mail(current_user: dict = Depends(login_required)):
         """手动触发邮件检测员巡查收件箱新邮件（严格通过 MCP 执行）。"""
         return run_mail_patrol_scan(trigger_type="manual", limit=15)
+
+    # ==================== 一键关联报价（选择器 / 智能推荐 / 反向转入） ====================
+
+    @router.get("/api/case-offers/search")
+    async def api_case_offers_search(
+        mode: str = "search",
+        keyword: str = "",
+        case_id: str = "",
+        days: int = 90,
+        current_user: dict = Depends(login_required),
+    ):
+        """报价候选搜索：mode=search 关键词搜索 | client 本客户近期报价 | recommend 智能推荐（型号+客户）。"""
+        days_safe = max(1, min(int(days or 90), 3650))
+        if mode == "client":
+            c = get_case_detail(case_id) if case_id else None
+            cid = str(c.get("cli_id") or "") if c else ""
+            cname = str(c.get("cli_name") or "") if c else ""
+            if not cid and not cname:
+                return {"success": True, "items": [], "cli_id": "", "cli_name": "", "hint": "本 Case 尚未绑定客户，请切换到「搜索报价」按型号或客户名查找。"}
+            items = search_offers_for_link(cli_id=cid, cli_name=cname, days=days_safe, limit=80)
+            return {"success": True, "items": items, "cli_id": cid, "cli_name": cname, "hint": f"本客户（{cname or cid}）近 {days_safe} 天报价"}
+
+        if mode == "recommend":
+            c = get_case_detail(case_id) if case_id else None
+            if not c:
+                return {"success": False, "message": "跟单不存在", "items": []}
+            text = f"{c.get('title') or ''}\n{c.get('raw_requirement') or ''}"
+            models = extract_mpn_candidates(text, max_n=12)
+            models_u = {m.upper() for m in models}
+            cid = str(c.get("cli_id") or "")
+            cname = str(c.get("cli_name") or "").strip()
+
+            m_items = search_offers_for_link(models=models, limit=80) if models else []
+            c_items = search_offers_for_link(cli_id=cid, cli_name=cname, days=days_safe, limit=40) if (cid or cname) else []
+
+            merged: dict[str, dict] = {}
+            for it in m_items + c_items:
+                if it["offer_id"] not in merged:
+                    merged[it["offer_id"]] = dict(it)
+
+            ranked = []
+            for it in merged.values():
+                mpn_u = it["mpn"].upper()
+                mhit = mpn_u in models_u or any(mpn_u and m in mpn_u for m in models_u if len(m) >= 6)
+                hit_model = it["mpn"] if mhit else next((m for m in models if mpn_u and m.upper() in mpn_u), "")
+                chit = bool((cid and it["cli_id"] == cid) or (cname and len(cname) >= 2 and cname.lower() in it["cli_name"].lower()))
+                score = (20 if mhit else 0) + (10 if chit else 0)
+                if mhit and chit:
+                    reason = f"同客户 + 型号命中({hit_model or it['mpn']})"
+                elif mhit:
+                    reason = f"型号命中({hit_model or it['mpn']})"
+                else:
+                    reason = f"同客户近 {days_safe} 天报价"
+                it["reason"] = reason
+                it["_score"] = score
+                ranked.append(it)
+            ranked.sort(key=lambda x: x["offer_date"], reverse=True)
+            ranked.sort(key=lambda x: -x["_score"])
+            for it in ranked:
+                it.pop("_score", None)
+            return {
+                "success": True,
+                "items": ranked[:60],
+                "models_extracted": models,
+                "cli_id": cid,
+                "cli_name": cname,
+            }
+
+        items = search_offers_for_link(keyword=keyword, limit=80)
+        return {"success": True, "items": items, "mode": "search"}
+
+    @router.get("/api/case-offers/by-ids")
+    async def api_case_offers_by_ids(ids: str = "", current_user: dict = Depends(login_required)):
+        """批量按编号查报价详情并指出无效编号（用于粘贴校验与报价页预选预览）。"""
+        import re
+        raw_tokens = [x.strip() for x in re.split(r"[,，;；\s]+", ids or "") if x.strip()]
+        seen = set()
+        clean = []
+        for t in raw_tokens:
+            if t not in seen:
+                seen.add(t)
+                clean.append(t)
+        found = get_offers_by_ids(clean)
+        found_set = {x["offer_id"] for x in found}
+        invalid = [t for t in clean if t not in found_set]
+        return {"success": True, "items": found, "invalid_ids": invalid, "total_requested": len(clean)}
+
+    @router.get("/api/case-offers/candidate-cases")
+    async def api_case_offers_candidate_cases(
+        cli_id: str = "",
+        cli_name: str = "",
+        current_user: dict = Depends(login_required),
+    ):
+        """报价页反向转入时返回候选进行中跟单 Case（同客户的排最前）。"""
+        rows = list_cases(case_type="order", status="active", limit=80)
+        cid = (cli_id or "").strip()
+        cname = (cli_name or "").strip().lower()
+        out = []
+        for c in rows:
+            same = bool((cid and c.get("cli_id") == cid) or (cname and len(cname) >= 2 and cname in (c.get("cli_name") or "").lower()))
+            out.append({
+                "case_id": c["case_id"],
+                "title": c.get("title") or "",
+                "cli_name": c.get("cli_name") or "",
+                "order_no": c.get("order_no") or "",
+                "stage": c.get("stage") or "",
+                "offer_count": len(c.get("offer_ids") or []),
+                "same_client": same,
+            })
+        out.sort(key=lambda x: not x["same_client"])
+        return {"success": True, "items": out}
+
+    @router.post("/api/case-offers/append")
+    async def api_case_offers_append(request: Request, current_user: dict = Depends(login_required)):
+        """把一批报价编号追加关联到指定 Case（自动去重、过滤无效编号、记录时间轴）。"""
+        data = await request.json()
+        case_id = str(data.get("case_id") or "").strip()
+        c = get_case_detail(case_id)
+        if not c:
+            return {"success": False, "message": "目标跟单不存在或已被删除"}
+        valid, invalid = sanitize_offer_ids(data.get("offer_ids") or [])
+        merged = list(dict.fromkeys(list(c.get("offer_ids") or []) + valid))
+        update_case_fields(case_id, {"offer_ids": merged})
+        append_case_event(
+            case_id=case_id,
+            stage="",
+            actor_role=current_user.get("emp_name") or "chairman",
+            event_type="offer_link",
+            title=f"一键关联报价（新增 {len(valid)} 条）",
+            content=f"本次追加 {len(valid)} 条报价，当前共关联 {len(merged)} 条。报价编号：{', '.join(valid[:25])}" + (f" 等{len(valid)}个" if len(valid) > 25 else ""),
+        )
+        return {
+            "success": True,
+            "message": f"已关联 {len(valid)} 条报价到 {case_id}",
+            "case": get_case_detail(case_id),
+            "invalid_offer_ids": invalid,
+        }
+
+    @router.post("/api/case-offers/create-with-offers")
+    async def api_case_offers_create_with_offers(request: Request, current_user: dict = Depends(login_required)):
+        """从报价页勾选报价一键新建订单跟单 Case 并自动关联这些报价（手动创建，直接进正式区）。"""
+        data = await request.json()
+        valid, invalid = sanitize_offer_ids(data.get("offer_ids") or [])
+        cli_id = str(data.get("cli_id") or "").strip()
+        cli_name = str(data.get("cli_name") or "").strip()
+        title = str(data.get("title") or "").strip()
+        if not title:
+            first_mpn = valid[0] if valid else ""
+            if valid:
+                found = get_offers_by_ids(valid[:1])
+                first_mpn = found[0]["mpn"] if found else valid[0]
+            title = f"{cli_name + ' · ' if cli_name else ''}{first_mpn or '新报价'}" + (f" 等{len(valid)}项报价" if len(valid) > 1 else "") + " 跟单"
+        raw_req = str(data.get("raw_requirement") or "").strip()
+        if not raw_req and valid:
+            raw_req = f"由报价页一键转入跟单，初始关联 {len(valid)} 条报价：{', '.join(valid[:30])}" + (f" 等共{len(valid)}个" if len(valid) > 30 else "")
+        case_obj = create_case(
+            title=title,
+            case_type="order",
+            source_channel=str(data.get("source_channel") or "报价页转入"),
+            cli_id=cli_id,
+            cli_name=cli_name,
+            raw_requirement=raw_req,
+            offer_ids=valid,
+            manual_create=True,
+            created_by=current_user.get("emp_name") or "chairman",
+        )
+        append_case_event(
+            case_id=case_obj["case_id"],
+            stage="询价",
+            actor_role=current_user.get("emp_name") or "chairman",
+            event_type="offer_link",
+            title=f"初始关联报价 {len(valid)} 条",
+            content="报价编号：" + (", ".join(valid) if len(valid) <= 40 else ", ".join(valid[:40]) + f" 等共{len(valid)}个"),
+        )
+        return {
+            "success": True,
+            "message": f"已创建跟单 {case_obj['case_id']} 并关联 {len(valid)} 条报价",
+            "case": get_case_detail(case_obj["case_id"]),
+            "invalid_offer_ids": invalid,
+        }
 
     return router
