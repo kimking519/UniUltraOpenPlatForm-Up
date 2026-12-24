@@ -46,12 +46,12 @@ function notify(msg, type = 'success') {
 function switchMainTab(tab) {
   activeMainTab = tab;
   activeStageFilter = '';
-  ['order', 'ops', 'archived', 'agents', 'charter'].forEach(k => {
+  ['pending', 'order', 'ops', 'archived', 'agents', 'charter'].forEach(k => {
     const btn = document.getElementById('tab-' + k);
     if (btn) btn.classList.toggle('active', k === tab);
   });
 
-  const isCaseView = tab === 'order' || tab === 'ops' || tab === 'archived';
+  const isCaseView = tab === 'pending' || tab === 'order' || tab === 'ops' || tab === 'archived';
   document.getElementById('ccCaseToolbar').style.display = isCaseView ? 'flex' : 'none';
   document.getElementById('orderStageFunnel').style.display = tab === 'order' ? 'grid' : 'none';
   document.getElementById('ccCaseWorkspace').style.display = isCaseView ? 'grid' : 'none';
@@ -60,7 +60,7 @@ function switchMainTab(tab) {
 
   const statusSel = document.getElementById('ccStatusFilter');
   if (statusSel) {
-    statusSel.style.display = tab === 'archived' ? 'none' : '';
+    statusSel.style.display = (tab === 'archived' || tab === 'pending') ? 'none' : '';
   }
 
   if (isCaseView) {
@@ -80,8 +80,9 @@ function toggleStageFilter(stId) {
 async function loadCases() {
   const q = (document.getElementById('ccSearch')?.value || '').trim();
   const isArchivedTab = activeMainTab === 'archived';
-  const status = isArchivedTab ? 'closed' : (document.getElementById('ccStatusFilter')?.value || '');
-  const ctype = isArchivedTab ? '' : (activeMainTab === 'ops' ? 'ops' : 'order_all');
+  const isPendingTab = activeMainTab === 'pending';
+  const status = isPendingTab ? 'pending_review' : (isArchivedTab ? 'closed' : (document.getElementById('ccStatusFilter')?.value || ''));
+  const ctype = (isArchivedTab || isPendingTab) ? '' : (activeMainTab === 'ops' ? 'ops' : 'order_all');
   const params = new URLSearchParams({ status, search: q });
   if (ctype) params.set('case_type', ctype);
   if (activeStageFilter && activeMainTab === 'order') params.set('stage', activeStageFilter);
@@ -92,6 +93,12 @@ async function loadCases() {
 
   casesList = data.items || [];
   const stats = data.stats || {};
+  const cntPend = document.getElementById('cnt-pending');
+  if (cntPend) cntPend.textContent = stats.staging_pending ?? 0;
+  const pendTabBtn = document.getElementById('tab-pending');
+  if (pendTabBtn) {
+    pendTabBtn.style.borderColor = (stats.staging_pending || 0) > 0 && activeMainTab !== 'pending' ? 'rgba(245,158,11,0.6)' : '';
+  }
   document.getElementById('cnt-order').textContent = stats.order_active ?? 0;
   document.getElementById('cnt-ops').textContent = stats.ops_active ?? 0;
   const archEl = document.getElementById('cnt-archived');
@@ -134,7 +141,32 @@ function renderFunnel(stageCounts) {
 function renderCaseList() {
   const el = document.getElementById('ccCaseList');
   if (!casesList.length) {
-    el.innerHTML = '<div class="cc-panel" style="text-align:center;color:var(--text-muted);font-size:0.82rem;padding:2rem 1rem;">暂无匹配记录</div>';
+    const tip = activeMainTab === 'pending' ? '待转区暂无待审批记录（非手动创建的自动立项都会先汇总到这里）' : '暂无匹配记录';
+    el.innerHTML = `<div class="cc-panel" style="text-align:center;color:var(--text-muted);font-size:0.82rem;padding:2rem 1rem;">${tip}</div>`;
+    return;
+  }
+  if (activeMainTab === 'pending') {
+    el.innerHTML = casesList.map((c, idx) => {
+      const typeLbl = c.case_type === 'ops' ? '专项事务' : (c.case_type === 'rma' ? '售后RMA' : '订单跟单');
+      const snippet = (c.raw_requirement || '').replace(/\s+/g, ' ').slice(0, 110);
+      return `
+        <div class="cc-case-card ${c.case_id === selectedCaseId ? 'selected' : ''}" style="animation-delay:${Math.min(idx * 35, 200)}ms;border-left:3px solid #F59E0B;" onclick="selectCase('${esc(c.case_id)}')">
+          <div class="cc-case-top">
+            <div style="display:flex;align-items:center;gap:0.4rem;min-width:0;">
+              <span class="cc-channel">${esc(c.source_channel || '自动')}</span>
+              <span class="cc-tag amber">待审批</span>
+              <span class="cc-meta-kv">${typeLbl}</span>
+            </div>
+            <span class="cc-mono-id">${esc(c.case_id)}</span>
+          </div>
+          <div class="cc-case-title">${esc(c.title)}</div>
+          ${snippet ? `<div style="font-size:0.76rem;color:var(--text-muted);margin:4px 0 6px;line-height:1.45;">${esc(snippet)}</div>` : ''}
+          <div style="display:flex;gap:0.45rem;margin-top:0.4rem;">
+            <button type="button" class="cc-btn sm success" onclick="event.stopPropagation();approvePendingCase('${esc(c.case_id)}')">✔ 同意进入正式区</button>
+            <button type="button" class="cc-btn sm danger" style="color:#DC2626;" onclick="event.stopPropagation();deletePendingCase('${esc(c.case_id)}')">🗑 删除</button>
+          </div>
+        </div>`;
+    }).join('');
     return;
   }
   el.innerHTML = casesList.map((c, idx) => {
@@ -174,6 +206,29 @@ async function selectCase(caseId) {
   renderDetail(data.case);
 }
 
+async function approvePendingCase(caseId) {
+  const res = await fetch(`/api/case/${encodeURIComponent(caseId)}/approve`, { method: 'POST' });
+  const d = await res.json();
+  notify(d.message || (d.success ? '已批准进入正式区' : '操作失败'), d.success ? 'success' : 'error');
+  if (d.success && activeMainTab === 'pending' && selectedCaseId === caseId) selectedCaseId = '';
+  await loadCases();
+  if (d.success && activeMainTab === 'pending' && selectedCaseId) await selectCase(selectedCaseId);
+}
+
+async function deletePendingCase(caseId) {
+  if (!confirm(`确定删除待转记录 ${caseId} 吗？删除后不可恢复（仅删除这条待转记录，不影响邮件原件和其他业务数据）。`)) return;
+  const res = await fetch(`/api/case/${encodeURIComponent(caseId)}/delete`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+  });
+  const d = await res.json();
+  notify(d.message || (d.success ? '已删除' : '删除失败'), d.success ? 'success' : 'error');
+  if (d.success && selectedCaseId === caseId) {
+    selectedCaseId = '';
+    selectedCaseObj = null;
+  }
+  await loadCases();
+}
+
 function renderDetail(c) {
   const panel = document.getElementById('ccDetailPanel');
   const stages = c.stages || [];
@@ -203,10 +258,21 @@ function renderDetail(c) {
           <h2 class="cc-detail-title">${esc(c.cli_name ? c.cli_name + ' · ' : '')}${esc(c.title)}</h2>
         </div>
         <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
-          ${c.status !== 'closed' ? `<button class="cc-btn ${canClose || c.stage === 'accepted' || c.stage === 'done' ? 'success' : ''}" onclick="openArchiveModal('${esc(c.case_id)}')">一键归档</button>` : ''}
-          ${isOrder && c.status !== 'closed' ? `<button class="cc-btn" onclick="splitPartialCase('${esc(c.case_id)}')">部分成交拆分</button>` : ''}
+          ${c.status === 'pending_review' ? `
+            <button class="cc-btn success" onclick="approvePendingCase('${esc(c.case_id)}')">✔ 同意进入正式区</button>
+            <button class="cc-btn" style="color:#DC2626;" onclick="deletePendingCase('${esc(c.case_id)}')">🗑 删除</button>
+          ` : `
+            ${c.status !== 'closed' ? `<button class="cc-btn ${canClose || c.stage === 'accepted' || c.stage === 'done' ? 'success' : ''}" onclick="openArchiveModal('${esc(c.case_id)}')">一键归档</button>` : ''}
+            ${isOrder && c.status !== 'closed' ? `<button class="cc-btn" onclick="splitPartialCase('${esc(c.case_id)}')">部分成交拆分</button>` : ''}
+          `}
         </div>
       </div>
+
+      ${c.status === 'pending_review' ? `
+      <div class="cc-finance-banner warn" style="border-left:4px solid #F59E0B;">
+        <div style="font-size:0.85rem;font-weight:700;margin-bottom:0.3rem;">⏳ 待转区 · 等待董事长审批</div>
+        <div style="font-size:0.8rem;line-height:1.65;">该 Case 不是由你手动创建（来源：${esc(c.source_channel || '自动')}），因此先放入待转区，<b>不会进入正式跟单列表、不会派发 AI 员工、也不会计入正式关单指标</b>。<br>确认是有价值的需求 → 点击右上角 <b>「✔ 同意进入正式区」</b>；误报或垃圾询盘 → 点击 <b>「🗑 删除」</b> 直接清理。</div>
+      </div>` : ''}
 
       ${c.status === 'closed' && closedEvent ? `
       <div class="cc-finance-banner ok">
@@ -287,6 +353,7 @@ function renderDetail(c) {
         </div>
       </div>
 
+      ${c.status !== 'pending_review' ? `
       <!-- 董事长派发区 -->
       <div class="cc-dispatch-card">
         <div class="cc-section-head" style="margin-bottom:0.45rem;">
@@ -312,10 +379,11 @@ function renderDetail(c) {
           ${c.status === 'closed' ? '已归档' : (canClose ? '归档（加入已归档）' : '一键归档（需填原因）')}
         </button>
       </div>
+      ` : ''}
 
       <!-- 原始需求 -->
       ${c.raw_requirement ? `
-      <details class="cc-inset">
+      <details class="cc-inset" ${c.status === 'pending_review' ? 'open' : ''}>
         <summary style="font-size:0.8rem;font-weight:700;cursor:pointer;">查看原始需求 / 社媒聊天原文</summary>
         <pre style="margin:0.5rem 0 0;font-size:0.82rem;white-space:pre-wrap;font-family:inherit;color:var(--text-main);">${esc(c.raw_requirement)}</pre>
       </details>` : ''}
@@ -371,6 +439,7 @@ async function submitIntake() {
       title: document.getElementById('inTitle').value.trim(),
       raw_requirement: document.getElementById('inRaw').value.trim(),
       offer_ids: rawOffers,
+      manual_create: true,
       dispatch_agent_id: document.getElementById('inDispatchAgent').value,
       dispatch_note: document.getElementById('inDispatchNote').value.trim(),
     };
@@ -585,7 +654,11 @@ async function triggerMailPatrol() {
     const res = await fetch('/api/case/patrol-mail', { method: 'POST' });
     const d = await res.json();
     notify(d.summary || d.message || '巡查完成');
-    await loadCases();
+    if (d.created > 0 && activeMainTab !== 'pending') {
+      switchMainTab('pending');
+    } else {
+      await loadCases();
+    }
   } finally {
     btn.disabled = false;
     btn.textContent = '巡查新邮件';

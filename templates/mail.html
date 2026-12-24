@@ -8658,6 +8658,7 @@
                 body: JSON.stringify({
                     case_type: 'order',
                     source_channel: '邮件',
+                    manual_create: true,
                     source_mail_id: currentMailId,
                     cli_id: em.cli_id || '',
                     cli_name: em.cli_name || em.from_name || fromTxt,
@@ -8667,9 +8668,9 @@
             });
             const d = await res.json();
             if (d.success && d.case) {
-                const msg = d.existed
+                const msg = d.message || (d.existed
                     ? `该邮件已在跟单 ${d.case.case_id} 中`
-                    : `已转入全生命周期跟单：${d.case.case_id}`;
+                    : `已转入全生命周期跟单：${d.case.case_id}`);
                 if (typeof showToast === 'function') showToast(msg, 'success');
                 else alert(msg);
             } else {

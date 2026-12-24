@@ -257,6 +257,7 @@
   <!-- 统一 4 合 1 导航栏 -->
   <div class="cc-nav-bar">
     <div class="cc-tabs">
+      <button id="tab-pending" class="cc-tab" onclick="switchMainTab('pending')" title="非手动创建的 Case 一律先进入待转区，需你同意后才进入正式跟单">待转区（<span id="cnt-pending" style="color:#D97706;font-weight:800;">0</span>）</button>
       <button id="tab-order" class="cc-tab active" onclick="switchMainTab('order')">订单跟单（<span id="cnt-order">0</span>）</button>
       <button id="tab-ops" class="cc-tab" onclick="switchMainTab('ops')">专项事务与报表（<span id="cnt-ops">0</span>）</button>
       <button id="tab-archived" class="cc-tab" onclick="switchMainTab('archived')">已归档（<span id="cnt-archived">0</span>）</button>
@@ -491,5 +492,5 @@
   </div>
 </div>
 
-<script src="/static/js/case_center.js?v=20261225"></script>
+<script src="/static/js/case_center.js?v=20261225b"></script>
 {% endblock %}

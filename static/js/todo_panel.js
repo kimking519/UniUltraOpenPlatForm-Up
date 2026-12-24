@@ -944,6 +944,7 @@
                             source_channel: 'todo',
                             priority: task.is_urgent ? 'high' : 'normal',
                             raw_requirement: `来自「我的待办」(${task.task_id}) 转入：${task.title}${stepsText}${childrenText}`,
+                            manual_create: true,
                             dispatch_agent_id: ''
                         })
                     });
