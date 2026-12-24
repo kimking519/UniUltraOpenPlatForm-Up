@@ -36,16 +36,14 @@ READONLY_TOOL_NAMES = {
     "buy_list",
     "bank_transaction_list",
     "todo_list",
-    "work_order_list",
-    "work_order_detail",
-    "work_order_stats",
+    "case_list",
+    "case_detail",
+    "case_stats",
 }
 
 WRITE_TOOL_NAMES = {
     "mail_draft_create",
     "todo_create",
-    "work_order_create",
-    "work_order_submit",
 }
 
 
@@ -186,21 +184,21 @@ def get_openai_tools_schema(mode: str = "safe") -> list[dict[str, Any]]:
         {
             "type": "function",
             "function": {
-                "name": "work_order_stats",
-                "description": "获取董事长审批台各状态工单统计数量",
+                "name": "case_stats",
+                "description": "获取全生命周期跟单中心各阶段与状态统计数量",
                 "parameters": {"type": "object", "properties": {}},
             },
         },
         {
             "type": "function",
             "function": {
-                "name": "work_order_list",
-                "description": "查询董事长审批台 AI 工单列表",
+                "name": "case_list",
+                "description": "查询全生命周期跟单中心列表（订单跟单 / 专项事务 / 已归档）",
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "status": {"type": "string", "description": "状态：working/pending_review/approved/rejected/executed/closed"},
-                        "owner_emp_id": {"type": "string", "description": "责任岗位工号 901~907"},
+                        "case_type": {"type": "string", "description": "order / rma / ops / 空表示全部"},
+                        "status": {"type": "string", "description": "active / closed / all"},
                         "search_kw": {"type": "string", "description": "关键词"},
                         "page_size": {"type": "integer", "description": "返回条数，默认15"},
                     },
@@ -210,14 +208,14 @@ def get_openai_tools_schema(mode: str = "safe") -> list[dict[str, Any]]:
         {
             "type": "function",
             "function": {
-                "name": "work_order_detail",
-                "description": "查询单个审批工单详情与审计日志",
+                "name": "case_detail",
+                "description": "查询单个全生命周期跟单详情、任务记录与时间轴",
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "work_id": {"type": "string", "description": "工单号 WO..."},
+                        "case_id": {"type": "string", "description": "跟单编号 CASE-..."},
                     },
-                    "required": ["work_id"],
+                    "required": ["case_id"],
                 },
             },
         },
@@ -259,42 +257,6 @@ def get_openai_tools_schema(mode: str = "safe") -> list[dict[str, Any]]:
                             },
                         },
                         "required": ["title"],
-                    },
-                },
-            },
-            {
-                "type": "function",
-                "function": {
-                    "name": "work_order_create",
-                    "description": "在董事长审批台创建一个新工单（指派给 901~907 岗位，可选直接呈批）",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "title": {"type": "string", "description": "工单标题"},
-                            "biz_stage": {"type": "string", "description": "inquiry/sourcing/quoting/pi_ci/finance/fulfillment/marketing"},
-                            "owner_emp_id": {"type": "string", "description": "责任岗位工号，默认 901"},
-                            "cli_id": {"type": "string", "description": "客户编号（可选）"},
-                            "summary": {"type": "string", "description": "任务说明或结论摘要"},
-                            "basis_text": {"type": "string", "description": "数据依据（可选）"},
-                            "submit_immediately": {"type": "boolean", "description": "是否直接提交待董事长审批"},
-                        },
-                        "required": ["title"],
-                    },
-                },
-            },
-            {
-                "type": "function",
-                "function": {
-                    "name": "work_order_submit",
-                    "description": "将作业中的审批工单提交呈批（working -> pending_review）",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "work_id": {"type": "string", "description": "工单号"},
-                            "summary": {"type": "string", "description": "呈批摘要"},
-                            "basis_text": {"type": "string", "description": "数据依据"},
-                        },
-                        "required": ["work_id", "summary"],
                     },
                 },
             },
@@ -404,25 +366,24 @@ def execute_erp_tool(name: str, arguments: dict[str, Any], mode: str = "safe") -
             res = get_todo_tree(view=str(args.get("view") or "active"), keyword=str(args.get("keyword") or ""))
             return json.dumps(_json_safe(res), ensure_ascii=False)
 
-        if name == "work_order_stats":
-            from Sills.db_ai_governance import get_work_order_stats
-            return json.dumps(_json_safe(get_work_order_stats()), ensure_ascii=False)
+        if name == "case_stats":
+            from Sills.db_case import get_case_stats
+            return json.dumps(_json_safe(get_case_stats()), ensure_ascii=False)
 
-        if name == "work_order_list":
-            from Sills.db_ai_governance import get_work_order_list
-            items, total = get_work_order_list(
-                page=1,
-                page_size=min(30, int(args.get("page_size") or 15)),
-                status=args.get("status") or "",
-                owner_emp_id=args.get("owner_emp_id") or "",
-                search_kw=args.get("search_kw") or "",
+        if name == "case_list":
+            from Sills.db_case import list_cases
+            items = list_cases(
+                case_type=str(args.get("case_type") or ""),
+                status=str(args.get("status") or "active"),
+                search=str(args.get("search_kw") or ""),
+                limit=min(30, int(args.get("page_size") or 15)),
             )
-            return json.dumps(_json_safe({"total": total, "items": items}), ensure_ascii=False)
+            return json.dumps(_json_safe({"total": len(items), "items": items}), ensure_ascii=False)
 
-        if name == "work_order_detail":
-            from Sills.db_ai_governance import get_work_order_detail
-            detail = get_work_order_detail(str(args.get("work_id") or ""))
-            return json.dumps(_json_safe(detail or {"error": "未找到工单"}), ensure_ascii=False)
+        if name == "case_detail":
+            from Sills.db_case import get_case_detail
+            detail = get_case_detail(str(args.get("case_id") or ""))
+            return json.dumps(_json_safe(detail or {"error": "未找到跟单"}), ensure_ascii=False)
 
         if name == "mail_draft_create":
             from Sills.db_mail import get_mail_config
@@ -447,30 +408,6 @@ def execute_erp_tool(name: str, arguments: dict[str, Any], mode: str = "safe") -
                 steps=args.get("steps") if isinstance(args.get("steps"), list) else [],
             )
             return json.dumps(_json_safe({"success": ok, "message": msg, "task": task}), ensure_ascii=False)
-
-        if name == "work_order_create":
-            from Sills.db_ai_governance import create_work_order
-            ok, msg, detail = create_work_order(
-                title=str(args.get("title") or "").strip(),
-                biz_stage=str(args.get("biz_stage") or "inquiry"),
-                owner_emp_id=str(args.get("owner_emp_id") or "901"),
-                created_by="901",
-                cli_id=str(args.get("cli_id") or ""),
-                summary=str(args.get("summary") or ""),
-                basis_text=str(args.get("basis_text") or ""),
-                submit_immediately=bool(args.get("submit_immediately", False)),
-            )
-            return json.dumps(_json_safe({"success": ok, "message": msg, "work_id": (detail or {}).get("work_id")}), ensure_ascii=False)
-
-        if name == "work_order_submit":
-            from Sills.db_ai_governance import submit_work_order
-            ok, msg, detail = submit_work_order(
-                work_id=str(args.get("work_id") or ""),
-                actor_emp_id="901",
-                summary=str(args.get("summary") or ""),
-                basis_text=str(args.get("basis_text") or ""),
-            )
-            return json.dumps(_json_safe({"success": ok, "message": msg, "status": (detail or {}).get("status")}), ensure_ascii=False)
 
         return json.dumps({"error": f"未知工具: {name}"}, ensure_ascii=False)
     except Exception as e:
