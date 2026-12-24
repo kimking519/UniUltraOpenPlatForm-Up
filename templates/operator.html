@@ -1,0 +1,1379 @@
+{% extends "layout.html" %}
+{% block title %}AI 系统操作员 - UniUltra ERP{% endblock %}
+
+{% block content %}
+<style>
+    /* ==========================================================================
+       AI 系统操作员 — 精密半导体工业指挥台风格
+       字号标尺严格对齐报价订单 (offer.html):
+       - 主标题 1.5rem | 模块标题 1rem | 表头 0.9rem | 正文/控件/表格 0.8rem | 辅助 0.72rem
+       ========================================================================== */
+    .op-shell {
+        --op-accent: #0f766e;
+        --op-accent-bright: #14b8a6;
+        --op-accent-soft: rgba(15, 118, 110, 0.09);
+        --op-accent-border: rgba(15, 118, 110, 0.28);
+        --op-ink: #0f172a;
+        --op-ink-sub: #475569;
+        --op-surface: #ffffff;
+        --op-canvas: #f8fafc;
+        --op-rail: #f1f5f9;
+        --op-line: #e2e8f0;
+        --op-dot: rgba(15, 23, 42, 0.055);
+        --op-user-bg: #0f172a;
+        --op-user-fg: #f8fafc;
+        --op-zebra: #f8fafc;
+
+        display: flex;
+        height: calc(100vh - 34px);
+        background: var(--op-surface);
+        border: 1px solid var(--op-line);
+        border-radius: var(--radius-lg, 12px);
+        overflow: hidden;
+        box-shadow: 0 8px 30px rgba(15, 23, 42, 0.06);
+        font-size: 0.92rem;
+    }
+
+    html[data-theme="dark"] .op-shell {
+        --op-accent: #2dd4bf;
+        --op-accent-bright: #5eead4;
+        --op-accent-soft: rgba(45, 212, 191, 0.11);
+        --op-accent-border: rgba(45, 212, 191, 0.30);
+        --op-ink: #f1f5f9;
+        --op-ink-sub: #94a3b8;
+        --op-surface: #0f172a;
+        --op-canvas: #0b1120;
+        --op-rail: #111827;
+        --op-line: #1e293b;
+        --op-dot: rgba(148, 163, 184, 0.08);
+        --op-user-bg: #1e293b;
+        --op-user-fg: #f8fafc;
+        --op-zebra: rgba(30, 41, 59, 0.55);
+        box-shadow: 0 10px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    /* 左侧会话轨道（精致分组 + 搜索过滤 + 引擎色标） */
+    .op-sidebar {
+        width: 286px;
+        flex-shrink: 0;
+        border-right: 1px solid var(--op-line);
+        background: linear-gradient(180deg, var(--op-rail) 0%, var(--op-canvas) 100%);
+        display: flex;
+        flex-direction: column;
+        transition: width 0.22s ease;
+    }
+    .op-sidebar.collapsed {
+        width: 0;
+        border-right: none;
+        overflow: hidden;
+    }
+    .op-sidebar-head {
+        padding: 1rem 0.95rem 0.85rem 0.95rem;
+        border-bottom: 1px solid var(--op-line);
+        background: var(--op-surface);
+        display: flex;
+        flex-direction: column;
+        gap: 0.7rem;
+    }
+    .op-sidebar-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: var(--op-ink);
+    }
+    .op-sidebar-meta-left {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+    }
+    .op-sidebar-meta-icon {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: var(--op-accent-soft);
+        color: var(--op-accent);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .op-sidebar-count {
+        font-family: 'Fira Code', Consolas, monospace;
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 2px 9px;
+        border-radius: 999px;
+        background: var(--op-accent-soft);
+        border: 1px solid var(--op-accent-border);
+        color: var(--op-accent);
+    }
+    .op-new-btn {
+        width: 100%;
+        padding: 0.58rem 0.9rem;
+        border-radius: 9px;
+        border: 1px solid var(--op-ink);
+        background: var(--op-ink);
+        color: var(--op-surface);
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+        transition: transform 0.14s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    }
+    html[data-theme="dark"] .op-new-btn {
+        background: var(--op-accent);
+        border-color: var(--op-accent);
+        color: #042f2e;
+        box-shadow: 0 2px 10px rgba(45, 212, 191, 0.22);
+    }
+    .op-new-btn:hover { opacity: 0.92; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18); }
+    .op-new-btn:active { transform: translateY(0); }
+
+    .op-session-search-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+    .op-session-search-wrap svg {
+        position: absolute;
+        left: 10px;
+        color: var(--op-ink-sub);
+        pointer-events: none;
+    }
+    .op-session-search {
+        width: 100%;
+        height: 32px;
+        padding: 0 0.65rem 0 2rem;
+        border-radius: 8px;
+        border: 1px solid var(--op-line);
+        background: var(--op-canvas);
+        color: var(--op-ink);
+        font-size: 0.84rem;
+        outline: none;
+        transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .op-session-search:focus {
+        border-color: var(--op-accent);
+        box-shadow: 0 0 0 2px var(--op-accent-soft);
+    }
+
+    .op-session-list {
+        flex: 1;
+        overflow-y: auto;
+        padding: 0.7rem 0.65rem;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        scrollbar-width: thin;
+    }
+    .op-session-group-label {
+        font-size: 0.74rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        color: var(--op-ink-sub);
+        padding: 0.45rem 0.5rem 0.2rem 0.5rem;
+        text-transform: uppercase;
+    }
+    .op-session-group-label:first-child { padding-top: 0.1rem; }
+
+    .op-session-item {
+        position: relative;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 0.68rem 0.8rem;
+        border-radius: 10px;
+        cursor: pointer;
+        color: var(--op-ink);
+        font-size: 0.9rem;
+        background: transparent;
+        border: 1px solid transparent;
+        transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.12s;
+    }
+    .op-session-item:hover {
+        background: var(--op-surface);
+        border-color: var(--op-line);
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+    .op-session-item.active {
+        background: var(--op-surface);
+        border-color: var(--op-accent-border);
+        box-shadow: inset 3px 0 0 var(--op-accent), 0 4px 12px rgba(15, 118, 110, 0.09);
+    }
+    .op-session-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--op-accent);
+        flex-shrink: 0;
+        margin-top: 6px;
+        opacity: 0.75;
+    }
+    .op-session-dot.api { background: #d97706; }
+    .op-session-item.active .op-session-dot { opacity: 1; box-shadow: 0 0 0 3px var(--op-accent-soft); }
+    .op-session-info {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .op-session-title {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        line-height: 1.35;
+        font-weight: 600;
+        color: var(--op-ink);
+    }
+    .op-session-sub {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.76rem;
+        color: var(--op-ink-sub);
+        font-weight: 400;
+    }
+    .op-session-eng {
+        padding: 0 5px;
+        border-radius: 4px;
+        background: var(--op-rail);
+        border: 1px solid var(--op-line);
+        font-size: 0.7rem;
+        font-family: 'Fira Code', Consolas, monospace;
+        color: var(--op-ink-sub);
+    }
+    .op-session-del {
+        border: none;
+        background: transparent;
+        color: var(--op-ink-sub);
+        cursor: pointer;
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        flex-shrink: 0;
+        transition: opacity 0.14s, color 0.14s, background 0.14s;
+    }
+    .op-session-item:hover .op-session-del,
+    .op-session-item.active .op-session-del { opacity: 0.75; }
+    .op-session-del:hover { opacity: 1 !important; color: #dc2626; background: rgba(220, 38, 38, 0.10); }
+
+    .op-session-empty {
+        margin: auto;
+        padding: 2rem 1rem;
+        text-align: center;
+        color: var(--op-ink-sub);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.84rem;
+    }
+    .op-sidebar-foot {
+        padding: 0.55rem 0.9rem;
+        border-top: 1px solid var(--op-line);
+        font-size: 0.74rem;
+        color: var(--op-ink-sub);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--op-surface);
+    }
+
+    /* 右侧主区 */
+    .op-main {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        background: var(--op-canvas);
+        background-image: radial-gradient(var(--op-dot) 1px, transparent 1px);
+        background-size: 22px 22px;
+    }
+
+    /* 顶部精密单行工具栏（强制覆盖全局 select 100% 宽度，4 控件整齐并排） */
+    .op-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: nowrap;
+        gap: 0.85rem;
+        padding: 0.7rem 1.2rem;
+        border-bottom: 1px solid var(--op-line);
+        background: var(--op-surface);
+        overflow-x: auto;
+        scrollbar-width: thin;
+    }
+    .op-topbar-left {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.65rem;
+        flex-shrink: 0;
+    }
+    .op-topbar-controls {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 0.6rem;
+        flex-shrink: 0;
+    }
+    .op-toggle-rail-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 7px;
+        border: 1px solid var(--op-line);
+        background: var(--op-canvas);
+        color: var(--op-ink-sub);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: border-color 0.15s, color 0.15s;
+        flex-shrink: 0;
+    }
+    .op-toggle-rail-btn:hover {
+        border-color: var(--op-accent);
+        color: var(--op-accent);
+    }
+    .op-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.55rem;
+        white-space: nowrap;
+    }
+    .op-brand-title {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: var(--op-ink);
+        letter-spacing: -0.01em;
+    }
+    .op-role-pill {
+        font-size: 0.8rem;
+        font-family: 'Fira Code', Consolas, monospace;
+        padding: 2px 8px;
+        border-radius: 5px;
+        background: var(--op-accent-soft);
+        border: 1px solid var(--op-accent-border);
+        color: var(--op-accent);
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    .op-select {
+        width: auto !important;
+        min-width: 175px;
+        max-width: 260px;
+        height: 34px;
+        padding: 0 0.7rem;
+        border: 1px solid var(--op-line);
+        border-radius: 7px;
+        background: var(--op-canvas);
+        color: var(--op-ink);
+        font-size: 0.88rem;
+        cursor: pointer;
+        outline: none;
+        flex-shrink: 0;
+        transition: border-color 0.15s;
+    }
+    .op-select:hover, .op-select:focus { border-color: var(--op-accent); }
+
+    .op-mcp-dot {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 34px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--op-accent);
+        padding: 0 11px;
+        border-radius: 999px;
+        background: var(--op-accent-soft);
+        border: 1px solid var(--op-accent-border);
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+    .op-mcp-dot i {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--op-accent);
+        display: inline-block;
+    }
+    .op-mcp-dot.warn {
+        color: #d97706;
+        background: rgba(217, 119, 6, 0.10);
+        border-color: rgba(217, 119, 6, 0.30);
+    }
+    .op-mcp-dot.warn i { background: #d97706; }
+
+    .op-settings-link {
+        display: inline-flex;
+        align-items: center;
+        height: 34px;
+        font-size: 0.88rem;
+        font-weight: 500;
+        color: var(--op-ink-sub);
+        text-decoration: none;
+        padding: 0 0.75rem;
+        border-radius: 7px;
+        border: 1px solid var(--op-line);
+        background: var(--op-surface);
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: border-color 0.15s, color 0.15s;
+    }
+    .op-settings-link:hover {
+        border-color: var(--op-accent);
+        color: var(--op-accent);
+    }
+
+    /* 消息画布 */
+    .op-messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1.6rem 2rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+    }
+
+    /* 欢迎指挥台 */
+    @keyframes opReveal {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .op-welcome {
+        margin: auto;
+        max-width: 840px;
+        width: 100%;
+        animation: opReveal 0.35s ease-out both;
+    }
+    .op-welcome-banner {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1.2rem;
+        padding-bottom: 1.15rem;
+        margin-bottom: 1.25rem;
+        border-bottom: 1px solid var(--op-line);
+    }
+    .op-welcome-kicker {
+        font-family: 'Fira Code', Consolas, monospace;
+        font-size: 0.82rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--op-accent);
+        font-weight: 600;
+        margin-bottom: 0.35rem;
+    }
+    .op-welcome h2 {
+        font-size: 1.72rem;
+        font-weight: 700;
+        margin: 0;
+        color: var(--op-ink);
+        letter-spacing: -0.02em;
+    }
+    .op-welcome-sub {
+        color: var(--op-ink-sub);
+        font-size: 0.94rem;
+        margin: 0.45rem 0 0 0;
+        line-height: 1.6;
+    }
+    .op-welcome-stat {
+        font-family: 'Fira Code', Consolas, monospace;
+        font-size: 0.82rem;
+        line-height: 1.5;
+        color: var(--op-ink-sub);
+        text-align: right;
+        white-space: nowrap;
+        padding: 0.45rem 0.8rem;
+        border-radius: 8px;
+        background: var(--op-surface);
+        border: 1px solid var(--op-line);
+    }
+    .op-quick-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.9rem;
+    }
+    @media (max-width: 760px) {
+        .op-quick-grid { grid-template-columns: 1fr; }
+    }
+    .op-quick-card {
+        position: relative;
+        padding: 1rem 1.15rem;
+        border-radius: 12px;
+        border: 1px solid var(--op-line);
+        background: var(--op-surface);
+        cursor: pointer;
+        text-align: left;
+        transition: border-color 0.16s, transform 0.16s, box-shadow 0.16s;
+        animation: opReveal 0.35s ease-out both;
+    }
+    .op-quick-card:nth-child(1) { animation-delay: 0.04s; }
+    .op-quick-card:nth-child(2) { animation-delay: 0.09s; }
+    .op-quick-card:nth-child(3) { animation-delay: 0.14s; }
+    .op-quick-card:nth-child(4) { animation-delay: 0.19s; }
+    .op-quick-card:hover {
+        border-color: var(--op-accent);
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(15, 118, 110, 0.10);
+    }
+    .op-quick-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 0.4rem;
+    }
+    .op-quick-idx {
+        font-family: 'Fira Code', Consolas, monospace;
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: var(--op-accent);
+        background: var(--op-accent-soft);
+        padding: 2px 7px;
+        border-radius: 4px;
+    }
+    .op-quick-arrow {
+        color: var(--op-ink-sub);
+        font-size: 0.94rem;
+        transition: transform 0.15s, color 0.15s;
+    }
+    .op-quick-card:hover .op-quick-arrow {
+        transform: translateX(3px);
+        color: var(--op-accent);
+    }
+    .op-quick-title {
+        font-size: 1.04rem;
+        font-weight: 700;
+        color: var(--op-ink);
+        margin-bottom: 0.3rem;
+    }
+    .op-quick-desc {
+        font-size: 0.9rem;
+        color: var(--op-ink-sub);
+        line-height: 1.55;
+    }
+
+    /* 消息气泡与编辑级排版 */
+    .op-msg-row {
+        display: flex;
+        gap: 0.8rem;
+        max-width: 980px;
+        width: 100%;
+        margin: 0 auto;
+        animation: opReveal 0.2s ease-out both;
+    }
+    .op-msg-row.user { justify-content: flex-end; }
+    .op-avatar {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: 'Fira Code', Consolas, monospace;
+        font-weight: 700;
+        font-size: 0.82rem;
+        color: #ffffff;
+        background: var(--op-accent);
+        margin-top: 2px;
+    }
+    html[data-theme="dark"] .op-avatar { color: #042f2e; }
+
+    .op-bubble {
+        max-width: 84%;
+        padding: 0.8rem 1.1rem;
+        border-radius: 12px;
+        font-size: 0.92rem;
+        line-height: 1.72;
+        color: var(--op-ink);
+        word-break: break-word;
+    }
+    .op-msg-row.user .op-bubble {
+        background: var(--op-user-bg);
+        color: var(--op-user-fg);
+        border-bottom-right-radius: 3px;
+        white-space: pre-wrap;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    }
+    .op-msg-row.assistant .op-bubble {
+        background: var(--op-surface);
+        border: 1px solid var(--op-line);
+        border-left: 3px solid var(--op-accent);
+        border-top-left-radius: 3px;
+        flex: 1;
+        max-width: 100%;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    /* 工具调用折叠过程 */
+    .op-tools-box {
+        margin-bottom: 0.65rem;
+        border: 1px solid var(--op-accent-border);
+        border-radius: 7px;
+        background: var(--op-accent-soft);
+        padding: 0.45rem 0.75rem;
+        font-size: 0.85rem;
+    }
+    .op-tools-box summary {
+        cursor: pointer;
+        color: var(--op-accent);
+        font-weight: 600;
+        user-select: none;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+    }
+    .op-tool-pulse {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--op-accent);
+        display: inline-block;
+        animation: opPulse 1.2s ease-in-out infinite;
+    }
+    /* Antigravity 风格思考实时计时条 */
+    .op-thinking-bar {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 10px;
+        margin-bottom: 0.55rem;
+        border-radius: 999px;
+        background: var(--op-accent-soft);
+        border: 1px solid var(--op-accent-border);
+        color: var(--op-accent);
+        font-size: 0.82rem;
+        font-weight: 600;
+        user-select: none;
+    }
+    .op-thinking-bar.done {
+        background: var(--op-rail);
+        border-color: var(--op-line);
+        color: var(--op-ink-sub);
+        font-weight: 500;
+    }
+    .op-thinking-timer {
+        font-family: 'Fira Code', Consolas, monospace;
+        font-variant-numeric: tabular-nums;
+        font-size: 0.8rem;
+    }
+    @keyframes opPulse {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.35; transform: scale(0.8); }
+    }
+    .op-tool-line {
+        margin-top: 5px;
+        padding: 4px 8px;
+        border-radius: 5px;
+        background: var(--op-surface);
+        border: 1px solid var(--op-line);
+        font-family: 'Fira Code', Consolas, monospace;
+        font-size: 0.82rem;
+        color: var(--op-ink-sub);
+        white-space: pre-wrap;
+        word-break: break-all;
+    }
+
+    /* Markdown 表格（在报价订单基准上放大 15%） */
+    .op-md table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 0.65rem 0;
+        font-size: 0.92rem;
+        border: 1px solid var(--op-line);
+        border-radius: 6px;
+        overflow: hidden;
+    }
+    .op-md th {
+        background: var(--op-rail);
+        color: var(--op-ink);
+        padding: 0.52rem 0.7rem;
+        font-size: 1rem;
+        font-weight: 700;
+        text-align: left;
+        border-bottom: 1px solid var(--op-line);
+        border-right: 1px solid var(--op-line);
+    }
+    .op-md td {
+        padding: 0.48rem 0.65rem;
+        border-bottom: 1px solid var(--op-line);
+        border-right: 1px solid var(--op-line);
+        text-align: left;
+    }
+    .op-md tbody tr:nth-child(even) { background: var(--op-zebra); }
+    .op-md pre {
+        background: #0f172a;
+        color: #e2e8f0;
+        padding: 0.75rem 1rem;
+        border-radius: 7px;
+        overflow-x: auto;
+        font-family: 'Fira Code', Consolas, monospace;
+        font-size: 0.85rem;
+        margin: 0.55rem 0;
+    }
+    .op-md code {
+        background: var(--op-accent-soft);
+        color: var(--op-accent);
+        padding: 1px 6px;
+        border-radius: 4px;
+        font-family: 'Fira Code', Consolas, monospace;
+        font-size: 0.88rem;
+    }
+    .op-md pre code { background: transparent; color: inherit; padding: 0; }
+    .op-md p { margin: 0.4rem 0; }
+    .op-md h3 { font-size: 1.15rem; font-weight: 700; margin: 0.7rem 0 0.3rem; color: var(--op-ink); }
+    .op-md h4 { font-size: 1.02rem; font-weight: 700; margin: 0.6rem 0 0.25rem; color: var(--op-ink); }
+    .op-md ul, .op-md ol { margin: 0.4rem 0; padding-left: 1.4rem; }
+
+    /* 底部悬浮控制舱 */
+    .op-input-wrap {
+        padding: 0.9rem 2rem 1rem 2rem;
+        border-top: 1px solid var(--op-line);
+        background: var(--op-surface);
+    }
+    .op-input-box {
+        max-width: 980px;
+        margin: 0 auto;
+        display: flex;
+        align-items: flex-end;
+        gap: 0.7rem;
+        padding: 0.6rem 0.85rem;
+        border: 1px solid var(--op-line);
+        border-radius: 12px;
+        background: var(--op-canvas);
+        transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .op-input-box:focus-within {
+        border-color: var(--op-accent);
+        box-shadow: 0 0 0 3px var(--op-accent-soft);
+    }
+    .op-textarea {
+        flex: 1;
+        border: none;
+        background: transparent;
+        color: var(--op-ink);
+        font-size: 0.94rem;
+        line-height: 1.6;
+        resize: none;
+        outline: none;
+        max-height: 160px;
+        min-height: 28px;
+        font-family: inherit;
+    }
+    .op-textarea::placeholder { color: var(--op-ink-sub); }
+    .op-send-btn {
+        padding: 0.5rem 1.05rem;
+        border-radius: 8px;
+        border: 1px solid var(--op-accent);
+        background: var(--op-accent);
+        color: #ffffff;
+        font-size: 0.92rem;
+        font-weight: 600;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: filter 0.15s;
+    }
+    html[data-theme="dark"] .op-send-btn { color: #042f2e; }
+    .op-send-btn:hover { filter: brightness(1.08); }
+    .op-send-btn.stop {
+        background: #dc2626;
+        border-color: #dc2626;
+        color: #ffffff;
+    }
+    .op-send-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .op-input-hint {
+        max-width: 980px;
+        margin: 0.42rem auto 0 auto;
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.82rem;
+        color: var(--op-ink-sub);
+    }
+</style>
+
+<div class="op-shell">
+    <!-- 左侧历史会话 -->
+    <aside class="op-sidebar" id="opSidebar">
+        <div class="op-sidebar-head">
+            <div class="op-sidebar-meta">
+                <span class="op-sidebar-meta-left">
+                    <span class="op-sidebar-meta-icon">
+                        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
+                        </svg>
+                    </span>
+                    <span>会话记录</span>
+                </span>
+                <span class="op-sidebar-count" id="opSessionCount">0</span>
+            </div>
+            <button type="button" class="op-new-btn" onclick="createNewSession()">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                </svg>
+                <span>新建指令会话</span>
+            </button>
+            <div class="op-session-search-wrap">
+                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                </svg>
+                <input type="text" id="opSessionSearch" class="op-session-search" placeholder="搜索历史会话..." oninput="renderSessionList()">
+            </div>
+        </div>
+        <div class="op-session-list" id="opSessionList"></div>
+        <div class="op-sidebar-foot">
+            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+            </svg>
+            <span>会话仅存本地 · 已受 CEO 护栏保护</span>
+        </div>
+    </aside>
+
+    <!-- 右侧主对话区 -->
+    <main class="op-main">
+        <div class="op-topbar">
+            <div class="op-topbar-left">
+                <button type="button" class="op-toggle-rail-btn" onclick="toggleOpSidebar()" title="展开/收起会话栏">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                    </svg>
+                </button>
+                <div class="op-brand">
+                    <span class="op-brand-title">AI 系统操作员</span>
+                    <span class="op-role-pill">CEO · MCP</span>
+                </div>
+            </div>
+            <div class="op-topbar-controls">
+                <select id="opEngineSelect" class="op-select" title="选择 AI 模型/引擎"></select>
+                <select id="opModeSelect" class="op-select" title="操作安全模式">
+                    <option value="safe">标准模式（查库/草稿/待办/呈批）</option>
+                    <option value="readonly">只读模式（仅查询分析）</option>
+                </select>
+                <span class="op-mcp-dot" id="opMcpStatus"><i></i><span>检测中...</span></span>
+                <a href="/settings" class="op-settings-link" title="去系统设置管理 Kimi/DeepSeek/通义/AGY 账号">模型设置</a>
+            </div>
+        </div>
+
+        <div class="op-messages" id="opMessages"></div>
+
+        <div class="op-input-wrap">
+            <div class="op-input-box">
+                <textarea id="opInput" class="op-textarea" rows="1" placeholder="输入指令直接操作 ERP（例如：汇总今日新询价邮件、查未核销银行流水、给客户起草回复草稿）..."></textarea>
+                <button type="button" class="op-send-btn" id="opSendBtn" onclick="handleSendOrStop()">发送</button>
+            </div>
+            <div class="op-input-hint">
+                <span>Enter 发送 · Shift+Enter 换行 · 写操作受 --role ceo 护栏保护（不直接发真实邮件 / 不删业务数据）</span>
+                <span id="opLatencyHint"></span>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    const opState = {
+        sessions: [],
+        currentSessionId: '',
+        engines: [],
+        streaming: false,
+        abortController: null,
+    };
+
+    function opEsc(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function toggleOpSidebar() {
+        const el = document.getElementById('opSidebar');
+        if (el) el.classList.toggle('collapsed');
+    }
+
+    // 轻量安全 Markdown 渲染（支持标题、粗体、行内代码、代码块、列表与表格）
+    function renderSimpleMarkdown(mdText) {
+        const raw = String(mdText || '');
+        const codeBlocks = [];
+        let s = raw.replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+            const idx = codeBlocks.length;
+            codeBlocks.push(`<pre><code>${opEsc(code)}</code></pre>`);
+            return `@@CODEBLOCK_${idx}@@`;
+        });
+        s = opEsc(s);
+        const lines = s.split('\n');
+        const out = [];
+        let i = 0;
+        while (i < lines.length) {
+            if (lines[i].includes('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) {
+                const headers = lines[i].split('|').map(c => c.trim()).filter((_, idx, arr) => !(idx === 0 && !arr[0]) && !(idx === arr.length - 1 && !arr[arr.length - 1]));
+                i += 2;
+                const rows = [];
+                while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
+                    const cols = lines[i].split('|').map(c => c.trim()).filter((_, idx, arr) => !(idx === 0 && !arr[0]) && !(idx === arr.length - 1 && !arr[arr.length - 1]));
+                    rows.push(cols);
+                    i++;
+                }
+                out.push(
+                    `<table><thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>`
+                    + rows.map(r => `<tr>${headers.map((_, ci) => `<td>${r[ci] || ''}</td>`).join('')}</tr>`).join('')
+                    + `</tbody></table>`
+                );
+                continue;
+            }
+            out.push(lines[i]);
+            i++;
+        }
+        let html = out.join('\n');
+        html = html.replace(/^### (.+)$/gm, '<h4>$1</h4>');
+        html = html.replace(/^## (.+)$/gm, '<h3>$1</h3>');
+        html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+        html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+        html = html.replace(/^\s*[-*] (.+)$/gm, '<li>$1</li>');
+        html = html.replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>').replace(/<\/ul>\s*<ul>/g, '');
+        html = html.replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>');
+        html = `<p>${html}</p>`;
+        codeBlocks.forEach((blk, idx) => {
+            html = html.replace(`@@CODEBLOCK_${idx}@@`, blk);
+        });
+        return html;
+    }
+
+    function renderWelcome() {
+        const quickPrompts = [
+            { idx: '01', title: '汇总今日最新询价邮件', desc: '扫描收件箱最新来信，提取客户名、料号与数量', text: '帮我查一下收件箱最新 10 封邮件，汇总里面有客户询价的发件人、客户名、型号和数量。' },
+            { idx: '02', title: '核对未匹配银行流水', desc: '按金额降序梳理尚未完全核销的银行入账记录', text: '查一下当前所有未核销完的银行流水，按金额从大到小列出表格。' },
+            { idx: '03', title: '巡检董事长审批台进度', desc: '统计待审批、作业中与被打回返工的 AI 工单', text: '查一下董事长审批台当前的工单统计，并列出所有待审批和作业中的工单。' },
+            { idx: '04', title: '穿透近期报价与销售订单', desc: '对照最新 10 条历史报价与客户订单，表格输出', text: '帮我查一下最近 10 条历史报价和客户订单情况，汇总成清晰表格。' },
+        ];
+        return `
+            <div class="op-welcome">
+                <div class="op-welcome-banner">
+                    <div>
+                        <div class="op-welcome-kicker">UNIULTRA EXECUTIVE CONSOLE</div>
+                        <h2>你好，董事长</h2>
+                        <p class="op-welcome-sub">支持 Gemini CLI / AGY CLI / Kimi / DeepSeek / 通义千问 直接调度 ERP 数据、草稿、待办与审批工单。</p>
+                    </div>
+                    <div class="op-welcome-stat">ROLE: CEO<br>MCP: READY</div>
+                </div>
+                <div class="op-quick-grid">
+                    ${quickPrompts.map(q => `
+                        <div class="op-quick-card" onclick="sendQuickPrompt('${opEsc(q.text)}')">
+                            <div class="op-quick-head">
+                                <span class="op-quick-idx">${q.idx}</span>
+                                <span class="op-quick-arrow">→</span>
+                            </div>
+                            <div class="op-quick-title">${opEsc(q.title)}</div>
+                            <div class="op-quick-desc">${opEsc(q.desc)}</div>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    function sendQuickPrompt(text) {
+        const input = document.getElementById('opInput');
+        if (!input) return;
+        input.value = text;
+        sendOperatorMessage();
+    }
+
+    function buildToolsHtml(tools, openByDefault = false) {
+        if (!tools || !tools.length) return '';
+        const hasRunning = tools.some(t => t.status === '执行中...' || t.status === 'running');
+        return `
+            <details class="op-tools-box" ${openByDefault ? 'open' : ''}>
+                <summary>${hasRunning ? '<span class="op-tool-pulse"></span>' : ''}<span>已调用 ${tools.length} 次 ERP 工具</span></summary>
+                ${tools.map(t => `<div class="op-tool-line">▸ ${opEsc(t.name)}(${opEsc(JSON.stringify(t.args || {}))})${t.status ? ' [' + opEsc(t.status) + ']' : ''}</div>`).join('')}
+            </details>
+        `;
+    }
+
+    function renderMessages(messages) {
+        const box = document.getElementById('opMessages');
+        if (!messages || !messages.length) {
+            box.innerHTML = renderWelcome();
+            return;
+        }
+        box.innerHTML = messages.map(m => {
+            if (m.role === 'user') {
+                return `<div class="op-msg-row user"><div class="op-bubble">${opEsc(m.content)}</div></div>`;
+            }
+            return `
+                <div class="op-msg-row assistant">
+                    <div class="op-avatar">OP</div>
+                    <div class="op-bubble">
+                        ${buildToolsHtml(m.tools || [], false)}
+                        <div class="op-md">${renderSimpleMarkdown(m.content || '')}</div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function getEngineShortLabel(key) {
+        if (!key || key === 'gemini_cli') return 'Gemini';
+        if (key === 'agy_cli') return 'AGY';
+        const found = (opState.engines || []).find(e => e.key === key);
+        if (found && found.provider) return found.provider.toUpperCase();
+        return 'API';
+    }
+
+    function getSessionDateGroup(tsStr) {
+        if (!tsStr) return '更早';
+        const dStr = String(tsStr).slice(0, 10);
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        const yest = new Date(now.getTime() - 86400000);
+        const yesterday = `${yest.getFullYear()}-${pad(yest.getMonth() + 1)}-${pad(yest.getDate())}`;
+        if (dStr === today) return '今天';
+        if (dStr === yesterday) return '昨天';
+        return '更早';
+    }
+
+    function renderSessionList() {
+        const el = document.getElementById('opSessionList');
+        const cntEl = document.getElementById('opSessionCount');
+        const kw = (document.getElementById('opSessionSearch')?.value || '').trim().toLowerCase();
+        const filtered = kw
+            ? opState.sessions.filter(s => String(s.title || '').toLowerCase().includes(kw))
+            : opState.sessions;
+
+        if (cntEl) cntEl.textContent = String(opState.sessions.length || 0);
+        if (!filtered.length) {
+            el.innerHTML = `
+                <div class="op-session-empty">
+                    <svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" style="opacity:0.45;">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+                    </svg>
+                    <span>${kw ? '未找到匹配的历史会话' : '暂无历史会话，点击上方新建'}</span>
+                </div>
+            `;
+            return;
+        }
+
+        const groups = { '今天': [], '昨天': [], '更早': [] };
+        filtered.forEach(s => {
+            const g = getSessionDateGroup(s.updated_at);
+            (groups[g] || groups['更早']).push(s);
+        });
+
+        let html = '';
+        ['今天', '昨天', '更早'].forEach(gName => {
+            const list = groups[gName];
+            if (!list.length) return;
+            html += `<div class="op-session-group-label">${gName}</div>`;
+            html += list.map(s => {
+                const isApi = String(s.engine_key || '').startsWith('agent:');
+                const timeShort = String(s.updated_at || '').slice(gName === '今天' ? 11 : 5, 16);
+                return `
+                    <div class="op-session-item ${s.id === opState.currentSessionId ? 'active' : ''}" onclick="selectSession('${opEsc(s.id)}')">
+                        <span class="op-session-dot ${isApi ? 'api' : ''}"></span>
+                        <div class="op-session-info">
+                            <span class="op-session-title" title="${opEsc(s.title)}">${opEsc(s.title)}</span>
+                            <div class="op-session-sub">
+                                <span class="op-session-eng">${opEsc(getEngineShortLabel(s.engine_key))}</span>
+                                <span>${opEsc(timeShort)}</span>
+                                ${s.message_count ? `<span>· ${s.message_count}条</span>` : ''}
+                            </div>
+                        </div>
+                        <button type="button" class="op-session-del" onclick="event.stopPropagation(); deleteSession('${opEsc(s.id)}')" title="删除会话">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                            </svg>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        });
+        el.innerHTML = html;
+    }
+
+    async function loadStatus() {
+        const res = await fetch('/api/operator/status');
+        const data = await res.json();
+        if (!data.success) return;
+        opState.engines = data.engines || [];
+        const sel = document.getElementById('opEngineSelect');
+        sel.innerHTML = opState.engines.map(e => `
+            <option value="${opEsc(e.key)}" ${e.available ? '' : 'disabled'}>
+                ${opEsc(e.label)}${e.available ? '' : '（未安装）'}
+            </option>
+        `).join('');
+        if (data.default_engine) sel.value = data.default_engine;
+        updateMcpDot();
+    }
+
+    function updateMcpDot() {
+        const sel = document.getElementById('opEngineSelect');
+        const dot = document.getElementById('opMcpStatus');
+        const cur = opState.engines.find(e => e.key === sel.value);
+        if (!cur) return;
+        if (cur.available && cur.mcp_ready) {
+            dot.className = 'op-mcp-dot';
+            dot.innerHTML = `<i></i><span>${opEsc(cur.badge || '就绪')}</span>`;
+        } else {
+            dot.className = 'op-mcp-dot warn';
+            dot.innerHTML = `<i></i><span>未就绪</span>`;
+        }
+    }
+
+    async function loadSessions(autoSelectFirst = true) {
+        const res = await fetch('/api/operator/sessions');
+        const data = await res.json();
+        opState.sessions = data.items || [];
+        renderSessionList();
+        if (autoSelectFirst && !opState.currentSessionId && opState.sessions.length) {
+            await selectSession(opState.sessions[0].id);
+        } else if (!opState.sessions.length) {
+            renderMessages([]);
+        }
+    }
+
+    async function selectSession(sid) {
+        opState.currentSessionId = sid;
+        renderSessionList();
+        const res = await fetch('/api/operator/sessions/' + encodeURIComponent(sid));
+        const data = await res.json();
+        if (data.success && data.session) {
+            const s = data.session;
+            if (s.engine_key && document.querySelector(`#opEngineSelect option[value="${s.engine_key}"]`)) {
+                document.getElementById('opEngineSelect').value = s.engine_key;
+                updateMcpDot();
+            }
+            if (s.mode) document.getElementById('opModeSelect').value = s.mode;
+            renderMessages(s.messages || []);
+        }
+    }
+
+    async function createNewSession() {
+        if (opState.streaming) return;
+        const engine_key = document.getElementById('opEngineSelect').value || 'gemini_cli';
+        const mode = document.getElementById('opModeSelect').value || 'safe';
+        const res = await fetch('/api/operator/sessions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title: '新对话', engine_key, mode })
+        });
+        const data = await res.json();
+        if (data.success && data.session) {
+            opState.currentSessionId = data.session.id;
+            await loadSessions(false);
+            renderMessages([]);
+            document.getElementById('opInput').focus();
+        }
+    }
+
+    async function deleteSession(sid) {
+        if (!confirm('确认删除该历史会话？')) return;
+        await fetch('/api/operator/sessions/' + encodeURIComponent(sid), { method: 'DELETE' });
+        if (opState.currentSessionId === sid) opState.currentSessionId = '';
+        await loadSessions(true);
+    }
+
+    function setStreamingUi(isRunning) {
+        opState.streaming = isRunning;
+        const btn = document.getElementById('opSendBtn');
+        btn.textContent = isRunning ? '停止' : '发送';
+        btn.classList.toggle('stop', isRunning);
+    }
+
+    async function handleSendOrStop() {
+        if (opState.streaming) {
+            if (opState.currentSessionId) {
+                await fetch('/api/operator/stop', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ session_id: opState.currentSessionId })
+                });
+            }
+            if (opState.abortController) opState.abortController.abort();
+            setStreamingUi(false);
+            return;
+        }
+        await sendOperatorMessage();
+    }
+
+    async function sendOperatorMessage() {
+        const input = document.getElementById('opInput');
+        const text = (input.value || '').trim();
+        if (!text || opState.streaming) return;
+
+        if (!opState.currentSessionId) {
+            await createNewSession();
+        }
+        const engine_key = document.getElementById('opEngineSelect').value || 'gemini_cli';
+        const mode = document.getElementById('opModeSelect').value || 'safe';
+
+        input.value = '';
+        input.style.height = 'auto';
+        document.getElementById('opLatencyHint').textContent = '执行中...';
+
+        const box = document.getElementById('opMessages');
+        if (box.querySelector('.op-welcome')) box.innerHTML = '';
+
+        const userRow = document.createElement('div');
+        userRow.className = 'op-msg-row user';
+        userRow.innerHTML = `<div class="op-bubble">${opEsc(text)}</div>`;
+        box.appendChild(userRow);
+
+        const aiRow = document.createElement('div');
+        aiRow.className = 'op-msg-row assistant';
+        aiRow.innerHTML = `
+            <div class="op-avatar">OP</div>
+            <div class="op-bubble">
+                <div class="op-thinking-bar">
+                    <span class="op-tool-pulse"></span>
+                    <span class="op-thinking-label">正在思考</span>
+                    <span class="op-thinking-timer">0.0s</span>
+                </div>
+                <div class="op-tools-slot"></div>
+                <div class="op-md"></div>
+            </div>
+        `;
+        box.appendChild(aiRow);
+        box.scrollTop = box.scrollHeight;
+
+        const thinkingBar = aiRow.querySelector('.op-thinking-bar');
+        const thinkingLabel = aiRow.querySelector('.op-thinking-label');
+        const thinkingTimerEl = aiRow.querySelector('.op-thinking-timer');
+        const toolsSlot = aiRow.querySelector('.op-tools-slot');
+        const mdSlot = aiRow.querySelector('.op-md');
+        const liveTools = [];
+        let accText = '';
+
+        // 实时思考计时器（Antigravity 风格，0.1s 精度跳动）
+        const startTs = performance.now();
+        let thinkingTimerId = setInterval(() => {
+            const sec = ((performance.now() - startTs) / 1000).toFixed(1);
+            if (thinkingTimerEl) thinkingTimerEl.textContent = sec + 's';
+        }, 100);
+
+        const finishThinkingBar = (statusText, elapsedSec) => {
+            if (thinkingTimerId) {
+                clearInterval(thinkingTimerId);
+                thinkingTimerId = null;
+            }
+            if (!thinkingBar) return;
+            const finalSec = (typeof elapsedSec === 'number' && !Number.isNaN(elapsedSec))
+                ? elapsedSec.toFixed(1)
+                : ((performance.now() - startTs) / 1000).toFixed(1);
+            thinkingBar.classList.add('done');
+            thinkingBar.innerHTML = `<span>${opEsc(statusText || '已思考')}</span><span class="op-thinking-timer">${finalSec}s</span>`;
+        };
+
+        setStreamingUi(true);
+        opState.abortController = new AbortController();
+
+        try {
+            const res = await fetch('/api/operator/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    session_id: opState.currentSessionId,
+                    message: text,
+                    engine_key,
+                    mode,
+                }),
+                signal: opState.abortController.signal,
+            });
+            if (!res.ok) {
+                throw new Error('HTTP ' + res.status);
+            }
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder('utf-8');
+            let buffer = '';
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const parts = buffer.split('\n\n');
+                buffer = parts.pop() || '';
+                for (const part of parts) {
+                    const line = part.trim();
+                    if (!line.startsWith('data:')) continue;
+                    const payloadStr = line.slice(5).trim();
+                    if (!payloadStr) continue;
+                    let ev;
+                    try { ev = JSON.parse(payloadStr); } catch (_) { continue; }
+
+                    if (ev.type === 'meta' && ev.session_id) {
+                        opState.currentSessionId = ev.session_id;
+                    } else if (ev.type === 'tool_call') {
+                        liveTools.push({ name: ev.name, args: ev.args, status: '执行中...' });
+                        toolsSlot.innerHTML = buildToolsHtml(liveTools, true);
+                        if (thinkingLabel) thinkingLabel.textContent = `正在调用 ${ev.name}`;
+                    } else if (ev.type === 'tool_result') {
+                        if (liveTools.length) liveTools[liveTools.length - 1].status = ev.status || '完成';
+                        toolsSlot.innerHTML = buildToolsHtml(liveTools, true);
+                        if (thinkingLabel) thinkingLabel.textContent = '正在整理结果';
+                    } else if (ev.type === 'delta') {
+                        if (thinkingLabel && !accText) thinkingLabel.textContent = '正在输出回复';
+                        accText += (ev.content || '');
+                        mdSlot.innerHTML = renderSimpleMarkdown(accText);
+                    } else if (ev.type === 'error') {
+                        finishThinkingBar('执行中断', null);
+                        accText += `\n\n> ⚠️ ${ev.message || '执行失败'}`;
+                        mdSlot.innerHTML = renderSimpleMarkdown(accText);
+                    } else if (ev.type === 'done') {
+                        finishThinkingBar('已思考', Number(ev.elapsed_s));
+                        toolsSlot.innerHTML = buildToolsHtml(liveTools, false);
+                        document.getElementById('opLatencyHint').textContent = `已完成（耗时 ${ev.elapsed_s || 0}s）`;
+                    }
+                    box.scrollTop = box.scrollHeight;
+                }
+            }
+            if (thinkingTimerId) finishThinkingBar('已思考', null);
+            await loadSessions(false);
+        } catch (err) {
+            if (err.name === 'AbortError') {
+                finishThinkingBar('已停止', null);
+                mdSlot.innerHTML = renderSimpleMarkdown(accText + '\n\n*（已手动停止）*');
+            } else {
+                finishThinkingBar('请求异常', null);
+                mdSlot.innerHTML = renderSimpleMarkdown(`⚠️ 请求异常：${err.message}`);
+            }
+            document.getElementById('opLatencyHint').textContent = '';
+        } finally {
+            if (thinkingTimerId) {
+                clearInterval(thinkingTimerId);
+                thinkingTimerId = null;
+            }
+            setStreamingUi(false);
+            opState.abortController = null;
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        await loadStatus();
+        await loadSessions(true);
+        document.getElementById('opEngineSelect').addEventListener('change', updateMcpDot);
+        const input = document.getElementById('opInput');
+        input.addEventListener('input', () => {
+            input.style.height = 'auto';
+            input.style.height = Math.min(150, input.scrollHeight) + 'px';
+        });
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendOperatorMessage();
+            }
+        });
+    });
+</script>
+{% endblock %}

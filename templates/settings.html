@@ -383,7 +383,7 @@
                 <button type="button" class="btn btn-primary btn-sm" onclick="openAiAgentModal()">+ 新增账号</button>
             </div>
             <p class="section-desc">
-                统一管理 <b>AGY (Gemini Pro)</b>、<b>Gemini API</b>、<b>Kimi</b>、<b>DeepSeek</b>、<b>通义千问</b> 多账号配置（<b>全局唯一有效：启用某个账号时，其余账号自动停用</b>）。
+                统一管理 <b>AGY (Gemini Pro)</b>、<b>Gemini API</b>、<b>Kimi (开放平台)</b>、<b>Kimi Code (会员)</b>、<b>DeepSeek</b>、<b>通义千问</b> 多账号配置（<b>支持同时启用多个账号</b>；邮件 AI 分析/回复默认优先使用 <b>AGY</b>，AI 操作员等页面可自由切换已启用模型）。
                 密钥独立存放于本地 <code>config/ai_agents.json</code>（已加入 .gitignore，不会上传 GitHub），不保存 Google 登录密码。
             </p>
 
@@ -393,6 +393,7 @@
                 <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="agy" onclick="selectAiProviderTab('agy', this)">AGY</button>
                 <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="gemini_api" onclick="selectAiProviderTab('gemini_api', this)">Gemini API</button>
                 <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="kimi" onclick="selectAiProviderTab('kimi', this)">Kimi</button>
+                <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="kimi_code" onclick="selectAiProviderTab('kimi_code', this)">Kimi Code</button>
                 <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="deepseek" onclick="selectAiProviderTab('deepseek', this)">DeepSeek</button>
                 <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="qwen" onclick="selectAiProviderTab('qwen', this)">通义千问</button>
             </div>
@@ -739,6 +740,7 @@
                         <option value="agy">Antigravity (AGY / Gemini Pro)</option>
                         <option value="gemini_api">Gemini API</option>
                         <option value="kimi">Kimi (Moonshot)</option>
+                        <option value="kimi_code">Kimi Code (会员)</option>
                         <option value="deepseek">DeepSeek</option>
                         <option value="qwen">通义千问 (Qwen)</option>
                     </select>
@@ -857,7 +859,7 @@
                         <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.25rem;">
                             <strong style="color:var(--text-main);font-size:0.92rem;">${aiEsc(acc.name)}</strong>
                             <span style="padding:1px 7px;border-radius:999px;font-size:0.72rem;font-weight:600;background:rgba(99,102,241,0.14);color:var(--primary);">${aiEsc(acc.provider_label)}</span>
-                            ${acc.is_default ? '<span style="padding:1px 7px;border-radius:999px;font-size:0.72rem;font-weight:600;background:rgba(16,185,129,0.16);color:#059669;">当前默认</span>' : ''}
+                            ${acc.is_default ? '<span style="padding:1px 7px;border-radius:999px;font-size:0.72rem;font-weight:600;background:rgba(16,185,129,0.16);color:#059669;">当前默认</span>' : (acc.enabled ? '<span style="padding:1px 7px;border-radius:999px;font-size:0.72rem;font-weight:600;background:rgba(14,165,233,0.14);color:#0284C7;">已启用</span>' : '')}
                             ${!acc.enabled ? '<span style="padding:1px 7px;border-radius:999px;font-size:0.72rem;font-weight:600;background:rgba(100,116,139,0.2);color:var(--text-muted);">已停用</span>' : ''}
                         </div>
                         <div style="font-size:0.78rem;color:var(--text-muted);display:flex;flex-wrap:wrap;gap:0.75rem;">

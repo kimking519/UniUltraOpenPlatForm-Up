@@ -56,6 +56,7 @@ from Sills.db_todo import init_todo_table
 from Sills.db_ai_governance import init_ai_governance_tables
 from routes.todo import create_todo_router
 from routes.approval import create_approval_router
+from routes.operator import create_operator_router
 from utils.price_engine import PriceEngine
 
 from typing import Optional
@@ -372,6 +373,7 @@ async def login_required(request: Request, current_user: dict = Depends(get_curr
 # 注册任务管理 API 路由（嵌入总控制台空白区）
 app.include_router(create_todo_router(login_required))
 app.include_router(create_approval_router(templates, login_required))
+app.include_router(create_operator_router(templates, login_required))
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request, current_user: dict = Depends(get_current_user)):
@@ -1687,6 +1689,13 @@ async def get_server_memory_api():
         return {"success": False, "message": "psutil未安装，请运行: pip install psutil"}
     except Exception as e:
         return {"success": False, "message": str(e)}
+
+@app.get("/api/offer/recent-clients")
+async def api_offer_recent_clients(current_user: dict = Depends(login_required)):
+    """获取报价订单最近使用的客户列表（供邮件详情快速录入询价复用）"""
+    from Sills.db_offer import get_recent_offer_clients
+    return {"success": True, "items": get_recent_offer_clients()}
+
 
 @app.post("/api/offer/copy-history")
 async def offer_copy_history_api(request: Request, current_user: dict = Depends(login_required)):
@@ -5831,6 +5840,13 @@ async def api_remove_blacklist(blacklist_id: int, current_user: dict = Depends(l
     return {"success": success}
 
 
+@app.get("/api/mail/ai-models")
+async def api_mail_ai_models(current_user: dict = Depends(login_required)):
+    """返回所有已启用的 AI 模型账号摘要，供邮件页面下拉选择（不含密钥）"""
+    from Sills.ai_agent_config import list_enabled_ai_models
+    return {"success": True, "models": list_enabled_ai_models()}
+
+
 @app.get("/api/mail/{mail_id}")
 async def api_mail_detail(mail_id: int, current_user: dict = Depends(login_required)):
     """获取邮件详情（含关联信息、附件清单与最近一次 AI 分析缓存）"""
@@ -6076,12 +6092,51 @@ async def api_mail_mark_read(mail_id: int, current_user: dict = Depends(login_re
     return {"success": True}
 
 
+@app.post("/api/mail/check-platform-prices")
+async def api_mail_check_platform_prices(request: Request, current_user: dict = Depends(login_required)):
+    """异步查询邮件 AI 提取型号在立创 / 云汉 / 圣禾堂的现货库存与阶梯价"""
+    import asyncio
+    from utils.price_engine import query_three_platforms
+    from Sills.ai_agent_config import get_mail_analysis_cache, save_mail_analysis_cache
+
+    data = await request.json()
+    mpns = data.get("mpns") or []
+    mail_id = data.get("mail_id")
+    force_refresh = bool(data.get("force_refresh", False))
+    if not isinstance(mpns, list) or not mpns:
+        return {"success": False, "message": "缺少待查询型号", "items": []}
+
+    items = await asyncio.to_thread(query_three_platforms, mpns, 5, force_refresh)
+
+    # 若存在该邮件的 AI 分析缓存，顺便合并落盘，下次打开秒显三平台结果
+    if mail_id:
+        try:
+            mid = int(mail_id)
+            cached = get_mail_analysis_cache(mid)
+            if cached and isinstance(cached.get("analysis"), dict):
+                cached["analysis"]["platform_prices"] = items
+                save_mail_analysis_cache(mid, cached["analysis"], cached.get("meta") or {})
+        except Exception:
+            pass
+
+    return {"success": True, "items": items}
+
+
 @app.api_route("/api/mail/{mail_id}/analyze", methods=["GET", "POST"])
-async def api_mail_analyze(mail_id: int, current_user: dict = Depends(login_required)):
-    """使用 /settings 中当前唯一启用的 AI Agent 分析邮件并给出行动建议"""
+async def api_mail_analyze(mail_id: int, request: Request, current_user: dict = Depends(login_required)):
+    """使用指定或默认优先 AGY 的 AI Agent 分析邮件并给出行动建议"""
     import re as _re
     from Sills.ai_agent_config import call_active_ai_agent
     from Sills.db_mail_core import _make_content_preview
+
+    account_id = str(request.query_params.get("account_id") or "").strip()
+    if not account_id and request.method == "POST":
+        try:
+            body_data = await request.json()
+            if isinstance(body_data, dict):
+                account_id = str(body_data.get("account_id") or "").strip()
+        except Exception:
+            pass
 
     email = get_mail_by_id(mail_id)
     if not email:
@@ -6089,6 +6144,28 @@ async def api_mail_analyze(mail_id: int, current_user: dict = Depends(login_requ
 
     raw_body = email.get("content") or email.get("html_content") or ""
     clean_body = _make_content_preview(raw_body, max_len=4000)
+
+    # 将邮件切分为「当前最新正文」与「历史引用往来」，避免把历史回复里的旧型号误提取到 inquiry_lines
+    history_sep_pattern = _re.compile(
+        r"(?:"
+        r"-{2,}\s*(?:Original Message|原始邮件|Forwarded message|转发邮件)\s*-{2,}"
+        r"|Original\s*[:：]\s*(?:From|发件人|보낸\s*사람)"
+        r"|(?:^|\s)From\s*[:：]\s*[^\n]{1,120}?\s+(?:Sent|Date)\s*[:：]"
+        r"|(?:^|\s)发件人\s*[:：]\s*[^\n]{1,120}?\s+(?:发送时间|日期)\s*[:：]"
+        r"|(?:^|\s)보낸\s*사람\s*[:：]\s*[^\n]{1,120}?\s+(?:보낸\s*날짜|날짜|받는\s*사람)\s*[:：]"
+        r"|On\s+[A-Za-z0-9,\s:/-]{6,60}\s+wrote\s*[:：]"
+        r"|在\s*20\d{2}[年/-]\d{1,2}[月/-]\d{1,2}[^\n]{0,60}写道\s*[:：]"
+        r")",
+        _re.IGNORECASE,
+    )
+    sep_match = history_sep_pattern.search(clean_body)
+    if sep_match and sep_match.start() >= 15:
+        current_body = clean_body[:sep_match.start()].strip()
+        history_body = clean_body[sep_match.start():sep_match.start() + 1500].strip()
+    else:
+        current_body = clean_body
+        history_body = ""
+
     subject = (email.get("subject") or "").strip()
     from_addr = (email.get("from_addr") or "").strip()
     from_name = (email.get("from_name") or "").strip()
@@ -6105,8 +6182,9 @@ async def api_mail_analyze(mail_id: int, current_user: dict = Depends(login_requ
         "{\n"
         '  "intent": "邮件类型（如：客户询价(RFQ)/正式订单(PO)/交期催单/付款通知/售后异常/供应商报价/开发信回复/其他）",\n'
         '  "priority": "紧急|高|普通|低",\n'
-        '  "summary": "1-2句话总结邮件核心意思",\n'
-        '  "key_info": ["提取的关键信息：型号、品牌、数量、目标价、交期、币种等，没有则空数组"],\n'
+        '  "summary": "1-2句话总结当前最新邮件的核心意思",\n'
+        '  "key_info": ["提取的关键信息：当前邮件提及的型号、品牌、数量、目标价、交期、币种等，没有则空数组"],\n'
+        '  "inquiry_lines": ["仅从【当前最新邮件正文】提取本次询价/采购型号，严禁提取【历史引用邮件】或 Original/From/Sent/原始邮件 之后的历史旧型号！若当前最新正文未列出具体型号（如仅确认/催单/致谢），必须返回空数组 []。格式严格按「型号 品牌 数量」用单个空格分隔（数量仅保留纯数字不含单位和逗号，品牌未提及时写未知，例如：LTM4644MPY#PBF ADI 70）"],\n'
         '  "risks": ["排坑与风险提示：后缀不全、停产、交期紧、未关联客户、非正规需求等，没有则空数组"],\n'
         '  "recommended_role": "建议交办岗位（如：902 需求与风控）",\n'
         '  "suggestions": ["具体下一步操作建议与回复方向（2-4条）"]\n'
@@ -6116,10 +6194,19 @@ async def api_mail_analyze(mail_id: int, current_user: dict = Depends(login_requ
         f"发件人: {from_name} <{from_addr}>\n"
         f"关联客户: {customer_info}\n"
         f"邮件标题: {subject}\n"
-        f"邮件正文摘要:\n{clean_body}"
+        f"【当前最新邮件正文（仅从此区域提取 inquiry_lines 型号）】:\n{current_body}"
     )
+    if history_body:
+        user_prompt += f"\n\n【历史引用邮件（仅作背景参考，严禁从中提取 inquiry_lines 型号）】:\n{history_body}"
 
-    ok, reply_text, meta = call_active_ai_agent(system_prompt=system_prompt, user_prompt=user_prompt)
+    ok, reply_text, meta = call_active_ai_agent(
+        system_prompt=system_prompt,
+        user_prompt=user_prompt,
+        max_tokens=3000,
+        timeout=90,
+        prefer_provider="agy",
+        account_id=account_id,
+    )
     if not ok:
         return {"success": False, "message": reply_text, "meta": meta}
 
@@ -6129,12 +6216,19 @@ async def api_mail_analyze(mail_id: int, current_user: dict = Depends(login_requ
     fence = _re.search(r"```(?:json)?\s*([\s\S]*?)```", cleaned)
     if fence:
         cleaned = fence.group(1).strip()
-    try:
-        parsed = json.loads(cleaned)
-        if isinstance(parsed, dict):
-            analysis = parsed
-    except Exception:
-        analysis = None
+    for candidate in (
+        cleaned,
+        cleaned[cleaned.find("{"):cleaned.rfind("}") + 1] if "{" in cleaned and "}" in cleaned else "",
+    ):
+        if not candidate:
+            continue
+        try:
+            parsed = json.loads(candidate)
+            if isinstance(parsed, dict):
+                analysis = parsed
+                break
+        except Exception:
+            continue
 
     if analysis is None:
         analysis = {
@@ -6142,10 +6236,34 @@ async def api_mail_analyze(mail_id: int, current_user: dict = Depends(login_requ
             "priority": "普通",
             "summary": reply_text,
             "key_info": [],
+            "inquiry_lines": [],
             "risks": [],
             "recommended_role": "",
             "suggestions": [],
         }
+    else:
+        raw_lines = analysis.get("inquiry_lines")
+        if isinstance(raw_lines, str):
+            raw_lines = [ln.strip() for ln in raw_lines.splitlines() if ln.strip()]
+        elif isinstance(raw_lines, list):
+            raw_lines = [str(ln).strip() for ln in raw_lines if str(ln).strip()]
+        else:
+            raw_lines = []
+        cleaned_lines = [" ".join(ln.split()) for ln in raw_lines if ln]
+        # 二次硬过滤：若检测到历史引用区，仅保留确实出现在当前最新正文中的型号，彻底杜绝历史旧型号混入
+        if history_body and cleaned_lines:
+            cur_norm = _re.sub(r"\s+", "", current_body).upper()
+            hist_norm = _re.sub(r"\s+", "", history_body).upper()
+            filtered_lines = []
+            for ln in cleaned_lines:
+                mpn_tok = _re.sub(r"\s+", "", ln.split()[0]).upper()
+                if mpn_tok in cur_norm:
+                    filtered_lines.append(ln)
+                elif mpn_tok not in hist_norm:
+                    # 既不在历史区也不在原样正文（如模型做了轻微规范化），保留；仅明确只存在于历史区的才过滤
+                    filtered_lines.append(ln)
+            cleaned_lines = filtered_lines
+        analysis["inquiry_lines"] = cleaned_lines
 
     from Sills.ai_agent_config import save_mail_analysis_cache
     cached = save_mail_analysis_cache(mail_id, analysis, meta)
@@ -6157,18 +6275,214 @@ async def api_mail_analyze(mail_id: int, current_user: dict = Depends(login_requ
     }
 
 
-@app.post("/api/mail/{mail_id}/ai-reply-draft")
-async def api_mail_ai_reply_draft(mail_id: int, request: Request, current_user: dict = Depends(login_required)):
-    """根据原邮件 + 用户意图 + 多轮修改意见生成简洁礼貌的回复草稿预览（绝不直接写入草稿箱）。"""
+def _build_mail_reply_context(mail_id: int) -> Optional[dict]:
+    """收集邮件回复所需的完整上下文：当前正文、历史往来（含已发送）、真实邮件签名、已有AI分析缓存。"""
     import re as _re
-    from Sills.ai_agent_config import call_active_ai_agent
-    from Sills.db_mail_core import _make_content_preview
+    from Sills.db_mail import get_signature
+    from Sills.db_mail_core import _make_content_preview, get_mail_list
+    from Sills.ai_agent_config import get_mail_analysis_cache
 
     email = get_mail_by_id(mail_id)
     if not email:
+        return None
+
+    raw_body = email.get("content") or email.get("html_content") or ""
+    clean_body = _make_content_preview(raw_body, max_len=2800)
+    orig_subject = (email.get("subject") or "").strip()
+    from_addr = (email.get("from_addr") or "").strip()
+    from_name = (email.get("from_name") or "").strip()
+    default_re_subject = orig_subject if orig_subject.lower().startswith("re:") else f"Re: {orig_subject}"
+
+    cli_id = (email.get("cli_id") or "").strip()
+    cli_name = (email.get("cli_name") or "").strip()
+    cli_full_name = (email.get("cli_full_name") or "").strip()
+    customer_hint = f"{cli_full_name} ({cli_name}, {cli_id})" if cli_id else (cli_full_name or cli_name or "未知公司")
+
+    # 1. 动态读取系统配置的真实邮件签名模板
+    raw_sig = (get_signature() or "").strip()
+    plain_sig = _re.sub(r"<br\s*/?>", "\n", raw_sig, flags=_re.I)
+    plain_sig = _re.sub(r"</div>|</p>", "\n", plain_sig, flags=_re.I)
+    plain_sig = _re.sub(r"<[^>]+>", "", plain_sig)
+    plain_sig = plain_sig.replace("&nbsp;", " ")
+    plain_sig = _re.sub(r"\n{3,}", "\n\n", plain_sig).strip()
+    has_sal_slot = bool(_re.search(r"公司名\s*姓\+职位|[，,]\s*안녕하세요", raw_sig))
+    has_content_slot = ("内容" in raw_sig) or ("Joy Kim입니다" in raw_sig) or ("추가로 문의 사항이" in raw_sig)
+
+    # 2. 抽取历史往来邮件（优先参考我方「已发送」给该联系人的历史回复，用于学习称呼与固定语句）
+    def _strip_quote_tail(txt: str, max_len: int = 450) -> str:
+        t = _make_content_preview(txt or "", max_len=1200)
+        m = _re.search(
+            r"(?:-{2,}\s*(?:Original Message|原始邮件)|Original\s*[:：]\s*From|From\s*[:：][^\n]{1,100}\s+(?:Sent|Date)\s*[:：]|发件人\s*[:：][^\n]{1,100}\s+(?:发送时间|日期)\s*[:：])",
+            t,
+            _re.I,
+        )
+        if m and m.start() >= 15:
+            t = t[:m.start()].strip()
+        return t[:max_len].strip()
+
+    sent_samples = []
+    recv_samples = []
+    if from_addr:
+        try:
+            sent_res = get_mail_list(page=1, limit=5, is_sent=1, search=from_addr)
+            for item in (sent_res.get("items") or []):
+                if item.get("id") == mail_id:
+                    continue
+                snippet = _strip_quote_tail(item.get("content_preview") or "", max_len=480)
+                if snippet:
+                    dt = str(item.get("sent_at") or item.get("received_at") or "")[:16]
+                    sent_samples.append(f"[{dt}] 主题: {item.get('subject') or ''}\n{snippet}")
+                if len(sent_samples) >= 3:
+                    break
+        except Exception:
+            pass
+        try:
+            recv_res = get_mail_list(page=1, limit=4, is_sent=0, search=from_addr)
+            for item in (recv_res.get("items") or []):
+                if item.get("id") == mail_id:
+                    continue
+                snippet = _strip_quote_tail(item.get("content_preview") or "", max_len=320)
+                if snippet:
+                    dt = str(item.get("received_at") or "")[:16]
+                    recv_samples.append(f"[{dt}] 主题: {item.get('subject') or ''}\n{snippet}")
+                if len(recv_samples) >= 2:
+                    break
+        except Exception:
+            pass
+
+    # 3. 如有已缓存的 AI 分析结果，提取摘要/型号/风险供参考
+    analysis_hint = ""
+    cached_ai = get_mail_analysis_cache(mail_id)
+    if isinstance(cached_ai, dict) and isinstance(cached_ai.get("analysis"), dict):
+        ca = cached_ai["analysis"]
+        lines = []
+        if ca.get("summary"):
+            lines.append(f"摘要: {ca.get('summary')}")
+        if ca.get("inquiry_lines"):
+            lines.append("提取型号: " + "; ".join(str(x) for x in ca.get("inquiry_lines")[:8]))
+        if ca.get("risks"):
+            lines.append("需确认/风险点: " + "; ".join(str(x) for x in ca.get("risks")[:4]))
+        analysis_hint = "\n".join(lines)
+
+    return {
+        "email": email,
+        "clean_body": clean_body,
+        "orig_subject": orig_subject,
+        "default_re_subject": default_re_subject,
+        "from_addr": from_addr,
+        "from_name": from_name,
+        "customer_hint": customer_hint,
+        "plain_sig": plain_sig,
+        "has_sal_slot": has_sal_slot,
+        "has_content_slot": has_content_slot,
+        "sent_samples": sent_samples,
+        "recv_samples": recv_samples,
+        "analysis_hint": analysis_hint,
+    }
+
+
+@app.post("/api/mail/{mail_id}/ai-reply-suggest")
+async def api_mail_ai_reply_suggest(mail_id: int, request: Request, current_user: dict = Depends(login_required)):
+    """点击 AI 回复时，自动结合原邮件、历史往来与邮件签名，先生成可编辑的中文回复要点建议。"""
+    import re as _re
+    from Sills.ai_agent_config import call_active_ai_agent
+
+    ctx = _build_mail_reply_context(mail_id)
+    if not ctx:
+        raise HTTPException(status_code=404, detail="邮件不存在")
+
+    account_id = ""
+    try:
+        data = await request.json()
+        if isinstance(data, dict):
+            account_id = str(data.get("account_id") or "").strip()
+    except Exception:
+        pass
+
+    system_prompt = (
+        "你是 UniUltra 电子元器件外贸团队的专业商务邮件助理。\n"
+        "现在业务员刚点开「AI 回复」，请先根据当前邮件、与该联系人的历史往来记录以及系统邮件签名，"
+        "用**简洁清晰的中文**提出一份可直接编辑修改的回复要点建议（供业务员审核和补充具体价格/交期后再生成正式外语邮件）。\n"
+        "要求：\n"
+        "1. `suggestion`：用简洁自然的中文分条列出建议回复的核心业务要点（2~4条，像真实外贸业务员的思路，例如：感谢来信并确认收到的型号与数量、说明正在核价与核实标签并将尽快发正式报价单、简明询问客户目标交期或标签要求）。不要使用`【待填】`之类的占位符，也不要写内部风控话术，绝不编造未给出的具体价格或库存数字。\n"
+        "2. `detected_salutation`：综合历史已发送邮件中的称呼习惯与对方来信落款，推断出最恰当的对方称呼（如 `에스아이티 강이사님`、`창세이노베이션 윤재환 팀장님`、`アークテイク 小浜様`、`John`），不要带 `안녕하세요` 或逗号。\n"
+        "3. `detected_language`：判断最终正式邮件应使用的语言（韩语 / 日语 / 英语 / 中文）。\n"
+        "4. `style_note`：一句话简述你从历史对话与签名里识别到的称呼/固定语句习惯（没有历史记录则说明依据当前邮件与签名）。\n"
+        "5. 严格返回合法 JSON 对象（不要加多余解释）：\n"
+        '{"suggestion": "中文回复要点（多行用\\n换行）", "detected_salutation": "推断称呼", "detected_language": "韩语|日语|英语|中文", "style_note": "一句话说明"}'
+    )
+
+    parts = [
+        f"【当前邮件】\n关联客户: {ctx['customer_hint']}\n发件人: {ctx['from_name']} <{ctx['from_addr']}>\n标题: {ctx['orig_subject']}\n正文:\n{ctx['clean_body']}"
+    ]
+    if ctx["analysis_hint"]:
+        parts.append(f"【AI 邮件分析参考】\n{ctx['analysis_hint']}")
+    if ctx["sent_samples"]:
+        parts.append("【我方历史已发送给该联系人的邮件（重点学习称呼与固定语句）】\n" + "\n---\n".join(ctx["sent_samples"]))
+    if ctx["recv_samples"]:
+        parts.append("【近期收到的该联系人历史邮件】\n" + "\n---\n".join(ctx["recv_samples"]))
+    if ctx["plain_sig"]:
+        parts.append(f"【当前系统配置的邮件签名模板】\n{ctx['plain_sig']}")
+
+    ok, reply_text, meta = call_active_ai_agent(
+        system_prompt=system_prompt,
+        user_prompt="\n\n".join(parts),
+        max_tokens=2000,
+        temperature=0.3,
+        timeout=90,
+        prefer_provider="agy",
+        account_id=account_id,
+    )
+    if not ok:
+        return {"success": False, "message": reply_text, "meta": meta}
+
+    parsed_out = None
+    cleaned = reply_text.strip()
+    fence = _re.search(r"```(?:json)?\s*([\s\S]*?)```", cleaned)
+    if fence:
+        cleaned = fence.group(1).strip()
+    for candidate in (
+        cleaned,
+        cleaned[cleaned.find("{"):cleaned.rfind("}") + 1] if "{" in cleaned and "}" in cleaned else "",
+    ):
+        if not candidate:
+            continue
+        try:
+            obj = json.loads(candidate)
+            if isinstance(obj, dict) and obj.get("suggestion"):
+                parsed_out = {
+                    "suggestion": str(obj.get("suggestion") or "").strip(),
+                    "detected_salutation": str(obj.get("detected_salutation") or "").strip(),
+                    "detected_language": str(obj.get("detected_language") or "").strip(),
+                    "style_note": str(obj.get("style_note") or "").strip(),
+                }
+                break
+        except Exception:
+            continue
+
+    if parsed_out is None:
+        parsed_out = {
+            "suggestion": reply_text.strip(),
+            "detected_salutation": "",
+            "detected_language": "",
+            "style_note": "",
+        }
+
+    return {"success": True, "data": parsed_out, "meta": meta}
+
+
+@app.post("/api/mail/{mail_id}/ai-reply-draft")
+async def api_mail_ai_reply_draft(mail_id: int, request: Request, current_user: dict = Depends(login_required)):
+    """根据原邮件 + 历史对话 + 真实邮件签名 + 用户修改后的中文要点 + 多轮意见生成回复草稿预览（绝不直接写入草稿箱）。"""
+    import re as _re
+    from Sills.ai_agent_config import call_active_ai_agent
+
+    ctx = _build_mail_reply_context(mail_id)
+    if not ctx:
         raise HTTPException(status_code=404, detail="邮件不存在")
 
     data = await request.json()
+    account_id = str(data.get("account_id") or "").strip()
     instruction = str(data.get("instruction") or "").strip()
     feedback = str(data.get("feedback") or "").strip()
     current_subject = str(data.get("current_subject") or "").strip()
@@ -6178,45 +6492,51 @@ async def api_mail_ai_reply_draft(mail_id: int, request: Request, current_user: 
     if not instruction and not feedback:
         return {"success": False, "message": "请输入想发送的核心内容或修改意见"}
 
-    raw_body = email.get("content") or email.get("html_content") or ""
-    clean_body = _make_content_preview(raw_body, max_len=2500)
-    orig_subject = (email.get("subject") or "").strip()
-    from_addr = (email.get("from_addr") or "").strip()
-    from_name = (email.get("from_name") or "").strip()
-    default_re_subject = orig_subject if orig_subject.lower().startswith("re:") else f"Re: {orig_subject}"
-
-    cli_id = (email.get("cli_id") or "").strip()
-    cli_name = (email.get("cli_name") or "").strip()
-    cli_full_name = (email.get("cli_full_name") or "").strip()
-    customer_hint = f"{cli_full_name} ({cli_name})" if (cli_full_name or cli_name) else "未知公司"
-
-    system_prompt = (
-        "你是 UniUltra 电子元器件外贸团队的专业商务邮件助理。"
-        "系统的固定邮件签名模板已经长这样：\n"
-        "```\n"
+    default_re_subject = ctx["default_re_subject"]
+    sig_block = ctx["plain_sig"] or (
         "公司名 姓+职位，안녕하세요\n"
         "홍콩유니콘테크 Joy Kim입니다.\n"
         "内容\n"
         "추가로 문의 사항이 있으시면 언제든지 연락 주시기 바랍니다.\n"
         "오늘도 활기차고 풍요로운 하루 되십시요.\n"
         "감사합니다.\n"
-        "김정 올림(Joy Kim) / Unicorn Technology / 联系方式\n"
-        "```\n"
-        "系统会自动把你的输出精确替换进模板中的 `公司名 姓+职位` 和 `内容` 两个占位符！\n"
-        "因此请严格遵守：\n"
-        "1. `salutation`：只填写用来替换 `公司名 姓+职位` 的称呼（如 `SIT 강대필 이사님` 或 `삼우에레코 김부장님`，不要带 `안녕하세요` 或末尾逗号）。\n"
-        "2. `body`：只填写用来替换 `内容` 的核心业务正文！严禁出现 `안녕하세요`、`홍콩유니콘테크`、`추가로 문의`、`감사합니다`、`김정 올림`、`Unicorn Technology`、电话邮箱或任何落款/开头问候！\n"
-        "3. 语言默认与原邮件正文语言保持一致（韩语/日语/英语/中文），若用户修改意见明确指定语言则以用户为准。\n"
-        "4. 严格忠实用户提供的价格/数量/交期等事实，绝不编造未提及的数据或承诺。\n"
+        "김정 올림(Joy Kim) / Unicorn Technology"
+    )
+
+    if ctx["has_content_slot"] or ctx["has_sal_slot"]:
+        slot_rule = (
+            "系统会自动把你的 `salutation` 精准插入签名模板的「，안녕하세요」之前，并把 `body` 精准插入「홍콩유니콘테크 Joy Kim입니다.」之后、「추가로 문의 사항이 있으시면...」之前！\n"
+            "因此请严格遵守：\n"
+            "1. `salutation`：只填写对方称呼（优先沿用历史已发送邮件中对该联系人的称呼习惯，如 `SIT 강대필 이사님`、`창세이노베이션 윤재환 팀장님`；不要带 `안녕하세요` 或末尾逗号）。\n"
+            "2. `body`：只填写夹在中间的核心业务正文！**严禁在开头写 `안녕하세요` 或 `홍콩유니콘테크 Joy Kim입니다`，也严禁在结尾重复输出签名模板里已经自带的 `추가로 문의 사항이...`、`오늘도 활기차고...`、`감사합니다`、落款人姓名、公司名及联系方式**；如历史往来中有针对该客户的业务固定语句（如 100% 原装正品保证、1年质保、标签/包装说明等）且符合本次意图，请自然延续该风格与固定表述。"
+        )
+    else:
+        slot_rule = (
+            "系统会在你生成的正文下方自动追加上述签名模板！\n"
+            "因此请严格遵守：\n"
+            "1. `salutation`：填写恰当的对方称呼（优先沿用历史已发送邮件中对该联系人的称呼习惯）。\n"
+            "2. `body`：填写核心业务正文，**不要重复输出签名模板里已有的落款与联系方式**，自然延续历史邮件的语气与固定语句。"
+        )
+
+    system_prompt = (
+        "你是 UniUltra 电子元器件外贸团队的专业商务邮件助理。\n"
+        f"当前系统配置的真实邮件签名模板如下：\n```\n{sig_block}\n```\n"
+        f"{slot_rule}\n"
+        "3. 语言严格与原邮件正文及历史往来语言保持一致（韩语/日语/英语/中文），若用户修改意见明确指定语言则以用户为准。**当目标语言为韩语、日语或英语时，正文中严禁出现任何中文字符（包括中文标点`【】`）以及`【待填】`、`[待填]`、`TBD`等占位符！** 若要点中存在未填写具体数值的项目，请自然改写为地道商务表达（如“确认后尽快发正式报价单”或礼貌请对方确认），绝不把占位符直出。\n"
+        "4. 语气简洁自然地道，像真实外贸业务员给客户回信，不要罗嗦，也不要暴露公司内部审核/风控话术；严格忠实用户提供的回复要点、价格/数量/交期等事实，绝不编造未提及的数据或承诺。\n"
         "5. 严格返回合法 JSON 对象（不要加多余解释），格式如下：\n"
-        '{"subject": "回复邮件标题", "salutation": "公司名 姓+职位", "body": "仅替换内容占位符的核心正文（纯文本用\\n换行）", "note": "一句话说明本版修改点"}'
+        '{"subject": "回复邮件标题", "salutation": "对方称呼", "body": "核心业务正文（纯文本用\\n换行）", "note": "一句话说明本版要点/修改点"}'
     )
 
     parts = [
-        f"【原邮件】\n关联客户: {customer_hint}\n发件人: {from_name} <{from_addr}>\n标题: {orig_subject}\n正文摘要:\n{clean_body}",
+        f"【当前原邮件】\n关联客户: {ctx['customer_hint']}\n发件人: {ctx['from_name']} <{ctx['from_addr']}>\n标题: {ctx['orig_subject']}\n正文摘要:\n{ctx['clean_body']}",
     ]
+    if ctx["sent_samples"]:
+        parts.append("【我方历史已发送给该联系人的邮件（请严格参考其中的称呼习惯、敬语风格与常用固定语句）】\n" + "\n---\n".join(ctx["sent_samples"]))
+    if ctx["recv_samples"]:
+        parts.append("【近期收到的该联系人历史邮件（上下文参考）】\n" + "\n---\n".join(ctx["recv_samples"]))
     if instruction:
-        parts.append(f"【用户想发送的核心内容】\n{instruction}")
+        parts.append(f"【用户确认/修改后的回复核心要点（请严格按此内容撰写）】\n{instruction}")
     if current_body:
         parts.append(f"【上一版草稿】\n标题: {current_subject or default_re_subject}\n正文:\n{current_body}")
     if history:
@@ -6226,7 +6546,15 @@ async def api_mail_ai_reply_draft(mail_id: int, request: Request, current_user: 
         parts.append(f"【本轮最新修改意见（请重点落实）】\n{feedback}")
 
     user_prompt = "\n\n".join(parts)
-    ok, reply_text, meta = call_active_ai_agent(system_prompt=system_prompt, user_prompt=user_prompt, max_tokens=1200, temperature=0.3)
+    ok, reply_text, meta = call_active_ai_agent(
+        system_prompt=system_prompt,
+        user_prompt=user_prompt,
+        max_tokens=2400,
+        temperature=0.3,
+        timeout=90,
+        prefer_provider="agy",
+        account_id=account_id,
+    )
     if not ok:
         return {"success": False, "message": reply_text, "meta": meta}
 
@@ -6235,17 +6563,24 @@ async def api_mail_ai_reply_draft(mail_id: int, request: Request, current_user: 
     fence = _re.search(r"```(?:json)?\s*([\s\S]*?)```", cleaned)
     if fence:
         cleaned = fence.group(1).strip()
-    try:
-        parsed = json.loads(cleaned)
-        if isinstance(parsed, dict) and (parsed.get("body") or parsed.get("subject")):
-            draft = {
-                "subject": str(parsed.get("subject") or default_re_subject).strip(),
-                "salutation": str(parsed.get("salutation") or "").strip(),
-                "body": str(parsed.get("body") or "").strip(),
-                "note": str(parsed.get("note") or "").strip(),
-            }
-    except Exception:
-        draft = None
+    for candidate in (
+        cleaned,
+        cleaned[cleaned.find("{"):cleaned.rfind("}") + 1] if "{" in cleaned and "}" in cleaned else "",
+    ):
+        if not candidate:
+            continue
+        try:
+            parsed = json.loads(candidate)
+            if isinstance(parsed, dict) and (parsed.get("body") or parsed.get("subject")):
+                draft = {
+                    "subject": str(parsed.get("subject") or default_re_subject).strip(),
+                    "salutation": str(parsed.get("salutation") or "").strip(),
+                    "body": _re.sub(r"[【\[]\s*待填[^】\]]*[】\]]", "", str(parsed.get("body") or "")).strip(),
+                    "note": str(parsed.get("note") or "").strip(),
+                }
+                break
+        except Exception:
+            continue
 
     if draft is None:
         draft = {

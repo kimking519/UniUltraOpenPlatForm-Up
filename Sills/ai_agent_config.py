@@ -1,9 +1,10 @@
 """AI Agent / 大模型多账号配置管理模块（独立 JSON 文件存储，不修改数据库表结构）。
 
-支持 5 类 Agent 提供商：
+支持 6 类 Agent 提供商：
 - agy        : Antigravity (AGY / Gemini Pro)
 - gemini_api : Google Gemini API
-- kimi       : Kimi (Moonshot)
+- kimi       : Kimi (Moonshot 开放平台)
+- kimi_code  : Kimi Code (会员专属额度)
 - deepseek   : DeepSeek
 - qwen       : 通义千问 (DashScope OpenAI 兼容接口)
 
@@ -67,6 +68,22 @@ PROVIDER_CATALOG: dict[str, dict[str, Any]] = {
         "default_model": "kimi-k2-0711-preview",
         "models": ["kimi-k2-0711-preview", "moonshot-v1-8k", "moonshot-v1-32k", "moonshot-v1-128k"],
         "hint": "使用 Moonshot 开放平台 API Key（OpenAI 兼容接口）。",
+    },
+    "kimi_code": {
+        "key": "kimi_code",
+        "label": "Kimi Code (会员)",
+        "short_label": "Kimi Code",
+        "auth_type": "api_key",
+        "default_base_url": "https://api.kimi.com/coding/v1",
+        "default_model": "k3.2-flash",
+        "models": [
+            "k3.2-flash",
+            "k3.1-pro",
+            "kimi-for-coding",
+            "k3.1-pro-highspeed",
+            "kimi-for-coding-highspeed",
+        ],
+        "hint": "使用 Kimi Code 会员额度（非开放平台按量 Key）。Key 在 https://www.kimi.com/code/console 创建；Plus 推荐 k3.2-flash / k3.1-pro / kimi-for-coding，高速版需更高档位会员。",
     },
     "deepseek": {
         "key": "deepseek",
@@ -182,19 +199,8 @@ def list_ai_agents(provider: str = "") -> dict[str, Any]:
     }
 
 
-def _enforce_single_active(store: dict[str, Any], active_id: str) -> None:
-    """全局互斥策略：只保留一个有效 AI Agent，其余账号全部自动停用。"""
-    now_str = _now_str()
-    for acc in store.get("accounts") or []:
-        should_enable = (acc.get("id") == active_id)
-        if bool(acc.get("enabled", False)) != should_enable:
-            acc["enabled"] = should_enable
-            acc["updated_at"] = now_str
-    store["default_id"] = active_id
-
-
 def save_ai_agent(data: dict[str, Any]) -> tuple[bool, str, Optional[dict[str, Any]]]:
-    """新增或编辑一个 AI Agent 账号配置。编辑时 api_key 留空则保留原值；全局仅允许一个启用。"""
+    """新增或编辑一个 AI Agent 账号配置。编辑时 api_key 留空则保留原值；支持多账号同时启用。"""
     provider = str(data.get("provider") or "agy").strip().lower()
     if provider not in PROVIDER_CATALOG:
         return False, f"不支持的提供商: {provider}", None
@@ -210,6 +216,8 @@ def save_ai_agent(data: dict[str, Any]) -> tuple[bool, str, Optional[dict[str, A
     now_str = _now_str()
     want_enabled = bool(data.get("enabled", True))
     want_default = bool(data.get("set_default", False))
+    if want_default:
+        want_enabled = True
 
     existing = next((a for a in accounts if a.get("id") == acc_id), None) if acc_id else None
     new_key = str(data.get("api_key") or "").strip()
@@ -251,46 +259,48 @@ def save_ai_agent(data: dict[str, Any]) -> tuple[bool, str, Optional[dict[str, A
         accounts.append(target)
         msg = f"已新增账号配置「{name}」"
 
-    if want_default or want_enabled or not store.get("default_id"):
-        if want_default or want_enabled:
-            _enforce_single_active(store, target["id"])
-            if len(accounts) > 1:
-                msg += "（其余账号已自动停用）"
+    if want_default or (want_enabled and not store.get("default_id")):
+        store["default_id"] = target["id"]
     elif store.get("default_id") == target["id"] and not want_enabled:
-        store["default_id"] = ""
+        next_enabled = next((a for a in accounts if a.get("enabled", True)), None)
+        store["default_id"] = next_enabled["id"] if next_enabled else ""
 
     _save_raw_store(store)
     return True, msg, _sanitize_account(target, store.get("default_id") or "")
 
 
 def activate_ai_agent(account_id: str) -> tuple[bool, str]:
-    """将指定账号设为全局唯一启用账号，其余账号全部自动停用。"""
+    """将指定账号设为默认账号（自动启用该账号，不影响其他已启用账号）。"""
     aid = (account_id or "").strip()
     store = _load_raw_store()
     target = next((a for a in store["accounts"] if a.get("id") == aid), None)
     if not target:
         return False, "未找到该账号配置"
-    _enforce_single_active(store, aid)
+    target["enabled"] = True
+    target["updated_at"] = _now_str()
+    store["default_id"] = aid
     _save_raw_store(store)
-    return True, f"已启用「{target.get('name')}」作为唯一有效 AI Agent（其余账号已自动停用）"
+    return True, f"已将「{target.get('name')}」设为默认账号"
 
 
 def toggle_ai_agent(account_id: str, enabled: bool) -> tuple[bool, str]:
-    """启用或停用指定账号配置；启用时自动停用所有其他账号。"""
+    """启用或停用指定账号配置（支持同时启用多个账号）。"""
     aid = (account_id or "").strip()
     store = _load_raw_store()
     target = next((a for a in store["accounts"] if a.get("id") == aid), None)
     if not target:
         return False, "未找到该账号配置"
+    target["enabled"] = bool(enabled)
+    target["updated_at"] = _now_str()
     if enabled:
-        _enforce_single_active(store, aid)
+        if not store.get("default_id"):
+            store["default_id"] = aid
         _save_raw_store(store)
-        return True, f"已启用「{target.get('name')}」，其余账号已自动停用"
+        return True, f"已启用「{target.get('name')}」"
     else:
-        target["enabled"] = False
-        target["updated_at"] = _now_str()
         if store.get("default_id") == aid:
-            store["default_id"] = ""
+            next_enabled = next((a for a in store["accounts"] if a.get("enabled", True)), None)
+            store["default_id"] = next_enabled["id"] if next_enabled else ""
         _save_raw_store(store)
         return True, f"已停用「{target.get('name')}」"
 
@@ -310,25 +320,66 @@ def delete_ai_agent(account_id: str) -> tuple[bool, str]:
     return True, "账号配置已删除"
 
 
-def get_active_ai_agent(role_scope: str = "global", provider: str = "") -> Optional[dict[str, Any]]:
-    """供内部后端调用：按岗位绑定优先、默认账号其次、优先级最后返回完整配置（含明文 Key）。"""
+def list_enabled_ai_models() -> list[dict[str, Any]]:
+    """返回所有已启用的 AI 账号摘要（供邮件等业务页下拉选择，不含任何密钥）。"""
+    store = _load_raw_store()
+    default_id = store.get("default_id") or ""
+    items = []
+    for a in store.get("accounts") or []:
+        if not a.get("enabled", True):
+            continue
+        provider = str(a.get("provider") or "agy").strip().lower()
+        meta = PROVIDER_CATALOG.get(provider, {})
+        items.append({
+            "id": a.get("id", ""),
+            "name": a.get("name", ""),
+            "provider": provider,
+            "provider_label": meta.get("label", provider),
+            "model": a.get("model") or meta.get("default_model", ""),
+            "is_default": (a.get("id") == default_id),
+            "priority": int(a.get("priority") or 10),
+        })
+    items.sort(key=lambda x: (0 if x["provider"] == "agy" else 1, 0 if x["is_default"] else 1, x["priority"], x["name"]))
+    return items
+
+
+def get_active_ai_agent(
+    role_scope: str = "global",
+    provider: str = "",
+    prefer_provider: str = "",
+    account_id: str = "",
+) -> Optional[dict[str, Any]]:
+    """供内部后端调用：支持按 account_id 精确指定、优先指定 provider（如邮件优先 AGY），否则按岗位绑定、默认账号、优先级返回完整配置（含明文 Key）。"""
     store = _load_raw_store()
     enabled = [a for a in store["accounts"] if a.get("enabled", True)]
+    aid = (account_id or "").strip()
+    if aid:
+        return next((a for a in enabled if a.get("id") == aid), None)
     if provider:
-        enabled = [a for a in enabled if a.get("provider") == provider]
+        enabled = [a for a in enabled if str(a.get("provider") or "").lower() == provider.lower()]
     if not enabled:
         return None
-    if role_scope and role_scope != "global":
-        scoped = [a for a in enabled if a.get("role_scope") == role_scope]
-        if scoped:
-            scoped.sort(key=lambda a: int(a.get("priority") or 10))
-            return scoped[0]
+
     default_id = store.get("default_id") or ""
-    default_acc = next((a for a in enabled if a.get("id") == default_id), None)
-    if default_acc:
-        return default_acc
-    enabled.sort(key=lambda a: int(a.get("priority") or 10))
-    return enabled[0]
+
+    def _pick(pool: list[dict[str, Any]]) -> dict[str, Any]:
+        if role_scope and role_scope != "global":
+            scoped = [a for a in pool if a.get("role_scope") == role_scope]
+            if scoped:
+                scoped.sort(key=lambda a: int(a.get("priority") or 10))
+                return scoped[0]
+        default_acc = next((a for a in pool if a.get("id") == default_id), None)
+        if default_acc:
+            return default_acc
+        ordered = sorted(pool, key=lambda a: int(a.get("priority") or 10))
+        return ordered[0]
+
+    if prefer_provider and not provider:
+        preferred = [a for a in enabled if str(a.get("provider") or "").lower() == prefer_provider.lower()]
+        if preferred:
+            return _pick(preferred)
+
+    return _pick(enabled)
 
 
 def test_ai_agent(account_id: str) -> tuple[bool, str, dict[str, Any]]:
@@ -384,7 +435,7 @@ def test_ai_agent(account_id: str) -> tuple[bool, str, dict[str, Any]]:
     payload = json.dumps({
         "model": model,
         "messages": [{"role": "user", "content": "hi"}],
-        "max_tokens": 5,
+        "max_tokens": 256 if provider == "kimi_code" else 5,
     }).encode("utf-8")
 
     req = urllib.request.Request(
@@ -500,6 +551,9 @@ def fetch_provider_models(
             models.sort(key=lambda s: s.lower())
             if not models:
                 return False, "接口返回空模型列表，已保留预设模型", preset_models, "preset"
+            if prov == "kimi_code":
+                merged = models + [m for m in preset_models if m not in models]
+                return True, f"已获取 {len(models)} 个接口模型，并合并官方模型 ID 供按套餐选择", merged, "api"
             return True, f"已动态获取 {len(models)} 个可用模型", models, "api"
     except urllib.error.HTTPError as e:
         err_body = ""
@@ -507,19 +561,56 @@ def fetch_provider_models(
             err_body = e.read().decode("utf-8", errors="replace")[:160]
         except Exception:
             pass
+        if prov == "kimi_code":
+            return True, "已加载 Kimi Code 官方模型列表（接口未提供 /models，请按会员档位选择）", preset_models, "preset"
         return False, f"获取失败（HTTP {e.code}）：{err_body or e.reason}", preset_models, "preset"
     except Exception as e:
+        if prov == "kimi_code":
+            return True, "已加载 Kimi Code 官方模型列表（请按会员档位选择）", preset_models, "preset"
         return False, f"获取失败：{e}", preset_models, "preset"
+
+
+def is_reasoning_model(provider: str, model: str) -> bool:
+    """判断是否为默认开启思考链(reasoning_content)的模型，思考 token 会计入 max_tokens。"""
+    p = (provider or "").strip().lower()
+    m = (model or "").strip().lower()
+    if p == "kimi_code":
+        return True
+    if any(tag in m for tag in ("thinking", "reasoner", "deepseek-flash", "k2.5", "k2.6", "qwq", "-r1")):
+        return True
+    if m.startswith(("o1", "o3", "o4")):
+        return True
+    if p == "kimi" and any(tag in m for tag in ("k2.5", "k2.6")):
+        return True
+    return False
+
+
+def resolve_model_temperature(provider: str, model: str, requested: float = 0.2) -> Optional[float]:
+    """按提供商与模型规则规范化 temperature（如 Kimi k2.5/k2.6/thinking 仅允许 temperature=1）。"""
+    p = (provider or "").strip().lower()
+    m = (model or "").strip().lower()
+    if p == "kimi_code":
+        # Kimi Code 推理模型默认开启思考且对 temperature 有限制，省略该字段由服务端使用默认值
+        return None
+    if p == "kimi" or m.startswith("kimi-"):
+        # Moonshot Kimi k2.5 / k2.6 / thinking 等推理系模型仅允许 temperature=1
+        if any(tag in m for tag in ("k2.5", "k2.6", "thinking")):
+            return 1
+    if "reasoner" in m or m.startswith(("o1", "o3", "o4")):
+        return None
+    return requested
 
 
 def call_active_ai_agent(
     system_prompt: str,
     user_prompt: str,
-    max_tokens: int = 1200,
+    max_tokens: int = 2400,
     temperature: float = 0.2,
-    timeout: int = 45,
+    timeout: int = 60,
+    prefer_provider: str = "",
+    account_id: str = "",
 ) -> tuple[bool, str, dict[str, Any]]:
-    """调用 /settings 中当前唯一启用的 AI Agent 生成文本回复。
+    """调用 /settings 中启用的 AI Agent 生成文本回复（支持按 account_id 指定或通过 prefer_provider 优先指定通道）。
 
     返回: (success, content_or_error, meta)
     """
@@ -529,8 +620,10 @@ def call_active_ai_agent(
     import urllib.error
     import urllib.request
 
-    acc = get_active_ai_agent()
+    acc = get_active_ai_agent(prefer_provider=prefer_provider, account_id=account_id)
     if not acc:
+        if (account_id or "").strip():
+            return False, "所选 AI 模型账号已停用或不存在，请重新选择模型或在「系统设置」中启用。", {}
         return False, "当前没有启用的 AI Agent，请先到「系统设置 → AI Agent / 模型多账号设置」启用一个账号。", {}
 
     provider = str(acc.get("provider") or "agy").strip().lower()
@@ -553,14 +646,17 @@ def call_active_ai_agent(
         if not agy_bin:
             return False, "当前启用的是 AGY CLI 模式，但本机未找到 agy 命令。请先安装登录或切换为 API Key 账号。", call_meta
         prompt_text = f"{system_prompt}\n\n{user_prompt}"
+        # AGY CLI 每次冷启动语言服务与插件约需 35~45 秒，超时下限提升至 150 秒并关闭无关技能展开
+        cli_timeout = max(int(timeout or 45), 150)
         try:
             proc = subprocess.run(
-                [agy_bin, "-p", prompt_text],
+                [agy_bin, "-p", prompt_text, "--effort", "low", "--disable-slash-commands"],
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                timeout=timeout,
+                timeout=cli_timeout,
             )
             call_meta["latency_ms"] = int((time.time() - t0) * 1000)
             out = (proc.stdout or "").strip()
@@ -581,36 +677,83 @@ def call_active_ai_agent(
     if not base_url:
         base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
 
+    # 推理/思考模型（如 Kimi k2.6、DeepSeek flash/reasoner）的思考链计入 max_tokens，需确保足够预算与超时
+    reasoning_flag = is_reasoning_model(provider, model)
+    eff_max_tokens = max(int(max_tokens or 2400), 4096) if reasoning_flag else max(int(max_tokens or 2400), 1200)
+    eff_timeout = max(int(timeout or 60), 90) if reasoning_flag else int(timeout or 60)
+
     endpoint = base_url if base_url.endswith("/chat/completions") else f"{base_url}/chat/completions"
-    payload = json.dumps({
+    req_obj: dict[str, Any] = {
         "model": model,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ],
-        "max_tokens": max_tokens,
-        "temperature": temperature,
-    }).encode("utf-8")
+        "max_tokens": eff_max_tokens,
+    }
+    eff_temp = resolve_model_temperature(provider, model, temperature)
+    if eff_temp is not None:
+        req_obj["temperature"] = eff_temp
 
-    req = urllib.request.Request(
-        endpoint,
-        data=payload,
-        method="POST",
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {api_key}",
-            "User-Agent": "UniUltraERP/1.0",
-        },
-    )
+    def _post_chat(body_obj: dict[str, Any], req_timeout: int = eff_timeout) -> str:
+        req = urllib.request.Request(
+            endpoint,
+            data=json.dumps(body_obj).encode("utf-8"),
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {api_key}",
+                "User-Agent": "UniUltraERP/1.0",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=req_timeout) as resp:
+            return resp.read().decode("utf-8", errors="replace")
+
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            call_meta["latency_ms"] = int((time.time() - t0) * 1000)
-            body_text = resp.read().decode("utf-8", errors="replace")
+        try:
+            body_text = _post_chat(req_obj)
+        except urllib.error.HTTPError as first_err:
+            first_body = ""
+            try:
+                first_body = first_err.read().decode("utf-8", errors="replace")[:300]
+            except Exception:
+                pass
+            if first_err.code == 400 and "temperature" in first_body.lower():
+                retry_obj = dict(req_obj)
+                if "only 1 is allowed" in first_body.lower():
+                    retry_obj["temperature"] = 1
+                else:
+                    retry_obj.pop("temperature", None)
+                body_text = _post_chat(retry_obj)
+                req_obj = retry_obj
+            else:
+                call_meta["latency_ms"] = int((time.time() - t0) * 1000)
+                return False, f"AI 请求失败（HTTP {first_err.code}）：{first_body or first_err.reason}", call_meta
+
+        body = json.loads(body_text)
+        choice0 = (body.get("choices") or [{}])[0]
+        msg0 = choice0.get("message") or {}
+        content = (msg0.get("content") or "").strip()
+        reasoning = (msg0.get("reasoning_content") or "").strip()
+        finish_reason = str(choice0.get("finish_reason") or "").lower()
+
+        # 若未知推理模型思考链耗尽了 max_tokens 导致正文为空或被截断，自动加倍预算重试一次
+        if finish_reason == "length" and reasoning and not content:
+            retry_obj = dict(req_obj)
+            retry_obj["max_tokens"] = max(eff_max_tokens * 2, 8192)
+            body_text = _post_chat(retry_obj, req_timeout=max(eff_timeout, 120))
             body = json.loads(body_text)
-            content = ((body.get("choices") or [{}])[0].get("message") or {}).get("content", "")
-            if not content:
-                return False, "AI 接口返回空内容，请检查模型设置。", call_meta
-            return True, content.strip(), call_meta
+            choice0 = (body.get("choices") or [{}])[0]
+            msg0 = choice0.get("message") or {}
+            content = (msg0.get("content") or "").strip()
+            reasoning = (msg0.get("reasoning_content") or "").strip()
+
+        call_meta["latency_ms"] = int((time.time() - t0) * 1000)
+        if not content:
+            if reasoning:
+                return False, "模型思考过程耗尽了输出长度上限，未生成最终正文，请重试或在设置中更换更快模型。", call_meta
+            return False, "AI 接口返回空内容，请检查模型设置。", call_meta
+        return True, content, call_meta
     except urllib.error.HTTPError as e:
         call_meta["latency_ms"] = int((time.time() - t0) * 1000)
         err_body = ""

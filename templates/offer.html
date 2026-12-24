@@ -587,6 +587,47 @@
     [data-theme="dark"] .data-table tbody tr.offer-batch-odd:hover {
         background-color: rgba(148, 163, 184, 0.2) !important;
     }
+
+    /* 顶部「只看今天」记忆筛选胶囊 */
+    .only-today-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 31px;
+        padding: 0 10px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--card-bg, #ffffff);
+        color: var(--text-main);
+        font-size: 0.8rem;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        user-select: none;
+        transition: all 0.16s ease;
+    }
+    .only-today-toggle:hover {
+        border-color: #f59e0b;
+        background: rgba(245, 158, 11, 0.08);
+    }
+    .only-today-toggle input[type="checkbox"] {
+        width: 14px !important;
+        height: 14px !important;
+        margin: 0;
+        accent-color: #f59e0b;
+        cursor: pointer;
+    }
+    .only-today-toggle.active {
+        border-color: #f59e0b;
+        background: rgba(245, 158, 11, 0.14);
+        color: #b45309;
+        font-weight: 600;
+    }
+    [data-theme="dark"] .only-today-toggle.active {
+        background: rgba(245, 158, 11, 0.22);
+        color: #fcd34d;
+    }
 </style>
 
 <div class="page-header">
@@ -598,6 +639,10 @@
     </h1>
     <!-- 筛选项放到标题右边 -->
     <div class="header-filters">
+        <label class="only-today-toggle" id="onlyTodayLabel" title="仅显示今天的报价订单（记住选择状态）">
+            <input type="checkbox" id="onlyTodayFilter">
+            <span>只看今天</span>
+        </label>
         <input type="text" id="search" placeholder="搜索型号、报价编号...">
         <input type="date" id="start_date" title="开始日期">
         <input type="date" id="end_date" title="结束日期">
@@ -943,7 +988,13 @@
         <form id="addOfferForm" novalidate onsubmit="submitAddOffer(event)" style="display: flex; flex-direction: column; gap: 1rem;">
             <!-- 智能带入区块 -->
             <div style="margin-bottom: 0; padding: 0.75rem; background: var(--light); border-radius: 4px; border: 1px solid var(--border);">
-                <p style="margin-top: 0; margin-bottom: 0.5rem; font-weight: 500; font-size: 0.9rem;">智能带入 (选填)</p>
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                    <p style="margin: 0; font-weight: 500; font-size: 0.9rem;">智能带入 (选填)</p>
+                    <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.82rem; color: var(--text-main); cursor: pointer; user-select: none;">
+                        <input type="checkbox" id="offerAutoTodoCb" style="width: 14px; height: 14px; cursor: pointer;">
+                        <span>自动转到任务</span>
+                    </label>
+                </div>
                 <textarea id="smartInput" rows="5" placeholder="输入：型号 品牌 数量 客户（支持多行，分号/Tab/竖线/空格分隔，逗号不分隔）&#10;示例：&#10;STM32F103; ST; 100; Samsung&#10;LM358 TI 50&#10;NE555|TI|200"
                     style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px; font-family: monospace; resize: vertical;"></textarea>
                 <p id="smartMsg" style="font-size: 0.8rem; color: var(--secondary); margin-top: 0.4rem; margin-bottom: 0;"></p>
@@ -1146,14 +1197,22 @@
         formData.append('delivery_date', delivery_date);
         if (cli_id) formData.append('cli_id', cli_id);
 
+        const autoTodo = !!document.getElementById('offerAutoTodoCb')?.checked;
+        const selectedCliName = form.cli_id.selectedOptions && form.cli_id.selectedOptions[0] && form.cli_id.value
+            ? form.cli_id.selectedOptions[0].text.trim()
+            : '';
+
         fetch('/api/offer/add_simple', {
             method: 'POST',
             body: formData
         })
         .then(res => res.json())
-        .then(data => {
+        .then(async data => {
             if (data.success) {
-                alert('添加成功！');
+                if (autoTodo) {
+                    await createOfferAutoTodoTask(selectedCliName, mpn, brand, qty);
+                }
+                alert(autoTodo ? '添加成功，并已自动转入进行中任务！' : '添加成功！');
                 toggleModal('addModal');
                 window.location.reload();
             } else {
@@ -1164,6 +1223,12 @@
             console.error(err);
             alert('请求失败');
         });
+    }
+
+    // 提取数量字段中的第一个数字块（支持千分位逗号，丢弃其后的批号/单位如 06+、3년내、15+）
+    function extractLeadingQty(raw) {
+        const m = String(raw || '').trim().match(/(\d[\d,]*)/);
+        return m ? m[1].replace(/,/g, '') : '';
     }
 
     // 方案C行解析：强分隔符能拆出≥3段就用它(保护含空格型号)，否则退到空格分割(含单个空格)
@@ -1208,8 +1273,8 @@
         // 解析字段：型号、品牌、数量、客户（可选）
         const mpn = parts[0].trim();
         const brand = parts[1].trim();
-        // 数量只提取纯数字，移除单位和符号
-        const qty = parts[2].replace(/[^\d]/g, '').trim();
+        // 数量只提取首个数字块（支持千分位逗号），丢弃后面的批号/单位等数字
+        const qty = extractLeadingQty(parts[2]);
         const cliName = parts.length > 3 ? parts[3].trim() : '';
 
         // 填入表单
@@ -1280,7 +1345,7 @@
 
             const mpn = parts[0].trim();
             const brand = parts[1].trim();
-            const qty = parts[2].replace(/[^\d]/g, '').trim();
+            const qty = extractLeadingQty(parts[2]);
             if (!qty) {
                 errorLines.push(`第 ${idx + 1} 行: 数量无效`);
                 return;
@@ -1757,9 +1822,32 @@
     }
 
     // 执行批量插入
+    async function createOfferAutoTodoTask(cliName, mpn, brand, qty) {
+        const combined = `${mpn || ''} | ${brand || ''} | ${qty || ''} pcs`.trim();
+        const title = `${(cliName || '').trim()}_询价_${combined}`.replace(/^_+/, '');
+        if (!title) return false;
+        try {
+            const res = await fetch('/api/todo/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    title: title,
+                    status: 'in_progress',
+                    is_urgent: 0
+                })
+            });
+            const data = await res.json();
+            return !!(res.ok && data && data.success);
+        } catch (e) {
+            console.warn('自动转任务失败:', e);
+            return false;
+        }
+    }
+
     async function executeBatchInsert() {
         const previewList = window._previewInsertData;
         const msgEl = window._previewMsgEl;
+        const autoTodo = !!document.getElementById('offerAutoTodoCb')?.checked;
 
         if (!previewList || previewList.length === 0) return;
 
@@ -1769,6 +1857,7 @@
 
         let successCount = 0;
         let failCount = 0;
+        let todoCount = 0;
 
         // 倒序提交：按 4->3->2->1 逐条插入，使原第一行最后落库(created_at最大)、配合 ORDER BY created_at DESC 排最前 -> 显示 1->2->3->4。
         // 必须顺序提交(非并发)，否则 created_at 随机、倒序失效。
@@ -1784,14 +1873,22 @@
                     body: formData
                 });
                 const data = await res.json();
-                if (data.success) successCount++;
-                else failCount++;
+                if (data.success) {
+                    successCount++;
+                    if (autoTodo) {
+                        const okTodo = await createOfferAutoTodoTask(item.cliName, item.mpn, item.brand, item.qty);
+                        if (okTodo) todoCount++;
+                    }
+                } else {
+                    failCount++;
+                }
             } catch (err) {
                 failCount++;
             }
         }
 
-        msgEl.textContent = `插入完成：成功 ${successCount} 条，失败 ${failCount} 条`;
+        const todoTip = autoTodo ? `，自动转任务 ${todoCount} 条` : '';
+        msgEl.textContent = `插入完成：成功 ${successCount} 条，失败 ${failCount} 条${todoTip}`;
         msgEl.style.color = successCount > 0 ? 'var(--success)' : 'var(--danger)';
         if (successCount > 0) {
             setTimeout(() => window.location.reload(), 1000);
@@ -2990,11 +3087,64 @@
         if (status) document.getElementById('status').value = status;
         if (page_size) document.getElementById('page_size').value = page_size;
 
+        // 恢复「只看今天」持久化记忆状态（默认不选，勾选后一直记住并自动对齐当天日期）
+        const ONLY_TODAY_KEY = 'offer_only_today_v1';
+        const getLocalTodayStr = () => {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        };
+        const onlyTodayCb = document.getElementById('onlyTodayFilter');
+        const onlyTodayLabel = document.getElementById('onlyTodayLabel');
+        const syncOnlyTodayStyle = (checked) => {
+            if (onlyTodayLabel) onlyTodayLabel.classList.toggle('active', !!checked);
+        };
+        const savedOnlyToday = localStorage.getItem(ONLY_TODAY_KEY) === '1';
+        if (onlyTodayCb) {
+            onlyTodayCb.checked = savedOnlyToday;
+            syncOnlyTodayStyle(savedOnlyToday);
+            const todayStr = getLocalTodayStr();
+            // 若已开启「只看今天」，但当前页面日期不是今天（如重新进入或跨天），立即同步为今天并刷新
+            if (savedOnlyToday && (start_date !== todayStr || end_date !== todayStr)) {
+                document.getElementById('start_date').value = todayStr;
+                document.getElementById('end_date').value = todayStr;
+                applyFilters(1);
+                return;
+            }
+            onlyTodayCb.addEventListener('change', () => {
+                const checked = onlyTodayCb.checked;
+                localStorage.setItem(ONLY_TODAY_KEY, checked ? '1' : '0');
+                syncOnlyTodayStyle(checked);
+                if (checked) {
+                    const t = getLocalTodayStr();
+                    document.getElementById('start_date').value = t;
+                    document.getElementById('end_date').value = t;
+                } else {
+                    document.getElementById('start_date').value = '';
+                    document.getElementById('end_date').value = '';
+                }
+                applyFilters(1);
+            });
+        }
+
         // 为所有筛选控件添加 change 事件，自动提交
         ['search', 'start_date', 'end_date', 'cli_id', 'is_transferred', 'status', 'page_size'].forEach(id => {
             const el = document.getElementById(id);
             if (el) {
-                el.addEventListener('change', () => applyFilters());
+                el.addEventListener('change', () => {
+                    // 用户手动修改日期为非今天时，自动取消「只看今天」避免冲突
+                    if ((id === 'start_date' || id === 'end_date') && onlyTodayCb && onlyTodayCb.checked) {
+                        const t = getLocalTodayStr();
+                        if (document.getElementById('start_date').value !== t || document.getElementById('end_date').value !== t) {
+                            onlyTodayCb.checked = false;
+                            localStorage.setItem(ONLY_TODAY_KEY, '0');
+                            syncOnlyTodayStyle(false);
+                        }
+                    }
+                    applyFilters();
+                });
                 // 搜索框支持回车
                 if (id === 'search') {
                     el.addEventListener('keypress', (e) => {

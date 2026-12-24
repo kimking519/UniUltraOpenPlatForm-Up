@@ -1595,6 +1595,35 @@
         color: #a5b4fc;
         background: rgba(99, 102, 241, 0.18);
     }
+    .detail-toolbar-ai-select {
+        width: auto !important;
+        max-width: 195px;
+        height: 32px;
+        padding: 0 0.55rem;
+        border-radius: 8px;
+        border: 1px solid rgba(99, 102, 241, 0.35);
+        background: rgba(99, 102, 241, 0.08);
+        color: #4f46e5;
+        font-size: 0.82rem;
+        font-weight: 500;
+        cursor: pointer;
+        flex-shrink: 0;
+        outline: none;
+    }
+    .detail-toolbar-ai-select:hover,
+    .detail-toolbar-ai-select:focus {
+        border-color: #4f46e5;
+        background: rgba(99, 102, 241, 0.14);
+    }
+    [data-theme="dark"] .detail-toolbar-ai-select {
+        color: #c7d2fe;
+        background: rgba(99, 102, 241, 0.22);
+        border-color: rgba(129, 140, 248, 0.45);
+    }
+    [data-theme="dark"] .detail-toolbar-ai-select option {
+        background: #1e293b;
+        color: #e2e8f0;
+    }
     .detail-toolbar-btn.danger {
         color: #ef4444;
         border-color: rgba(239, 68, 68, 0.25);
@@ -2554,6 +2583,152 @@
         color: #ffffff;
     }
 
+    /* ==================== 邮件详情顶部「录入询价」展开隐藏框 ==================== */
+    .mail-inquiry-box {
+        display: none;
+        flex-direction: column;
+        gap: 0.65rem;
+        margin: 0 0.75rem 0.6rem;
+        padding: 0.75rem 0.9rem;
+        background: var(--bg-main, #f8fafc);
+        border: 1px solid rgba(16, 185, 129, 0.35);
+        border-radius: 10px;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+        flex-shrink: 0;
+    }
+    .mail-inquiry-box.open {
+        display: flex;
+    }
+    .mail-inq-manual-toggle {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.38rem 0.65rem;
+        border: 1px dashed var(--border);
+        border-radius: 6px;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 0.84rem;
+        cursor: pointer;
+    }
+    .mail-inq-manual-grid {
+        display: none;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 0.45rem;
+        padding: 0.5rem 0.6rem;
+        background: var(--card-bg, #ffffff);
+        border: 1px solid var(--border);
+        border-radius: 7px;
+    }
+    .mail-inq-manual-grid.open {
+        display: grid;
+    }
+    .mail-inq-manual-grid label {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        font-size: 0.78rem;
+        color: var(--text-muted);
+    }
+    .mail-inq-manual-grid input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.35rem 0.48rem;
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        background: var(--bg-main);
+        color: var(--text-main);
+        font-size: 0.84rem;
+    }
+    .mail-inq-smart-card {
+        padding: 0.6rem 0.7rem;
+        background: var(--card-bg, #ffffff);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+    }
+    .mail-inq-smart-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 0.45rem;
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: var(--text-main);
+    }
+    .mail-inq-input-row {
+        display: flex;
+        align-items: stretch;
+        gap: 0.55rem;
+    }
+    .mail-inq-smart-textarea {
+        flex: 1;
+        min-height: 38px;
+        max-height: 220px;
+        padding: 0.45rem 0.6rem;
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        background: var(--bg-main);
+        color: var(--text-main);
+        font-family: Consolas, Menlo, monospace;
+        font-size: 0.88rem;
+        line-height: 1.5;
+        resize: none;
+        overflow-y: auto;
+        box-sizing: border-box;
+        outline: none;
+    }
+    .mail-inq-smart-textarea:focus {
+        border-color: var(--primary, #6366F1);
+    }
+    .mail-inq-submit-btn {
+        padding: 0 1.25rem;
+        min-height: 38px;
+        border: none;
+        border-radius: 7px;
+        background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+        color: #ffffff;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+    .mail-inq-cli-row {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+    }
+    .mail-inq-cli-select {
+        width: 100%;
+        padding: 0.42rem 0.6rem;
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        background: var(--card-bg, #ffffff);
+        color: var(--text-main);
+        font-size: 0.88rem;
+    }
+    .mail-inq-recent-wrap {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        font-size: 0.82rem;
+    }
+    .mail-inq-recent-btn {
+        padding: 2px 9px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--card-bg, #ffffff);
+        color: var(--text-main);
+        font-size: 0.8rem;
+        cursor: pointer;
+    }
+    .mail-inq-recent-btn:hover {
+        border-color: var(--primary, #6366F1);
+        color: var(--primary, #6366F1);
+    }
+
     /* ==================== 统一悬停反馈：按钮放大 + 列表置灰 ==================== */
     :root {
         --bg-hover: #eef2f6;
@@ -2802,6 +2977,97 @@
     .mail-group-count {
         font-weight: 500;
         opacity: 0.85;
+    }
+
+    /* ==================== AI 分析 & AI 回复加载动画 ==================== */
+    @keyframes aiSpin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+    @keyframes aiShimmerMove {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(260%); }
+    }
+    @keyframes aiSkeletonPulse {
+        0%, 100% { opacity: 0.45; }
+        50% { opacity: 0.9; }
+    }
+    @keyframes aiDotBounce {
+        0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+        40% { transform: scale(1); opacity: 1; }
+    }
+    .ai-loading-row {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+    }
+    .ai-loading-spinner {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 2.2px solid rgba(99, 102, 241, 0.22);
+        border-top-color: #6366f1;
+        display: inline-block;
+        flex-shrink: 0;
+        animation: aiSpin 0.78s linear infinite;
+    }
+    .ai-loading-dots {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        margin-left: 2px;
+    }
+    .ai-loading-dots i {
+        width: 4.5px;
+        height: 4.5px;
+        border-radius: 50%;
+        background: #6366f1;
+        display: inline-block;
+        animation: aiDotBounce 1.2s ease-in-out infinite;
+    }
+    .ai-loading-dots i:nth-child(2) { animation-delay: 0.18s; }
+    .ai-loading-dots i:nth-child(3) { animation-delay: 0.36s; }
+    .ai-loading-timer {
+        font-size: 0.76rem;
+        font-weight: 600;
+        color: #6366f1;
+        background: rgba(99, 102, 241, 0.1);
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-variant-numeric: tabular-nums;
+    }
+    .ai-loading-bar {
+        position: relative;
+        height: 3px;
+        width: 100%;
+        background: rgba(99, 102, 241, 0.14);
+        border-radius: 999px;
+        overflow: hidden;
+        margin-top: 0.5rem;
+    }
+    .ai-loading-bar::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 100%;
+        width: 38%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, rgba(99,102,241,0), #6366f1, #3b82f6, rgba(59,130,246,0));
+        animation: aiShimmerMove 1.35s ease-in-out infinite;
+    }
+    .ai-skeleton-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 0.42rem;
+        margin-top: 0.65rem;
+    }
+    .ai-skeleton-line {
+        height: 11px;
+        border-radius: 6px;
+        background: linear-gradient(90deg, rgba(148,163,184,0.16), rgba(99,102,241,0.18), rgba(148,163,184,0.16));
+        animation: aiSkeletonPulse 1.4s ease-in-out infinite;
     }
 </style>
 
@@ -3555,10 +3821,14 @@
                 <div class="detail-toolbar-divider"></div>
                 <button type="button" class="detail-toolbar-btn ai" onclick="analyzeEmail()">✨ AI 分析</button>
                 <button type="button" class="detail-toolbar-btn ai" onclick="openAiReplyModal()">✍ AI 回复</button>
+                <button type="button" class="detail-toolbar-btn" id="toggleMailInquiryBtn" onclick="toggleMailInquiryBox()" style="color: #059669; border-color: rgba(16, 185, 129, 0.38); background: rgba(16, 185, 129, 0.08);">📝 录入询价</button>
                 <button type="button" class="detail-toolbar-btn" id="moveToInboxBtn" style="display: none; color: #3B82F6;" onclick="moveCurrentEmailToInbox()">移回收件箱</button>
                 <button type="button" class="detail-toolbar-btn" id="restoreBtn" style="display: none; color: #22C55E;" onclick="restoreCurrentEmail()">恢复</button>
                 <button type="button" class="detail-toolbar-btn" id="unblacklistBtn" style="display: none; color: #3B82F6;" onclick="unblacklistCurrentEmail()">移出黑名单</button>
                 <div style="flex: 1;"></div>
+                <select id="mailAiModelSelect" class="detail-toolbar-ai-select" title="选择邮件 AI 模型（默认优先 AGY）" onchange="onMailAiModelChange(this.value)">
+                    <option value="">默认（优先 AGY）</option>
+                </select>
                 <button type="button" class="detail-toolbar-btn danger" onclick="deleteCurrentEmail()" title="删除邮件">删除</button>
                 <button type="button" class="detail-panel-close" onclick="closeDetailPanel()" title="关闭详情 (Esc)">
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3573,6 +3843,36 @@
                 <button type="button" class="detail-find-nav-btn" onclick="stepDetailFind(-1)" title="上一个 (Shift+Enter)">▲</button>
                 <button type="button" class="detail-find-nav-btn" onclick="stepDetailFind(1)" title="下一个 (Enter)">▼</button>
                 <button type="button" class="detail-find-nav-btn" onclick="closeDetailFindBar()" title="关闭查找 (Esc)">✕</button>
+            </div>
+            <!-- 邮件详情顶部「录入询价」展开隐藏框（与报价订单新增报价一致，提交在输入框右侧） -->
+            <div class="mail-inquiry-box" id="mailInquiryBox">
+                <!-- 智能带入 (选填) + 右侧提交按钮 -->
+                <div class="mail-inq-smart-card">
+                    <div class="mail-inq-smart-head">
+                        <span>智能带入 (选填)</span>
+                        <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.84rem; font-weight: 500; cursor: pointer; user-select: none;">
+                            <input type="checkbox" id="mailInqAutoTodo" style="width: 14px; height: 14px; cursor: pointer;">
+                            <span>自动转到任务</span>
+                        </label>
+                    </div>
+                    <div class="mail-inq-input-row">
+                        <textarea id="mailInqSmartInput" class="mail-inq-smart-textarea" rows="1"
+                            placeholder="输入：型号 品牌 数量 客户（支持多行，回车自动增行，分号/Tab/竖线/空格分隔）"
+                            oninput="autoGrowMailInqTextarea(this)"></textarea>
+                        <button type="button" class="mail-inq-submit-btn" onclick="submitMailInquiry()">提交</button>
+                    </div>
+                    <div id="mailInqSmartMsg" style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.35rem;"></div>
+                </div>
+                <!-- 底部选择客户（选填）+ 最近使用 -->
+                <div class="mail-inq-cli-row">
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <label for="mailInqCliId" style="font-size: 0.86rem; font-weight: 600; white-space: nowrap; color: var(--text-main);">客户（选填）</label>
+                        <select id="mailInqCliId" class="mail-inq-cli-select">
+                            <option value="">-- 请选择客户 --</option>
+                        </select>
+                    </div>
+                    <div class="mail-inq-recent-wrap" id="mailInqRecentClients" style="display: none;"></div>
+                </div>
             </div>
             <div class="detail-panel-content">
                 <div class="email-detail-header">
@@ -6064,6 +6364,7 @@
     // Open email detail
     async function openEmail(id) {
         if (typeof closeDetailFindBar === 'function') closeDetailFindBar();
+        if (typeof closeMailInquiryBox === 'function') closeMailInquiryBox();
         currentMailId = id;
 
         // 更新列表中的选中与未读状态，仅未读邮件才发送 /read 写库
@@ -6473,8 +6774,439 @@
     // Close detail panel
     function closeDetailPanel() {
         closeDetailFindBar();
+        if (typeof closeMailInquiryBox === 'function') closeMailInquiryBox();
         document.querySelector('.mail-container').classList.add('detail-closed');
         currentMailId = null;
+    }
+
+    // ==================== 邮件详情顶部「录入询价」（写入 uni_offer，布局与新增报价一致） ====================
+    let mailInqRecentClientsLoaded = false;
+
+    function autoGrowMailInqTextarea(el) {
+        if (!el) return;
+        el.style.height = 'auto';
+        const nextH = Math.min(220, Math.max(38, el.scrollHeight));
+        el.style.height = nextH + 'px';
+    }
+
+    function toggleMailInqManualFields(forceOpen) {
+        const box = document.getElementById('mailInqManualFields');
+        const arrow = document.getElementById('mailInqManualArrow');
+        if (!box) return;
+        const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !box.classList.contains('open');
+        box.classList.toggle('open', shouldOpen);
+        if (arrow) arrow.textContent = shouldOpen ? '▼ 收起' : '▶ 展开';
+    }
+
+    function closeMailInquiryBox() {
+        const box = document.getElementById('mailInquiryBox');
+        if (box) box.classList.remove('open');
+        const ta = document.getElementById('mailInqSmartInput');
+        if (ta) {
+            ta.value = '';
+            ta.style.height = '38px';
+        }
+        const msg = document.getElementById('mailInqSmartMsg');
+        if (msg) msg.textContent = '';
+        const autoTodo = document.getElementById('mailInqAutoTodo');
+        if (autoTodo) autoTodo.checked = false;
+    }
+
+    async function populateMailInquiryClients() {
+        const sel = document.getElementById('mailInqCliId');
+        if (!sel) return;
+        if (!Array.isArray(clients) || clients.length === 0) {
+            try { await loadClients(); } catch (e) {}
+        }
+        const sorted = [...(clients || [])].sort((a, b) =>
+            String(a.cli_name || '').toUpperCase().localeCompare(String(b.cli_name || '').toUpperCase())
+        );
+        const curVal = sel.value;
+        sel.innerHTML = '<option value="">-- 请选择客户 --</option>' + sorted.map(c =>
+            `<option value="${escapeHtml(c.cli_id)}">${escapeHtml(c.cli_name || c.cli_id)}</option>`
+        ).join('');
+        // 优先预选当前邮件自动关联的客户
+        const emailCliId = (window.currentEmailData && window.currentEmailData.cli_id) ? String(window.currentEmailData.cli_id) : '';
+        if (emailCliId && sel.querySelector(`option[value="${CSS.escape(emailCliId)}"]`)) {
+            sel.value = emailCliId;
+        } else if (curVal) {
+            sel.value = curVal;
+        }
+
+        // 加载「最近使用」客户快捷按钮
+        if (!mailInqRecentClientsLoaded) {
+            try {
+                const res = await fetch('/api/offer/recent-clients');
+                const data = await res.json();
+                const wrap = document.getElementById('mailInqRecentClients');
+                if (wrap && data && data.success && Array.isArray(data.items) && data.items.length > 0) {
+                    wrap.innerHTML = '<span style="color: var(--text-muted);">最近使用：</span>' + data.items.map(c =>
+                        `<button type="button" class="mail-inq-recent-btn" onclick="document.getElementById('mailInqCliId').value='${escapeHtml(c.cli_id)}'">${escapeHtml(c.cli_name || c.cli_id)}</button>`
+                    ).join('');
+                    wrap.style.display = 'flex';
+                    mailInqRecentClientsLoaded = true;
+                }
+            } catch (e) {}
+        }
+    }
+
+    async function toggleMailInquiryBox() {
+        const box = document.getElementById('mailInquiryBox');
+        if (!box) return;
+        const willOpen = !box.classList.contains('open');
+        box.classList.toggle('open', willOpen);
+        if (willOpen) {
+            await populateMailInquiryClients();
+            const ta = document.getElementById('mailInqSmartInput');
+            if (ta) {
+                autoGrowMailInqTextarea(ta);
+                ta.focus();
+            }
+        }
+    }
+
+    // 提取数量字段中的第一个数字块（支持千分位逗号，丢弃其后的批号/单位如 06+、3년내、15+）
+    function extractMailLeadingQty(raw) {
+        const m = String(raw || '').trim().match(/(\d[\d,]*)/);
+        return m ? m[1].replace(/,/g, '') : '';
+    }
+
+    function splitMailOfferLine(line) {
+        if (!line) return [];
+        const strong = line.split(/[;；\t|]+/).filter(p => p.trim());
+        if (strong.length >= 3) return strong;
+        return line.split(/\s+/).filter(p => p.trim());
+    }
+
+    async function createMailOfferAutoTodo(cliName, mpn, brand, qty) {
+        const combined = `${mpn || ''} | ${brand || ''} | ${qty || ''} pcs`.trim();
+        const title = `${(cliName || '').trim()}_询价_${combined}`.replace(/^_+/, '');
+        if (!title) return false;
+        try {
+            const res = await fetch('/api/todo/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title, status: 'in_progress', is_urgent: 0 })
+            });
+            const data = await res.json();
+            return !!(res.ok && data && data.success);
+        } catch (e) {
+            return false;
+        }
+    }
+
+    async function submitMailInquiry() {
+        const smartEl = document.getElementById('mailInqSmartInput');
+        const msgEl = document.getElementById('mailInqSmartMsg');
+        const cliSelect = document.getElementById('mailInqCliId');
+        const smartText = (smartEl ? smartEl.value : '').trim();
+        const cliId = cliSelect ? cliSelect.value : '';
+        const autoTodo = !!document.getElementById('mailInqAutoTodo')?.checked;
+
+        if (!smartText) {
+            if (msgEl) {
+                msgEl.textContent = '请输入型号、品牌、数量（支持多行）';
+                msgEl.style.color = '#ef4444';
+            }
+            if (smartEl) smartEl.focus();
+            return;
+        }
+
+        if (!cliId) {
+            if (msgEl) {
+                msgEl.textContent = '请先选择客户';
+                msgEl.style.color = '#ef4444';
+            }
+            if (cliSelect) cliSelect.focus();
+            return;
+        }
+        if (msgEl) msgEl.textContent = '';
+
+        const lines = smartText.split('\n').filter(l => l.trim());
+        const cliOptions = cliSelect.options;
+        const previewList = [];
+        const errorLines = [];
+
+        lines.forEach((line, idx) => {
+            const parts = splitMailOfferLine(line.trim());
+            if (parts.length < 3) {
+                errorLines.push(`第 ${idx + 1} 行: 数据不足`);
+                return;
+            }
+            const mpn = parts[0].trim();
+            const brand = parts[1].trim();
+            const qty = extractMailLeadingQty(parts[2]);
+            if (!qty) {
+                errorLines.push(`第 ${idx + 1} 行: 数量无效`);
+                return;
+            }
+            let rowCliId = '';
+            let rowCliName = '';
+            if (parts.length > 3) {
+                const searchName = parts[3].trim().toLowerCase();
+                for (let i = 0; i < cliOptions.length; i++) {
+                    if (cliOptions[i].value && cliOptions[i].text.toLowerCase().includes(searchName)) {
+                        rowCliId = cliOptions[i].value;
+                        rowCliName = cliOptions[i].text;
+                        break;
+                    }
+                }
+            }
+            previewList.push({
+                mpn, brand, qty, cliId: rowCliId, cliName: rowCliName,
+                formData: {
+                    inquiry_mpn: mpn, quoted_mpn: mpn,
+                    inquiry_brand: brand, quoted_brand: brand,
+                    inquiry_qty: qty, quoted_qty: qty, actual_qty: qty,
+                    date_code: '3년내', delivery_date: '1~3days',
+                    cli_id: rowCliId
+                }
+            });
+        });
+
+        if (previewList.some(item => !item.cliId) && cliSelect.value) {
+            const fallbackCliId = cliSelect.value;
+            const fallbackCliName = cliSelect.selectedOptions[0].text;
+            previewList.forEach(item => {
+                if (!item.cliId) {
+                    item.cliId = fallbackCliId;
+                    item.cliName = fallbackCliName;
+                    item.formData.cli_id = fallbackCliId;
+                }
+            });
+        }
+
+        if (previewList.length === 0) {
+            if (msgEl) {
+                msgEl.textContent = '无有效数据可插入' + (errorLines.length ? `（${errorLines.join('；')}）` : '');
+                msgEl.style.color = '#ef4444';
+            }
+            return;
+        }
+        showMailInqPreviewModal(previewList, errorLines, autoTodo);
+    }
+
+    function showMailInqPreviewModal(previewList, errorLines, autoTodo) {
+        window._mailInqPreviewData = previewList;
+        window._mailInqPreviewAutoTodo = !!autoTodo;
+        const old = document.getElementById('mailInqPreviewModal');
+        if (old) old.remove();
+
+        const maxMpnLength = previewList.reduce((max, item) => Math.max(max, (item.mpn || '').length), 0);
+        const mpnColWidth = Math.max(maxMpnLength + 5, 10) + 'ch';
+
+        const html = `
+        <div id="mailInqPreviewModal" class="modal-overlay" style="display: flex; position: fixed; inset: 0; background: rgba(15,23,42,0.45); align-items: center; justify-content: center; z-index: 12000;">
+            <div class="card" style="width: 650px; max-width: calc(100vw - 2rem); max-height: 80vh; overflow-y: auto; background: var(--card-bg, #ffffff); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; box-shadow: 0 20px 50px rgba(15,23,42,0.28);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <h3 style="margin: 0; color: #f59e0b;">插入预览确认</h3>
+                    <button type="button" class="btn" onclick="closeMailInqPreviewModal()" style="padding: 0.2rem 0.5rem;">&times;</button>
+                </div>
+                ${errorLines.length > 0 ? `
+                    <div style="margin-bottom: 1rem; padding: 0.5rem; background: rgba(239,68,68,0.1); border-radius: 4px; color: #EF4444;">
+                        <strong>跳过的行:</strong> ${escapeHtml(errorLines.join(', '))}
+                    </div>
+                ` : ''}
+                <div style="margin-bottom: 0.5rem; padding: 0.5rem; background: var(--bg-main, #f8fafc); border-radius: 4px;">
+                    <strong>共 ${previewList.length} 条数据待插入</strong>
+                    <span style="color: var(--text-muted); font-size: 0.8rem;">(双击单元格可修改)</span>
+                    ${autoTodo ? `<span style="margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: rgba(99,102,241,0.12); color: #4f46e5; font-size: 0.78rem; font-weight: 600;">自动转 ${previewList.length} 条任务</span>` : ''}
+                </div>
+                <table class="data-table" style="width: 100%; border-collapse: collapse; margin-bottom: 1rem;">
+                    <thead>
+                        <tr>
+                            <th style="padding: 0.4rem; text-align: left; width: ${mpnColWidth}; border-bottom: 1px solid var(--border);">型号</th>
+                            <th style="padding: 0.4rem; text-align: left; border-bottom: 1px solid var(--border);">品牌</th>
+                            <th style="padding: 0.4rem; text-align: left; border-bottom: 1px solid var(--border);">数量</th>
+                            <th style="padding: 0.4rem; text-align: left; border-bottom: 1px solid var(--border);">客户</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${previewList.map((item, idx) => `
+                        <tr data-row="${idx}">
+                            <td class="editable-cell" data-field="mpn" data-index="${idx}"
+                                ondblclick="editMailInqPreviewCell(this, 'text')"
+                                style="padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--border); cursor: pointer;">${escapeHtml(item.mpn)}</td>
+                            <td class="editable-cell" data-field="brand" data-index="${idx}"
+                                ondblclick="editMailInqPreviewCell(this, 'text')"
+                                style="padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--border); cursor: pointer;">${escapeHtml(item.brand)}</td>
+                            <td class="editable-cell" data-field="qty" data-index="${idx}"
+                                ondblclick="editMailInqPreviewCell(this, 'text')"
+                                style="padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--border); cursor: pointer;">${escapeHtml(item.qty)}</td>
+                            <td class="editable-cell" data-field="cliName" data-index="${idx}"
+                                ondblclick="editMailInqPreviewCell(this, 'select')"
+                                data-cli-id="${escapeHtml(item.cliId || '')}"
+                                style="padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--border); cursor: pointer;">${escapeHtml(item.cliName || '-')}</td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>
+                <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
+                    <button type="button" class="btn" onclick="closeMailInqPreviewModal()" style="padding: 0.4rem 1rem;">取消</button>
+                    <button type="button" class="btn" onclick="executeMailInqBatchInsert()" style="padding: 0.4rem 1rem; background: #f59e0b; color: white;">确认插入</button>
+                </div>
+            </div>
+        </div>`;
+        document.body.insertAdjacentHTML('beforeend', html);
+    }
+
+    function findMailInqClientIdByName(name) {
+        const cliSelect = document.getElementById('mailInqCliId');
+        const kw = (name || '').trim().toLowerCase();
+        if (!cliSelect || !kw) return '';
+        for (let i = 0; i < cliSelect.options.length; i++) {
+            const opt = cliSelect.options[i];
+            if (opt.value && opt.text.toLowerCase().includes(kw)) return opt.value;
+        }
+        return '';
+    }
+
+    function editMailInqPreviewCell(cell, type) {
+        const field = cell.dataset.field;
+        const idx = parseInt(cell.dataset.index, 10);
+        const curText = cell.textContent.trim();
+        const originalValue = curText === '-' ? '' : curText;
+        if (cell.querySelector('input')) return;
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = originalValue;
+        input.style.cssText = 'width: 100%; box-sizing: border-box; padding: 0.2rem; border: 1px solid var(--primary, #6366F1); border-radius: 3px; font-size: 0.84rem; background: var(--bg-main); color: var(--text-main);';
+
+        if (type === 'select') {
+            input.placeholder = '输入客户名筛选';
+            let dl = document.getElementById('mailInqCliDatalist');
+            if (!dl) {
+                dl = document.createElement('datalist');
+                dl.id = 'mailInqCliDatalist';
+                document.body.appendChild(dl);
+            }
+            const cliSelect = document.getElementById('mailInqCliId');
+            if (cliSelect) {
+                dl.innerHTML = Array.from(cliSelect.options)
+                    .filter(o => o.value)
+                    .map(o => `<option value="${escapeHtml(o.text)}"></option>`)
+                    .join('');
+            }
+            input.setAttribute('list', 'mailInqCliDatalist');
+        }
+
+        cell.textContent = '';
+        cell.appendChild(input);
+        input.focus();
+        input.select();
+
+        const commit = () => {
+            const val = input.value.trim();
+            if (type === 'select') {
+                const matchedId = findMailInqClientIdByName(val);
+                const cliSelect = document.getElementById('mailInqCliId');
+                let matchedName = val;
+                if (matchedId && cliSelect) {
+                    const opt = cliSelect.querySelector(`option[value="${CSS.escape(matchedId)}"]`);
+                    if (opt) matchedName = opt.text;
+                }
+                updateMailInqPreviewField(idx, 'cliName', matchedName, matchedId);
+                cell.dataset.cliId = matchedId || '';
+                cell.textContent = matchedName || '-';
+            } else {
+                updateMailInqPreviewField(idx, field, val);
+                const item = window._mailInqPreviewData && window._mailInqPreviewData[idx];
+                cell.textContent = (item ? item[field] : val) || '-';
+            }
+        };
+
+        input.addEventListener('blur', commit);
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') input.blur();
+            else if (e.key === 'Escape') cell.textContent = originalValue || '-';
+        });
+    }
+
+    function updateMailInqPreviewField(idx, field, val, cliId) {
+        const list = window._mailInqPreviewData;
+        if (!list || !list[idx]) return;
+        const item = list[idx];
+        if (field === 'mpn') {
+            item.mpn = val.trim();
+            item.formData.inquiry_mpn = item.mpn;
+            item.formData.quoted_mpn = item.mpn;
+        } else if (field === 'brand') {
+            item.brand = val.trim();
+            item.formData.inquiry_brand = item.brand;
+            item.formData.quoted_brand = item.brand;
+        } else if (field === 'qty') {
+            const clean = val.replace(/[^\d]/g, '').trim() || '0';
+            item.qty = clean;
+            item.formData.inquiry_qty = clean;
+            item.formData.quoted_qty = clean;
+            item.formData.actual_qty = clean;
+        } else if (field === 'cliName') {
+            item.cliName = val.trim();
+            item.cliId = cliId || '';
+            item.formData.cli_id = cliId || '';
+        }
+    }
+
+    function closeMailInqPreviewModal() {
+        const el = document.getElementById('mailInqPreviewModal');
+        if (el) el.remove();
+        window._mailInqPreviewData = null;
+    }
+
+    async function executeMailInqBatchInsert() {
+        const list = window._mailInqPreviewData;
+        const autoTodo = !!window._mailInqPreviewAutoTodo;
+        const msgEl = document.getElementById('mailInqSmartMsg');
+        if (!list || !list.length) return;
+        closeMailInqPreviewModal();
+
+        if (msgEl) {
+            msgEl.textContent = `正在写入 ${list.length} 条报价订单...`;
+            msgEl.style.color = 'var(--primary, #6366F1)';
+        }
+
+        let okCount = 0;
+        let failCount = 0;
+        let todoCount = 0;
+        // 倒序逐条插入，保证报价订单页按 created_at DESC 展示时顺序与输入一致
+        for (const item of [...list].reverse()) {
+            const fd = new FormData();
+            Object.entries(item.formData).forEach(([k, v]) => {
+                if (v) fd.append(k, v);
+            });
+            try {
+                const res = await fetch('/api/offer/add_simple', { method: 'POST', body: fd });
+                const data = await res.json();
+                if (data && data.success) {
+                    okCount++;
+                    if (autoTodo) {
+                        const okT = await createMailOfferAutoTodo(item.cliName, item.mpn, item.brand, item.qty);
+                        if (okT) todoCount++;
+                    }
+                } else {
+                    failCount++;
+                }
+            } catch (e) {
+                failCount++;
+            }
+        }
+
+        const todoTip = autoTodo ? `，自动转任务 ${todoCount} 条` : '';
+        const summary = `录入完成：成功 ${okCount} 条，失败 ${failCount} 条${todoTip}`;
+        if (msgEl) {
+            msgEl.textContent = summary;
+            msgEl.style.color = okCount > 0 ? '#10b981' : '#ef4444';
+        }
+        if (typeof showToast === 'function') {
+            showToast(summary, okCount > 0 ? 'success' : 'error');
+        }
+        if (okCount > 0) {
+            const ta = document.getElementById('mailInqSmartInput');
+            if (ta) {
+                ta.value = '';
+                autoGrowMailInqTextarea(ta);
+            }
+        }
     }
 
     // ==================== 邮件详情 Ctrl+F 查找（穿透 HTML iframe 正文） ====================
@@ -7485,6 +8217,309 @@
         openComposePanel(from, fwdSubject, forwardBody, '', forwardHtml);
     }
 
+    function copyAiInquiryLines() {
+        const text = (window._lastAiInquiryLinesText || '').trim();
+        if (!text) return;
+        const done = () => {
+            if (typeof showToast === 'function') showToast('已复制「型号 品牌 数量」，可直接粘贴到录入询价', 'success');
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done).catch(() => {});
+        } else {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            done();
+        }
+    }
+
+    async function fillAiInquiryLinesToBox() {
+        const text = (window._lastAiInquiryLinesText || '').trim();
+        if (!text) return;
+        const box = document.getElementById('mailInquiryBox');
+        if (box && !box.classList.contains('open')) {
+            await toggleMailInquiryBox();
+        }
+        const ta = document.getElementById('mailInqSmartInput');
+        if (ta) {
+            ta.value = text;
+            autoGrowMailInqTextarea(ta);
+            ta.focus();
+        }
+        if (typeof showToast === 'function') showToast('已自动填入上方「录入询价」输入框', 'success');
+    }
+
+    function renderPlatformPriceCell(info, reqQty = 0) {
+        if (!info) return '<span style="color:var(--text-muted);">-</span>';
+        const link = info.link || info.search_url || '';
+        const linkHtml = link ? ` <a href="${escapeHtml(link)}" target="_blank" rel="noopener" style="color:#2563eb;text-decoration:none;font-size:0.78rem;">查看↗</a>` : '';
+        if (info.status === 'ok') {
+            const stk = info.stock !== undefined && info.stock !== null ? String(info.stock) : '有货';
+            const stkNum = parseInt(String(stk).replace(/[^\d]/g, ''), 10);
+            const stkColor = (!Number.isNaN(stkNum) && stkNum > 0) ? '#059669' : '#64748b';
+            const dcText = (info.dc && String(info.dc).trim()) ? String(info.dc).trim() : '-';
+            const spotTag = info.spot_tag ? `<span style="display:inline-block;padding:0 5px;border-radius:4px;background:rgba(16,185,129,0.12);color:#047857;font-size:0.72rem;font-weight:600;margin-right:4px;">${escapeHtml(info.spot_tag)}</span>` : '';
+            const matchWarnHtml = info.match_type === 'contains' && info.mpn
+                ? `<div style="font-size:0.74rem;color:#b45309;background:rgba(245,158,11,0.12);padding:1px 5px;border-radius:4px;margin-bottom:3px;display:inline-block;">包含匹配：<strong>${escapeHtml(info.mpn)}</strong></div>`
+                : '';
+            let tiersInner = '';
+            if (Array.isArray(info.tiers) && info.tiers.length) {
+                const matchedTier = reqQty > 0 ? pickPlatformTierForQty(info.tiers, reqQty) : null;
+                tiersInner = info.tiers.map(t => {
+                    const label = `${t.qty || ''}:${t.price || ''}`;
+                    const tq = parseInt(String(t.qty || '1').replace(/[^\d]/g, ''), 10) || 1;
+                    if (matchedTier && tq === matchedTier.qNum) {
+                        return `<strong style="color:#b91c1c;background:rgba(239,68,68,0.08);padding:0 3px;border-radius:3px;">${escapeHtml(label)}</strong>`;
+                    }
+                    return `<span>${escapeHtml(label)}</span>`;
+                }).join(' / ');
+            } else if (info.tiers_text) {
+                tiersInner = escapeHtml(info.tiers_text);
+            }
+            const tiersHtml = tiersInner ? `<div style="font-size:0.78rem;color:var(--text-main);margin-top:3px;line-height:1.5;">${tiersInner}</div>` : '';
+            return `<div>${matchWarnHtml}<div>${spotTag}<strong style="color:${stkColor};">库存 ${escapeHtml(stk)}</strong> <span style="color:var(--text-muted);font-size:0.76rem;margin-left:4px;">DC: ${escapeHtml(dcText)}</span>${linkHtml}</div>${tiersHtml}</div>`;
+        }
+        if (info.status === 'captcha') {
+            return `<span style="color:#d97706;">需人工核验</span>${linkHtml}`;
+        }
+        if (info.status === 'no_stock') {
+            return `<span style="color:var(--text-muted);">无国内现货</span>${linkHtml}`;
+        }
+        return `<span style="color:var(--text-muted);">${escapeHtml(info.tiers_text || '查询超时')}</span>${linkHtml}`;
+    }
+
+    function parseAiInquiryQtyMap(inquiryLines) {
+        const map = {};
+        if (!Array.isArray(inquiryLines)) return map;
+        inquiryLines.forEach(line => {
+            const parts = String(line || '').trim().split(/\s+/).filter(Boolean);
+            if (!parts.length) return;
+            const mpnKey = parts[0].toUpperCase();
+            let qty = 0;
+            if (parts.length >= 3) {
+                const m = String(parts[2]).match(/(\d[\d,]*)/);
+                if (m) qty = parseInt(m[1].replace(/,/g, ''), 10) || 0;
+            } else if (parts.length === 2) {
+                const m = String(parts[1]).match(/^(\d[\d,]*)/);
+                if (m) qty = parseInt(m[1].replace(/,/g, ''), 10) || 0;
+            }
+            if (qty > 0) map[mpnKey] = qty;
+        });
+        return map;
+    }
+
+    function pickPlatformTierForQty(tiers, reqQty) {
+        if (!Array.isArray(tiers) || !tiers.length) return null;
+        const parsed = tiers.map(t => {
+            const qNum = parseInt(String(t.qty || '1').replace(/[^\d]/g, ''), 10) || 1;
+            const pNum = parseFloat(String(t.price || '').replace(/[^\d.]/g, ''));
+            return { qty: t.qty || `${qNum}+`, qNum, price: t.price || '', pNum };
+        }).filter(x => !Number.isNaN(x.pNum) && x.pNum > 0);
+        if (!parsed.length) return null;
+        parsed.sort((a, b) => a.qNum - b.qNum);
+        const targetQty = reqQty > 0 ? reqQty : 1;
+        let chosen = parsed[0];
+        for (const item of parsed) {
+            if (item.qNum <= targetQty) chosen = item;
+            else break;
+        }
+        return chosen;
+    }
+
+    function renderPlatformRecommendCell(row, reqQty) {
+        const platforms = [
+            { key: 'lcsc', label: '立创', data: row && row.lcsc },
+            { key: 'ickey', label: '云汉', data: row && row.ickey },
+            { key: 'bomman', label: '圣禾堂', data: row && row.bomman },
+        ];
+        const candidates = [];
+        platforms.forEach(p => {
+            const d = p.data;
+            if (!d || d.status !== 'ok') return;
+            const stock = parseInt(String(d.stock || '0').replace(/[^\d]/g, ''), 10) || 0;
+            if (stock <= 0) return;
+            const tier = pickPlatformTierForQty(d.tiers, reqQty);
+            if (!tier) return;
+            candidates.push({
+                label: p.label,
+                stock,
+                dc: (d.dc && String(d.dc).trim()) ? String(d.dc).trim() : '-',
+                spotTag: d.spot_tag || '国内现货',
+                matchType: d.match_type || 'exact',
+                mpn: d.mpn || row.mpn || '',
+                link: d.link || d.search_url || '',
+                tier,
+                sufficient: reqQty > 0 ? stock >= reqQty : true,
+            });
+        });
+
+        if (!candidates.length) {
+            return '<span style="color:var(--text-muted);font-size:0.78rem;">无国内现货</span>';
+        }
+
+        const sortFn = (a, b) => {
+            const mA = a.matchType === 'exact' ? 0 : 1;
+            const mB = b.matchType === 'exact' ? 0 : 1;
+            if (mA !== mB) return mA - mB;
+            if (a.tier.pNum !== b.tier.pNum) return a.tier.pNum - b.tier.pNum;
+            return b.stock - a.stock;
+        };
+
+        const sufficientList = candidates.filter(c => c.sufficient).sort(sortFn);
+        if (sufficientList.length) {
+            const best = sufficientList[0];
+            const linkHtml = best.link ? ` <a href="${escapeHtml(best.link)}" target="_blank" rel="noopener" style="color:#2563eb;text-decoration:none;font-size:0.75rem;">去下单↗</a>` : '';
+            const subtotalHtml = reqQty > 0
+                ? `<span style="color:var(--text-muted);font-size:0.75rem;margin-left:5px;">小计 ¥${(best.tier.pNum * reqQty).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>`
+                : '';
+            const backupHtml = sufficientList.length > 1
+                ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">备选：${sufficientList.slice(1).map(b => `${escapeHtml(b.label)} ${escapeHtml(b.tier.price)}（库存${b.stock}）`).join(' / ')}</div>`
+                : '';
+            const warnHtml = best.matchType === 'contains'
+                ? `<div style="font-size:0.72rem;color:#b45309;margin-top:2px;">⚠ 包含匹配：${escapeHtml(best.mpn)}</div>`
+                : '';
+            return `
+                <div style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);border-radius:6px;padding:0.35rem 0.5rem;">
+                    <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                        <span style="display:inline-block;padding:0 5px;border-radius:4px;background:#059669;color:#fff;font-size:0.72rem;font-weight:700;">⭐ 推荐 ${escapeHtml(best.label)}</span>
+                        <strong style="color:#b91c1c;font-size:0.84rem;">${escapeHtml(best.tier.qty)} ${escapeHtml(best.tier.price)}</strong>${subtotalHtml}${linkHtml}
+                    </div>
+                    <div style="font-size:0.76rem;color:var(--text-main);margin-top:2px;">
+                        库存 <strong style="color:#059669;">${best.stock}</strong> · DC: <strong>${escapeHtml(best.dc)}</strong> · <span style="color:var(--text-muted);">${escapeHtml(best.spotTag)}</span>
+                    </div>
+                    ${warnHtml}
+                    ${backupHtml}
+                </div>
+            `;
+        }
+
+        // 单家库存均不足需求数量：检查是否可跨平台拼单
+        const sortedAll = candidates.slice().sort(sortFn);
+        const totalStock = sortedAll.reduce((sum, c) => sum + c.stock, 0);
+        if (reqQty > 0 && totalStock >= reqQty) {
+            let remain = reqQty;
+            const plan = [];
+            let estTotal = 0;
+            for (const c of sortedAll) {
+                if (remain <= 0) break;
+                const take = Math.min(remain, c.stock);
+                const tTake = pickPlatformTierForQty(
+                    (row[c.label === '立创' ? 'lcsc' : (c.label === '云汉' ? 'ickey' : 'bomman')] || {}).tiers,
+                    take
+                ) || c.tier;
+                plan.push(`${escapeHtml(c.label)} ${take}pcs（${escapeHtml(tTake.price)} / DC:${escapeHtml(c.dc)}）`);
+                estTotal += tTake.pNum * take;
+                remain -= take;
+            }
+            return `
+                <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.32);border-radius:6px;padding:0.35rem 0.5rem;">
+                    <div><span style="display:inline-block;padding:0 5px;border-radius:4px;background:#d97706;color:#fff;font-size:0.72rem;font-weight:700;">⚡ 建议拼单</span> <span style="font-size:0.75rem;color:var(--text-muted);">预估 ¥${estTotal.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+                    <div style="font-size:0.75rem;color:var(--text-main);margin-top:2px;line-height:1.4;">${plan.join(' + ')}</div>
+                </div>
+            `;
+        }
+
+        const top = sortedAll.slice().sort((a, b) => b.stock - a.stock)[0];
+        const gap = reqQty > 0 ? Math.max(0, reqQty - totalStock) : 0;
+        return `
+            <div style="background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.25);border-radius:6px;padding:0.35rem 0.5rem;">
+                <div><span style="display:inline-block;padding:0 5px;border-radius:4px;background:#dc2626;color:#fff;font-size:0.72rem;font-weight:700;">库存不足</span> <span style="font-size:0.75rem;color:#b91c1c;">三家合计 ${totalStock}${gap > 0 ? `（缺 ${gap}）` : ''}</span></div>
+                <div style="font-size:0.75rem;color:var(--text-main);margin-top:2px;">
+                    最多：${escapeHtml(top.label)} <strong>${top.stock}</strong> · ${escapeHtml(top.tier.qty)} ${escapeHtml(top.tier.price)} · DC:${escapeHtml(top.dc)}
+                </div>
+            </div>
+        `;
+    }
+
+    function renderPlatformPricesTable(items) {
+        const box = document.getElementById('mailAiPlatformPricesBody');
+        if (!box) return;
+        if (!Array.isArray(items) || !items.length) {
+            box.innerHTML = '<div style="color:var(--text-muted);font-size:0.82rem;">暂未查到现货数据</div>';
+            return;
+        }
+        const qtyMap = window._lastAiMpnQtyMap || {};
+        box.innerHTML = `
+            <div style="overflow-x:auto;">
+                <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
+                    <thead>
+                        <tr style="background:var(--bg-main,#f8fafc);">
+                            <th style="padding:0.4rem 0.5rem;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;">型号 / 需求量</th>
+                            <th style="padding:0.4rem 0.5rem;text-align:left;border-bottom:1px solid var(--border);min-width:210px;">⭐ 推荐采购（含税RMB）</th>
+                            <th style="padding:0.4rem 0.5rem;text-align:left;border-bottom:1px solid var(--border);">立创 (LCSC)</th>
+                            <th style="padding:0.4rem 0.5rem;text-align:left;border-bottom:1px solid var(--border);">云汉 (ICKey)</th>
+                            <th style="padding:0.4rem 0.5rem;text-align:left;border-bottom:1px solid var(--border);">圣禾堂 (Bomman)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${items.map(row => {
+                            const mpnKey = String(row.mpn || '').trim().toUpperCase();
+                            const reqQty = qtyMap[mpnKey] || 0;
+                            const qtyBadge = reqQty > 0
+                                ? `<div style="margin-top:2px;"><span style="display:inline-block;padding:0 5px;border-radius:4px;background:rgba(59,130,246,0.12);color:#1d4ed8;font-family:inherit;font-size:0.74rem;font-weight:600;">需求 ${reqQty}</span></div>`
+                                : '';
+                            return `
+                        <tr>
+                            <td style="padding:0.4rem 0.5rem;border-bottom:1px solid var(--border);font-family:Consolas,Menlo,monospace;font-weight:600;white-space:nowrap;vertical-align:top;">${escapeHtml(row.mpn || '')}${qtyBadge}</td>
+                            <td style="padding:0.4rem 0.5rem;border-bottom:1px solid var(--border);vertical-align:top;">${renderPlatformRecommendCell(row, reqQty)}</td>
+                            <td style="padding:0.4rem 0.5rem;border-bottom:1px solid var(--border);vertical-align:top;">${renderPlatformPriceCell(row.lcsc, reqQty)}</td>
+                            <td style="padding:0.4rem 0.5rem;border-bottom:1px solid var(--border);vertical-align:top;">${renderPlatformPriceCell(row.ickey, reqQty)}</td>
+                            <td style="padding:0.4rem 0.5rem;border-bottom:1px solid var(--border);vertical-align:top;">${renderPlatformPriceCell(row.bomman, reqQty)}</td>
+                        </tr>`;
+                        }).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    }
+
+    async function fetchMailPlatformPrices(mailId, mpns, forceRefresh = false) {
+        if (!Array.isArray(mpns) || !mpns.length) return;
+        const box = document.getElementById('mailAiPlatformPricesBody');
+        const btn = document.getElementById('mailAiRefreshPricesBtn');
+        if (box) {
+            box.innerHTML = `
+                <div class="ai-loading-row" style="color:#2563eb;font-size:0.82rem;">
+                    <span class="ai-loading-spinner" style="border-top-color:#2563eb;border-color:rgba(37,99,235,0.2);border-top-color:#2563eb;"></span>
+                    <span>正在并发查询立创、云汉、圣禾堂国内现货与阶梯价（共 ${Math.min(mpns.length, 5)} 个型号）</span>
+                    <span class="ai-loading-dots"><i></i><i></i><i></i></span>
+                </div>
+                <div class="ai-loading-bar"></div>
+            `;
+        }
+        if (btn) btn.disabled = true;
+        try {
+            const res = await fetch('/api/mail/check-platform-prices', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mpns: mpns.slice(0, 5), mail_id: mailId, force_refresh: !!forceRefresh })
+            });
+            const data = await res.json();
+            if (data && data.success && Array.isArray(data.items)) {
+                const cached = __mailDetailCache.get(mailId);
+                if (cached && cached.ai_analysis && cached.ai_analysis.analysis) {
+                    cached.ai_analysis.analysis.platform_prices = data.items;
+                }
+                if (currentMailId === mailId) {
+                    renderPlatformPricesTable(data.items);
+                }
+            } else if (box && currentMailId === mailId) {
+                box.innerHTML = `<div style="color:#ef4444;font-size:0.82rem;">查价失败：${escapeHtml((data && data.message) || '未知错误')}</div>`;
+            }
+        } catch (err) {
+            if (box && currentMailId === mailId) {
+                box.innerHTML = `<div style="color:#ef4444;font-size:0.82rem;">查价请求异常：${escapeHtml(err.message)}</div>`;
+            }
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
     function renderAiAnalysisCard(result) {
         const card = document.getElementById('mailAiAnalysisCard');
         if (!card || !result || !result.analysis) return;
@@ -7496,6 +8531,34 @@
             if (!Array.isArray(items) || !items.length) return '';
             return `<div style="margin-top:0.55rem;"><strong style="color:${color || 'var(--text-main)'};">${title}：</strong><ul style="margin:0.25rem 0 0 1.2rem;padding:0;">${items.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul></div>`;
         };
+        const inquiryLines = Array.isArray(a.inquiry_lines)
+            ? a.inquiry_lines.map(x => String(x || '').trim()).filter(Boolean)
+            : [];
+        const extractedMpns = inquiryLines
+            .map(ln => ln.split(/\s+/)[0])
+            .filter(Boolean);
+        window._lastAiInquiryLinesText = inquiryLines.join('\n');
+        window._lastAiExtractedMpns = extractedMpns;
+        window._lastAiMpnQtyMap = parseAiInquiryQtyMap(inquiryLines);
+        const inquiryBoxHtml = inquiryLines.length ? `
+            <div style="margin-top:0.6rem;padding:0.55rem 0.7rem;background:var(--card-bg,#ffffff);border:1px solid rgba(16,185,129,0.35);border-radius:8px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.35rem;flex-wrap:wrap;">
+                    <strong style="color:#059669;">📋 询价提取（型号 品牌 数量）</strong>
+                    <div style="display:flex;align-items:center;gap:0.4rem;">
+                        <button type="button" class="mail-copy-btn" onclick="copyAiInquiryLines()" style="color:#2563eb;border-color:rgba(37,99,235,0.35);">一键复制</button>
+                        <button type="button" class="mail-copy-btn" onclick="fillAiInquiryLinesToBox()" style="color:#059669;border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.08);font-weight:600;">填入录入询价</button>
+                    </div>
+                </div>
+                <pre style="margin:0;padding:0.4rem 0.55rem;background:var(--bg-main,#f8fafc);border:1px solid var(--border);border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:0.86rem;line-height:1.55;white-space:pre-wrap;user-select:all;color:var(--text-main);">${escapeHtml(window._lastAiInquiryLinesText)}</pre>
+            </div>
+            <div style="margin-top:0.6rem;padding:0.55rem 0.7rem;background:var(--card-bg,#ffffff);border:1px solid rgba(59,130,246,0.32);border-radius:8px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.4rem;flex-wrap:wrap;">
+                    <strong style="color:#2563eb;">🏪 三平台现货库存与阶梯价参考（立创 / 云汉 / 圣禾堂）</strong>
+                    <button type="button" id="mailAiRefreshPricesBtn" class="mail-copy-btn" onclick="fetchMailPlatformPrices(currentMailId, window._lastAiExtractedMpns || [], true)">重新查价</button>
+                </div>
+                <div id="mailAiPlatformPricesBody"></div>
+            </div>
+        ` : '';
         card.style.display = 'block';
         card.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem;">
@@ -7511,24 +8574,127 @@
                 </div>
             </div>
             <div style="color:var(--text-main);white-space:pre-wrap;"><strong>摘要：</strong>${escapeHtml(a.summary || '')}</div>
+            ${inquiryBoxHtml}
             ${listHtml('关键信息', a.key_info, 'var(--text-main)')}
             ${listHtml('风险 / 排坑提示', a.risks, '#D97706')}
             ${listHtml('下一步建议', a.suggestions, '#059669')}
         `;
+
+        if (extractedMpns.length) {
+            if (Array.isArray(a.platform_prices) && a.platform_prices.length) {
+                renderPlatformPricesTable(a.platform_prices);
+            } else if (currentMailId) {
+                fetchMailPlatformPrices(currentMailId, extractedMpns, false);
+            }
+        }
     }
 
-    // AI analyze (对接 /settings 中当前唯一启用的 AI Agent，结果自动持久化)
+    // 邮件 AI 模型选择器（默认优先 AGY，支持从 /settings 已启用账号中切换并记住本地偏好）
+    const MAIL_AI_MODEL_STORAGE_KEY = 'uni_mail_ai_account_id';
+    let __mailAiModelsList = [];
+
+    function getSelectedMailAiAccountId() {
+        const sel = document.getElementById('mailAiModelSelect') || document.getElementById('aiReplyModelSelect');
+        if (sel) return (sel.value || '').trim();
+        try { return (localStorage.getItem(MAIL_AI_MODEL_STORAGE_KEY) || '').trim(); } catch (e) { return ''; }
+    }
+
+    function syncMailAiModelSelects(selectedVal) {
+        const validIds = new Set(__mailAiModelsList.map(m => m.id));
+        const finalVal = (selectedVal && validIds.has(selectedVal)) ? selectedVal : '';
+        try { localStorage.setItem(MAIL_AI_MODEL_STORAGE_KEY, finalVal); } catch (e) {}
+
+        const optionsHtml = '<option value="">默认（优先 AGY）</option>' + __mailAiModelsList.map(m => {
+            const shortModel = m.model ? ` · ${m.model}` : '';
+            return `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}${escapeHtml(shortModel)}</option>`;
+        }).join('');
+
+        ['mailAiModelSelect', 'aiReplyModelSelect'].forEach(elId => {
+            const sel = document.getElementById(elId);
+            if (!sel) return;
+            sel.innerHTML = optionsHtml;
+            sel.value = finalVal;
+        });
+    }
+
+    function onMailAiModelChange(val) {
+        syncMailAiModelSelects((val || '').trim());
+    }
+
+    async function loadMailAiModels() {
+        try {
+            const res = await fetch('/api/mail/ai-models');
+            const data = await res.json();
+            if (data.success && Array.isArray(data.models)) {
+                __mailAiModelsList = data.models;
+                let saved = '';
+                try { saved = (localStorage.getItem(MAIL_AI_MODEL_STORAGE_KEY) || '').trim(); } catch (e) {}
+                syncMailAiModelSelects(saved);
+            }
+        } catch (e) {
+            console.warn('加载邮件 AI 模型列表失败:', e);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', loadMailAiModels);
+
+    // AI analyze (支持选择模型，默认优先 AGY；结果自动持久化并覆盖前端详情缓存)
+    let __aiAnalyzeTimerId = null;
+
     async function analyzeEmail() {
-        if (!currentMailId) return;
+        const targetMailId = currentMailId;
+        if (!targetMailId) return;
         const card = document.getElementById('mailAiAnalysisCard');
         if (!card) return;
+        if (__aiAnalyzeTimerId) {
+            clearInterval(__aiAnalyzeTimerId);
+            __aiAnalyzeTimerId = null;
+        }
+        const accountId = getSelectedMailAiAccountId();
+        const picked = __mailAiModelsList.find(m => m.id === accountId);
+        const pickedHint = picked ? `（${escapeHtml(picked.name)}）` : '（默认优先 AGY）';
+        const startedAt = Date.now();
         card.style.display = 'block';
-        card.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;"><strong style="color:var(--primary,#6366F1);">🤖 正在调用当前启用的 AI 分析邮件并生成建议...</strong><button type="button" class="mail-copy-btn" onclick="document.getElementById(\'mailAiAnalysisCard\').style.display=\'none\'">收起</button></div>';
+        card.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+                <div class="ai-loading-row">
+                    <span class="ai-loading-spinner"></span>
+                    <strong style="color:var(--primary,#6366F1);">正在调用 AI ${pickedHint} 分析邮件并提取型号</strong>
+                    <span class="ai-loading-dots"><i></i><i></i><i></i></span>
+                    <span class="ai-loading-timer" id="aiAnalyzeElapsed">0s</span>
+                </div>
+                <button type="button" class="mail-copy-btn" onclick="if(__aiAnalyzeTimerId){clearInterval(__aiAnalyzeTimerId);__aiAnalyzeTimerId=null;}document.getElementById('mailAiAnalysisCard').style.display='none'">收起</button>
+            </div>
+            <div class="ai-loading-bar"></div>
+            <div class="ai-skeleton-wrap">
+                <div class="ai-skeleton-line" style="width:88%;"></div>
+                <div class="ai-skeleton-line" style="width:72%;animation-delay:0.2s;"></div>
+                <div class="ai-skeleton-line" style="width:56%;animation-delay:0.4s;"></div>
+            </div>
+        `;
+        __aiAnalyzeTimerId = setInterval(() => {
+            const el = document.getElementById('aiAnalyzeElapsed');
+            if (!el) {
+                clearInterval(__aiAnalyzeTimerId);
+                __aiAnalyzeTimerId = null;
+                return;
+            }
+            el.textContent = `${Math.floor((Date.now() - startedAt) / 1000)}s`;
+        }, 500);
 
         try {
-            const response = await fetch(`/api/mail/${currentMailId}/analyze`, { method: 'POST' });
+            const response = await fetch(`/api/mail/${targetMailId}/analyze`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ account_id: accountId }),
+            });
             const result = await response.json();
+            if (__aiAnalyzeTimerId) {
+                clearInterval(__aiAnalyzeTimerId);
+                __aiAnalyzeTimerId = null;
+            }
             if (!result.success) {
+                if (currentMailId !== targetMailId) return;
                 const m = result.meta || {};
                 const who = m.account_name ? `（${escapeHtml(m.account_name)} / ${escapeHtml(m.model || '')}）` : '';
                 card.innerHTML = `
@@ -7540,8 +8706,16 @@
                 `;
                 return;
             }
-            renderAiAnalysisCard(result);
+            // 同步覆盖前端详情内存缓存中的 ai_analysis，确保切换或再次打开该邮件时展示最新一次分析结果
+            const cached = __mailDetailCache.get(targetMailId);
+            if (cached) {
+                cached.ai_analysis = result;
+            }
+            if (currentMailId === targetMailId) {
+                renderAiAnalysisCard(result);
+            }
         } catch (error) {
+            if (currentMailId !== targetMailId) return;
             card.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;"><span style="color:#DC2626;">AI 分析请求异常：${escapeHtml(error.message)}</span><button type="button" class="mail-copy-btn" onclick="document.getElementById('mailAiAnalysisCard').style.display='none'">关闭</button></div>`;
         }
     }
@@ -7559,17 +8733,32 @@
         if (includeSignature && typeof cachedSignature === 'string' && cachedSignature.trim()) {
             const hasContentSlot = cachedSignature.includes('内容');
             const hasSalutationSlot = /公司名\s*姓\+职位/.test(cachedSignature);
-            if (hasContentSlot || hasSalutationSlot) {
+            const hasGreetingComma = /[，,]\s*안녕하세요/.test(cachedSignature);
+            const introAnchorRe = /(홍콩유니콘테크[^<]{0,40}입니다\.?\s*<\/span>\s*<\/div>)/i;
+            const closingAnchorRe = /(<div[^>]*>\s*<span[^>]*>\s*추가로\s*문의\s*사항이)/i;
+            const hasImplicitBodySlot = introAnchorRe.test(cachedSignature) || closingAnchorRe.test(cachedSignature);
+
+            if (hasContentSlot || hasSalutationSlot || hasGreetingComma || hasImplicitBodySlot) {
                 let tpl = cachedSignature;
+                const salText = (salutation || '').trim().replace(/[，,\s]+$/, '');
+
+                // 1. 称呼插入：优先替换「公司名 姓+职位」，否则精准插在「，안녕하세요」之前
                 if (hasSalutationSlot) {
-                    const salText = (salutation || '').trim();
                     tpl = tpl.replace(/公司名\s*姓\+职位/g, salText ? escapeHtml(salText) : '');
+                } else if (hasGreetingComma && salText) {
+                    tpl = tpl.replace(/([，,]\s*안녕하세요)/, `${escapeHtml(salText)}$1`);
                 }
+
+                // 2. 正文插入：优先替换「内容」，否则精准插在「홍콩유니콘테크 Joy Kim입니다.」之后 / 「추가로 문의 사항이」之前
+                const spacer = '<div style="line-height: 1.5;"><span style="' + innerStyle + '"><br></span></div>';
                 if (hasContentSlot) {
-                    // 直接在原「内容」span 内部替换为同样式多行内容，避免嵌套外层样式不一致
                     tpl = tpl.replace('内容', bodyHtml);
+                } else if (introAnchorRe.test(tpl)) {
+                    tpl = tpl.replace(introAnchorRe, `$1${spacer}${bodyHtml}`);
+                } else if (closingAnchorRe.test(tpl)) {
+                    tpl = tpl.replace(closingAnchorRe, `${spacer}${bodyHtml}${spacer}$1`);
                 } else {
-                    tpl = bodyHtml + `<div style="line-height: 1.5;"><br></div>` + tpl;
+                    tpl = bodyHtml + spacer + tpl;
                 }
                 return tpl;
             }
@@ -7718,23 +8907,111 @@
         document.getElementById('aiReplyStatus').style.display = 'none';
         document.getElementById('aiReplyVersionBadge').textContent = '';
         document.getElementById('aiReplySaveBtn').style.display = 'none';
-        document.getElementById('aiReplyGenBtn').textContent = '生成回复预览';
+        document.getElementById('aiReplyGenBtn').textContent = '确定并生成邮件';
 
         modal.style.display = 'flex';
-        setTimeout(() => document.getElementById('aiReplyInstruction').focus(), 50);
+        loadMailAiModels();
+        // 自动结合历史对话与邮件签名生成中文回复要点建议，供用户修改后确认生成邮件
+        fetchAiReplySuggestion();
     }
 
+    async function fetchAiReplySuggestion() {
+        if (!aiReplyState.mailId) return;
+        const targetMailId = aiReplyState.mailId;
+        const instEl = document.getElementById('aiReplyInstruction');
+        const genBtn = document.getElementById('aiReplyGenBtn');
+        const suggestBtn = document.getElementById('aiReplySuggestBtn');
+        if (instEl) instEl.disabled = true;
+        if (genBtn) genBtn.disabled = true;
+        if (suggestBtn) suggestBtn.disabled = true;
+        setAiReplyStatus('正在结合历史往来邮件与签名模板分析，生成中文回复建议', false, true);
+
+        try {
+            const res = await fetch(`/api/mail/${targetMailId}/ai-reply-suggest`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ account_id: getSelectedMailAiAccountId() }),
+            });
+            const result = await res.json();
+            if (aiReplyState.mailId !== targetMailId) return;
+            if (!result.success || !result.data) {
+                setAiReplyStatus('自动建议生成失败（您仍可直接输入回复要点）：' + (result.message || '未知错误'), true);
+                return;
+            }
+            const d = result.data;
+            if (instEl) instEl.value = d.suggestion || '';
+            if (d.detected_salutation && document.getElementById('aiReplySalutation')) {
+                document.getElementById('aiReplySalutation').value = d.detected_salutation;
+            }
+            const m = result.meta || {};
+            const infoParts = [];
+            if (d.detected_language) infoParts.push(`目标语言：${d.detected_language}`);
+            if (d.detected_salutation) infoParts.push(`参考称呼：${d.detected_salutation}`);
+            if (d.style_note) infoParts.push(d.style_note);
+            const who = m.model ? `（${m.model}${m.latency_ms ? ' · ' + m.latency_ms + 'ms' : ''}）` : '';
+            setAiReplyStatus(`已生成中文回复建议${who}${infoParts.length ? '｜' + infoParts.join(' · ') : ''}。请直接修改要点，满意后点「确定并生成邮件」。`, false);
+        } catch (err) {
+            if (aiReplyState.mailId !== targetMailId) return;
+            setAiReplyStatus('自动建议请求失败（您仍可直接输入回复要点）：' + err.message, true);
+        } finally {
+            if (instEl) {
+                instEl.disabled = false;
+                instEl.focus();
+            }
+            if (genBtn) genBtn.disabled = false;
+            if (suggestBtn) suggestBtn.disabled = false;
+        }
+    }
+
+    let __aiReplyStatusTimerId = null;
+
     function closeAiReplyModal() {
+        if (__aiReplyStatusTimerId) {
+            clearInterval(__aiReplyStatusTimerId);
+            __aiReplyStatusTimerId = null;
+        }
         const modal = document.getElementById('aiReplyModal');
         if (modal) modal.style.display = 'none';
     }
 
-    function setAiReplyStatus(msg, isErr = false) {
+    function setAiReplyStatus(msg, isErr = false, isLoading = false) {
         const el = document.getElementById('aiReplyStatus');
         if (!el) return;
-        el.textContent = msg;
-        el.style.color = isErr ? '#DC2626' : '#059669';
-        el.style.display = msg ? 'block' : 'none';
+        if (__aiReplyStatusTimerId) {
+            clearInterval(__aiReplyStatusTimerId);
+            __aiReplyStatusTimerId = null;
+        }
+        if (!msg) {
+            el.innerHTML = '';
+            el.style.display = 'none';
+            return;
+        }
+        el.style.display = 'block';
+        if (isLoading) {
+            const startedAt = Date.now();
+            el.style.color = '#4F46E5';
+            el.innerHTML = `
+                <div class="ai-loading-row">
+                    <span class="ai-loading-spinner"></span>
+                    <span>${escapeHtml(msg)}</span>
+                    <span class="ai-loading-dots"><i></i><i></i><i></i></span>
+                    <span class="ai-loading-timer" id="aiReplyElapsed">0s</span>
+                </div>
+                <div class="ai-loading-bar"></div>
+            `;
+            __aiReplyStatusTimerId = setInterval(() => {
+                const tEl = document.getElementById('aiReplyElapsed');
+                if (!tEl) {
+                    clearInterval(__aiReplyStatusTimerId);
+                    __aiReplyStatusTimerId = null;
+                    return;
+                }
+                tEl.textContent = `${Math.floor((Date.now() - startedAt) / 1000)}s`;
+            }, 500);
+        } else {
+            el.style.color = isErr ? '#DC2626' : '#059669';
+            el.textContent = msg;
+        }
     }
 
     async function generateAiReplyPreview(isRevision = false) {
@@ -7771,10 +9048,11 @@
             richEl.style.pointerEvents = 'none';
             richEl.style.opacity = '0.55';
         }
-        setAiReplyStatus(isRevision ? '🤖 正在根据您的意见修改草稿，尚未写入草稿箱...' : '🤖 正在生成简洁礼貌的回复预览，尚未写入草稿箱...', false);
+        setAiReplyStatus(isRevision ? '正在根据您的修改意见重新生成邮件草稿（尚未写入草稿箱）' : '正在结合签名模板与历史称呼生成正式回复邮件（尚未写入草稿箱）', false, true);
 
         try {
             const payload = {
+                account_id: getSelectedMailAiAccountId(),
                 instruction: instruction || aiReplyState.instruction,
                 feedback,
                 current_subject: isRevision ? document.getElementById('aiReplySubject').value.trim() : '',
@@ -7808,7 +9086,7 @@
             document.getElementById('aiReplyVersionBadge').textContent = `草稿预览 v${aiReplyState.version}`;
             document.getElementById('aiReplyPreviewArea').style.display = 'block';
             document.getElementById('aiReplySaveBtn').style.display = 'inline-flex';
-            if (genBtn) genBtn.textContent = '按最初意图重新生成';
+            if (genBtn) genBtn.textContent = '按修改后要点重新生成';
 
             const m = result.meta || {};
             const note = result.draft.note ? `｜${result.draft.note}` : '';
@@ -12140,12 +13418,17 @@ async function sendMarketingEmails() {
 <!-- AI 回复多轮审阅弹窗（最终接受才写入草稿箱） -->
 <div id="aiReplyModal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.62); z-index: 2500; align-items: center; justify-content: center; padding: 1rem;">
     <div id="aiReplyModalCard" style="background: #ffffff; border: 1px solid var(--border, #e2e8f0); border-radius: 14px; width: 100%; max-width: 720px; max-height: 90vh; overflow-y: auto; padding: 1.25rem 1.4rem; box-shadow: 0 20px 50px rgba(0,0,0,0.34);">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
             <div style="display: flex; align-items: center; gap: 0.5rem;">
                 <h3 style="margin: 0; color: var(--text-main); font-size: 1.05rem;">🤖 AI 回复草稿助手</h3>
                 <span id="aiReplyVersionBadge" style="font-size: 0.74rem; font-weight: 600; color: #4F46E5; background: rgba(99,102,241,0.14); padding: 1px 8px; border-radius: 999px;"></span>
             </div>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="closeAiReplyModal()">×</button>
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <select id="aiReplyModelSelect" class="detail-toolbar-ai-select" title="选择 AI 模型（默认优先 AGY）" onchange="onMailAiModelChange(this.value)">
+                    <option value="">默认（优先 AGY）</option>
+                </select>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="closeAiReplyModal()">×</button>
+            </div>
         </div>
 
         <div style="font-size: 0.82rem; color: var(--text-muted); background: var(--bg-main); padding: 0.55rem 0.75rem; border-radius: 8px; margin-bottom: 0.8rem; line-height: 1.5;">
@@ -12158,11 +13441,14 @@ async function sendMarketingEmails() {
         </div>
 
         <div style="margin-bottom: 0.75rem;">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.35rem;">
-                <label style="font-size: 0.82rem; font-weight: 600; color: var(--text-main); margin: 0;">您想表达的核心内容（AI 将结合原邮件语言生成简洁礼貌的预览）</label>
-                <button type="button" class="btn btn-primary btn-sm" id="aiReplyGenBtn" onclick="generateAiReplyPreview(false)" style="white-space: nowrap; flex-shrink: 0;">生成回复预览</button>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.35rem; flex-wrap: wrap;">
+                <label style="font-size: 0.82rem; font-weight: 600; color: var(--text-main); margin: 0;">回复建议（中文要点，可直接修改补充价格/交期/备注）</label>
+                <div style="display: flex; align-items: center; gap: 0.45rem; flex-shrink: 0;">
+                    <button type="button" class="btn btn-secondary btn-sm" id="aiReplySuggestBtn" onclick="fetchAiReplySuggestion()" style="white-space: nowrap;">重新出建议</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="aiReplyGenBtn" onclick="generateAiReplyPreview(false)" style="white-space: nowrap;">确定并生成邮件</button>
+                </div>
             </div>
-            <textarea id="aiReplyInstruction" rows="3" placeholder="例如：感谢询价，目前确认有 500 片现货，交期 2-4 天，单价确认后很快发正式报价单..." style="width: 100%; box-sizing: border-box; padding: 0.55rem 0.7rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main); font-size: 0.88rem;"></textarea>
+            <textarea id="aiReplyInstruction" rows="4" placeholder="AI 将自动结合历史对话与邮件签名生成中文回复建议，您也可以直接在此修改或补充核心要点..." style="width: 100%; box-sizing: border-box; padding: 0.55rem 0.7rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main); font-size: 0.88rem; line-height: 1.5;"></textarea>
         </div>
 
         <div id="aiReplyStatus" style="display: none; font-size: 0.82rem; padding: 0.45rem 0.7rem; border-radius: 8px; background: var(--bg-main); margin-bottom: 0.75rem;"></div>
