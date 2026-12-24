@@ -1180,3 +1180,153 @@ def pin_offer_to_top(offer_id):
         return True, "已置顶"
     except Exception as e:
         return False, f"数据库错误: {str(e)}"
+
+
+# ==================== 跟单 Case 关联报价辅助（选择器/推荐/反向转入共用） ====================
+
+_OFFER_LINK_SELECT_SQL = """
+    SELECT o.offer_id, o.offer_date, o.quoted_qty, o.offer_price_rmb, o.price_kwr, o.price_usd,
+           o.cost_price_rmb, o.status, o.is_transferred, o.created_at,
+           COALESCE(o.cli_id, q.cli_id) AS cli_id, c.cli_name,
+           COALESCE(NULLIF(o.quoted_mpn, ''), o.inquiry_mpn, '') AS mpn,
+           COALESCE(NULLIF(o.quoted_brand, ''), o.inquiry_brand, '') AS brand,
+           v.vendor_name
+    FROM uni_offer o
+    LEFT JOIN uni_quote q ON o.quote_id = q.quote_id
+    LEFT JOIN uni_cli c ON COALESCE(o.cli_id, q.cli_id) = c.cli_id
+    LEFT JOIN uni_vendor v ON o.vendor_id = v.vendor_id
+"""
+
+
+def _offer_link_dict(r):
+    d = dict(r)
+    created = str(d.get("created_at") or "")[:10]
+    return {
+        "offer_id": str(d.get("offer_id") or ""),
+        "offer_date": str(d.get("offer_date") or "")[:10] or created,
+        "cli_id": str(d.get("cli_id") or ""),
+        "cli_name": str(d.get("cli_name") or ""),
+        "mpn": str(d.get("mpn") or ""),
+        "brand": str(d.get("brand") or ""),
+        "quoted_qty": d.get("quoted_qty"),
+        "offer_price_rmb": float(d.get("offer_price_rmb") or 0),
+        "price_kwr": float(d.get("price_kwr") or 0),
+        "price_usd": float(d.get("price_usd") or 0),
+        "cost_price_rmb": float(d.get("cost_price_rmb") or 0),
+        "status": str(d.get("status") or ""),
+        "is_transferred": str(d.get("is_transferred") or "未转"),
+        "vendor_name": str(d.get("vendor_name") or ""),
+    }
+
+
+def get_offers_by_ids(offer_ids):
+    """按报价编号列表批量查询详情，按传入编号顺序去重返回存在的记录。"""
+    seen = set()
+    ids = []
+    for x in (offer_ids or []):
+        s = str(x or "").strip()
+        if s and s not in seen:
+            seen.add(s)
+            ids.append(s)
+    if not ids:
+        return []
+    found = {}
+    with get_db_connection() as conn:
+        for i in range(0, len(ids), 500):
+            chunk = ids[i:i + 500]
+            ph = ",".join(["?"] * len(chunk))
+            rows = conn.execute(
+                f"{_OFFER_LINK_SELECT_SQL} WHERE o.offer_id IN ({ph})", tuple(chunk)
+            ).fetchall()
+            for r in rows:
+                d = _offer_link_dict(r)
+                found[d["offer_id"]] = d
+    return [found[x] for x in ids if x in found]
+
+
+def search_offers_for_link(keyword="", cli_id="", cli_name="", models=None, days=0, limit=80):
+    """按关键词/客户/型号集合/时间范围搜索报价（跟单关联选择器用），按日期最新排序。"""
+    where = []
+    params = []
+    kw = (keyword or "").strip().lower()
+    if kw:
+        pat = f"%{kw}%"
+        where.append(
+            "(LOWER(o.inquiry_mpn) LIKE ? OR LOWER(o.quoted_mpn) LIKE ? OR LOWER(o.offer_id) LIKE ? "
+            "OR LOWER(c.cli_name) LIKE ? OR LOWER(o.inquiry_brand) LIKE ? OR LOWER(o.quoted_brand) LIKE ?)"
+        )
+        params.extend([pat] * 6)
+    if cli_id:
+        where.append("COALESCE(o.cli_id, q.cli_id) = ?")
+        params.append(str(cli_id).strip())
+    elif cli_name and str(cli_name).strip():
+        where.append("LOWER(c.cli_name) LIKE ?")
+        params.append(f"%{str(cli_name).strip().lower()}%")
+    clean_models = []
+    for m in (models or []):
+        mu = str(m or "").strip().upper()
+        if mu and mu not in clean_models:
+            clean_models.append(mu)
+    if clean_models:
+        clean_models = clean_models[:30]
+        ph = ",".join(["?"] * len(clean_models))
+        where.append(f"(UPPER(o.quoted_mpn) IN ({ph}) OR UPPER(o.inquiry_mpn) IN ({ph}))")
+        params.extend(clean_models + clean_models)
+    if days and int(days) > 0:
+        from datetime import timedelta
+        cutoff = (datetime.now() - timedelta(days=int(days))).strftime("%Y-%m-%d")
+        where.append("COALESCE(o.offer_date, '') >= ?")
+        params.append(cutoff)
+
+    sql = _OFFER_LINK_SELECT_SQL
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    lim = max(1, min(int(limit or 80), 500))
+    sql += " ORDER BY o.offer_date DESC, o.created_at DESC LIMIT ?"
+    params.append(lim)
+    with get_db_connection() as conn:
+        rows = conn.execute(sql, tuple(params)).fetchall()
+    return [_offer_link_dict(r) for r in rows]
+
+
+def extract_mpn_candidates(text, max_n=12):
+    """从 Case 标题/原文文本中提取疑似元器件型号（含字母+数字或有连字符的数字编码），按可信度排序去重。"""
+    import re
+    raw_tokens = re.findall(r"[A-Za-z0-9][A-Za-z0-9._/-]{2,34}", text or "")
+    stop_words = {
+        "THE", "AND", "FOR", "WITH", "PCS", "QTY", "MODEL", "PRICE", "BRAND", "EMAIL",
+        "QUOTE", "OFFER", "ORDER", "HELLO", "DEAR", "BEST", "REGARDS", "THANKS", "PLEASE",
+        "HTTPS", "HTTP", "WWW", "COM", "RMB", "USD", "KRW", "CNY", "LIMITED", "LTD", "INC",
+        "CORP", "SHIPMENT", "STOCK", "DATE", "CODE", "DELIVERY", "LEADTIME", "AMOUNT",
+    }
+    scored = {}
+    order_seq = []
+    for tok in raw_tokens:
+        t = tok.strip("./-_")
+        tu = t.upper()
+        if len(tu) < 4 or len(tu) > 32 or tu in stop_words:
+            continue
+        if "@" in t or ".." in t:
+            continue
+        digits = sum(ch.isdigit() for ch in t)
+        alphas = sum(ch.isalpha() for ch in t)
+        if digits == 0:
+            continue
+        # 过滤数量单位词（如 5000pcs / 1000pc / 10kpcs）和纯日期（如 2026-02-24）
+        if re.match(r"^\d+k?pcs?$", tu, re.I):
+            continue
+        if alphas == 0:
+            if re.match(r"^20\d{2}[-/.]?\d{2}", tu):
+                continue
+            if digits != len(t):
+                continue
+            score = 1.0 if len(t) >= 6 else 0.2
+        else:
+            score = 2.0 if "-" in t else 1.4
+        if score < 1.0:
+            continue
+        if tu not in scored:
+            scored[tu] = (score, len(order_seq), t)
+            order_seq.append(tu)
+    ranked = sorted(order_seq, key=lambda u: (-scored[u][0], -len(u), scored[u][1]))
+    return [scored[u][2] for u in ranked[:max_n]]
