@@ -240,12 +240,18 @@ def create_case(
     parent_case_id: str = "",
     priority: int = 2,
     created_by: str = "chairman",
+    manual_create: bool = False,
 ) -> dict[str, Any]:
-    """创建一条新的全生命周期跟单或非订单专项 Case。"""
+    """创建一条新的全生命周期跟单或非订单专项 Case。
+
+    安全规则：非手动创建（AI 巡查、MCP 调用等 manual_create=False）一律进入待转区
+    （status='pending_review'），须经董事长在页面点击「同意进入」后转为 active。
+    """
     ctype = case_type if case_type in ("order", "rma", "ops") else "order"
     stages = [dict(s) for s in (DEFAULT_OPS_STAGES if ctype == "ops" else DEFAULT_ORDER_STAGES)]
     init_stage = stage or stages[0]["id"]
     case_id = _gen_case_id(ctype)
+    init_status = "active" if manual_create else "pending_review"
     with get_db_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -254,7 +260,7 @@ def create_case(
                     (case_id, case_type, parent_case_id, source_channel, source_mail_id,
                      cli_id, cli_name, contact_name, order_no, title, raw_requirement,
                      items_json, stages_json, stage, offer_ids_json, priority, status, created_by)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'active', %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING *
                 """,
                 (
@@ -274,6 +280,7 @@ def create_case(
                     init_stage,
                     json.dumps(offer_ids or [], ensure_ascii=False),
                     int(priority or 2),
+                    init_status,
                     created_by or "chairman",
                 ),
             )
@@ -286,7 +293,7 @@ def create_case(
         stage=st_label,
         actor_role=created_by or "chairman",
         event_type="intake",
-        title=f"创建跟单（来源：{source_channel}）",
+        title="创建跟单（来源：" + str(source_channel or "manual") + "）" if manual_create else "自动建单进入待转区（待董事长审批）",
         content=(raw_requirement or title)[:600],
         ref_type="mail" if source_mail_id else "",
         ref_id=str(source_mail_id or ""),
@@ -340,9 +347,14 @@ def list_cases(
     if stage:
         where.append("stage = %s")
         params.append(stage)
-    if status:
+    if status == "pending_review":
+        where.append("status = 'pending_review'")
+    elif status:
         where.append("status = %s")
         params.append(status)
+    else:
+        # 未显式指定状态时排除待转区记录，避免非正式数据混入正常跟单列表
+        where.append("COALESCE(status, 'active') <> 'pending_review'")
     if finance_status:
         where.append("finance_status = %s")
         params.append(finance_status)
@@ -376,18 +388,57 @@ def get_case_stats() -> dict[str, Any]:
         1 for c in order_cases
         if c["status"] == "active" and c["all_tasks_accepted"] and c["tracker_confirmed"] == 1 and c["finance_confirmed"] == 1
     )
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) AS cnt FROM uni_case WHERE status = 'pending_review'")
+            staging_row = _fetch_one_dict(cur)
+    staging_pending = int((staging_row or {}).get("cnt") or 0)
     return {
         "order_total": len(order_cases),
         "order_active": sum(1 for c in order_cases if c["status"] == "active"),
         "ops_total": len(ops_cases),
         "ops_active": sum(1 for c in ops_cases if c["status"] == "active"),
         "archived_total": sum(1 for c in cases if c["status"] == "closed"),
+        "staging_pending": staging_pending,
         "pending_review": pending_review,
         "finance_warn": finance_warn,
         "ready_to_close": ready_to_close,
-        "badge_total": pending_review + finance_warn + ready_to_close,
+        "badge_total": pending_review + finance_warn + ready_to_close + staging_pending,
         "stage_counts": stage_counts,
     }
+
+
+def approve_pending_case(case_id: str, actor: str = "chairman") -> tuple[bool, str]:
+    """董事长同意待转区 Case 进入正式跟单区。"""
+    c = get_case_detail(case_id)
+    if not c:
+        return False, "待转记录不存在或已被处理"
+    if c.get("status") != "pending_review":
+        return False, "该跟单不在待转区（无需重复审批）"
+    update_case_fields(case_id, {"status": "active"})
+    append_case_event(
+        case_id=case_id,
+        stage=c.get("stage") or "",
+        actor_role=actor or "chairman",
+        event_type="approve_intake",
+        title="董事长同意进入正式跟单区",
+        content="已人工审核批准，正式进入跟单列表并可派发 AI 员工处理。",
+    )
+    return True, "已同意进入正式跟单区"
+
+
+def delete_case(case_id: str, actor: str = "chairman") -> tuple[bool, str]:
+    """删除待转区（或指定）跟单及其时间轴记录。"""
+    c = get_case_detail(case_id)
+    if not c:
+        return False, "记录不存在或已被删除"
+    title_txt = c.get("title") or ""
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM uni_case_event WHERE case_id = %s", (case_id,))
+            cur.execute("DELETE FROM uni_case WHERE case_id = %s", (case_id,))
+        conn.commit()
+    return True, f"已删除跟单 {case_id}（{title_txt[:30]}）"
 
 
 def update_case_fields(case_id: str, updates: dict[str, Any]) -> Optional[dict[str, Any]]:
