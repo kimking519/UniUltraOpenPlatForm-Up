@@ -22,7 +22,7 @@ def get_recent_offer_clients(limit=5):
         return [dict(row) for row in rows]
 
 
-def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="", cli_id="", is_transferred="", status=""):
+def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="", cli_id="", is_transferred="", status="", price_filter=""):
     offset = (page - 1) * page_size
 
     base_query = """
@@ -52,6 +52,12 @@ def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="
     if status:
         base_query += " AND o.status = ?"
         params.append(status)
+    if price_filter == "zero":
+        base_query += " AND COALESCE(o.offer_price_rmb, 0) <= 0"
+    elif price_filter == "positive":
+        base_query += " AND COALESCE(o.offer_price_rmb, 0) > 0"
+    elif price_filter == "cost_zero":
+        base_query += " AND COALESCE(o.cost_price_rmb, 0) <= 0"
 
     query = f"""
     SELECT o.*, v.vendor_name, e.emp_name, c.cli_name, COALESCE(o.cli_id, c.cli_id) as cli_id, c.margin_rate,

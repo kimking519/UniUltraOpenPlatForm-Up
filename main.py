@@ -1323,13 +1323,13 @@ async def quote_export_offer_csv(request: Request, current_user: dict = Depends(
 
 # ---------------- Offer Module ----------------
 @app.get("/offer", response_class=HTMLResponse)
-async def offer_page(request: Request, current_user: dict = Depends(login_required), page: int = 1, page_size: int = 20, search: str = "", start_date: str = "", end_date: str = "", cli_id: str = "", is_transferred: str = ""):
+async def offer_page(request: Request, current_user: dict = Depends(login_required), page: int = 1, page_size: int = 20, search: str = "", start_date: str = "", end_date: str = "", cli_id: str = "", is_transferred: str = "", status: str = "", price_filter: str = ""):
     # 搜索关键字自动去除前后空格
     search = (search or "").strip()
     # 从 session 获取筛选条件
     session = request.session
     # 检查 URL 中是否有筛选参数（包括空值）
-    has_params = any(k in request.query_params for k in ['search', 'start_date', 'end_date', 'cli_id', 'is_transferred'])
+    has_params = any(k in request.query_params for k in ['search', 'start_date', 'end_date', 'cli_id', 'is_transferred', 'status', 'price_filter'])
 
     if not has_params:
         # 首次访问或无参数，从 session 读取
@@ -1338,6 +1338,8 @@ async def offer_page(request: Request, current_user: dict = Depends(login_requir
         end_date = session.get("offer_end_date", "")
         cli_id = session.get("offer_cli_id", "")
         is_transferred = session.get("offer_is_transferred", "未转")
+        status = session.get("offer_status", "")
+        price_filter = session.get("offer_price_filter", "")
         page_size = session.get("offer_page_size", 20)
     else:
         # 有参数（包括空值），保存到 session
@@ -1346,12 +1348,13 @@ async def offer_page(request: Request, current_user: dict = Depends(login_requir
         session["offer_end_date"] = end_date
         session["offer_cli_id"] = cli_id
         session["offer_is_transferred"] = is_transferred
+        session["offer_status"] = status or ""
+        session["offer_price_filter"] = price_filter or ""
         session["offer_page_size"] = page_size
 
     # is_transferred 空字符串表示"全部"，直接传递给查询层处理
-    # 首次访问时 session 默认为"未转"，用户选择"全部"后 session 保存空字符串
     query_is_transferred = is_transferred
-    results, total = get_offer_list(page=page, page_size=page_size, search_kw=search, start_date=start_date, end_date=end_date, cli_id=cli_id, is_transferred=query_is_transferred)
+    results, total = get_offer_list(page=page, page_size=page_size, search_kw=search, start_date=start_date, end_date=end_date, cli_id=cli_id, is_transferred=query_is_transferred, status=status or "", price_filter=price_filter or "")
     total_pages = (total + page_size - 1) // page_size
     from Sills.base import get_paginated_list
     vendor_data = get_paginated_list('uni_vendor', page=1, page_size=1000)
@@ -1373,6 +1376,8 @@ async def offer_page(request: Request, current_user: dict = Depends(login_requir
         "end_date": end_date,
         "cli_id": cli_id,
         "is_transferred": is_transferred,
+        "status": status or "",
+        "price_filter": price_filter or "",
         "vendor_list": vendor_list,
         "cli_list": cli_list,
         "recent_client_list": recent_client_list
@@ -1794,6 +1799,23 @@ async def offer_pin_api(request: Request, current_user: dict = Depends(login_req
     success, msg = pin_offer_to_top(offer_id)
     return {"success": success, "message": msg}
 
+@app.post("/api/offer/best-spot-price")
+async def offer_best_spot_price_api(request: Request, current_user: dict = Depends(login_required)):
+    """查询立创/云汉/圣禾堂最优现货价并回写供应商/报价数量/成本价/差异型号与备注（单次最多5条）。"""
+    import asyncio
+    if current_user['rule'] not in ['3', '0']:
+        return {"success": False, "message": "无修改权限，仅管理员可操作"}
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+    offer_ids = data.get("offer_ids") or []
+    if not isinstance(offer_ids, list) or not offer_ids:
+        return {"success": False, "message": "请先选择要处理的报价记录"}
+    force_refresh = bool(data.get("force_refresh", False))
+    from Sills.spot_price_service import apply_best_spot_to_offers
+    return await asyncio.to_thread(apply_best_spot_to_offers, offer_ids, force_refresh)
+
 @app.post("/api/offer/add_simple")
 async def offer_add_simple_api(
     inquiry_mpn: str = Form(...),
@@ -1806,6 +1828,7 @@ async def offer_add_simple_api(
     cli_id: str = Form(None),
     date_code: str = Form('3년내'),
     delivery_date: str = Form('1~3days'),
+    remark: str = Form(''),
     current_user: dict = Depends(login_required)
 ):
     """简化新增报价 API"""
@@ -1823,7 +1846,8 @@ async def offer_add_simple_api(
         'actual_qty': actual_qty or quoted_qty or inquiry_qty,
         'cli_id': cli_id or '',
         'date_code': date_code,
-        'delivery_date': delivery_date
+        'delivery_date': delivery_date,
+        'remark': remark or ''
     }
 
     success, msg = add_offer(data, emp_id)
@@ -6109,7 +6133,7 @@ async def api_mail_mark_read(mail_id: int, current_user: dict = Depends(login_re
 
 @app.post("/api/mail/check-platform-prices")
 async def api_mail_check_platform_prices(request: Request, current_user: dict = Depends(login_required)):
-    """异步查询邮件 AI 提取型号在立创 / 云汉 / 圣禾堂的现货库存与阶梯价"""
+    """查询邮件 AI 提取型号的三平台现货：默认执行两轮实时核验（初查+复核均不走缓存），谨慎推荐"""
     import asyncio
     from utils.price_engine import query_three_platforms
     from Sills.ai_agent_config import get_mail_analysis_cache, save_mail_analysis_cache
@@ -6118,10 +6142,16 @@ async def api_mail_check_platform_prices(request: Request, current_user: dict = 
     mpns = data.get("mpns") or []
     mail_id = data.get("mail_id")
     force_refresh = bool(data.get("force_refresh", False))
+    verify_two_pass = data.get("verify_two_pass", True)
+    req_qty_map = data.get("req_qty_map") if isinstance(data.get("req_qty_map"), dict) else {}
     if not isinstance(mpns, list) or not mpns:
         return {"success": False, "message": "缺少待查询型号", "items": []}
 
-    items = await asyncio.to_thread(query_three_platforms, mpns, 5, force_refresh)
+    if verify_two_pass:
+        from Sills.spot_price_service import verify_platforms_two_pass
+        items = await asyncio.to_thread(verify_platforms_two_pass, mpns, req_qty_map)
+    else:
+        items = await asyncio.to_thread(query_three_platforms, mpns, 5, force_refresh)
 
     # 若存在该邮件的 AI 分析缓存，顺便合并落盘，下次打开秒显三平台结果
     if mail_id:
@@ -6134,7 +6164,7 @@ async def api_mail_check_platform_prices(request: Request, current_user: dict = 
         except Exception:
             pass
 
-    return {"success": True, "items": items}
+    return {"success": True, "items": items, "two_pass_verified": bool(verify_two_pass)}
 
 
 @app.api_route("/api/mail/{mail_id}/analyze", methods=["GET", "POST"])
