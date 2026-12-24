@@ -70,9 +70,43 @@ ROLE_DUTY_GUIDES: dict[str, str] = {
 }
 
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_DEFAULT_AGENT_WORKSPACE = os.path.join(os.path.dirname(_PROJECT_ROOT), "Agents", "xiaogu")
+
+# 901~907 岗位与业务端工作区 Skill 目录映射（Agents/xiaogu/.agents/skills/role-*/SKILL.md）
+ROLE_SKILL_MAP: dict[str, str] = {
+    "901": "role-ceo",
+    "902": "role-demand-risk",
+    "903": "role-sourcing-buyer",
+    "904": "role-sales-doc",
+    "905": "role-finance",
+    "906": "role-fulfillment-rma",
+    "907": "role-marketing",
+}
+
 _LOCK = threading.Lock()
 _RUNNING_JOBS: dict[str, dict[str, Any]] = {}
 _LAST_RESULTS: dict[str, dict[str, Any]] = {}
+
+
+def _resolve_agent_workspace() -> str:
+    """解析 AI 虚拟公司业务端工作区目录（优先环境变量 AI_AGENT_WORKSPACE，其次同级 Agents/xiaogu，兜底 ERP 根目录）。"""
+    env_dir = (os.environ.get("AI_AGENT_WORKSPACE") or "").strip()
+    if env_dir and os.path.isdir(env_dir):
+        return env_dir
+    if os.path.isdir(_DEFAULT_AGENT_WORKSPACE):
+        return _DEFAULT_AGENT_WORKSPACE
+    return _PROJECT_ROOT
+
+
+def _resolve_role_skill_path(owner_id: str, workspace_dir: str) -> tuple[str, str]:
+    """返回 (skill_name, skill_md_path)；若未找到文件则路径为空字符串。"""
+    skill_name = ROLE_SKILL_MAP.get(str(owner_id or "").strip(), "")
+    if not skill_name:
+        return "", ""
+    candidate = os.path.join(workspace_dir, ".agents", "skills", skill_name, "SKILL.md")
+    if os.path.isfile(candidate):
+        return skill_name, candidate
+    return skill_name, ""
 
 
 def is_ai_employee(emp_id: str) -> bool:
@@ -84,20 +118,23 @@ def get_running_status() -> dict[str, Any]:
     with _LOCK:
         running = {wid: dict(info) for wid, info in _RUNNING_JOBS.items()}
         recent = {wid: dict(info) for wid, info in _LAST_RESULTS.items()}
+    ws = _resolve_agent_workspace()
     return {
         "running": running,
         "recent": recent,
         "agy_available": bool(shutil.which("agy")),
+        "agent_workspace": ws,
     }
 
 
-def _build_mcp_prompt(detail: dict[str, Any], trigger: str) -> str:
+def _build_mcp_prompt(detail: dict[str, Any], trigger: str, workspace_dir: str) -> str:
     work_id = detail.get("work_id", "")
     owner_id = str(detail.get("owner_emp_id") or "901").strip()
     role = AI_ROLE_MAP.get(owner_id, {"position": "AI专员", "emp_name": f"AI-{owner_id}"})
     duty = ROLE_DUTY_GUIDES.get(owner_id, ROLE_DUTY_GUIDES["901"])
     status = detail.get("status", "working")
     version = detail.get("version", 1)
+    skill_name, skill_md_path = _resolve_role_skill_path(owner_id, workspace_dir)
 
     is_reject = (trigger == "reject" or status == "rejected")
     submit_tool = "work_order_resubmit" if is_reject else "work_order_submit"
@@ -107,6 +144,13 @@ def _build_mcp_prompt(detail: dict[str, Any], trigger: str) -> str:
             f"\n【重要：本工单已被董事长打回（第 {detail.get('reject_count', 1)} 次）】\n"
             f"董事长最新打回批示：{detail.get('last_decision_note') or '请查看 work_order_detail 中的审计日志'}\n"
             "你必须严格逐条回应打回批示，修订方案后调用 work_order_resubmit（必填 change_note 说明改了什么）。\n"
+        )
+
+    skill_step = ""
+    if skill_md_path:
+        skill_step = (
+            f"0. 【必须先加载岗位 Skill SOP】先读取你所在岗位的 Skill 规范文件：`{skill_md_path}`"
+            f"（Skill 名称：`{skill_name}`），严格按照其中的岗位职责、排坑红线、结构化输出模板与汇报要求执行。\n"
         )
 
     return (
@@ -121,9 +165,10 @@ def _build_mcp_prompt(detail: dict[str, Any], trigger: str) -> str:
         f"- 关联单据: {detail.get('ref_type') or ''} {detail.get('ref_id') or '未指定'}\n"
         f"- 初始任务要求: {detail.get('summary') or '无'}\n"
         f"{reject_hint}\n"
-        f"【必须严格按以下 MCP 闭环步骤执行】\n"
+        f"【必须严格按以下 Skill + MCP 闭环步骤执行】\n"
+        f"{skill_step}"
         f"1. 立即调用 `uniultra-erp` MCP 的 `work_order_detail(work_id=\"{work_id}\")` 读取完整工单上下文与历史审计日志。\n"
-        f"2. 根据任务需求，自主调用 `uniultra-erp` MCP 的查询工具（如 `customer_list`、`mail_list`、`mail_detail`、`quote_list`、`offer_list`、`order_list`、`buy_list`、`bank_transaction_list` 等）获取真实 ERP 数据，严禁编造数据。\n"
+        f"2. 根据岗位 Skill 与任务需求，自主调用 `uniultra-erp` MCP 的真实业务工具（如 `customer_list`、`mail_list`、`mail_detail`、`offer_list`、`offer_create`/`offer_update`、`customer_order_list`/`customer_order_detail`、`buy_list`、`bank_transaction_list`、`todo_create`/`todo_update`、`mail_draft_create`/`mail_draft_update` 等），严禁编造数据。\n"
         f"3. 如你是 901 AI CEO 且需要下游岗位协作，可用 `work_order_create` 创建子工单指派给对应岗位（902~907），并在主工单报告中列出子工单号。\n"
         f"4. 整理清晰、可直接供董事长拍板的中文办理报告（包含：核心结论 summary、数据依据与风险提示 basis_text、结构化明细 payload）。\n"
         f"5. 最后务必调用 `uniultra-erp` MCP 的 `{submit_tool}`（参数 `actor_emp_id=\"{owner_id}\"`）将工单提交到「待董事长审批」状态。\n"
@@ -157,14 +202,15 @@ def _run_work_order_worker(work_id: str, trigger: str) -> None:
             }
         return
 
-    prompt = _build_mcp_prompt(detail, trigger)
+    agent_cwd = _resolve_agent_workspace()
+    prompt = _build_mcp_prompt(detail, trigger, agent_cwd)
     # Windows 下 --mode auto 依赖 Win11 24H2+ 沙箱接口，非交互 MCP 办理改用 --dangerously-skip-permissions
     cmd = [agy_bin, "--dangerously-skip-permissions", "--print-timeout", "240s", "-p", prompt]
 
     try:
         proc = subprocess.run(
             cmd,
-            cwd=_PROJECT_ROOT,
+            cwd=agent_cwd,
             capture_output=True,
             text=True,
             encoding="utf-8",

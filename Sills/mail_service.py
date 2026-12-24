@@ -942,6 +942,11 @@ class SMTPClient:
             if html_body:
                 msg.attach(MIMEText(html_body, 'html', 'utf-8'))
 
+            if not msg.get('Message-ID'):
+                from email.utils import make_msgid
+                domain = self.config['username'].split('@', 1)[1] if '@' in (self.config.get('username') or '') else None
+                msg['Message-ID'] = make_msgid(domain=domain)
+
             self.client.sendmail(self.config['username'], recipients, msg.as_string())
 
             return {
@@ -1121,7 +1126,8 @@ def sync_inbox(background_tasks=None) -> Dict[str, Any]:
         total_processed = 0
 
         # === 流式处理：分批获取并立即写入数据库，避免内存溢出 ===
-        from Sills.db_mail import get_local_uids, get_db_connection
+        from Sills.base import get_db_connection
+        from Sills.db_mail import get_local_uids
         import gc
         import time
 
@@ -1483,6 +1489,14 @@ def sync_new_emails(background_tasks=None) -> Dict[str, Any]:
                 if local_folder_id:
                     email_data['folder_id'] = local_folder_id
 
+                # 检查服务器黑名单：发件人在黑名单中的收件直接拒收（不入库，但记录UID避免重复拉取）
+                from Sills.db_mail import is_in_blacklist
+                if not is_sent and not is_draft and is_in_blacklist(email_data.get('from_addr', ''), current_account_id):
+                    processed_count += 1
+                    if email_data.get('imap_uid'):
+                        synced_uid_pairs.append((email_data['imap_uid'], folder_name))
+                    continue
+
                 # 保存邮件
                 save_email(email_data)
                 total_saved += 1
@@ -1709,6 +1723,19 @@ def refresh_emails(background_tasks=None) -> Dict[str, Any]:
                     if local_folder_id:
                         email_data['folder_id'] = local_folder_id
 
+                    # 检查服务器黑名单：发件人在黑名单中的收件直接拒收（不入库，但记录UID推进水位）
+                    from Sills.db_mail import is_in_blacklist
+                    if not is_sent and not is_draft and is_in_blacklist(email_data.get('from_addr', ''), current_account_id):
+                        processed_count += 1
+                        uid_val = email_data.get('imap_uid')
+                        if uid_val:
+                            synced_uid_pairs.append((uid_val, folder_name))
+                            try:
+                                max_batch_uid = max(max_batch_uid, int(uid_val))
+                            except Exception:
+                                pass
+                        continue
+
                     save_email(email_data)
                     total_saved += 1
                     processed_count += 1
@@ -1786,33 +1813,37 @@ def send_email_now(to: str, subject: str, body: str,
         smtp_client.disconnect()
 
         if result['success']:
-            # 保存到数据库（检查是否已存在）
-            message_id = result.get('message_id')
-            from Sills.db_mail import get_db_connection
+            # SMTP 已成功发出；本地落库放独立 try/except，绝不因落库异常误判为“发送失败”
+            try:
+                message_id = result.get('message_id')
+                from Sills.base import get_db_connection
 
-            # 检查邮件是否已存在
-            existing = None
-            if message_id:
-                with get_db_connection() as conn:
-                    existing = conn.execute(
-                        "SELECT id FROM uni_mail WHERE message_id = ?",
-                        (message_id,)
-                    ).fetchone()
+                existing = None
+                if message_id:
+                    with get_db_connection() as conn:
+                        existing = conn.execute(
+                            "SELECT id FROM uni_mail WHERE message_id = ?",
+                            (message_id,)
+                        ).fetchone()
 
-            if not existing:
-                save_email({
-                    'subject': subject,
-                    'from_addr': smtp_client.config.get('username', ''),
-                    'to_addr': to,
-                    'cc_addr': cc,
-                    'content': body,
-                    'html_content': html_body,
-                    'sent_at': datetime.now().isoformat(),
-                    'is_sent': 1,
-                    'message_id': message_id,
-                    'sync_status': 'completed',
-                    'account_id': smtp_client.config.get('account_id')  # 关联当前账户ID
-                })
+                if not existing:
+                    save_email({
+                        'subject': subject,
+                        'from_addr': smtp_client.config.get('username', ''),
+                        'to_addr': to,
+                        'cc_addr': cc,
+                        'content': body,
+                        'html_content': html_body,
+                        'sent_at': datetime.now().isoformat(),
+                        'is_sent': 1,
+                        'message_id': message_id,
+                        'sync_status': 'completed',
+                        'account_id': smtp_client.config.get('account_id')  # 关联当前账户ID
+                    })
+            except Exception as db_err:
+                import traceback
+                print(f"[Mail] 邮件已通过 SMTP 发出，但写入已发邮件表失败: {db_err}")
+                traceback.print_exc()
 
         return result
 
@@ -1911,7 +1942,7 @@ def send_email_with_attachments(to: str, subject: str, body: str,
         result = {"success": True, "message_id": msg.get('Message-ID', '')}
         try:
             message_id = result.get('message_id')
-            from Sills.db_mail import get_db_connection
+            from Sills.base import get_db_connection
 
             existing = None
             if message_id:

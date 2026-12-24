@@ -31,9 +31,9 @@ def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="
     LEFT JOIN uni_emp e ON o.emp_id = e.emp_id
     LEFT JOIN uni_quote q ON o.quote_id = q.quote_id
     LEFT JOIN uni_cli c ON COALESCE(o.cli_id, q.cli_id) = c.cli_id
-    WHERE (o.inquiry_mpn LIKE ? OR o.offer_id LIKE ? OR v.vendor_name LIKE ? OR e.emp_name LIKE ? OR c.cli_name LIKE ?)
+    WHERE (o.inquiry_mpn LIKE ? OR o.quoted_mpn LIKE ? OR o.offer_id LIKE ? OR v.vendor_name LIKE ? OR e.emp_name LIKE ? OR c.cli_name LIKE ?)
     """
-    params = [f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%"]
+    params = [f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%"]
 
     if start_date:
         base_query += " AND o.offer_date >= ?"
@@ -109,7 +109,117 @@ def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="
             except:
                 pass
 
+        # 批量统计当前页型号 1 年内的历史报价提醒（单次聚合查询，不改表结构）
+        _attach_mpn_year_history_hints(conn, results)
+
         return results, total
+
+
+def _attach_mpn_year_history_hints(conn, results):
+    """为报价列表的每一行附加 1 年内历史报价小字提醒（区分同客户 / 其他客户）"""
+    if not results:
+        return
+    from datetime import datetime, timedelta
+
+    mpn_set = set()
+    for r in results:
+        for k in ("inquiry_mpn", "quoted_mpn"):
+            val = str(r.get(k) or "").strip().upper()
+            if val:
+                mpn_set.add(val)
+    if not mpn_set:
+        for r in results:
+            r["mpn_history_hint"] = None
+        return
+
+    cutoff_date = (datetime.now() - timedelta(days=365)).strftime("%Y-%m-%d")
+    mpn_list = list(mpn_set)
+    placeholders = ",".join("?" * len(mpn_list))
+
+    hist_rows = conn.execute(
+        f"""
+        SELECT o.offer_id, o.offer_date, o.inquiry_mpn, o.quoted_mpn,
+               o.offer_price_rmb, o.is_transferred,
+               COALESCE(o.cli_id, q.cli_id) AS resolved_cli_id
+        FROM uni_offer o
+        LEFT JOIN uni_quote q ON o.quote_id = q.quote_id
+        WHERE o.offer_date >= ?
+          AND (
+              UPPER(TRIM(COALESCE(o.inquiry_mpn, ''))) IN ({placeholders})
+              OR UPPER(TRIM(COALESCE(o.quoted_mpn, ''))) IN ({placeholders})
+          )
+        ORDER BY o.offer_date DESC, o.created_at DESC, o.offer_id DESC
+        """,
+        [cutoff_date] + mpn_list + mpn_list
+    ).fetchall()
+
+    # 按归一化型号建索引
+    by_mpn = {}
+    for hr in hist_rows:
+        hd = dict(hr)
+        keys = set()
+        for k in ("inquiry_mpn", "quoted_mpn"):
+            v = str(hd.get(k) or "").strip().upper()
+            if v:
+                keys.add(v)
+        for mk in keys:
+            by_mpn.setdefault(mk, []).append(hd)
+
+    def _fmt_price(val):
+        try:
+            num = float(val or 0)
+            if num <= 0:
+                return ""
+            return f"¥{num:.4f}".rstrip("0").rstrip(".")
+        except Exception:
+            return ""
+
+    for r in results:
+        row_id = r.get("offer_id")
+        row_cli = str(r.get("cli_id") or "").strip()
+        primary_mpn = str(r.get("inquiry_mpn") or r.get("quoted_mpn") or "").strip().upper()
+        if not primary_mpn or primary_mpn not in by_mpn:
+            r["mpn_history_hint"] = None
+            continue
+
+        matched = [h for h in by_mpn[primary_mpn] if h.get("offer_id") != row_id]
+        if not matched:
+            r["mpn_history_hint"] = None
+            continue
+
+        same_cli = [h for h in matched if row_cli and str(h.get("resolved_cli_id") or "").strip() == row_cli]
+        if same_cli:
+            latest = same_cli[0]
+            price_str = _fmt_price(latest.get("offer_price_rmb"))
+            has_order = any(str(h.get("is_transferred") or "") == "已转" for h in same_cli)
+            parts = [f"同客户1年内报过{len(same_cli)}次"]
+            if price_str:
+                parts.append(f"最近{price_str} ({latest.get('offer_date') or ''})")
+            elif latest.get("offer_date"):
+                parts.append(f"最近 {latest.get('offer_date')}")
+            if has_order:
+                parts.append("曾成单")
+            r["mpn_history_hint"] = {
+                "type": "same_cli",
+                "count": len(same_cli),
+                "text": " · ".join(parts),
+            }
+        else:
+            latest = matched[0]
+            price_str = _fmt_price(latest.get("offer_price_rmb"))
+            has_order = any(str(h.get("is_transferred") or "") == "已转" for h in matched)
+            parts = [f"1年内报过{len(matched)}次"]
+            if price_str:
+                parts.append(f"最近{price_str} ({latest.get('offer_date') or ''})")
+            elif latest.get("offer_date"):
+                parts.append(f"最近 {latest.get('offer_date')}")
+            if has_order:
+                parts.append("曾成单")
+            r["mpn_history_hint"] = {
+                "type": "other_cli",
+                "count": len(matched),
+                "text": " · ".join(parts),
+            }
 
 def get_all_offers():
     """获取全部报价记录（含关联名称、组合信息、汇率补算与利润计算）用于全量导出"""

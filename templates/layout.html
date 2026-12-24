@@ -734,6 +734,58 @@
         .data-table th.resizing {
             background: rgba(99, 102, 241, 0.1);
         }
+
+        /* ==================== 全站统一悬停反馈：按钮放大 + 列表/表格行置灰 ==================== */
+        :root {
+            --bg-hover: #e2e8f0;
+        }
+
+        [data-theme="dark"] {
+            --bg-hover: rgba(148, 163, 184, 0.16);
+        }
+
+        /* 通用数据表格行悬停置灰（覆盖各页面斑马纹 nth-child） */
+        .data-table tbody tr,
+        .results-table tbody tr td,
+        .om-detail-table tbody tr {
+            transition: background-color 0.15s ease;
+        }
+
+        .data-table tbody tr:hover {
+            background-color: #e2e8f0 !important;
+        }
+
+        [data-theme="dark"] .data-table tbody tr:hover {
+            background-color: rgba(148, 163, 184, 0.18) !important;
+        }
+
+        .copy-btn:hover {
+            background: #4f46e5;
+            transform: translateY(-50%) scale(1.08);
+        }
+
+        /* 全站主内容区与弹窗内可点击按钮统一悬停放大 + 按压反馈（排除菜单项、禁用按钮及行内复制按钮） */
+        .main-content button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn),
+        .modal button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn),
+        .modal-overlay button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn),
+        .modal-backdrop button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn) {
+            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, color 0.16s ease, filter 0.16s ease;
+            transform-origin: center;
+        }
+
+        .main-content button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):hover,
+        .modal button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):hover,
+        .modal-overlay button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):hover,
+        .modal-backdrop button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):hover {
+            transform: scale(1.04);
+        }
+
+        .main-content button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):active,
+        .modal button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):active,
+        .modal-overlay button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):active,
+        .modal-backdrop button:not(:disabled):not(.dropdown-item):not(.detail-att-menu-item):not(.copy-btn):active {
+            transform: scale(0.97);
+        }
     </style>
 </head>
 

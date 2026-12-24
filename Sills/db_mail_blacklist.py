@@ -2,9 +2,24 @@
 邮件数据库操作层 - 黑名单管理模块
 包含：黑名单CRUD、邮件黑名单标记、自动分类
 """
+import re
+from email.utils import parseaddr
 from typing import Dict, List, Any
 from Sills.base import get_db_connection
 from Sills.db_mail_folder import get_or_create_blacklist_folder
+
+
+def _extract_pure_email(raw_addr: str) -> str:
+    """从 'Name <a@b.com>' 或纯邮箱中提取小写纯邮箱地址"""
+    text = (raw_addr or "").strip()
+    if not text:
+        return ""
+    _, addr = parseaddr(text)
+    addr = (addr or "").strip().lower()
+    if addr and "@" in addr:
+        return addr
+    m = re.search(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", text)
+    return m.group(0).lower() if m else text.lower()
 
 
 def add_to_blacklist(email_addr: str, reason: str = None, account_id: int = None) -> bool:
@@ -19,16 +34,19 @@ def add_to_blacklist(email_addr: str, reason: str = None, account_id: int = None
     Returns:
         是否成功
     """
+    pure_addr = _extract_pure_email(email_addr)
+    if not pure_addr:
+        return False
     with get_db_connection() as conn:
         try:
             conn.execute("""
                 INSERT INTO mail_blacklist (email_addr, reason, account_id)
                 VALUES (?, ?, ?)
                 ON CONFLICT(email_addr) DO NOTHING
-            """, (email_addr, reason, account_id))
+            """, (pure_addr, reason, account_id))
             conn.commit()
             return True
-        except:
+        except Exception:
             return False
 
 
@@ -56,17 +74,20 @@ def get_blacklist_list(account_id: int = None) -> list:
 
 
 def is_in_blacklist(email_addr: str, account_id: int = None) -> bool:
-    """检查邮箱是否在黑名单中"""
+    """检查邮箱是否在黑名单中（大小写不敏感，自动提取纯邮箱）"""
+    pure_addr = _extract_pure_email(email_addr)
+    if not pure_addr:
+        return False
     with get_db_connection() as conn:
         if account_id is not None:
             row = conn.execute(
-                "SELECT COUNT(*) FROM mail_blacklist WHERE email_addr = ? AND (account_id = ? OR account_id IS NULL)",
-                (email_addr, account_id)
+                "SELECT COUNT(*) FROM mail_blacklist WHERE LOWER(email_addr) = ? AND (account_id = ? OR account_id IS NULL)",
+                (pure_addr, account_id)
             ).fetchone()
         else:
             row = conn.execute(
-                "SELECT COUNT(*) FROM mail_blacklist WHERE email_addr = ?",
-                (email_addr,)
+                "SELECT COUNT(*) FROM mail_blacklist WHERE LOWER(email_addr) = ?",
+                (pure_addr,)
             ).fetchone()
         return row[0] > 0 if row else False
 
@@ -144,6 +165,48 @@ def mark_email_as_blacklisted(mail_id: int) -> bool:
         )
         conn.commit()
         return result.rowcount > 0
+
+
+def blacklist_emails_and_senders(mail_ids: List[int], account_id: int = None, reason: str = "拖入黑名单") -> Dict[str, Any]:
+    """批量将邮件移入黑名单邮件箱，并自动将发件人加入服务器黑名单（以后不再接收）"""
+    clean_ids = [int(mid) for mid in (mail_ids or []) if str(mid).isdigit()]
+    if not clean_ids:
+        return {"blacklisted_count": 0, "added_addresses": []}
+
+    added_addresses: List[str] = []
+    seen = set()
+    placeholders = ",".join("?" * len(clean_ids))
+
+    with get_db_connection() as conn:
+        rows = conn.execute(
+            f"SELECT id, from_addr, account_id FROM uni_mail WHERE id IN ({placeholders})",
+            clean_ids
+        ).fetchall()
+
+        result = conn.execute(
+            f"UPDATE uni_mail SET is_blacklisted = 1 WHERE id IN ({placeholders})",
+            clean_ids
+        )
+        blacklisted_count = result.rowcount
+
+        for row in rows:
+            pure_addr = _extract_pure_email(row["from_addr"] if hasattr(row, "keys") else row[1])
+            row_acc_id = account_id if account_id is not None else (row["account_id"] if hasattr(row, "keys") else row[2])
+            if pure_addr and pure_addr not in seen:
+                seen.add(pure_addr)
+                conn.execute("""
+                    INSERT INTO mail_blacklist (email_addr, reason, account_id)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(email_addr) DO NOTHING
+                """, (pure_addr, reason, row_acc_id))
+                added_addresses.append(pure_addr)
+
+        conn.commit()
+
+    return {
+        "blacklisted_count": blacklisted_count,
+        "added_addresses": added_addresses
+    }
 
 
 def unmark_email_as_blacklisted(mail_id: int) -> bool:

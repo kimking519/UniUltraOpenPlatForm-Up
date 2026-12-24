@@ -196,6 +196,230 @@
         background: rgba(99, 102, 241, 0.06);
     }
 
+    .wo-item-quick-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin-top: 0.55rem;
+        padding-top: 0.45rem;
+        border-top: 1px dashed var(--border, #e2e8f0);
+    }
+
+    .wo-qbtn {
+        border: 1px solid transparent;
+        border-radius: 6px;
+        padding: 0.22rem 0.65rem;
+        font-size: 0.76rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        line-height: 1.3;
+    }
+
+    .wo-qbtn-approve {
+        background: #10B981;
+        color: #ffffff;
+    }
+    .wo-qbtn-approve:hover {
+        background: #059669;
+    }
+
+    .wo-qbtn-reject {
+        background: rgba(239, 68, 68, 0.10);
+        color: #DC2626;
+        border-color: rgba(239, 68, 68, 0.32);
+    }
+    .wo-qbtn-reject:hover {
+        background: #EF4444;
+        color: #ffffff;
+        border-color: #EF4444;
+    }
+
+    .wo-qbtn-exec {
+        background: rgba(59, 130, 246, 0.10);
+        color: #2563EB;
+        border-color: rgba(59, 130, 246, 0.30);
+    }
+    .wo-qbtn-exec:hover {
+        background: #2563EB;
+        color: #ffffff;
+        border-color: #2563EB;
+    }
+
+    .wo-qbtn-ai {
+        background: linear-gradient(135deg, #6366F1 0%, #4F46E5 100%);
+        color: #ffffff;
+    }
+    .wo-qbtn-ai:hover:not(:disabled) {
+        filter: brightness(1.08);
+    }
+    .wo-qbtn-ai:disabled {
+        opacity: 0.65;
+        cursor: not-allowed;
+    }
+
+    /* 一屏三段式决策视图（Action / 依据与红线 / 问题拆解） */
+    .brief-card {
+        border-radius: 10px;
+        padding: 0.9rem 1.05rem;
+        margin-bottom: 0.85rem;
+        border: 1px solid var(--border, #e2e8f0);
+        background: var(--card-bg, #ffffff);
+    }
+    .brief-card-action {
+        background: linear-gradient(135deg, rgba(59, 130, 246, 0.08) 0%, rgba(99, 102, 241, 0.05) 100%);
+        border-color: rgba(59, 130, 246, 0.30);
+    }
+    .brief-card-basis {
+        background: rgba(245, 158, 11, 0.05);
+        border-color: rgba(245, 158, 11, 0.28);
+    }
+    .brief-card-breakdown {
+        background: var(--bg-main, #f8fafc);
+        border-color: var(--border, #e2e8f0);
+    }
+    .brief-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-bottom: 0.55rem;
+    }
+    .brief-title {
+        font-size: 0.88rem;
+        font-weight: 700;
+        color: var(--text-main);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+    .brief-badge {
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: rgba(59, 130, 246, 0.14);
+        color: #1D4ED8;
+    }
+    .brief-summary {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--text-main);
+        line-height: 1.55;
+        margin-bottom: 0.55rem;
+    }
+    .brief-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.42rem;
+    }
+    .brief-list li {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+        font-size: 0.85rem;
+        line-height: 1.55;
+        color: var(--text-main);
+        word-break: break-word;
+    }
+    .brief-step-num {
+        flex-shrink: 0;
+        min-width: 20px;
+        height: 20px;
+        border-radius: 999px;
+        background: #3B82F6;
+        color: #ffffff;
+        font-size: 0.72rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-top: 2px;
+    }
+    .brief-step-num.basis {
+        background: #D97706;
+    }
+    .risk-hl {
+        background: rgba(239, 68, 68, 0.12);
+        color: #B91C1C;
+        padding: 0 4px;
+        border-radius: 4px;
+        font-weight: 600;
+    }
+    .payload-kv-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 0.55rem;
+        margin-bottom: 0.75rem;
+    }
+    .payload-kv-item {
+        background: var(--card-bg, #ffffff);
+        border: 1px solid var(--border, #e2e8f0);
+        border-radius: 8px;
+        padding: 0.45rem 0.65rem;
+        min-width: 0;
+    }
+    .payload-kv-label {
+        font-size: 0.72rem;
+        color: var(--text-muted, #64748B);
+        margin-bottom: 2px;
+    }
+    .payload-kv-val {
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: var(--text-main);
+        word-break: break-word;
+        overflow-wrap: anywhere;
+    }
+    .payload-array-block {
+        margin-top: 0.65rem;
+    }
+    .payload-array-title {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--text-muted, #64748B);
+        margin-bottom: 0.4rem;
+    }
+    .payload-chip-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+    .payload-chip {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 10px;
+        border-radius: 7px;
+        background: var(--card-bg, #ffffff);
+        border: 1px solid var(--border, #e2e8f0);
+        font-size: 0.8rem;
+        color: var(--text-main);
+        line-height: 1.4;
+        max-width: 100%;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+    }
+    .payload-step-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+    }
+    .payload-step-item {
+        padding: 0.45rem 0.7rem;
+        border-radius: 7px;
+        background: var(--card-bg, #ffffff);
+        border: 1px solid var(--border, #e2e8f0);
+        border-left: 3px solid #6366F1;
+        font-size: 0.82rem;
+        color: var(--text-main);
+        line-height: 1.45;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+    }
+
     .wo-item.selected {
         background: rgba(99, 102, 241, 0.12);
         border-left: 3px solid var(--primary, #6366F1);
@@ -669,8 +893,32 @@
                 closeWorkOrderDetail();
                 return;
             }
-            listEl.innerHTML = items.map(item => `
-                <div class="wo-item ${item.work_id === currentWorkId ? 'selected' : ''}" onclick="onClickWorkOrderItem('${esc(item.work_id)}')">
+            listEl.innerHTML = items.map(item => {
+                const widEsc = esc(item.work_id);
+                let quickActionsHtml = '';
+                if (item.status === 'pending_review') {
+                    quickActionsHtml = `
+                        <div class="wo-item-quick-actions" onclick="event.stopPropagation()">
+                            <button type="button" class="wo-qbtn wo-qbtn-approve" onclick="quickApproveWorkOrder('${widEsc}', this)">批准通过</button>
+                            <button type="button" class="wo-qbtn wo-qbtn-reject" onclick="openRejectModal('${widEsc}')">打回返工</button>
+                        </div>
+                    `;
+                } else if (item.status === 'working' || item.status === 'rejected') {
+                    const isRunning = !!aiRunningMap[item.work_id];
+                    quickActionsHtml = `
+                        <div class="wo-item-quick-actions" onclick="event.stopPropagation()">
+                            <button type="button" class="wo-qbtn wo-qbtn-ai" ${isRunning ? 'disabled' : ''} onclick="dispatchWorkOrderToAi('${widEsc}')">${isRunning ? 'AGY+MCP 办理中...' : '唤醒 AI (MCP) 办理'}</button>
+                        </div>
+                    `;
+                } else if (item.status === 'approved' || item.status === 'executed') {
+                    quickActionsHtml = `
+                        <div class="wo-item-quick-actions" onclick="event.stopPropagation()">
+                            <button type="button" class="wo-qbtn wo-qbtn-exec" onclick="markExecuted(true, '${widEsc}', this)">结案归档</button>
+                        </div>
+                    `;
+                }
+                return `
+                <div class="wo-item ${item.work_id === currentWorkId ? 'selected' : ''}" onclick="onClickWorkOrderItem('${widEsc}')">
                     <div class="wo-item-top">
                         <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
                             <span class="pill pill-${esc(item.status)}">${esc(item.status_label)}</span>
@@ -679,7 +927,7 @@
                             ${aiRunningMap[item.work_id] ? `<span class="pill pill-ai-running">AGY+MCP 办理中...</span>` : ''}
                             ${item.reject_count >= 2 ? `<span class="pill pill-warn">打回${item.reject_count}次</span>` : ''}
                         </div>
-                        <span style="font-size:0.74rem; color:var(--text-muted,#64748B);">${esc(item.work_id)}</span>
+                        <span style="font-size:0.74rem; color:var(--text-muted,#64748B);">${widEsc}</span>
                     </div>
                     <div class="wo-item-title">${esc(item.title)}</div>
                     <div class="wo-item-meta">
@@ -687,8 +935,10 @@
                         ${item.cli_name ? `<span>客户：${esc(item.cli_name)}</span>` : ''}
                         <span>${esc(item.updated_at)}</span>
                     </div>
+                    ${quickActionsHtml}
                 </div>
-            `).join('');
+            `;
+            }).join('');
 
             // 若当前打开的工单已不在当前列表中（例如审批/切换状态后），自动收起详情；否则保持不自动弹出
             if (currentWorkId && !items.some(i => i.work_id === currentWorkId)) {
@@ -701,31 +951,123 @@
         }
     }
 
+    // 常见业务字段中文映射（让董事长一眼看懂结构化拆解）
+    const PAYLOAD_FIELD_LABELS = {
+        mpn: '询价型号',
+        inquiry_mpn: '询价型号',
+        quoted_mpn: '报价型号',
+        brand: '品牌',
+        acceptable_brands: '可接受品牌',
+        qty: '需求数量 (pcs)',
+        inquiry_qty: '需求数量 (pcs)',
+        cli_id: '客户编号',
+        cli_name: '客户名称',
+        mail_id: '原始邮件 ID',
+        offer_id: '关联报价单',
+        parent_work_id: '关联主工单',
+        target_channels: '拆解核查渠道',
+        required_fields: '必核输出要素',
+        next_action: '下一步行动',
+        next_actions: '下一步行动清单',
+        platforms: '平台现货价量比对',
+        items: '明细清单',
+        unit_cost_usd_or_rmb: '单价成本 (USD/RMB)',
+        stock_qty_or_moq: '现货库存 / MOQ',
+        lead_time: '标准交期 (LT)',
+        date_code: '批次 (D/C)',
+        coc_source_maker_or_auth_disty: '原厂/授权代理 COC 来源',
+        ncnr_and_euc_requirement: 'NCNR 与 EUC 防务声明要求',
+        warranty_terms: '质保退换货条款',
+    };
+
+    function labelPayloadKey(k) {
+        return PAYLOAD_FIELD_LABELS[k] || k;
+    }
+
+    function highlightRiskTerms(text) {
+        const safe = esc(text || '');
+        return safe.replace(/(COC|EUC|NCNR|Non-Stock|防务|방산|亏损|严禁|高风险|原厂|授权代理|紧急询价)/gi, '<span class="risk-hl">$1</span>');
+    }
+
+    // 将 basis_text 智能拆分为「决策依据/约束」与「下一步 Action 清单」
+    function parseBasisSections(basisText) {
+        const lines = String(basisText || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        const basisItems = [];
+        const actionItems = [];
+        let mode = 'basis';
+        for (const line of lines) {
+            if (/^【.*(请|行动|Action|输出|执行|下一步|任务|核价清单|要求).*】$/i.test(line)) {
+                mode = 'action';
+                continue;
+            }
+            if (/^【.*(背景|约束|依据|现状|风险|情况).*】$/i.test(line)) {
+                mode = 'basis';
+                continue;
+            }
+            const cleanLine = line.replace(/^\d+[\.、\)]\s*/, '').trim();
+            if (!cleanLine) continue;
+            if (mode === 'action') actionItems.push(cleanLine);
+            else basisItems.push(cleanLine);
+        }
+        return { basisItems, actionItems };
+    }
+
     function renderPayload(payload) {
         if (!payload || (typeof payload === 'object' && Object.keys(payload).length === 0)) {
-            return '<div style="color:var(--text-muted,#64748B); font-size:0.85rem;">无附加结构化草稿数据</div>';
+            return '<div style="color:var(--text-muted,#64748B); font-size:0.84rem;">无附加结构化拆解数据</div>';
         }
         let html = '';
         if (typeof payload === 'object' && !Array.isArray(payload)) {
             const scalarPairs = [];
+            const stringArrayBlocks = [];
+            const tableBlocks = [];
+
             for (const [k, v] of Object.entries(payload)) {
-                if (Array.isArray(v) && v.length > 0 && typeof v[0] === 'object' && v[0] !== null) {
-                    const cols = Array.from(new Set(v.flatMap(row => Object.keys(row || {}))));
-                    html += `<div style="margin-top:0.5rem; font-weight:600; font-size:0.84rem;">${esc(k)}（共 ${v.length} 条）</div>`;
-                    html += `<div style="overflow-x:auto;"><table class="payload-table"><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>`;
-                    html += v.map(row => `<tr>${cols.map(c => `<td>${esc(typeof row[c] === 'object' ? JSON.stringify(row[c]) : row[c])}</td>`).join('')}</tr>`).join('');
-                    html += `</tbody></table></div>`;
-                } else {
-                    scalarPairs.push([k, typeof v === 'object' ? JSON.stringify(v) : v]);
+                if (Array.isArray(v)) {
+                    if (v.length === 0) continue;
+                    if (typeof v[0] === 'object' && v[0] !== null) {
+                        const cols = Array.from(new Set(v.flatMap(row => Object.keys(row || {}))));
+                        let tbl = `<div class="payload-array-block"><div class="payload-array-title">${esc(labelPayloadKey(k))}（共 ${v.length} 条）</div>`;
+                        tbl += `<div style="overflow-x:auto;"><table class="payload-table"><thead><tr>${cols.map(c => `<th>${esc(labelPayloadKey(c))}</th>`).join('')}</tr></thead><tbody>`;
+                        tbl += v.map(row => `<tr>${cols.map(c => `<td>${esc(typeof row[c] === 'object' ? JSON.stringify(row[c]) : row[c])}</td>`).join('')}</tr>`).join('');
+                        tbl += `</tbody></table></div></div>`;
+                        tableBlocks.push(tbl);
+                    } else {
+                        // 字符串/简单值数组：短项用自动换行胶囊，长项用左蓝线清单，彻底避免横向溢出重叠
+                        const vals = v.map(x => labelPayloadKey(String(x)));
+                        const isLong = vals.some(s => s.length > 26);
+                        if (isLong) {
+                            stringArrayBlocks.push(
+                                `<div class="payload-array-block"><div class="payload-array-title">${esc(labelPayloadKey(k))}（${vals.length} 项）</div>`
+                                + `<div class="payload-step-list">${vals.map((s, idx) => `<div class="payload-step-item"><strong>${idx + 1}.</strong> ${highlightRiskTerms(s)}</div>`).join('')}</div></div>`
+                            );
+                        } else {
+                            stringArrayBlocks.push(
+                                `<div class="payload-array-block"><div class="payload-array-title">${esc(labelPayloadKey(k))}</div>`
+                                + `<div class="payload-chip-list">${vals.map(s => `<span class="payload-chip">${esc(s)}</span>`).join('')}</div></div>`
+                            );
+                        }
+                    }
+                } else if (typeof v === 'object' && v !== null) {
+                    scalarPairs.push([k, JSON.stringify(v)]);
+                } else if (v !== '' && v !== null && v !== undefined) {
+                    scalarPairs.push([k, v]);
                 }
             }
+
             if (scalarPairs.length) {
-                html = `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.45rem; font-size:0.84rem;">`
-                    + scalarPairs.map(([k, v]) => `<div><strong>${esc(k)}：</strong>${esc(v)}</div>`).join('')
-                    + `</div>` + html;
+                html += `<div class="payload-kv-grid">`
+                    + scalarPairs.map(([k, v]) => `
+                        <div class="payload-kv-item">
+                            <div class="payload-kv-label">${esc(labelPayloadKey(k))}</div>
+                            <div class="payload-kv-val">${esc(v)}</div>
+                        </div>
+                    `).join('')
+                    + `</div>`;
             }
+            html += stringArrayBlocks.join('') + tableBlocks.join('');
         }
-        html += `<details style="margin-top:0.6rem; font-size:0.78rem;"><summary style="cursor:pointer; color:var(--text-muted,#64748B);">查看原始 JSON 数据</summary><pre style="margin-top:0.4rem; white-space:pre-wrap; word-break:break-all; font-size:0.76rem;">${esc(JSON.stringify(payload, null, 2))}</pre></details>`;
+        html += `<details style="margin-top:0.7rem; font-size:0.78rem;"><summary style="cursor:pointer; color:var(--text-muted,#64748B);">查看原始 JSON 数据</summary><pre style="margin-top:0.4rem; white-space:pre-wrap; word-break:break-all; font-size:0.76rem;">${esc(JSON.stringify(payload, null, 2))}</pre></details>`;
         return html;
     }
 
@@ -814,11 +1156,21 @@
                 </div>
             `).join('');
 
+            const parsedBasis = parseBasisSections(d.basis_text);
+            const nextRoleLabel = `${d.owner_emp_id || ''} ${d.owner_position || d.owner_name || ''}`.trim();
+            const actionStepItems = parsedBasis.actionItems.length
+                ? parsedBasis.actionItems
+                : (d.summary ? [d.summary] : ['待责任岗位补充具体执行计划']);
+            const basisListHtml = parsedBasis.basisItems.length
+                ? `<ul class="brief-list">${parsedBasis.basisItems.map((line, i) => `<li><span class="brief-step-num basis">${i + 1}</span><span>${highlightRiskTerms(line)}</span></li>`).join('')}</ul>`
+                : `<div style="font-size:0.85rem; color:var(--text-muted,#64748B);">暂无额外数据依据</div>`;
+            const actionListHtml = `<ul class="brief-list">${actionStepItems.map((line, i) => `<li><span class="brief-step-num">${i + 1}</span><span>${highlightRiskTerms(line)}</span></li>`).join('')}</ul>`;
+
             body.innerHTML = `
-                <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
+                <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center; margin-bottom:0.75rem;">
                     <span class="pill pill-${esc(d.status)}">${esc(d.status_label)}</span>
                     <span class="pill pill-stage">${esc(d.biz_stage_label)}</span>
-                    <span class="pill" style="background:rgba(100,116,139,0.12); color:var(--text-main);">责任岗：${esc(d.owner_emp_id)} ${esc(d.owner_position || d.owner_name)}</span>
+                    <span class="pill" style="background:rgba(100,116,139,0.12); color:var(--text-main);">责任岗：${esc(nextRoleLabel)}</span>
                     ${d.cli_id ? `<span class="pill" style="background:rgba(16,185,129,0.12); color:#059669;">客户：${esc(d.cli_id)} ${esc(d.cli_name)}</span>` : ''}
                     ${d.ref_id ? `<span class="pill" style="background:rgba(14,165,233,0.12); color:#0284C7;">关联：${esc(d.ref_type)} ${esc(d.ref_id)}</span>` : ''}
                     ${d.reject_count > 0 ? `<span class="pill pill-warn">累计打回 ${d.reject_count} 次${d.reject_count >= 2 ? '（建议复盘岗位SOP）' : ''}</span>` : ''}
@@ -827,18 +1179,31 @@
 
                 ${actionHtml}
 
-                <div class="detail-section">
-                    <div class="detail-section-title">核心结论 / 呈批摘要</div>
-                    <div style="font-size:0.9rem; white-space:pre-wrap; line-height:1.55;">${esc(d.summary || '（暂无摘要）')}</div>
+                <!-- ① 下一步要采取的 Action -->
+                <div class="brief-card brief-card-action">
+                    <div class="brief-head">
+                        <span class="brief-title">🎯 下一步行动（Next Action）</span>
+                        <span class="brief-badge">执行岗：${esc(nextRoleLabel || '未指定')}</span>
+                    </div>
+                    ${d.summary ? `<div class="brief-summary">${highlightRiskTerms(d.summary)}</div>` : ''}
+                    ${actionListHtml}
                 </div>
 
-                <div class="detail-section">
-                    <div class="detail-section-title">数据依据与风控排坑提示</div>
-                    <div style="font-size:0.87rem; white-space:pre-wrap; line-height:1.55;">${esc(d.basis_text || '（暂无数据依据）')}</div>
+                <!-- ② 决策依据与风控红线 -->
+                <div class="brief-card brief-card-basis">
+                    <div class="brief-head">
+                        <span class="brief-title">📌 依据与风控红线</span>
+                        <span style="font-size:0.74rem; color:#B45309;">关键风险词已自动高亮</span>
+                    </div>
+                    ${basisListHtml}
+                    ${d.basis_text ? `<details style="margin-top:0.55rem; font-size:0.76rem;"><summary style="cursor:pointer; color:var(--text-muted,#64748B);">查看完整依据原文</summary><div style="margin-top:0.4rem; white-space:pre-wrap; line-height:1.5; color:var(--text-muted,#475569);">${esc(d.basis_text)}</div></details>` : ''}
                 </div>
 
-                <div class="detail-section">
-                    <div class="detail-section-title">结构化草稿明细（平台现货价量 / 报价 / 水单核销等）</div>
+                <!-- ③ 问题拆解与关键参数 -->
+                <div class="brief-card brief-card-breakdown">
+                    <div class="brief-head">
+                        <span class="brief-title">🧩 问题拆解与关键参数</span>
+                    </div>
                     ${renderPayload(d.payload)}
                 </div>
 
@@ -852,13 +1217,16 @@
         }
     }
 
-    async function approveCurrent() {
-        if (!currentWorkId) return;
-        const note = document.getElementById('approve-note-input')?.value.trim() || '';
+    let pendingRejectWorkId = '';
+
+    async function approveCurrent(workIdOverride = '', noteOverride = null) {
+        const wid = workIdOverride || currentWorkId;
+        if (!wid) return;
+        const note = noteOverride !== null ? noteOverride : (document.getElementById('approve-note-input')?.value.trim() || '');
         const res = await fetch('/api/approval/approve', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ work_id: currentWorkId, note })
+            body: JSON.stringify({ work_id: wid, note })
         });
         const data = await res.json();
         if (data.success) {
@@ -869,16 +1237,31 @@
         }
     }
 
-    function openRejectModal() {
+    async function quickApproveWorkOrder(workId, btnEl) {
+        if (!workId) return;
+        if (btnEl) { btnEl.disabled = true; btnEl.textContent = '批准中...'; }
+        try {
+            await approveCurrent(workId, '快捷批准通过');
+        } finally {
+            if (btnEl) { btnEl.disabled = false; btnEl.textContent = '批准通过'; }
+        }
+    }
+
+    function openRejectModal(workIdOverride = '') {
+        pendingRejectWorkId = workIdOverride || currentWorkId;
+        if (!pendingRejectWorkId) return;
         document.getElementById('reject-reason-input').value = '';
         document.getElementById('reject-modal').classList.add('show');
     }
 
     function closeRejectModal() {
+        pendingRejectWorkId = '';
         document.getElementById('reject-modal').classList.remove('show');
     }
 
     async function confirmReject() {
+        const wid = pendingRejectWorkId || currentWorkId;
+        if (!wid) return;
         const reason = document.getElementById('reject-reason-input').value.trim();
         if (!reason) {
             alert('打回返工必须填写明确的打回批示');
@@ -887,7 +1270,7 @@
         const res = await fetch('/api/approval/reject', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ work_id: currentWorkId, reason })
+            body: JSON.stringify({ work_id: wid, reason })
         });
         const data = await res.json();
         if (data.success) {
@@ -899,19 +1282,25 @@
         }
     }
 
-    async function markExecuted(close) {
-        if (!currentWorkId) return;
-        const res = await fetch('/api/approval/execute', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ work_id: currentWorkId, close })
-        });
-        const data = await res.json();
-        if (data.success) {
-            if (typeof showToast === 'function') showToast(data.message, 'success');
-            await refreshAll();
-        } else {
-            alert(data.message || '操作失败');
+    async function markExecuted(close, workIdOverride = '', btnEl = null) {
+        const wid = workIdOverride || currentWorkId;
+        if (!wid) return;
+        if (btnEl) { btnEl.disabled = true; btnEl.textContent = '处理中...'; }
+        try {
+            const res = await fetch('/api/approval/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ work_id: wid, close })
+            });
+            const data = await res.json();
+            if (data.success) {
+                if (typeof showToast === 'function') showToast(data.message, 'success');
+                await refreshAll();
+            } else {
+                alert(data.message || '操作失败');
+            }
+        } finally {
+            if (btnEl) { btnEl.disabled = false; btnEl.textContent = '结案归档'; }
         }
     }
 

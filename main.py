@@ -5440,8 +5440,8 @@ async def api_mail_draft_list(
 
 @app.post("/api/mail/draft")
 async def api_mail_save_draft(request: Request, current_user: dict = Depends(login_required)):
-    """保存草稿"""
-    from Sills.db_mail import save_draft
+    """保存或原地更新草稿（传入 draft_id 时复用原草稿，避免重复生成）"""
+    from Sills.db_mail import save_draft, update_draft
     data = await request.json()
 
     account = get_mail_config()
@@ -5456,7 +5456,19 @@ async def api_mail_save_draft(request: Request, current_user: dict = Depends(log
         'account_id': account_id
     }
 
-    draft_id = save_draft(draft_data)
+    raw_draft_id = data.get('draft_id')
+    draft_id = None
+    if raw_draft_id not in (None, '', 'null', 'undefined'):
+        try:
+            existing_id = int(raw_draft_id)
+            if update_draft(existing_id, draft_data):
+                draft_id = existing_id
+                # 无附件保存时清理旧附件，保持与当前编辑状态一致
+                _delete_draft_attachments(draft_id)
+        except Exception:
+            draft_id = None
+    if not draft_id:
+        draft_id = save_draft(draft_data)
     return {"success": True, "draft_id": draft_id}
 
 
@@ -5542,8 +5554,8 @@ async def api_mail_save_draft_with_attachments(
     request: Request,
     current_user: dict = Depends(login_required)
 ):
-    """保存带附件的草稿"""
-    from Sills.db_mail import save_draft
+    """保存或原地更新带附件的草稿（传入 draft_id 时复用原草稿并覆盖附件）"""
+    from Sills.db_mail import save_draft, update_draft
     form = await request.form(max_part_size=50 * 1024 * 1024)
     account = get_mail_config()
     account_id = account.get('id') if account else None
@@ -5556,7 +5568,17 @@ async def api_mail_save_draft_with_attachments(
         'html_content': form.get('html_body', ''),
         'account_id': account_id
     }
-    draft_id = save_draft(draft_data)
+    raw_draft_id = form.get('draft_id')
+    draft_id = None
+    if raw_draft_id not in (None, '', 'null', 'undefined'):
+        try:
+            existing_id = int(raw_draft_id)
+            if update_draft(existing_id, draft_data):
+                draft_id = existing_id
+        except Exception:
+            draft_id = None
+    if not draft_id:
+        draft_id = save_draft(draft_data)
 
     attachments = []
     for value in form.getlist('attachments'):
@@ -5568,6 +5590,7 @@ async def api_mail_save_draft_with_attachments(
                     'content_type': value.content_type or 'application/octet-stream',
                     'content': content,
                 })
+    _delete_draft_attachments(draft_id)
     saved_atts = _save_draft_attachments(draft_id, attachments)
     return {"success": True, "draft_id": draft_id, "attachments": saved_atts}
 
@@ -5689,15 +5712,34 @@ async def api_mail_move_to_folder(
 
 @app.post("/api/mail/batch-move")
 async def api_mail_batch_move(request: Request, current_user: dict = Depends(login_required)):
-    """批量移动邮件到指定文件夹"""
-    from Sills.db_mail import move_emails_to_folder
+    """批量移动邮件到指定文件夹（支持 folder_id='spam' 移入垃圾邮件箱）"""
+    from Sills.db_mail import move_emails_to_folder, get_or_create_spam_folder
     data = await request.json()
     mail_ids = data.get('ids', [])
-    folder_id = data.get('folder_id')  # None表示移回收件箱
+    folder_id = data.get('folder_id')  # None表示移回收件箱, 'spam'表示垃圾邮件箱
     if not mail_ids:
         return {"success": False, "message": "No mail ids provided"}
+    if folder_id == 'spam':
+        account = get_mail_config()
+        account_id = account.get('id') if account else None
+        folder_id = get_or_create_spam_folder(account_id)
     moved = move_emails_to_folder(mail_ids, folder_id)
     return {"success": True, "moved": moved}
+
+
+@app.post("/api/mail/batch-blacklist")
+async def api_mail_batch_blacklist(request: Request, current_user: dict = Depends(login_required)):
+    """批量将邮件移入黑名单邮件箱，并自动将发件人加入服务器黑名单"""
+    from Sills.db_mail import blacklist_emails_and_senders
+    data = await request.json()
+    mail_ids = data.get('ids', [])
+    reason = data.get('reason', '拖入黑名单')
+    if not mail_ids:
+        return {"success": False, "message": "未选择邮件"}
+    account = get_mail_config()
+    account_id = account.get('id') if account else None
+    result = blacklist_emails_and_senders(mail_ids, account_id=account_id, reason=reason)
+    return {"success": True, **result}
 
 
 @app.post("/api/mail/{mail_id}/blacklist")

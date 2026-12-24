@@ -3,6 +3,9 @@
 将各功能模块统一导出，保持向后兼容性
 """
 
+# 数据库连接向后兼容导出
+from Sills.base import get_db_connection
+
 # 核心操作模块
 from Sills.db_mail_core import (
     get_mail_list, get_mail_by_id, get_trash_list,
@@ -54,7 +57,7 @@ from Sills.db_mail_blacklist import (
     add_to_blacklist, remove_from_blacklist, get_blacklist_list, is_in_blacklist,
     get_blacklisted_list, get_blacklisted_count,
     mark_email_as_blacklisted, unmark_email_as_blacklisted,
-    auto_classify_blacklist, get_unread_count
+    blacklist_emails_and_senders, auto_classify_blacklist, get_unread_count
 )
 
 # 分类模块

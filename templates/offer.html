@@ -450,6 +450,32 @@
     .toast-tip.show { opacity: 1; }
     .toast-tip.error { background: #ef4444; }
     .toast-tip.success { background: #10b981; }
+
+    /* 型号 1 年内历史报价小字提醒 */
+    .mpn-clickable {
+        cursor: pointer;
+    }
+    .mpn-history-hint {
+        display: block;
+        margin-top: 2px;
+        font-size: 11px;
+        line-height: 1.25;
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+    .mpn-history-hint.same-cli {
+        color: #d97706;
+    }
+    .mpn-history-hint.other-cli {
+        color: #2563eb;
+    }
+    [data-theme="dark"] .mpn-history-hint.same-cli {
+        color: #fbbf24;
+    }
+    [data-theme="dark"] .mpn-history-hint.other-cli {
+        color: #60a5fa;
+    }
 </style>
 
 <div class="page-header">
@@ -632,9 +658,9 @@
                     <td>{{ row.cli_name }}</td>
                     {% endif %}
 
-                    <td class="copyable-cell" ondblclick="makeEditable(this, '{{ row.offer_id }}', 'inquiry_mpn')"><span>{{ row.inquiry_mpn
-                            }}</span><button class="copy-btn" onclick="event.stopPropagation(); copyToClipboard('{{ row.inquiry_mpn }}', this)">复制</button></td>
-                    <td class="copyable-cell" data-field="quoted_mpn" ondblclick="makeEditable(this, '{{ row.offer_id }}', 'quoted_mpn')"><span>{{ row.quoted_mpn
+                    <td class="copyable-cell mpn-clickable" data-mpn="{{ row.inquiry_mpn }}" onclick="handleMpnCtrlClick(event, this.dataset.mpn)" ondblclick="makeEditable(this, '{{ row.offer_id }}', 'inquiry_mpn')" title="按住 Ctrl 点击搜索该型号历史记录"><span>{{ row.inquiry_mpn
+                            }}</span>{% if row.mpn_history_hint %}<span class="mpn-history-hint {{ 'same-cli' if row.mpn_history_hint.type == 'same_cli' else 'other-cli' }}" onclick="event.stopPropagation(); searchMpnHistory('{{ row.inquiry_mpn or row.quoted_mpn }}')" title="点击搜索该型号历史报价记录">{{ '⚠ ' if row.mpn_history_hint.type == 'same_cli' else 'ℹ ' }}{{ row.mpn_history_hint.text }}</span>{% endif %}<button class="copy-btn" onclick="event.stopPropagation(); copyToClipboard('{{ row.inquiry_mpn }}', this)">复制</button></td>
+                    <td class="copyable-cell mpn-clickable" data-field="quoted_mpn" data-mpn="{{ row.quoted_mpn }}" onclick="handleMpnCtrlClick(event, this.dataset.mpn)" ondblclick="makeEditable(this, '{{ row.offer_id }}', 'quoted_mpn')" title="按住 Ctrl 点击搜索该型号历史记录"><span>{{ row.quoted_mpn
                             }}</span><button class="copy-btn" onclick="event.stopPropagation(); copyToClipboard('{{ row.quoted_mpn }}', this)">复制</button></td>
                     <td ondblclick="makeEditable(this, '{{ row.offer_id }}', 'quoted_brand')"><span>{{ row.quoted_brand
                             }}</span></td>
@@ -3197,6 +3223,24 @@
     document.addEventListener('DOMContentLoaded', fxRenderButtons);
 
     // 应用筛选条件，跳转到指定页
+    function searchMpnHistory(mpn) {
+        const kw = (mpn || '').trim();
+        if (!kw) return;
+        const searchEl = document.getElementById('search');
+        if (searchEl) {
+            searchEl.value = kw;
+            searchEl.focus();
+            applyFilters(1);
+        }
+    }
+
+    function handleMpnCtrlClick(event, mpn) {
+        if (!event || !(event.ctrlKey || event.metaKey)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        searchMpnHistory(mpn);
+    }
+
     function applyFilters(page = 1) {
         const search = encodeURIComponent(document.getElementById('search').value.trim());
         const start_date = document.getElementById('start_date').value;
