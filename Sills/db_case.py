@@ -632,3 +632,29 @@ def close_case_strict(case_id: str, note: str = "", force: bool = False) -> tupl
         content=event_content,
     )
     return True, "已归档并移入「已归档」"
+
+
+def restore_case(case_id: str, reason: str, actor: str = "chairman") -> tuple[bool, str]:
+    """恢复已归档 Case 到进行中（必须填写恢复原因，时间轴留痕）。"""
+    text = (reason or "").strip()
+    if not text:
+        return False, "恢复原因不能为空，请填写恢复原因"
+    c = get_case_detail(case_id)
+    if not c:
+        return False, "跟单不存在或已被删除"
+    if c.get("status") != "closed":
+        return False, "该跟单不在已归档状态，无需恢复"
+
+    update_case_fields(case_id, {"status": "active"})
+    stages = c.get("stages") or []
+    cur_stage = c.get("stage") or ""
+    cur_label = next((s["label"] for s in stages if s["id"] == cur_stage), cur_stage or "恢复")
+    append_case_event(
+        case_id=case_id,
+        stage=cur_label,
+        actor_role=actor or "chairman",
+        event_type="reopened",
+        title="恢复已归档跟单（重新启用）",
+        content=f"恢复原因：{text}",
+    )
+    return True, "已恢复至正式跟单区（进行中）"
