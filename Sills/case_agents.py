@@ -57,6 +57,8 @@ def dispatch_case_to_agent(
     c = get_case_detail(case_id)
     if not c:
         return {"success": False, "message": f"未找到跟单 {case_id}"}
+    if c.get("status") == "pending_review":
+        return {"success": False, "message": "该跟单尚在待转区，需董事长点击「同意进入」后才可派发 AI 员工。"}
     agent = get_agent(agent_id)
     if not agent:
         return {"success": False, "message": f"未找到 AI 员工 {agent_id}"}
@@ -233,7 +235,7 @@ def run_mail_patrol_scan(trigger_type: str = "manual", limit: int = 12) -> dict[
             created_cases.append(c_res["case_id"])
 
     ms = int((time.time() - t0) * 1000)
-    summary = f"巡查收件箱最近 {len(mails)} 封邮件，新立项 {len(created_cases)} 笔跟单" + (f"（{', '.join(created_cases)}）" if created_cases else "（无新增遗漏）")
+    summary = f"巡查收件箱最近 {len(mails)} 封邮件，自动新建 {len(created_cases)} 笔到「待转区」（需董事长同意后才进入正式跟单）" + (f"：{', '.join(created_cases[:5])}" if created_cases else "（无新增遗漏）")
     record_agent_run_finish(
         run_id=run_id,
         agent_id=agent["agent_id"],

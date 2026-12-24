@@ -278,7 +278,7 @@ def register_case_tools(mcp: MCPServer, role: str = "readonly") -> None:
         raw_requirement: str = "",
         source_mail_id: Optional[int] = None,
     ) -> dict[str, Any]:
-        """创建一条新的全生命周期跟单或非订单专项 Case。"""
+        """创建一条新的跟单 Case（AI/MCP 调用一律进入待转区 pending_review，须董事长同意后进入正式区）。"""
         from Sills.db_case import create_case
         return call_sills(
             create_case,
