@@ -3822,6 +3822,7 @@
                 <button type="button" class="detail-toolbar-btn ai" onclick="analyzeEmail()">✨ AI 分析</button>
                 <button type="button" class="detail-toolbar-btn ai" onclick="openAiReplyModal()">✍ AI 回复</button>
                 <button type="button" class="detail-toolbar-btn" id="toggleMailInquiryBtn" onclick="toggleMailInquiryBox()" style="color: #059669; border-color: rgba(16, 185, 129, 0.38); background: rgba(16, 185, 129, 0.08);">📝 录入询价</button>
+                <button type="button" class="detail-toolbar-btn" id="sendMailToCaseBtn" onclick="sendCurrentMailToCaseCenter()" style="color: #4F46E5; border-color: rgba(99, 102, 241, 0.38); background: rgba(99, 102, 241, 0.08);">📌 转入跟单</button>
                 <button type="button" class="detail-toolbar-btn" id="moveToInboxBtn" style="display: none; color: #3B82F6;" onclick="moveCurrentEmailToInbox()">移回收件箱</button>
                 <button type="button" class="detail-toolbar-btn" id="restoreBtn" style="display: none; color: #22C55E;" onclick="restoreCurrentEmail()">恢复</button>
                 <button type="button" class="detail-toolbar-btn" id="unblacklistBtn" style="display: none; color: #3B82F6;" onclick="unblacklistCurrentEmail()">移出黑名单</button>
@@ -8640,6 +8641,46 @@
 
     // AI analyze (支持选择模型，默认优先 AGY；结果自动持久化并覆盖前端详情缓存)
     let __aiAnalyzeTimerId = null;
+
+    async function sendCurrentMailToCaseCenter() {
+        if (!currentMailId) return;
+        const btn = document.getElementById('sendMailToCaseBtn');
+        if (btn) btn.disabled = true;
+        try {
+            const subj = (document.getElementById('detailSubject')?.textContent || '').trim();
+            const fromTxt = (document.getElementById('detailFrom')?.textContent || '').trim();
+            const cached = __mailDetailCache.get(currentMailId);
+            const em = cached && cached.email ? cached.email : {};
+            const bodyText = (em.content || '').slice(0, 1600);
+            const res = await fetch('/api/case/intake', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    case_type: 'order',
+                    source_channel: '邮件',
+                    source_mail_id: currentMailId,
+                    cli_id: em.cli_id || '',
+                    cli_name: em.cli_name || em.from_name || fromTxt,
+                    title: subj || `邮件需求 #${currentMailId}`,
+                    raw_requirement: `发件人: ${fromTxt}\n主题: ${subj}\n\n${bodyText}`,
+                }),
+            });
+            const d = await res.json();
+            if (d.success && d.case) {
+                const msg = d.existed
+                    ? `该邮件已在跟单 ${d.case.case_id} 中`
+                    : `已转入全生命周期跟单：${d.case.case_id}`;
+                if (typeof showToast === 'function') showToast(msg, 'success');
+                else alert(msg);
+            } else {
+                alert(d.message || '转入跟单失败');
+            }
+        } catch (err) {
+            alert('转入跟单异常：' + err.message);
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
 
     async function analyzeEmail() {
         const targetMailId = currentMailId;
