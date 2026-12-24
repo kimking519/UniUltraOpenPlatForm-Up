@@ -4435,9 +4435,10 @@ async def api_mail_list(
     page_size: int = 20,
     search: str = None,
     cli_id: str = None,
+    include_content: bool = False,
     current_user: dict = Depends(login_required)
 ):
-    """获取邮件列表（用户隔离，支持按客户筛选）"""
+    """获取邮件列表（用户隔离，支持按客户筛选与可选正文搜索）"""
     # 限制每页数量在1-1000之间
     page_size = max(1, min(1000, page_size))
     is_sent = 1 if folder == "sent" else 0
@@ -4451,6 +4452,7 @@ async def api_mail_list(
         search=search,
         account_id=account_id,
         cli_id=(cli_id or "").strip() or None if is_sent == 0 else None,
+        include_content=include_content,
     )
     return result
 
@@ -5386,6 +5388,7 @@ async def api_get_mails_by_folder(
     page: int = 1,
     page_size: int = 20,
     search: str = None,
+    include_content: bool = False,
     current_user: dict = Depends(login_required)
 ):
     """获取指定文件夹的邮件列表"""
@@ -5393,7 +5396,7 @@ async def api_get_mails_by_folder(
     account = get_mail_config()
     account_id = account.get('id') if account else None
 
-    result = get_mails_by_folder(folder_id, page, page_size, search, account_id)
+    result = get_mails_by_folder(folder_id, page, page_size, search, account_id, include_content=include_content)
     return result
 
 
@@ -5402,6 +5405,7 @@ async def api_mail_trash_list(
     page: int = 1,
     page_size: int = 20,
     search: str = None,
+    include_content: bool = False,
     current_user: dict = Depends(login_required)
 ):
     """获取回收站邮件列表"""
@@ -5409,7 +5413,7 @@ async def api_mail_trash_list(
     page_size = max(1, min(1000, page_size))
     account = get_mail_config()
     account_id = account.get('id') if account else None
-    result = get_trash_list(page=page, limit=page_size, search=search, account_id=account_id)
+    result = get_trash_list(page=page, limit=page_size, search=search, account_id=account_id, include_content=include_content)
     return result
 
 
@@ -5442,6 +5446,7 @@ async def api_mail_draft_list(
     page: int = 1,
     page_size: int = 20,
     search: str = None,
+    include_content: bool = False,
     current_user: dict = Depends(login_required)
 ):
     """获取草稿列表"""
@@ -5449,7 +5454,7 @@ async def api_mail_draft_list(
     page_size = max(1, min(1000, page_size))
     account = get_mail_config()
     account_id = account.get('id') if account else None
-    result = get_draft_list(page=page, limit=page_size, search=search, account_id=account_id)
+    result = get_draft_list(page=page, limit=page_size, search=search, account_id=account_id, include_content=include_content)
     return result
 
 
@@ -5684,6 +5689,7 @@ async def api_mail_blacklisted_list(
     page: int = 1,
     page_size: int = 20,
     search: str = None,
+    include_content: bool = False,
     current_user: dict = Depends(login_required)
 ):
     """获取黑名单邮件列表"""
@@ -5691,7 +5697,7 @@ async def api_mail_blacklisted_list(
     page_size = max(1, min(1000, page_size))
     account = get_mail_config()
     account_id = account.get('id') if account else None
-    result = get_blacklisted_list(page=page, limit=page_size, search=search, account_id=account_id)
+    result = get_blacklisted_list(page=page, limit=page_size, search=search, account_id=account_id, include_content=include_content)
     return result
 
 
@@ -5700,6 +5706,7 @@ async def api_mail_spam_list(
     page: int = 1,
     page_size: int = 20,
     search: str = None,
+    include_content: bool = False,
     current_user: dict = Depends(login_required)
 ):
     """获取垃圾邮件列表"""
@@ -5707,7 +5714,7 @@ async def api_mail_spam_list(
     page_size = max(1, min(1000, page_size))
     account = get_mail_config()
     account_id = account.get('id') if account else None
-    result = get_spam_list(page=page, limit=page_size, search=search, account_id=account_id)
+    result = get_spam_list(page=page, limit=page_size, search=search, account_id=account_id, include_content=include_content)
     return result
 
 

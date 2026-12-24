@@ -847,6 +847,43 @@
             background: rgba(148, 163, 184, 0.45);
             color: #ffffff;
         }
+
+        /* ==================== 左侧菜单「新窗口打开」按钮 (↗) ==================== */
+        .sidebar-menu .menu-item {
+            position: relative;
+        }
+
+        .menu-popout-btn {
+            margin-left: auto;
+            width: 22px;
+            height: 22px;
+            padding: 0;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: #94A3B8;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            opacity: 0;
+            flex-shrink: 0;
+            transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+        }
+
+        .sidebar-menu .menu-item:hover .menu-popout-btn {
+            opacity: 1;
+        }
+
+        .menu-popout-btn:hover {
+            background: rgba(99, 102, 241, 0.25);
+            color: #ffffff;
+            transform: scale(1.12);
+        }
+
+        .sidebar.collapsed .menu-popout-btn {
+            display: none !important;
+        }
     </style>
 </head>
 
@@ -1918,6 +1955,59 @@ body {
                 if (e.target && e.target.matches && e.target.matches(SEARCH_SELECTOR)) {
                     enhanceSearchInput(e.target);
                 }
+            });
+        })();
+
+        /* 独立新窗口打开（EXE 端调用 pywebview 原生多窗口共享登录态；浏览器端新标签页打开） */
+        function openInNewWindow(path, title) {
+            const target = (path || '/').trim();
+            if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.open_new_window === 'function') {
+                window.pywebview.api.open_new_window(target, title || '');
+            } else {
+                window.open(target, '_blank');
+            }
+        }
+
+        (function initSidebarMultiWindow() {
+            document.addEventListener('DOMContentLoaded', () => {
+                document.querySelectorAll('.sidebar-menu a.menu-item[href]').forEach(link => {
+                    if (link.dataset.popoutBound) return;
+                    link.dataset.popoutBound = '1';
+
+                    const href = link.getAttribute('href');
+                    if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+                    const labelEl = link.querySelector('span');
+                    const title = labelEl ? labelEl.textContent.trim() : '';
+
+                    // Ctrl+点击 或 鼠标中键直接在新窗口打开
+                    link.addEventListener('click', (e) => {
+                        if (e.ctrlKey || e.metaKey) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            openInNewWindow(href, title);
+                        }
+                    });
+                    link.addEventListener('auxclick', (e) => {
+                        if (e.button === 1) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            openInNewWindow(href, title);
+                        }
+                    });
+
+                    // 菜单右侧增加悬停浮现的 ↗ 新窗口按钮
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'menu-popout-btn';
+                    btn.title = `在新窗口打开「${title || href}」（也可 Ctrl+点击 或 中键）`;
+                    btn.innerHTML = '<svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>';
+                    btn.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        openInNewWindow(href, title);
+                    });
+                    link.appendChild(btn);
+                });
             });
         })();
     </script>

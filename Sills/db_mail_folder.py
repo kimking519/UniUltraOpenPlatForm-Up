@@ -416,7 +416,8 @@ def auto_classify_emails(account_id: int = None) -> Dict[str, int]:
 
 
 def get_mails_by_folder(folder_id: int, page: int = 1, limit: int = 20,
-                        search: str = None, account_id: int = None) -> Dict[str, Any]:
+                        search: str = None, account_id: int = None,
+                        include_content: bool = False) -> Dict[str, Any]:
     """获取指定文件夹的邮件列表"""
     offset = (page - 1) * limit
     params = [folder_id]
@@ -435,11 +436,17 @@ def get_mails_by_folder(folder_id: int, page: int = 1, limit: int = 20,
         count_params.append(account_id)
 
     if search and str(search).strip():
-        query += " AND (LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ?)"
-        count_query += " AND (LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ?)"
         search_param = f"%{str(search).strip().lower()}%"
-        params.extend([search_param, search_param])
-        count_params.extend([search_param, search_param])
+        if include_content:
+            cond = " AND (LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(from_name, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ? OR LOWER(COALESCE(content, '')) LIKE ?)"
+            params.extend([search_param, search_param, search_param, search_param])
+            count_params.extend([search_param, search_param, search_param, search_param])
+        else:
+            cond = " AND (LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(from_name, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ?)"
+            params.extend([search_param, search_param, search_param])
+            count_params.extend([search_param, search_param, search_param])
+        query += cond
+        count_query += cond
 
     query += " ORDER BY received_at DESC NULLS LAST, id DESC LIMIT ? OFFSET ?"
     params.extend([limit, offset])
@@ -467,12 +474,13 @@ def get_mails_by_folder(folder_id: int, page: int = 1, limit: int = 20,
 
 # ============ 垃圾邮件文件夹功能 ============
 
-def get_spam_list(page: int = 1, limit: int = 20, search: str = None, account_id: int = None) -> Dict[str, Any]:
+def get_spam_list(page: int = 1, limit: int = 20, search: str = None, account_id: int = None,
+                  include_content: bool = False) -> Dict[str, Any]:
     """
     获取垃圾邮件列表（分页）
     """
     spam_folder_id = get_or_create_spam_folder(account_id)
-    return get_mails_by_folder(spam_folder_id, page, limit, search, account_id)
+    return get_mails_by_folder(spam_folder_id, page, limit, search, account_id, include_content=include_content)
 
 
 def get_spam_count(account_id: int = None) -> int:

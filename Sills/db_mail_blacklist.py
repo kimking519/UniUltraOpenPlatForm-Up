@@ -92,7 +92,8 @@ def is_in_blacklist(email_addr: str, account_id: int = None) -> bool:
         return row[0] > 0 if row else False
 
 
-def get_blacklisted_list(page: int = 1, limit: int = 20, search: str = None, account_id: int = None) -> Dict[str, Any]:
+def get_blacklisted_list(page: int = 1, limit: int = 20, search: str = None, account_id: int = None,
+                         include_content: bool = False) -> Dict[str, Any]:
     """获取黑名单邮件列表（分页）"""
     offset = (page - 1) * limit
     params = []
@@ -111,11 +112,17 @@ def get_blacklisted_list(page: int = 1, limit: int = 20, search: str = None, acc
         count_params.append(account_id)
 
     if search and str(search).strip():
-        query += " AND (LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ?)"
-        count_query += " AND (LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ?)"
         search_param = f"%{str(search).strip().lower()}%"
-        params.extend([search_param, search_param])
-        count_params.extend([search_param, search_param])
+        if include_content:
+            cond = " AND (LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(from_name, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ? OR LOWER(COALESCE(content, '')) LIKE ?)"
+            params.extend([search_param, search_param, search_param, search_param])
+            count_params.extend([search_param, search_param, search_param, search_param])
+        else:
+            cond = " AND (LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(from_name, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ?)"
+            params.extend([search_param, search_param, search_param])
+            count_params.extend([search_param, search_param, search_param])
+        query += cond
+        count_query += cond
 
     query += " ORDER BY received_at DESC NULLS LAST, id DESC LIMIT ? OFFSET ?"
     params.extend([limit, offset])

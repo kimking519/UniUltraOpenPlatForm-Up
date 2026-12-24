@@ -259,18 +259,18 @@
 
     .compose-btn {
         width: 100%;
-        padding: 0.8rem 1rem;
+        padding: 0.75rem 1rem;
         background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%);
         color: white;
         border: none;
         border-radius: 10px;
-        font-size: 0.95rem;
+        font-size: 0.99rem;
         font-weight: 600;
         cursor: pointer;
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 0.55rem;
+        gap: 0.5rem;
         box-shadow: 0 3px 10px rgba(99, 102, 241, 0.22);
         transition: all 0.2s;
     }
@@ -293,15 +293,15 @@
     .folder-item {
         display: flex;
         align-items: center;
-        gap: 0.75rem;
-        padding: 0.68rem 0.85rem;
-        font-size: 0.94rem;
+        gap: 0.7rem;
+        padding: 0.64rem 0.8rem;
+        font-size: 0.98rem;
         font-weight: 500;
         line-height: 1.3;
         border-radius: 10px;
         cursor: pointer;
         transition: background-color 0.18s, color 0.18s;
-        margin-bottom: 0.35rem;
+        margin-bottom: 0.3rem;
         user-select: none;
     }
 
@@ -326,9 +326,9 @@
         margin-left: auto;
         background: var(--primary);
         color: white;
-        font-size: 0.78rem;
+        font-size: 0.83rem;
         font-weight: 600;
-        padding: 0.18rem 0.55rem;
+        padding: 0.16rem 0.52rem;
         min-width: 24px;
         text-align: center;
         border-radius: 999px;
@@ -348,23 +348,28 @@
         flex-wrap: nowrap;
         overflow-x: auto;
         scrollbar-width: thin;
-        padding: 0.55rem 0.75rem;
+        padding: 0.6rem 0.85rem;
         border-bottom: 1px solid var(--border);
-        gap: 0.45rem;
+        gap: 0.5rem;
     }
 
     .mail-toolbar .toolbar-btn {
-        padding: 0.32rem 0.6rem;
-        font-size: 0.8rem;
+        height: 36px;
+        padding: 0 0.72rem;
+        font-size: 0.88rem;
+        font-weight: 500;
+        border-radius: 8px;
         white-space: nowrap;
         flex-shrink: 0;
     }
 
     .mail-toolbar .customer-filter-select {
-        max-width: 150px;
+        height: 36px;
+        max-width: 170px;
         flex-shrink: 0;
-        padding: 0.35rem 0.55rem;
-        font-size: 0.8rem;
+        padding: 0 0.65rem;
+        font-size: 0.88rem;
+        border-radius: 8px;
     }
 
     .page-size-group {
@@ -376,19 +381,20 @@
     }
 
     .page-size-label {
-        font-size: 0.8rem;
+        font-size: 0.88rem;
         color: var(--text-muted);
         margin-right: 0.35rem;
         white-space: nowrap;
     }
 
     .page-size-select {
-        padding: 0.35rem 0.5rem;
+        height: 36px;
+        padding: 0 0.55rem;
         border: 1px solid var(--border);
-        border-radius: var(--radius);
+        border-radius: 8px;
         background: var(--bg-main);
         color: var(--text-main);
-        font-size: 0.8rem;
+        font-size: 0.88rem;
         cursor: pointer;
         outline: none;
     }
@@ -490,7 +496,8 @@
     }
 
     .select-all-label {
-        font-size: 0.85rem;
+        font-size: 0.88rem;
+        font-weight: 500;
         color: var(--text-muted);
     }
 
@@ -501,10 +508,10 @@
 
     .mail-item {
         display: grid;
-        grid-template-columns: 24px 230px 1fr auto 130px;
+        grid-template-columns: 24px 235px 1fr auto 136px;
         gap: 0.75rem;
-        padding: 0.8rem 0.6rem;
-        font-size: 0.9rem;
+        padding: 0.76rem 0.65rem;
+        font-size: 0.97rem;
         border-bottom: 1px solid var(--border);
         cursor: pointer;
         transition: all 0.2s;
@@ -566,7 +573,7 @@
     }
 
     .sender-name {
-        font-size: 0.92rem;
+        font-size: 0.98rem;
         font-weight: 500;
         line-height: 1.35;
         overflow: hidden;
@@ -574,7 +581,7 @@
     }
 
     .sender-email {
-        font-size: 0.8rem;
+        font-size: 0.87rem;
         line-height: 1.3;
         color: var(--text-muted);
         overflow: hidden;
@@ -619,7 +626,7 @@
 
     .mail-subject {
         color: var(--text-main);
-        font-size: 0.94rem;
+        font-size: 0.99rem;
         font-weight: 500;
         line-height: 1.4;
         white-space: nowrap;
@@ -629,7 +636,7 @@
 
     .mail-preview {
         color: var(--text-muted);
-        font-size: 0.84rem;
+        font-size: 0.9rem;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -638,7 +645,7 @@
 
     .mail-date {
         color: var(--text-muted);
-        font-size: 0.84rem;
+        font-size: 0.9rem;
         white-space: nowrap;
         text-align: right;
     }
@@ -712,26 +719,36 @@
         display: flex;
     }
 
-    /* Gmail-style Compose Panel - Right Side */
+    /* 写邮件全屏覆盖邮件中心（四周留白，无需拖动或放大缩小） */
     .compose-panel {
         display: none;
         position: fixed;
-        bottom: 0;
-        right: 1rem;
-        width: 600px;
-        min-width: 400px;
-        max-width: calc(100vw - 2rem);
-        height: 500px;
-        min-height: 300px;
-        max-height: calc(100vh - 4rem);
+        top: 16px;
+        right: 16px;
+        bottom: 16px;
+        left: 16px;
+        width: auto !important;
+        height: auto !important;
+        min-width: 0;
+        max-width: none;
+        min-height: 0;
+        max-height: none;
         background: #FFFFFF;
         border: 1px solid var(--border);
-        border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
+        border-radius: 12px;
+        box-shadow: 0 14px 44px rgba(15, 23, 42, 0.24);
         z-index: 1000;
         flex-direction: column;
         overflow: hidden;
-        resize: both;
+        resize: none;
+    }
+
+    .compose-panel .compose-panel-header {
+        cursor: default !important;
+    }
+
+    .compose-panel::after {
+        display: none !important;
     }
 
     html[data-theme="dark"] .compose-panel {
@@ -869,7 +886,7 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 0.65rem 1rem;
+        padding: 0.75rem 1.1rem;
         background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
         color: #f8fafc;
         cursor: move;
@@ -877,19 +894,19 @@
     }
 
     .compose-panel-header h3 {
-        font-size: 0.92rem;
+        font-size: 1rem;
         font-weight: 600;
         margin: 0;
         display: inline-flex;
         align-items: center;
-        gap: 0.45rem;
+        gap: 0.5rem;
     }
 
     .compose-header-hint {
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         font-weight: 400;
-        color: rgba(226, 232, 240, 0.72);
-        margin-left: 0.35rem;
+        color: rgba(226, 232, 240, 0.75);
+        margin-left: 0.4rem;
     }
 
     .compose-panel-actions {
@@ -927,9 +944,9 @@
     .compose-field {
         display: flex;
         align-items: center;
-        padding: 0.42rem 1rem;
+        padding: 0.52rem 1.1rem;
         border-bottom: 1px solid var(--border);
-        min-height: 40px;
+        min-height: 44px;
         transition: border-color 0.15s, background 0.15s;
     }
 
@@ -939,8 +956,8 @@
     }
 
     .compose-field-label {
-        width: 56px;
-        font-size: 0.82rem;
+        width: 64px;
+        font-size: 0.9rem;
         color: var(--text-muted);
         flex-shrink: 0;
         font-weight: 500;
@@ -950,20 +967,20 @@
         flex: 1;
         border: none;
         background: transparent;
-        font-size: 0.88rem;
+        font-size: 0.94rem;
         color: var(--text-main);
         outline: none;
     }
 
     #composeSubject {
         font-weight: 600;
-        font-size: 0.92rem;
+        font-size: 0.96rem;
     }
 
     .compose-field .field-toggle {
-        font-size: 0.76rem;
+        font-size: 0.84rem;
         color: #3b82f6;
-        padding: 2px 8px;
+        padding: 3px 10px;
         border-radius: 999px;
         background: rgba(59, 130, 246, 0.08);
         cursor: pointer;
@@ -976,8 +993,8 @@
     }
 
     .compose-toolbar-single {
-        gap: 2px;
-        padding: 0.32rem 0.75rem;
+        gap: 4px;
+        padding: 0.42rem 0.9rem;
         background: #f8fafc;
     }
     [data-theme="dark"] .compose-toolbar-single {
@@ -985,14 +1002,14 @@
     }
     .compose-tb-select {
         width: auto !important;
-        height: 26px;
-        padding: 0 6px;
+        height: 30px;
+        padding: 0 8px;
         border: 1px solid var(--border);
-        border-radius: 5px;
+        border-radius: 6px;
         background: var(--card-bg, #ffffff);
         color: var(--text-main);
         cursor: pointer;
-        font-size: 12px;
+        font-size: 13px;
         outline: none;
     }
     .compose-tb-select:hover,
@@ -1000,11 +1017,11 @@
         border-color: #3b82f6;
     }
     .compose-tb-btn {
-        width: 26px;
-        height: 26px;
+        width: 30px;
+        height: 30px;
         padding: 0;
         border: 1px solid transparent;
-        border-radius: 5px;
+        border-radius: 6px;
         background: transparent;
         color: var(--text-main);
         cursor: pointer;
@@ -1051,8 +1068,8 @@
     .compose-panel-footer {
         display: flex;
         align-items: center;
-        gap: 0.55rem;
-        padding: 0.65rem 1rem;
+        gap: 0.65rem;
+        padding: 0.75rem 1.1rem;
         border-top: 1px solid var(--border);
         background: #f8fafc;
     }
@@ -1063,12 +1080,12 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 0.45rem 1.15rem;
-        border-radius: 8px;
+        padding: 0.55rem 1.3rem;
+        border-radius: 9px;
         background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
         color: #ffffff;
         border: none;
-        font-size: 0.86rem;
+        font-size: 0.94rem;
         font-weight: 600;
         cursor: pointer;
         box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
@@ -1077,10 +1094,15 @@
     .compose-panel-footer .btn-send:hover {
         filter: brightness(1.06);
     }
+    .compose-panel-footer .btn-secondary {
+        padding: 0.52rem 1rem;
+        font-size: 0.9rem;
+        border-radius: 9px;
+    }
     .compose-footer-hint {
-        font-size: 0.74rem;
+        font-size: 0.82rem;
         color: var(--text-muted);
-        margin-left: 0.25rem;
+        margin-left: 0.3rem;
     }
 
     /* 收件人/抄送邮件地址联想下拉 */
@@ -1536,13 +1558,13 @@
     .detail-toolbar-btn {
         display: inline-flex;
         align-items: center;
-        gap: 4px;
-        padding: 0.3rem 0.62rem;
-        border-radius: 6px;
+        gap: 5px;
+        padding: 0.42rem 0.8rem;
+        border-radius: 8px;
         border: 1px solid var(--border);
         background: var(--bg-main);
         color: var(--text-main);
-        font-size: 0.78rem;
+        font-size: 0.86rem;
         font-weight: 500;
         cursor: pointer;
         white-space: nowrap;
@@ -1601,10 +1623,10 @@
     }
 
     .email-detail-subject {
-        font-size: 1.12rem;
+        font-size: 1.22rem;
         font-weight: 700;
         color: var(--text-main);
-        line-height: 1.4;
+        line-height: 1.45;
         margin: 0;
         word-break: break-word;
         flex: 1;
@@ -1613,19 +1635,19 @@
     .email-sender-bar {
         display: flex;
         align-items: center;
-        gap: 0.65rem;
-        padding-bottom: 0.6rem;
+        gap: 0.75rem;
+        padding-bottom: 0.65rem;
         border-bottom: 1px dashed var(--border);
     }
 
     .email-sender-avatar {
-        width: 34px;
-        height: 34px;
+        width: 38px;
+        height: 38px;
         border-radius: 50%;
         background: linear-gradient(135deg, #3b82f6, #6366f1);
         color: #ffffff;
         font-weight: 700;
-        font-size: 0.9rem;
+        font-size: 0.96rem;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -1638,7 +1660,7 @@
         min-width: 0;
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: 3px;
     }
 
     .email-sender-line {
@@ -1646,12 +1668,12 @@
         align-items: center;
         flex-wrap: wrap;
         gap: 6px;
-        font-size: 0.86rem;
+        font-size: 0.94rem;
         color: var(--text-main);
     }
 
     .email-sender-date {
-        font-size: 0.78rem;
+        font-size: 0.84rem;
         color: var(--text-muted);
         white-space: nowrap;
         flex-shrink: 0;
@@ -1661,12 +1683,12 @@
     }
 
     .email-meta-toggle {
-        font-size: 0.74rem;
+        font-size: 0.82rem;
         color: var(--primary, #3b82f6);
         background: transparent;
         border: none;
-        padding: 2px 6px;
-        border-radius: 4px;
+        padding: 3px 8px;
+        border-radius: 6px;
         cursor: pointer;
     }
     .email-meta-toggle:hover {
@@ -1676,10 +1698,10 @@
     .email-detail-meta {
         display: flex;
         flex-direction: column;
-        gap: 0.35rem;
-        padding-top: 0.55rem;
+        gap: 0.4rem;
+        padding-top: 0.6rem;
         color: var(--text-muted);
-        font-size: 0.82rem;
+        font-size: 0.88rem;
     }
     .email-detail-meta.collapsed {
         display: none;
@@ -1687,14 +1709,14 @@
 
     .email-meta-row {
         display: grid;
-        grid-template-columns: 48px 1fr auto;
+        grid-template-columns: 54px 1fr auto;
         align-items: start;
-        gap: 0.45rem;
-        line-height: 1.45;
+        gap: 0.5rem;
+        line-height: 1.5;
     }
     .email-meta-row .meta-label {
         color: var(--text-muted);
-        font-size: 0.78rem;
+        font-size: 0.84rem;
         text-align: right;
         padding-top: 1px;
     }
@@ -1706,13 +1728,14 @@
 
     .email-detail-body {
         color: var(--text-main);
-        line-height: 1.65;
+        font-size: 0.94rem;
+        line-height: 1.7;
         margin-top: 0;
         overflow-x: auto;
         background: #ffffff;
         border: 1px solid var(--border);
         border-radius: 10px;
-        padding: 0.85rem 1rem;
+        padding: 1rem 1.15rem;
     }
     [data-theme="dark"] .email-detail-body.plain-text {
         background: var(--bg-main);
@@ -1762,16 +1785,16 @@
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.4rem;
-        padding-top: 0.55rem;
-        margin-top: 0.55rem;
+        gap: 0.45rem;
+        padding-top: 0.6rem;
+        margin-top: 0.6rem;
         border-top: 1px dashed var(--border);
-        font-size: 0.8rem;
+        font-size: 0.86rem;
     }
 
     .relations-label {
         color: var(--text-muted);
-        font-size: 0.76rem;
+        font-size: 0.84rem;
     }
     .add-relation-inline {
         display: inline-flex;
@@ -1787,35 +1810,35 @@
         width: 100%;
         display: flex;
         flex-direction: column;
-        gap: 0.45rem;
+        gap: 0.5rem;
     }
     .detail-att-summary {
         display: flex;
         align-items: center;
-        gap: 5px;
-        font-size: 0.8rem;
+        gap: 6px;
+        font-size: 0.86rem;
         color: var(--text-muted);
     }
     .detail-att-list {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.5rem;
+        gap: 0.55rem;
     }
     .detail-att-card {
         position: relative;
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        padding: 6px 8px 6px 10px;
+        padding: 7px 10px 7px 12px;
         border: 1px solid var(--border);
-        border-radius: 8px;
+        border-radius: 9px;
         background: var(--card-bg, #ffffff);
         color: var(--text-main);
-        font-size: 0.8rem;
+        font-size: 0.88rem;
         cursor: pointer;
         user-select: none;
         transition: all 0.15s ease;
-        max-width: 340px;
+        max-width: 360px;
     }
     .detail-att-card:hover,
     .detail-att-card.menu-open {
@@ -1832,7 +1855,7 @@
     }
     .detail-att-size {
         color: var(--text-muted);
-        font-size: 0.74rem;
+        font-size: 0.8rem;
         white-space: nowrap;
         flex-shrink: 0;
     }
@@ -1877,11 +1900,11 @@
     }
     .detail-att-menu-item {
         width: 100%;
-        padding: 8px 16px;
+        padding: 9px 16px;
         border: none;
         background: transparent;
         color: var(--text-main);
-        font-size: 0.84rem;
+        font-size: 0.9rem;
         text-align: left;
         cursor: pointer;
         transition: background 0.12s;
@@ -2194,9 +2217,9 @@
     .settings-link a {
         display: flex;
         align-items: center;
-        gap: 0.65rem;
+        gap: 0.6rem;
         padding: 0.55rem 0.75rem;
-        font-size: 0.88rem;
+        font-size: 0.94rem;
         font-weight: 500;
         color: var(--text-muted);
         text-decoration: none;
@@ -2233,16 +2256,302 @@
     }
 
     .customer-filter-select {
-        height: 36px;
-        padding: 0 10px;
-        border-radius: 8px;
+        height: 40px;
+        padding: 0 12px;
+        border-radius: 9px;
         border: 1px solid var(--border);
         background: var(--bg-main);
         color: var(--text-main);
-        font-size: 13px;
-        min-width: 140px;
+        font-size: 0.94rem;
+        min-width: 155px;
         max-width: 210px;
         cursor: pointer;
+    }
+
+    /* 邮件列表顶部工具栏（整体 +15%） */
+    .mail-toolbar.mail-list-header {
+        padding: 0.62rem 0.9rem;
+        gap: 0.52rem;
+    }
+
+    .mail-toolbar.mail-list-header .select-all-label,
+    .mail-toolbar.mail-list-header .page-size-label {
+        font-size: 0.97rem;
+        font-weight: 500;
+    }
+
+    .mail-toolbar.mail-list-header #searchInput {
+        height: 38px !important;
+        font-size: 0.97rem !important;
+        padding: 0 30px 0 12px !important;
+        border-radius: 8px !important;
+    }
+
+    .mail-toolbar.mail-list-header .customer-filter-select,
+    .mail-toolbar.mail-list-header .page-size-select {
+        height: 38px !important;
+        font-size: 0.97rem !important;
+        padding: 0 10px !important;
+        border-radius: 8px !important;
+    }
+
+    .mail-toolbar.mail-list-header .toolbar-btn {
+        height: 38px !important;
+        padding: 0 0.82rem !important;
+        font-size: 0.97rem !important;
+        font-weight: 500;
+        border-radius: 8px !important;
+        gap: 0.4rem;
+    }
+
+    .mail-toolbar.mail-list-header .toolbar-btn svg {
+        width: 17px !important;
+        height: 17px !important;
+    }
+
+    /* 搜索栏右侧「含正文」开关胶囊（方案 A） */
+    .mail-search-content-toggle {
+        height: 38px;
+        padding: 0 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg-main);
+        color: var(--text-muted);
+        font-size: 0.94rem;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        transition: all 0.16s ease;
+    }
+    .mail-search-content-toggle:hover {
+        border-color: var(--primary, #6366F1);
+        color: var(--primary, #6366F1);
+        background: rgba(99, 102, 241, 0.06);
+    }
+    .mail-search-content-toggle.active {
+        background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+        border-color: #4f46e5;
+        color: #ffffff;
+        font-weight: 600;
+        box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
+    }
+
+    /* ==================== 写邮件 & 邮件详情整体 +15% ==================== */
+    /* 写邮件面板 */
+    .compose-panel .compose-panel-header {
+        padding: 0.72rem 1.1rem !important;
+    }
+    .compose-panel .compose-panel-header h3 {
+        font-size: 1.04rem !important;
+    }
+    .compose-panel .compose-header-hint {
+        font-size: 0.88rem !important;
+    }
+    .compose-panel .compose-field {
+        padding: 0.48rem 1.1rem !important;
+        min-height: 44px !important;
+    }
+    .compose-panel .compose-field-label {
+        width: 64px !important;
+        font-size: 0.97rem !important;
+    }
+    .compose-panel .compose-field input {
+        font-size: 0.98rem !important;
+    }
+    .compose-panel #composeSubject {
+        font-size: 1.01rem !important;
+    }
+    .compose-panel .compose-field .field-toggle {
+        font-size: 0.9rem !important;
+        padding: 3px 10px !important;
+    }
+    .compose-panel .compose-attachments-top .attachment-item {
+        font-size: 0.92rem !important;
+        padding: 3px 9px !important;
+    }
+    .compose-panel .compose-toolbar-single {
+        padding: 0.4rem 0.95rem !important;
+        gap: 4px !important;
+    }
+    .compose-panel .compose-tb-select {
+        height: 33px !important;
+        font-size: 14.5px !important;
+        padding: 0 8px !important;
+        border-radius: 6px !important;
+    }
+    .compose-panel .compose-tb-btn {
+        min-width: 33px;
+        height: 33px !important;
+        border-radius: 6px !important;
+        font-size: 14.5px !important;
+    }
+    .compose-panel .compose-panel-footer {
+        padding: 0.72rem 1.1rem !important;
+        gap: 0.7rem !important;
+    }
+    .compose-panel .compose-panel-footer .btn-send {
+        height: 39px !important;
+        padding: 0 1.3rem !important;
+        font-size: 0.98rem !important;
+        border-radius: 8px !important;
+    }
+    .compose-panel .compose-panel-footer .btn-secondary {
+        height: 39px !important;
+        padding: 0 1.1rem !important;
+        font-size: 0.97rem !important;
+        border-radius: 8px !important;
+    }
+    .compose-panel .compose-footer-hint {
+        font-size: 0.9rem !important;
+    }
+    .compose-panel #composeBody {
+        zoom: 1.15;
+    }
+
+    /* 邮件详情面板 */
+    .mail-detail-panel .detail-toolbar-btn {
+        height: 36px !important;
+        padding: 0 0.82rem !important;
+        font-size: 0.94rem !important;
+        border-radius: 8px !important;
+        gap: 5px !important;
+    }
+    .mail-detail-panel .email-detail-subject {
+        font-size: 1.18rem !important;
+        line-height: 1.45 !important;
+    }
+    .mail-detail-panel .email-sender-avatar {
+        width: 37px !important;
+        height: 37px !important;
+        font-size: 0.99rem !important;
+    }
+    .mail-detail-panel .email-sender-line {
+        font-size: 0.99rem !important;
+    }
+    .mail-detail-panel .email-sender-date,
+    .mail-detail-panel .email-meta-toggle {
+        font-size: 0.9rem !important;
+    }
+    .mail-detail-panel .email-detail-meta {
+        font-size: 0.92rem !important;
+    }
+    .mail-detail-panel .email-meta-row {
+        grid-template-columns: 56px 1fr auto !important;
+    }
+    .mail-detail-panel .email-meta-row .meta-label {
+        font-size: 0.9rem !important;
+    }
+    .mail-detail-panel .mail-copy-btn {
+        font-size: 13px !important;
+        padding: 2px 8px !important;
+    }
+    .mail-detail-panel .detail-att-summary,
+    .mail-detail-panel .detail-att-card,
+    .mail-detail-panel #detailAttachmentsBar {
+        font-size: 0.92rem !important;
+    }
+    .mail-detail-panel .detail-att-size {
+        font-size: 0.85rem !important;
+    }
+    .mail-detail-panel #mailAiAnalysisCard {
+        font-size: 0.97rem !important;
+        line-height: 1.6 !important;
+    }
+    .mail-detail-panel .email-detail-body.plain-text {
+        font-size: 0.99rem !important;
+        line-height: 1.72 !important;
+    }
+    .mail-group-header {
+        font-size: 0.96rem !important;
+    }
+    .mail-list-att-chip {
+        font-size: 0.92rem !important;
+    }
+    .mail-customer-badge {
+        font-size: 12.5px !important;
+    }
+    .detail-att-menu-item {
+        font-size: 1.02rem !important;
+    }
+    .last-refresh-pill,
+    .sync-status,
+    .sync-detail-row {
+        font-size: 14px !important;
+    }
+    .sync-progress-text {
+        font-size: 13.5px !important;
+    }
+
+    /* ==================== 邮件详情 Ctrl+F 站内查找条 ==================== */
+    .detail-find-bar {
+        display: none;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 10px;
+        margin: 0 0.75rem 0.45rem;
+        background: var(--card-bg, #ffffff);
+        border: 1px solid rgba(99, 102, 241, 0.4);
+        border-radius: 9px;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+        flex-shrink: 0;
+    }
+    .detail-find-bar.open {
+        display: flex;
+    }
+    .detail-find-bar input {
+        flex: 1;
+        min-width: 140px;
+        height: 30px;
+        padding: 0 8px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--bg-main);
+        color: var(--text-main);
+        font-size: 0.88rem;
+        outline: none;
+    }
+    .detail-find-bar input:focus {
+        border-color: var(--primary, #6366F1);
+    }
+    .detail-find-count {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        min-width: 44px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .detail-find-nav-btn {
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--bg-main);
+        color: var(--text-main);
+        font-size: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+    .detail-find-nav-btn:hover {
+        background: var(--bg-hover);
+        border-color: var(--primary, #6366F1);
+    }
+    mark.mail-find-hl {
+        background: #fef08a;
+        color: #1e293b;
+        padding: 0 1px;
+        border-radius: 2px;
+    }
+    mark.mail-find-hl.active {
+        background: #f97316;
+        color: #ffffff;
     }
 
     /* ==================== 统一悬停反馈：按钮放大 + 列表置灰 ==================== */
@@ -2625,11 +2934,12 @@
     <div class="mail-main-wrapper">
         <div class="mail-main">
             <div class="mail-toolbar mail-list-header">
-                <label style="display: inline-flex; align-items: center; gap: 0.3rem; cursor: pointer; flex-shrink: 0; white-space: nowrap;" title="全选/取消全选">
+                <label style="display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; flex-shrink: 0; white-space: nowrap;" title="全选/取消全选">
                     <input type="checkbox" id="selectAll" class="mail-checkbox" onclick="toggleSelectAll()">
-                    <span class="select-all-label" style="font-size: 0.8rem;">全选</span>
+                    <span class="select-all-label">全选</span>
                 </label>
-                <input type="text" id="searchInput" placeholder="搜索发件人邮箱或标题..." onkeyup="searchEmails(event)" autocomplete="off" style="min-width: 140px; flex: 1; padding: 0.36rem 0.65rem; font-size: 0.82rem;">
+                <input type="text" id="searchInput" placeholder="搜索发件人邮箱或标题..." onkeyup="searchEmails(event)" autocomplete="off" style="min-width: 180px; flex: 1; height: 36px; padding: 0.42rem 0.75rem; font-size: 0.9rem; border-radius: 8px;">
+                <button type="button" id="includeContentBtn" class="mail-search-content-toggle" onclick="toggleIncludeContentSearch()" title="默认仅搜发件人与主题；点击开启后同时搜索邮件正文">含正文</button>
                 <select id="customerFilterSelect" class="customer-filter-select" onchange="changeCustomerFilter(this.value)" title="按客户名称筛选收件箱邮件">
                     <option value="">全部客户</option>
                     <option value="__UNMATCHED__">未关联客户</option>
@@ -3256,6 +3566,14 @@
                     </svg>
                 </button>
             </div>
+            <!-- 邮件详情内 Ctrl+F 查找条（支持查找标题/元信息及 HTML iframe 正文） -->
+            <div class="detail-find-bar" id="detailFindBar">
+                <input type="text" id="detailFindInput" placeholder="在当前邮件中查找... (Enter 下一个 / Shift+Enter 上一个)" autocomplete="off">
+                <span class="detail-find-count" id="detailFindCount">0 / 0</span>
+                <button type="button" class="detail-find-nav-btn" onclick="stepDetailFind(-1)" title="上一个 (Shift+Enter)">▲</button>
+                <button type="button" class="detail-find-nav-btn" onclick="stepDetailFind(1)" title="下一个 (Enter)">▼</button>
+                <button type="button" class="detail-find-nav-btn" onclick="closeDetailFindBar()" title="关闭查找 (Esc)">✕</button>
+            </div>
             <div class="detail-panel-content">
                 <div class="email-detail-header">
                     <div class="email-detail-subject-row">
@@ -3287,22 +3605,6 @@
                             <button type="button" class="mail-copy-btn" onclick="copyEmailAddress(document.getElementById('detailCc').textContent, event)" title="复制抄送邮箱">复制</button>
                         </div>
                     </div>
-                    <!-- 紧凑关联胶囊栏（默认收纳添加选择器） -->
-                    <div class="relations-section-compact">
-                        <span class="relations-label">业务关联:</span>
-                        <div class="relation-tags" id="relationTags"></div>
-                        <button type="button" class="mail-copy-btn" id="toggleAddRelationBtn" onclick="toggleAddRelationInline()" title="添加客户或订单关联">+ 关联</button>
-                        <div class="add-relation-inline hidden" id="addRelationInline">
-                            <select id="relationType" style="padding: 2px 6px; font-size: 12px; border-radius: 4px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-main);">
-                                <option value="cli">客户</option>
-                                <option value="order">订单</option>
-                            </select>
-                            <select id="relationRef" style="padding: 2px 6px; font-size: 12px; max-width: 160px; border-radius: 4px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-main);">
-                                <!-- Options loaded dynamically -->
-                            </select>
-                            <button type="button" class="btn btn-primary btn-sm" onclick="addRelation()" style="padding: 2px 8px; font-size: 12px;">确定</button>
-                        </div>
-                    </div>
                     <!-- 邮件详情附件栏 -->
                     <div id="detailAttachmentsBar" style="display: none; margin-top: 0.55rem; padding-top: 0.55rem; border-top: 1px dashed var(--border); align-items: center; flex-wrap: wrap; gap: 0.45rem;"></div>
                 </div>
@@ -3313,7 +3615,7 @@
     </div><!-- End of mail-main-wrapper -->
 </div>
 
-<!-- Gmail-style Compose Panel (Right Side) -->
+<!-- 全屏写邮件面板（覆盖邮件中心，四周留白） -->
 <div class="compose-panel" id="composePanel">
     <div class="compose-panel-header">
         <h3>
@@ -3321,20 +3623,9 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
             </svg>
             新邮件
-            <span class="compose-header-hint">双击标题栏最大化</span>
         </h3>
         <div class="compose-panel-actions">
-            <button class="compose-panel-btn" onclick="minimizeComposePanel()" title="最小化">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/>
-                </svg>
-            </button>
-            <button class="compose-panel-btn" id="composeMaximizeBtn" onclick="toggleMaximizeComposePanel()" title="最大化">
-                <svg id="composeMaxIcon" width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V6a2 2 0 012-2h2M4 16v2a2 2 0 002 2h2m8-16h2a2 2 0 012 2v2m-4 12h2a2 2 0 002-2v-2"/>
-                </svg>
-            </button>
-            <button class="compose-panel-btn" onclick="closeComposePanel()" title="关闭">
+            <button class="compose-panel-btn" onclick="closeComposePanel()" title="关闭 (Esc)">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                 </svg>
@@ -3368,11 +3659,11 @@
                 附件
             </span>
             <div class="attachment-list" id="attachmentList"></div>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('fileInput').click()" style="padding: 1px 8px; font-size: 11px; flex-shrink: 0;">+ 添加附件</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('fileInput').click()" style="padding: 3px 10px; font-size: 0.84rem; flex-shrink: 0;">+ 添加附件</button>
         </div>
         <!-- 单行富文本工具栏（统一 SVG 图标风格） -->
         <div class="compose-toolbar compose-toolbar-single">
-            <button type="button" class="compose-tb-btn" onclick="applyComposeQuickFormat()" title="将选中文字一键设为 Arial + 13px" style="width: auto; padding: 0 7px; font-size: 11px; font-weight: 600; color: #2563eb; background: rgba(59,130,246,0.08); border-color: rgba(59,130,246,0.25);">一键格式</button>
+            <button type="button" class="compose-tb-btn" onclick="applyComposeQuickFormat()" title="将选中文字一键设为 Arial + 13px" style="width: auto; padding: 0 9px; font-size: 13px; font-weight: 600; color: #2563eb; background: rgba(59,130,246,0.08); border-color: rgba(59,130,246,0.25);">一键格式</button>
             <select id="composeFontFamily" class="compose-tb-select" onchange="applyComposeFontFamily(this.value)" title="字体">
                 <option value="">字体</option>
                 <option value="Arial">Arial</option>
@@ -3466,7 +3757,7 @@
             </svg>
             发送
         </button>
-        <button type="button" class="btn btn-secondary" onclick="saveDraft()" style="padding: 0.42rem 0.9rem; border-radius: 8px; font-size: 0.84rem;">存草稿</button>
+        <button type="button" class="btn btn-secondary" onclick="saveDraft()">存草稿</button>
         <span class="compose-footer-hint">Ctrl+Enter 快捷发送</span>
         <input type="file" id="fileInput" multiple hidden onchange="handleFileSelect(event)">
         <div style="flex: 1;"></div>
@@ -3894,11 +4185,38 @@
         loadEmailsByFolder(folderId);
     }
 
+    let mailIncludeContent = false;
+
+    function toggleIncludeContentSearch() {
+        mailIncludeContent = !mailIncludeContent;
+        const btn = document.getElementById('includeContentBtn');
+        const input = document.getElementById('searchInput');
+        if (btn) {
+            btn.classList.toggle('active', mailIncludeContent);
+            btn.textContent = mailIncludeContent ? '✓ 含正文' : '含正文';
+        }
+        if (input) {
+            input.placeholder = mailIncludeContent
+                ? '搜索发件人、标题或邮件正文...'
+                : '搜索发件人邮箱或标题...';
+        }
+        // 如果当前搜索栏已有关键词，切换开关后立即重新搜索
+        if (input && input.value.trim()) {
+            currentPage = 1;
+            if (currentFolder && currentFolder.startsWith('folder_')) {
+                loadEmailsByFolder(currentFolder.split('_')[1]);
+            } else {
+                loadEmails();
+            }
+        }
+    }
+
     async function loadEmailsByFolder(folderId) {
         const search = document.getElementById('searchInput').value;
+        const contentParam = mailIncludeContent ? '&include_content=true' : '';
 
         try {
-            const response = await fetch(`/api/mail/folder/${folderId}?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}`);
+            const response = await fetch(`/api/mail/folder/${folderId}?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}${contentParam}`);
             const data = await response.json();
 
             renderEmailList(data.items);
@@ -4376,28 +4694,29 @@
     async function loadEmails() {
         const folder = currentFolder; // 'inbox', 'sent', 'draft', 'spam', 'blacklisted', or 'trash'
         const search = document.getElementById('searchInput').value;
+        const contentParam = mailIncludeContent ? '&include_content=true' : '';
 
         try {
             let data;
             if (folder === 'trash') {
                 // 加载回收站邮件
-                const response = await fetch(`/api/mail/trash?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}`);
+                const response = await fetch(`/api/mail/trash?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}${contentParam}`);
                 data = await response.json();
             } else if (folder === 'draft') {
                 // 加载草稿箱
-                const response = await fetch(`/api/mail/draft?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}`);
+                const response = await fetch(`/api/mail/draft?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}${contentParam}`);
                 data = await response.json();
             } else if (folder === 'blacklisted') {
                 // 加载黑名单邮件箱
-                const response = await fetch(`/api/mail/blacklisted?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}`);
+                const response = await fetch(`/api/mail/blacklisted?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}${contentParam}`);
                 data = await response.json();
             } else if (folder === 'spam') {
                 // 加载垃圾邮件
-                const response = await fetch(`/api/mail/spam?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}`);
+                const response = await fetch(`/api/mail/spam?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}${contentParam}`);
                 data = await response.json();
             } else {
                 const cliParam = (folder === 'inbox' && selectedCliId) ? '&cli_id=' + encodeURIComponent(selectedCliId) : '';
-                const response = await fetch(`/api/mail/list?folder=${folder}&page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}${cliParam}`);
+                const response = await fetch(`/api/mail/list?folder=${folder}&page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}${cliParam}${contentParam}`);
                 data = await response.json();
             }
 
@@ -5528,21 +5847,24 @@
                 } else {
                     // 第二次到顶向上滚动：弹出刷新框并触发刷新
                     pullStep = 0;
-                    setMailPullRefreshState('refreshing');
-                    syncNewEmails();
+                    syncNewEmails(true);
                 }
             }
         }, { passive: true });
     }
 
-    // 刷新：增量同步新邮件
-    async function syncNewEmails() {
+    // 刷新：增量同步新邮件（仅滑轮到顶触发时才显示列表顶部旋转刷新栏）
+    async function syncNewEmails(showTopPullBar = false) {
         // 禁用同步按钮，防止重复点击
         const syncBtn = document.getElementById('syncBtn');
         const refreshBtn = document.getElementById('refreshBtn');
         syncBtn.disabled = true;
         refreshBtn.disabled = true;
-        setMailPullRefreshState('refreshing');
+        if (showTopPullBar) {
+            setMailPullRefreshState('refreshing');
+        } else if (refreshBtn) {
+            refreshBtn.classList.add('is-refreshing');
+        }
 
         const statusEl = document.getElementById('syncStatus');
         const textEl = document.getElementById('syncText');
@@ -5656,10 +5978,12 @@
         const baseStyle = '<base target="_blank"><style>'
             + 'html,body{margin:0;padding:12px 14px;background:#ffffff;color:#1e293b;'
             + 'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","Malgun Gothic","Yu Gothic",sans-serif;'
-            + 'font-size:14px;line-height:1.6;word-break:break-word;overflow-x:auto;}'
+            + 'font-size:15.5px;line-height:1.72;word-break:break-word;overflow-x:auto;}'
             + 'img{max-width:100%;height:auto;}'
             + 'table{max-width:100%;border-collapse:collapse;}'
-            + 'pre{white-space:pre-wrap;word-break:break-word;}'
+            + 'pre{white-space:pre-wrap;word-break:break-word;font-size:15.5px;}'
+            + 'mark.mail-find-hl{background:#fef08a;color:#1e293b;padding:0 1px;border-radius:2px;}'
+            + 'mark.mail-find-hl.active{background:#f97316;color:#ffffff;}'
             + '</style>';
 
         let html = String(rawHtml || '');
@@ -5671,40 +5995,118 @@
             html = `<!DOCTYPE html><html><head><meta charset="utf-8">${baseStyle}</head><body>${html}</body></html>`;
         }
 
-        iframe.onload = () => {
+        const syncIframeHeight = () => {
             try {
                 const doc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
                 if (doc && doc.documentElement) {
+                    // 将原邮件中过小的正文文字（如 Outlook/韩文邮件的 9pt/10pt/12px）统一提升至至少 14.5px
+                    if (doc.body && !doc.body.dataset.minFontNormalized) {
+                        doc.body.dataset.minFontNormalized = '1';
+                        const win = iframe.contentWindow;
+                        if (win && win.getComputedStyle) {
+                            doc.body.querySelectorAll('p, div, span, td, th, li, font, a').forEach(el => {
+                                const hasDirectText = Array.from(el.childNodes).some(
+                                    n => n.nodeType === 3 && (n.nodeValue || '').trim().length > 0
+                                );
+                                if (!hasDirectText) return;
+                                const px = parseFloat(win.getComputedStyle(el).fontSize);
+                                if (!Number.isNaN(px) && px >= 8 && px < 15) {
+                                    el.style.setProperty('font-size', '15.5px', 'important');
+                                }
+                            });
+                        }
+                    }
                     const h = Math.max(doc.documentElement.scrollHeight, doc.body ? doc.body.scrollHeight : 0);
-                    iframe.style.height = Math.max(420, h + 28) + 'px';
+                    if (h > 0) iframe.style.height = Math.max(420, h + 28) + 'px';
                 }
-            } catch (e) {
-                // 忽略跨域读取高度异常，保持默认高度
-            }
+            } catch (e) {}
         };
 
+        iframe.onload = () => {
+            syncIframeHeight();
+            try {
+                const doc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+                if (doc && !doc.__mailFindKeyBound) {
+                    doc.__mailFindKeyBound = true;
+                    doc.addEventListener('keydown', (e) => {
+                        if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {
+                            e.preventDefault();
+                            openDetailFindBar();
+                        } else if (e.key === 'Escape') {
+                            const fb = document.getElementById('detailFindBar');
+                            if (fb && fb.classList.contains('open')) {
+                                e.preventDefault();
+                                closeDetailFindBar();
+                            }
+                        }
+                    });
+                }
+            } catch (e) {}
+        };
         iframe.srcdoc = html;
         container.appendChild(iframe);
+        // 提前探测高度，避免国外外链图片加载超时阻塞 onload
+        setTimeout(syncIframeHeight, 60);
+        setTimeout(syncIframeHeight, 260);
+    }
+
+    // 详情内存缓存（最近 20 封秒开）
+    const __mailDetailCache = new Map();
+    function cacheMailDetail(id, result) {
+        if (__mailDetailCache.has(id)) __mailDetailCache.delete(id);
+        __mailDetailCache.set(id, result);
+        if (__mailDetailCache.size > 20) {
+            const oldestKey = __mailDetailCache.keys().next().value;
+            __mailDetailCache.delete(oldestKey);
+        }
     }
 
     // Open email detail
     async function openEmail(id) {
+        if (typeof closeDetailFindBar === 'function') closeDetailFindBar();
         currentMailId = id;
 
-        // 标记为已读
-        fetch(`/api/mail/${id}/read`, { method: 'POST' });
-
-        // 更新列表中的选中与未读状态
+        // 更新列表中的选中与未读状态，仅未读邮件才发送 /read 写库
         document.querySelectorAll('.mail-item.selected').forEach(el => el.classList.remove('selected'));
-        const mailItem = document.querySelector(`.mail-item[onclick="openEmail(${id})"]`);
+        const mailItem = document.querySelector(`.mail-item[data-mail-id="${id}"]`) || document.querySelector(`.mail-item[onclick="openEmail(${id})"]`);
+        const wasUnread = !!(mailItem && mailItem.classList.contains('unread'));
         if (mailItem) {
             mailItem.classList.remove('unread');
             mailItem.classList.add('selected');
         }
+        if (wasUnread) {
+            fetch(`/api/mail/${id}/read`, { method: 'POST' });
+        }
+
+        // 先立即展开右侧详情栏并用列表信息占位，消除体感延迟
+        document.querySelector('.mail-container').classList.remove('detail-closed');
+        const cached = __mailDetailCache.get(id);
+        if (!cached && mailItem) {
+            const previewSubj = mailItem.querySelector('.mail-subject')?.textContent || '加载中...';
+            const previewFrom = mailItem.dataset.fromAddr || mailItem.querySelector('.sender-email')?.textContent || '';
+            const previewDate = mailItem.querySelector('.mail-date')?.textContent || '';
+            document.getElementById('detailSubject').textContent = previewSubj;
+            document.getElementById('detailFrom').textContent = previewFrom;
+            document.getElementById('detailDate').textContent = previewDate;
+            const bodyEl = document.getElementById('detailBody');
+            if (bodyEl) {
+                bodyEl.classList.add('plain-text');
+                bodyEl.textContent = '正在加载邮件内容...';
+            }
+        }
 
         try {
-            const response = await fetch(`/api/mail/${id}`);
-            const result = await response.json();
+            let result = cached;
+            if (!result) {
+                const response = await fetch(`/api/mail/${id}`);
+                result = await response.json();
+                if (result && result.success !== false) {
+                    cacheMailDetail(id, result);
+                }
+            }
+            // 防止快速连续切换邮件时旧请求回写覆盖新邮件
+            if (currentMailId !== id) return;
+
             const email = result.email || result;
             window.currentEmailData = email;
 
@@ -5747,9 +6149,6 @@
             } else {
                 ccRow.style.display = 'none';
             }
-            // 默认收起“添加关联”下拉框
-            const addRelBox = document.getElementById('addRelationInline');
-            if (addRelBox) addRelBox.classList.add('hidden');
 
             // 邮件内容（优先HTML，使用沙箱 iframe 隔离渲染，避免样式污染与换行错乱）
             const bodyEl = document.getElementById('detailBody');
@@ -5776,9 +6175,6 @@
             // 渲染详情附件栏
             renderDetailAttachments(id, result.attachments || [], !!result.attachments_checked, !!email.imap_uid);
 
-            // Load relations
-            loadRelations(id);
-
             // Show/hide restore button based on trash folder
             const restoreBtn = document.getElementById('restoreBtn');
             restoreBtn.style.display = currentFolder === 'trash' ? 'inline-flex' : 'none';
@@ -5790,9 +6186,6 @@
             // Show/hide move to inbox button based on spam folder
             const moveToInboxBtn = document.getElementById('moveToInboxBtn');
             moveToInboxBtn.style.display = currentFolder === 'spam' ? 'inline-flex' : 'none';
-
-            // Show detail panel (Gmail style)
-            document.querySelector('.mail-container').classList.remove('detail-closed');
         } catch (error) {
             console.error('Load email error:', error);
         }
@@ -5912,13 +6305,40 @@
             return;
         }
         if (!checked && hasImapUid) {
-            bar.innerHTML = `<span class="relations-label">附件:</span>
-                <button type="button" class="mail-copy-btn" onclick="fetchDetailAttachments(${mailId}, this)" title="从邮件服务器拉取此封历史邮件的附件">检查/加载附件</button>`;
-            bar.style.display = 'flex';
+            // 不再展示手动「检查/加载附件」按钮，改为静默后台自动拉取附件
+            bar.innerHTML = '';
+            bar.style.display = 'none';
+            autoFetchDetailAttachments(mailId);
             return;
         }
         bar.innerHTML = '';
         bar.style.display = 'none';
+    }
+
+    const __autoFetchingAttachmentIds = new Set();
+    async function autoFetchDetailAttachments(mailId) {
+        if (!mailId || __autoFetchingAttachmentIds.has(mailId)) return;
+        __autoFetchingAttachmentIds.add(mailId);
+        try {
+            const res = await fetch(`/api/mail/${mailId}/fetch-attachments`, { method: 'POST' });
+            const data = await res.json();
+            if (data && data.success) {
+                const list = Array.isArray(data.attachments) ? data.attachments : [];
+                // 同步更新前端详情缓存，避免下次点开重复拉取
+                const cached = __mailDetailCache.get(mailId);
+                if (cached) {
+                    cached.attachments = list;
+                    cached.attachments_checked = true;
+                }
+                if (currentMailId === mailId) {
+                    renderDetailAttachments(mailId, list, true, true);
+                }
+            }
+        } catch (e) {
+            console.warn('自动加载附件失败:', e);
+        } finally {
+            __autoFetchingAttachmentIds.delete(mailId);
+        }
     }
 
     async function openMailAttachmentLocal(mailId, encodedStoredName) {
@@ -6052,9 +6472,176 @@
 
     // Close detail panel
     function closeDetailPanel() {
+        closeDetailFindBar();
         document.querySelector('.mail-container').classList.add('detail-closed');
         currentMailId = null;
     }
+
+    // ==================== 邮件详情 Ctrl+F 查找（穿透 HTML iframe 正文） ====================
+    let detailFindMatches = [];
+    let detailFindIdx = -1;
+
+    function clearDetailFindHighlights() {
+        const unwrapInDoc = (doc) => {
+            if (!doc) return;
+            doc.querySelectorAll('mark.mail-find-hl').forEach(mark => {
+                const parent = mark.parentNode;
+                if (!parent) return;
+                parent.replaceChild(doc.createTextNode(mark.textContent || ''), mark);
+                parent.normalize();
+            });
+        };
+        const detailPanel = document.getElementById('mailDetailPanel');
+        if (detailPanel) unwrapInDoc(detailPanel);
+        const iframe = detailPanel ? detailPanel.querySelector('iframe.email-html-frame') : null;
+        if (iframe) {
+            try {
+                unwrapInDoc(iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document));
+            } catch (e) {}
+        }
+        detailFindMatches = [];
+        detailFindIdx = -1;
+    }
+
+    function highlightInRoot(rootEl, doc, queryLower) {
+        if (!rootEl || !doc || !queryLower) return;
+        const walker = doc.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, {
+            acceptNode(node) {
+                const p = node.parentNode;
+                if (!p) return NodeFilter.FILTER_REJECT;
+                const tag = (p.nodeName || '').toUpperCase();
+                if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEXTAREA' || tag === 'INPUT') {
+                    return NodeFilter.FILTER_REJECT;
+                }
+                if (!node.nodeValue || !node.nodeValue.toLowerCase().includes(queryLower)) {
+                    return NodeFilter.FILTER_REJECT;
+                }
+                return NodeFilter.FILTER_ACCEPT;
+            }
+        });
+        const textNodes = [];
+        let cur;
+        while ((cur = walker.nextNode())) textNodes.push(cur);
+
+        const qLen = queryLower.length;
+        textNodes.forEach(node => {
+            const text = node.nodeValue || '';
+            const lower = text.toLowerCase();
+            let start = 0;
+            let pos = lower.indexOf(queryLower, start);
+            if (pos === -1) return;
+            const frag = doc.createDocumentFragment();
+            while (pos !== -1) {
+                if (pos > start) frag.appendChild(doc.createTextNode(text.slice(start, pos)));
+                const mark = doc.createElement('mark');
+                mark.className = 'mail-find-hl';
+                mark.textContent = text.slice(pos, pos + qLen);
+                frag.appendChild(mark);
+                detailFindMatches.push(mark);
+                start = pos + qLen;
+                pos = lower.indexOf(queryLower, start);
+            }
+            if (start < text.length) frag.appendChild(doc.createTextNode(text.slice(start)));
+            if (node.parentNode) node.parentNode.replaceChild(frag, node);
+        });
+    }
+
+    function updateDetailFindActive(index) {
+        const countEl = document.getElementById('detailFindCount');
+        const total = detailFindMatches.length;
+        if (!total) {
+            detailFindIdx = -1;
+            if (countEl) countEl.textContent = '0 / 0';
+            return;
+        }
+        detailFindMatches.forEach(m => m.classList.remove('active'));
+        detailFindIdx = ((index % total) + total) % total;
+        const activeMark = detailFindMatches[detailFindIdx];
+        activeMark.classList.add('active');
+        if (countEl) countEl.textContent = `${detailFindIdx + 1} / ${total}`;
+        try {
+            activeMark.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+        } catch (e) {}
+    }
+
+    function runDetailFind(rawKeyword) {
+        clearDetailFindHighlights();
+        const kw = (rawKeyword || '').trim().toLowerCase();
+        const countEl = document.getElementById('detailFindCount');
+        if (!kw) {
+            if (countEl) countEl.textContent = '0 / 0';
+            return;
+        }
+        // 1) 搜索邮件详情头部字段与纯文本正文
+        ['detailSubject', 'detailFrom', 'detailTo', 'detailCc'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) highlightInRoot(el, document, kw);
+        });
+        const bodyEl = document.getElementById('detailBody');
+        const iframe = bodyEl ? bodyEl.querySelector('iframe.email-html-frame') : null;
+        if (iframe) {
+            try {
+                const idoc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+                if (idoc && idoc.body) highlightInRoot(idoc.body, idoc, kw);
+            } catch (e) {}
+        } else if (bodyEl) {
+            highlightInRoot(bodyEl, document, kw);
+        }
+        updateDetailFindActive(0);
+    }
+
+    function stepDetailFind(delta) {
+        if (!detailFindMatches.length) return;
+        updateDetailFindActive(detailFindIdx + delta);
+    }
+
+    function openDetailFindBar() {
+        const container = document.querySelector('.mail-container');
+        if (!container || container.classList.contains('detail-closed')) return;
+        const bar = document.getElementById('detailFindBar');
+        const input = document.getElementById('detailFindInput');
+        if (!bar || !input) return;
+        bar.classList.add('open');
+        input.focus();
+        input.select();
+        if (input.value.trim()) runDetailFind(input.value);
+    }
+
+    function closeDetailFindBar() {
+        clearDetailFindHighlights();
+        const bar = document.getElementById('detailFindBar');
+        const countEl = document.getElementById('detailFindCount');
+        if (bar) bar.classList.remove('open');
+        if (countEl) countEl.textContent = '0 / 0';
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const findInput = document.getElementById('detailFindInput');
+        if (findInput) {
+            findInput.addEventListener('input', () => runDetailFind(findInput.value));
+            findInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    stepDetailFind(e.shiftKey ? -1 : 1);
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    closeDetailFindBar();
+                }
+            });
+        }
+        document.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {
+                const container = document.querySelector('.mail-container');
+                const compose = document.getElementById('composePanel');
+                const composeOpen = compose && compose.classList.contains('active');
+                if (container && !container.classList.contains('detail-closed') && !composeOpen) {
+                    e.preventDefault();
+                    openDetailFindBar();
+                }
+            }
+        });
+    });
 
     // Load relations
     async function loadRelations(mailId) {
@@ -6063,6 +6650,7 @@
             const relations = await response.json();
 
             const container = document.getElementById('relationTags');
+            if (!container) return;
             container.innerHTML = relations.map(rel => `
                 <span class="relation-tag">
                     ${rel.ref_type === 'cli' ? '客户' : '订单'}: ${rel.cli_name || rel.order_no || rel.ref_id}
@@ -8499,9 +9087,26 @@
         ccField.classList.toggle('hidden');
     }
 
-    // Open compose panel (Gmail style)
+    // 对齐邮件中心区域（覆盖整个邮件中心，四周保留 16px 留白，不遮挡系统左侧主导航）
+    function syncComposePanelBounds() {
+        const panel = document.getElementById('composePanel');
+        if (!panel) return;
+        const mainEl = document.querySelector('.main-content');
+        const margin = 16;
+        const leftEdge = mainEl ? Math.max(0, Math.round(mainEl.getBoundingClientRect().left)) : 0;
+        panel.style.top = margin + 'px';
+        panel.style.right = margin + 'px';
+        panel.style.bottom = margin + 'px';
+        panel.style.left = (leftEdge + margin) + 'px';
+        panel.style.width = '';
+        panel.style.height = '';
+        panel.classList.remove('minimized', 'maximized');
+    }
+
+    // Open compose panel (Full-screen overlay over Mail Center with clean margin)
     function openComposePanel(to = '', subject = '', body = '', cc = '', htmlBody = '') {
         const panel = document.getElementById('composePanel');
+        syncComposePanelBounds();
         document.getElementById('composeTo').value = to;
         document.getElementById('composeCc').value = cc;
         document.getElementById('composeSubject').value = subject;
@@ -8567,9 +9172,8 @@
         isComposePanelMinimized = false;
         panel.classList.remove('minimized');
 
-        // Load saved position and size
-        loadComposePanelPosition();
-        loadComposePanelSize();
+        // 全屏留白覆盖邮件中心（不再恢复旧版拖动位置和尺寸）
+        syncComposePanelBounds();
 
         // Show panel with animation
         panel.classList.add('active');
@@ -8986,6 +9590,14 @@
     }
 
     function initComposePanelDrag() {
+        // 已改为全屏留白覆盖邮件中心模式，禁用拖动与窗口大小记忆
+        window.addEventListener('resize', () => {
+            const panel = document.getElementById('composePanel');
+            if (panel && panel.classList.contains('active')) {
+                syncComposePanelBounds();
+            }
+        });
+        return;
         const header = document.querySelector('.compose-panel-header');
         const panel = document.getElementById('composePanel');
 
@@ -9065,6 +9677,7 @@
 
     // ============ Panel Size Memory ============
     function initComposePanelResize() {
+        return;
         const panel = document.getElementById('composePanel');
 
         // Create ResizeObserver to detect size changes

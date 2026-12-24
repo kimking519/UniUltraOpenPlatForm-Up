@@ -150,14 +150,77 @@ def build_offline_html(server_url: str) -> str:
 
 
 class DesktopApi:
-    """暴露给页面的原生桌面能力：WebView2 原生等比缩放与强制刷新"""
+    """暴露给页面的原生桌面能力：WebView2 原生等比缩放、强制刷新与多窗口打开"""
 
-    def __init__(self, default_zoom: float = 1.0):
+    def __init__(
+        self,
+        default_zoom: float = 1.0,
+        server_url: str = "",
+        app_title: str = "UniUltra 开放平台",
+        default_width: int = 1440,
+        default_height: int = 900,
+        min_size: tuple = (1024, 680),
+    ):
         self._win = None
         self._zoom = default_zoom
+        self._server_url = (server_url or "").rstrip("/")
+        self._app_title = app_title
+        self._default_width = default_width
+        self._default_height = default_height
+        self._min_size = min_size
 
     def bind_window(self, win):
         self._win = win
+
+    def open_new_window(self, target_url: str = "/", page_title: str = "") -> bool:
+        """在同一 WebView2 进程内打开独立子窗口（共享登录态，支持双屏/分屏并行操作）"""
+        try:
+            raw = (target_url or "/").strip()
+            if raw.startswith("http://") or raw.startswith("https://"):
+                full_url = raw
+            else:
+                if not raw.startswith("/"):
+                    raw = "/" + raw
+                full_url = f"{self._server_url}{raw}" if self._server_url else raw
+
+            win_title = f"{page_title} - {self._app_title}" if page_title else self._app_title
+            child_api = DesktopApi(
+                default_zoom=self._zoom,
+                server_url=self._server_url,
+                app_title=self._app_title,
+                default_width=self._default_width,
+                default_height=self._default_height,
+                min_size=self._min_size,
+            )
+
+            child_kwargs = {
+                "title": win_title,
+                "url": full_url,
+                "js_api": child_api,
+                "width": self._default_width,
+                "height": self._default_height,
+                "min_size": self._min_size,
+                "zoomable": True,
+                "text_select": True,
+                "background_color": "#0F172A",
+            }
+            # 相对当前窗口轻微错开，方便一眼看到新弹出的独立窗口
+            if self._win is not None:
+                try:
+                    cx = int(self._win.x) + 36
+                    cy = int(self._win.y) + 36
+                    child_kwargs["x"] = cx
+                    child_kwargs["y"] = cy
+                except Exception:
+                    pass
+
+            child_win = webview.create_window(**child_kwargs)
+            child_api.bind_window(child_win)
+            desktop_js = build_desktop_script(self._zoom)
+            child_win.events.loaded += lambda: child_win.evaluate_js(desktop_js)
+            return True
+        except Exception:
+            return False
 
     def _get_webview2(self):
         if not self._win or not getattr(self._win, "native", None):
@@ -739,7 +802,14 @@ def main():
     win_state = load_window_state(default_width, default_height, min_width, min_height)
 
     webview.settings["ALLOW_DOWNLOADS"] = True
-    api = DesktopApi(default_zoom=default_zoom)
+    api = DesktopApi(
+        default_zoom=default_zoom,
+        server_url=url,
+        app_title=title,
+        default_width=default_width,
+        default_height=default_height,
+        min_size=min_size,
+    )
 
     window_kwargs = {
         "title": title,

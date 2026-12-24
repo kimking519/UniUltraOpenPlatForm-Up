@@ -157,7 +157,8 @@ def _clean_text(text):
 
 
 def get_mail_list(page: int = 1, limit: int = 20, is_sent: int = 0,
-                  search: str = None, account_id: int = None, cli_id: str = None) -> Dict[str, Any]:
+                  search: str = None, account_id: int = None, cli_id: str = None,
+                  include_content: bool = False) -> Dict[str, Any]:
     """
     获取邮件列表（分页，含关联客户信息与按客户筛选）
 
@@ -222,11 +223,17 @@ def get_mail_list(page: int = 1, limit: int = 20, is_sent: int = 0,
             count_params.append(clean_cli_id)
 
     if search and str(search).strip():
-        query += " AND (LOWER(COALESCE(m.from_addr, '')) LIKE ? OR LOWER(COALESCE(m.subject, '')) LIKE ?)"
-        count_query += " AND (LOWER(COALESCE(m.from_addr, '')) LIKE ? OR LOWER(COALESCE(m.subject, '')) LIKE ?)"
         search_param = f"%{str(search).strip().lower()}%"
-        params.extend([search_param, search_param])
-        count_params.extend([search_param, search_param])
+        if include_content:
+            cond = " AND (LOWER(COALESCE(m.from_addr, '')) LIKE ? OR LOWER(COALESCE(m.from_name, '')) LIKE ? OR LOWER(COALESCE(m.subject, '')) LIKE ? OR LOWER(COALESCE(m.content, '')) LIKE ?)"
+            params.extend([search_param, search_param, search_param, search_param])
+            count_params.extend([search_param, search_param, search_param, search_param])
+        else:
+            cond = " AND (LOWER(COALESCE(m.from_addr, '')) LIKE ? OR LOWER(COALESCE(m.from_name, '')) LIKE ? OR LOWER(COALESCE(m.subject, '')) LIKE ?)"
+            params.extend([search_param, search_param, search_param])
+            count_params.extend([search_param, search_param, search_param])
+        query += cond
+        count_query += cond
 
     query += " ORDER BY m.received_at DESC, m.id DESC LIMIT ? OFFSET ?"
     params.extend([limit, offset])
@@ -269,7 +276,8 @@ def get_mail_by_id(mail_id: int) -> Optional[Dict[str, Any]]:
     return None
 
 
-def get_trash_list(page: int = 1, limit: int = 20, search: str = None, account_id: int = None) -> Dict[str, Any]:
+def get_trash_list(page: int = 1, limit: int = 20, search: str = None, account_id: int = None,
+                   include_content: bool = False) -> Dict[str, Any]:
     """
     获取回收站邮件列表（分页）
     """
@@ -286,11 +294,17 @@ def get_trash_list(page: int = 1, limit: int = 20, search: str = None, account_i
     # 回收站不按账户过滤，显示所有已删除邮件
 
     if search and str(search).strip():
-        query += " AND (LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ?)"
-        count_query += " AND (LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ?)"
         search_param = f"%{str(search).strip().lower()}%"
-        params.extend([search_param, search_param])
-        count_params.extend([search_param, search_param])
+        if include_content:
+            cond = " AND (LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(from_name, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ? OR LOWER(COALESCE(content, '')) LIKE ?)"
+            params.extend([search_param, search_param, search_param, search_param])
+            count_params.extend([search_param, search_param, search_param, search_param])
+        else:
+            cond = " AND (LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(from_name, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ?)"
+            params.extend([search_param, search_param, search_param])
+            count_params.extend([search_param, search_param, search_param])
+        query += cond
+        count_query += cond
 
     query += " ORDER BY deleted_at DESC, id DESC LIMIT ? OFFSET ?"
     params.extend([limit, offset])
@@ -778,7 +792,8 @@ def save_draft(mail_data: Dict[str, Any]) -> int:
         return cursor.lastrowid
 
 
-def get_draft_list(page: int = 1, limit: int = 20, search: str = None, account_id: int = None) -> Dict[str, Any]:
+def get_draft_list(page: int = 1, limit: int = 20, search: str = None, account_id: int = None,
+                   include_content: bool = False) -> Dict[str, Any]:
     """
     获取草稿列表（分页）
     """
@@ -799,11 +814,17 @@ def get_draft_list(page: int = 1, limit: int = 20, search: str = None, account_i
         count_params.append(account_id)
 
     if search and str(search).strip():
-        query += " AND (LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ?)"
-        count_query += " AND (LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ?)"
         search_param = f"%{str(search).strip().lower()}%"
-        params.extend([search_param, search_param])
-        count_params.extend([search_param, search_param])
+        if include_content:
+            cond = " AND (LOWER(COALESCE(to_addr, '')) LIKE ? OR LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ? OR LOWER(COALESCE(content, '')) LIKE ?)"
+            params.extend([search_param, search_param, search_param, search_param])
+            count_params.extend([search_param, search_param, search_param, search_param])
+        else:
+            cond = " AND (LOWER(COALESCE(to_addr, '')) LIKE ? OR LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(subject, '')) LIKE ?)"
+            params.extend([search_param, search_param, search_param])
+            count_params.extend([search_param, search_param, search_param])
+        query += cond
+        count_query += cond
 
     # 草稿按实际最近时间倒序（本地新建草稿 received_at 为空，回退到 sent_at/created_at）
     query += " ORDER BY COALESCE(received_at, sent_at, created_at) DESC NULLS LAST, id DESC LIMIT ? OFFSET ?"
