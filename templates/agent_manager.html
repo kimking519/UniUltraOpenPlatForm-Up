@@ -1,0 +1,474 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<style>
+.ag-page { display: flex; flex-direction: column; gap: 1rem; }
+.ag-card { background: var(--card-bg, #fff); border: 1px solid var(--border, #e2e8f0); border-radius: 12px; padding: 1rem; }
+.ag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 0.85rem; }
+.ag-pill { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.74rem; font-weight: 600; }
+.ag-pill.primary { background: rgba(99,102,241,0.14); color: var(--primary, #4f46e5); }
+.ag-pill.ok { background: rgba(16,185,129,0.14); color: #059669; }
+.ag-pill.warn { background: rgba(239,68,68,0.14); color: #dc2626; }
+.ag-pill.amber { background: rgba(245,158,11,0.15); color: #d97706; }
+.ag-pill.muted { background: var(--bg-main, #f1f5f9); color: var(--text-muted, #64748b); }
+.ag-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; padding: 0.42rem 0.8rem; border-radius: 8px; font-size: 0.82rem; font-weight: 600; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-main); cursor: pointer; text-decoration: none; }
+.ag-btn.primary { background: var(--primary, #6366f1); color: #fff; border-color: var(--primary, #6366f1); }
+.ag-btn.danger { background: rgba(239,68,68,0.12); color: #dc2626; border-color: rgba(239,68,68,0.35); }
+.ag-tab { padding: 0.5rem 0.95rem; border-radius: 9px; font-size: 0.86rem; font-weight: 600; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-main); cursor: pointer; }
+.ag-tab.active { background: var(--primary, #6366f1); color: #fff; border-color: var(--primary, #6366f1); }
+.ag-modal-mask { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.58); z-index: 2500; align-items: center; justify-content: center; padding: 1rem; }
+.ag-modal { background: var(--card-bg, #fff); border: 1px solid var(--border); border-radius: 14px; width: 100%; max-width: 740px; max-height: 90vh; overflow-y: auto; padding: 1.25rem; box-shadow: 0 20px 50px rgba(0,0,0,0.32); }
+.ag-input { width: 100%; box-sizing: border-box; padding: 0.48rem 0.68rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main); font-size: 0.85rem; }
+.ag-mcp-group { background: var(--bg-main); border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem; margin-bottom: 0.6rem; }
+.ag-mcp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 0.35rem; margin-top: 0.45rem; }
+.ag-mcp-item { display: flex; align-items: center; gap: 0.45rem; font-size: 0.8rem; padding: 0.3rem 0.45rem; border-radius: 6px; cursor: pointer; }
+.ag-mcp-item:hover { background: var(--card-bg); }
+</style>
+
+<div class="ag-page">
+  <div class="ag-card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+    <div>
+      <div style="font-size:1.25rem;font-weight:700;display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+        <span>🤖 AI 员工管理 & 公司业务宪章</span>
+        <span class="ag-pill primary">手动分配 MCP 权限 · 专属 LLM · Timer 定时上班</span>
+      </div>
+      <div style="font-size:0.82rem;color:var(--text-muted);margin-top:0.25rem;">
+        每位 AI 员工只能调用董事长手动勾选的 MCP 工具；关闭订单 / 真发邮件 / 删除数据永不入池，始终由董事长本人操作。
+      </div>
+    </div>
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+      <button id="schedToggleBtn" class="ag-btn" onclick="toggleScheduler()">⏸ 暂停全局定时</button>
+      <button class="ag-btn primary" onclick="openAgentModal('')">+ 新建自定义 AI 员工</button>
+      <a href="/case-center" class="ag-btn">📋 返回跟单中心</a>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+    <button id="agTab1" class="ag-tab active" onclick="switchAgTab('agents')">🤖 AI 员工与 Timer 调度（<span id="agCount">0</span>）</button>
+    <button id="agTab2" class="ag-tab" onclick="switchAgTab('charter')">🏛 公司业务宪章与动态边界（<span id="capCount">0</span>）</button>
+  </div>
+
+  <!-- Tab 1: AI 员工网格 -->
+  <div id="agViewAgents" class="ag-grid"></div>
+
+  <!-- Tab 2: 公司业务宪章与动态能力库 -->
+  <div id="agViewCharter" style="display:none;flex-direction:column;gap:0.85rem;">
+    <div class="ag-card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;">
+      <div style="font-size:0.84rem;color:var(--text-muted);">
+        按 0~7 八大岗位动态维护公司业务能力与“严禁越界”边界。修改后实时注入对应岗位 AI 员工的系统提示词；标记为「待建设(gap)」的自动进入 7.系统开发 需求池。
+      </div>
+      <button class="ag-btn primary" onclick="openCapModal('')">+ 动态新增能力</button>
+    </div>
+    <div id="charterContainer" style="display:flex;flex-direction:column;gap:0.75rem;"></div>
+  </div>
+</div>
+
+<!-- AI 员工编辑 / 手动分配 MCP 弹窗 -->
+<div id="agentModal" class="ag-modal-mask">
+  <div class="ag-modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.85rem;">
+      <h3 id="agentModalTitle" style="margin:0;font-size:1rem;">⚙ 配置 AI 员工</h3>
+      <button class="ag-btn" onclick="closeAgentModal()">×</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:0.7rem;">
+      <div style="display:grid;grid-template-columns:1fr 1fr 80px;gap:0.55rem;">
+        <div>
+          <label style="font-size:0.78rem;color:var(--text-muted);">员工名称</label>
+          <input id="fName" class="ag-input" placeholder="如：2. 销售 · 需求与报价员" />
+        </div>
+        <div>
+          <label style="font-size:0.78rem;color:var(--text-muted);">归属岗位 (0~7)</label>
+          <select id="fDept" class="ag-input"></select>
+        </div>
+        <div>
+          <label style="font-size:0.78rem;color:var(--text-muted);">头像</label>
+          <input id="fAvatar" class="ag-input" value="🤖" />
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:0.55rem;">
+        <div>
+          <label style="font-size:0.78rem;color:var(--text-muted);">🧠 绑定专属 LLM（来自 /settings）</label>
+          <select id="fLlm" class="ag-input"></select>
+        </div>
+        <div>
+          <label style="font-size:0.78rem;color:var(--text-muted);">⏱ Timer 定时模式</label>
+          <select id="fTimerMode" class="ag-input" onchange="onTimerModeChange()">
+            <option value="manual">仅手动 / 董事长派发</option>
+            <option value="interval">每隔 N 分钟定时执行</option>
+            <option value="daily">每天固定时刻执行</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:0.78rem;color:var(--text-muted);">上班时段（留空=24h）</label>
+          <input id="fWorkHours" class="ag-input" placeholder="08:30-21:00" />
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.55rem;align-items:center;">
+        <div id="fIntervalWrap">
+          <label style="font-size:0.78rem;color:var(--text-muted);">定时间隔（分钟）</label>
+          <input id="fInterval" type="number" min="1" class="ag-input" value="15" />
+        </div>
+        <div id="fDailyWrap">
+          <label style="font-size:0.78rem;color:var(--text-muted);">每日时刻（逗号分隔）</label>
+          <input id="fDailyTimes" class="ag-input" placeholder="09:00,17:30" />
+        </div>
+        <div style="display:flex;gap:0.9rem;padding-top:1rem;font-size:0.82rem;">
+          <label style="cursor:pointer;"><input type="checkbox" id="fEnabled" checked /> 在岗启用</label>
+          <label style="cursor:pointer;"><input type="checkbox" id="fTimerEnabled" /> 开启定时</label>
+        </div>
+      </div>
+
+      <div>
+        <label style="font-size:0.78rem;color:var(--text-muted);">岗位简介</label>
+        <input id="fDesc" class="ag-input" />
+      </div>
+
+      <div>
+        <label style="font-size:0.78rem;color:var(--text-muted);">专属作业提示词（系统会自动叠加「公司业务宪章」的动态岗位边界）</label>
+        <textarea id="fPrompt" rows="3" class="ag-input"></textarea>
+      </div>
+
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;">
+          <strong style="font-size:0.84rem;">🔑 手动勾选分配 MCP 工具（未勾选 = 代码级严禁调用）</strong>
+          <span id="mcpSelCount" style="font-size:0.78rem;color:var(--primary);font-weight:600;"></span>
+        </div>
+        <div id="fMcpGroups"></div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-top:0.5rem;border-top:1px solid var(--border);">
+        <button id="fDeleteBtn" class="ag-btn danger" style="display:none;" onclick="deleteCurrentAgent()">🗑 删除该自定义员工</button>
+        <div style="display:flex;gap:0.5rem;margin-left:auto;">
+          <button class="ag-btn" onclick="closeAgentModal()">取消</button>
+          <button class="ag-btn primary" onclick="saveAgentForm()">💾 保存配置（立即生效）</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 打卡日志弹窗 -->
+<div id="logsModal" class="ag-modal-mask">
+  <div class="ag-modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem;">
+      <h3 id="logsModalTitle" style="margin:0;font-size:1rem;">📜 员工打卡与 MCP 调用日志</h3>
+      <button class="ag-btn" onclick="document.getElementById('logsModal').style.display='none'">×</button>
+    </div>
+    <div id="logsModalBody" style="display:flex;flex-direction:column;gap:0.5rem;font-size:0.82rem;"></div>
+  </div>
+</div>
+
+<!-- 动态能力新增/编辑弹窗 -->
+<div id="capModal" class="ag-modal-mask">
+  <div class="ag-modal" style="max-width:560px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem;">
+      <h3 id="capModalTitle" style="margin:0;font-size:1rem;">🏛 新增岗位业务能力</h3>
+      <button class="ag-btn" onclick="document.getElementById('capModal').style.display='none'">×</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:0.65rem;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.55rem;">
+        <div>
+          <label style="font-size:0.78rem;color:var(--text-muted);">归属岗位</label>
+          <select id="cDept" class="ag-input"></select>
+        </div>
+        <div>
+          <label style="font-size:0.78rem;color:var(--text-muted);">当前状态</label>
+          <select id="cStatus" class="ag-input">
+            <option value="active">✅ 已上线运作 (active)</option>
+            <option value="manual">👤 人工配合 (manual)</option>
+            <option value="gap">🚧 待建设缺口 (gap → 7.开发)</option>
+            <option value="disabled">⏸ 已停用 (disabled)</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label style="font-size:0.78rem;color:var(--text-muted);">能力名称</label>
+        <input id="cTitle" class="ag-input" placeholder="如：客户利润表自动汇总" />
+      </div>
+      <div>
+        <label style="font-size:0.78rem;color:var(--text-muted);">详细业务说明</label>
+        <textarea id="cDesc" rows="3" class="ag-input"></textarea>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+        <button class="ag-btn" onclick="document.getElementById('capModal').style.display='none'">取消</button>
+        <button class="ag-btn primary" onclick="saveCapForm()">💾 保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let overviewData = { agents: [], llm_accounts: [], mcp_groups: [], departments: [], capabilities: [], running_agent_ids: [], scheduler_paused: false };
+let editingAgentId = '';
+let editingCapId = '';
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function switchAgTab(tab) {
+  document.getElementById('agTab1').classList.toggle('active', tab === 'agents');
+  document.getElementById('agTab2').classList.toggle('active', tab === 'charter');
+  document.getElementById('agViewAgents').style.display = tab === 'agents' ? 'grid' : 'none';
+  document.getElementById('agViewCharter').style.display = tab === 'charter' ? 'flex' : 'none';
+}
+
+async function loadOverview() {
+  const res = await fetch('/api/agents/overview');
+  const d = await res.json();
+  if (!d.success) return;
+  overviewData = d;
+  document.getElementById('agCount').textContent = (d.agents || []).length;
+  document.getElementById('capCount').textContent = (d.capabilities || []).length;
+  const stBtn = document.getElementById('schedToggleBtn');
+  stBtn.textContent = d.scheduler_paused ? '▶ 恢复全局定时' : '⏸ 暂停全局定时';
+  renderAgentsGrid();
+  renderCharter();
+}
+
+function getLlmLabel(accId) {
+  if (!accId) return '默认（优先 AGY）';
+  const a = (overviewData.llm_accounts || []).find(x => x.id === accId);
+  return a ? `${a.name} · ${a.model}` : accId;
+}
+
+function renderAgentsGrid() {
+  const wrap = document.getElementById('agViewAgents');
+  const runningSet = new Set(overviewData.running_agent_ids || []);
+  wrap.innerHTML = (overviewData.agents || []).map(a => {
+    const isRun = runningSet.has(a.agent_id) || a.last_run_status === 'running';
+    const timerTxt = !a.timer_enabled
+      ? '定时未开（手动/派发）'
+      : (a.timer_mode === 'interval' ? `每 ${a.timer_interval_minutes} 分钟` : (a.timer_mode === 'daily' ? `每日 ${a.timer_daily_times}` : '手动'));
+    return `
+      <div class="ag-card" style="display:flex;flex-direction:column;justify-content:space-between;gap:0.7rem;${!a.is_enabled ? 'opacity:0.6;' : ''}">
+        <div style="display:flex;flex-direction:column;gap:0.45rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+            <strong style="font-size:0.95rem;">${esc(a.avatar || '🤖')} ${esc(a.name)}</strong>
+            <span class="ag-pill ${isRun ? 'amber' : (a.is_enabled ? 'ok' : 'muted')}">${isRun ? '⏳ 运行中' : (a.is_enabled ? '在岗' : '已停用')}</span>
+          </div>
+          <div style="font-size:0.8rem;color:var(--text-muted);line-height:1.45;">${esc(a.description || '')}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:0.35rem;">
+            <span class="ag-pill muted">🧠 ${esc(getLlmLabel(a.llm_account_id))}</span>
+            <span class="ag-pill ${a.timer_enabled ? 'ok' : 'muted'}">⏱ ${esc(timerTxt)}</span>
+            <span class="ag-pill primary">🔑 已授权 ${(a.allowed_mcp_tools || []).length} 个 MCP</span>
+          </div>
+          <div style="font-size:0.78rem;background:var(--bg-main);border:1px solid var(--border);border-radius:8px;padding:0.45rem 0.6rem;color:var(--text-muted);">
+            <div>上次打卡：${esc(a.last_run_at || '尚未执行')}（累计 ${a.total_runs || 0} 次）</div>
+            ${a.last_run_summary ? `<div style="color:var(--text-main);margin-top:3px;">${esc(a.last_run_summary.slice(0, 120))}</div>` : ''}
+          </div>
+        </div>
+        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;padding-top:0.5rem;border-top:1px solid var(--border);">
+          <button class="ag-btn primary" onclick="openAgentModal('${esc(a.agent_id)}')">🔑 分配 MCP / 配置</button>
+          <button class="ag-btn" onclick="runAgentNow('${esc(a.agent_id)}')">▶ 立即执行</button>
+          <button class="ag-btn" onclick="openLogsModal('${esc(a.agent_id)}', '${esc(a.name)}')">📜 日志</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderCharter() {
+  const wrap = document.getElementById('charterContainer');
+  const depts = overviewData.departments || [];
+  const caps = overviewData.capabilities || [];
+  const statusMap = {
+    active: { txt: '✅ 运作中', cls: 'ok' },
+    manual: { txt: '👤 人工配合', cls: 'primary' },
+    gap: { txt: '🚧 待建设缺口', cls: 'warn' },
+    disabled: { txt: '⏸ 已停用', cls: 'muted' },
+  };
+  wrap.innerHTML = depts.map(d => {
+    const items = caps.filter(c => c.dept_code === d.code);
+    return `
+      <div class="ag-card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.55rem;">
+          <div>
+            <strong style="font-size:0.96rem;">${esc(d.name)}</strong>
+            <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">🔒 业务边界：${esc(d.boundary)}</div>
+          </div>
+          <button class="ag-btn" style="font-size:0.76rem;padding:0.25rem 0.6rem;" onclick="openCapModal('', '${esc(d.code)}')">+ 新增能力</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:0.4rem;">
+          ${items.map(c => {
+            const st = statusMap[c.status] || statusMap.active;
+            return `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;padding:0.5rem 0.65rem;border-radius:8px;background:var(--bg-main);border:1px solid var(--border);font-size:0.82rem;">
+                <div style="flex:1;min-width:220px;">
+                  <span class="ag-pill ${st.cls}" style="margin-right:6px;">${st.txt}</span>
+                  <strong>${esc(c.title)}</strong>
+                  <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">${esc(c.description)}</div>
+                </div>
+                <div style="display:flex;gap:0.35rem;">
+                  <button class="ag-btn" style="padding:0.22rem 0.55rem;font-size:0.75rem;" onclick="openCapModal('${esc(c.cap_id)}')">编辑</button>
+                  <button class="ag-btn danger" style="padding:0.22rem 0.55rem;font-size:0.75rem;" onclick="deleteCap('${esc(c.cap_id)}')">删除</button>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function openAgentModal(agentId) {
+  editingAgentId = agentId || '';
+  const a = agentId ? (overviewData.agents || []).find(x => x.agent_id === agentId) : null;
+  document.getElementById('agentModalTitle').textContent = a ? `⚙ 配置【${a.name}】` : '+ 新建自定义 AI 员工';
+
+  document.getElementById('fDept').innerHTML = (overviewData.departments || []).map(d =>
+    `<option value="${esc(d.code)}">${esc(d.name)}</option>`).join('');
+  document.getElementById('fLlm').innerHTML = '<option value="">默认（优先 AGY）</option>' +
+    (overviewData.llm_accounts || []).map(l => `<option value="${esc(l.id)}">${esc(l.name)} · ${esc(l.model)}</option>`).join('');
+
+  document.getElementById('fName').value = a ? a.name : '';
+  document.getElementById('fDept').value = a ? a.dept_code : '0_ceo';
+  document.getElementById('fAvatar').value = a ? (a.avatar || '🤖') : '🤖';
+  document.getElementById('fLlm').value = a ? (a.llm_account_id || '') : '';
+  document.getElementById('fTimerMode').value = a ? (a.timer_mode || 'manual') : 'manual';
+  document.getElementById('fInterval').value = a ? (a.timer_interval_minutes || 15) : 15;
+  document.getElementById('fDailyTimes').value = a ? (a.timer_daily_times || '') : '09:00,17:30';
+  document.getElementById('fWorkHours').value = a ? (a.work_hours || '08:30-21:00') : '08:30-21:00';
+  document.getElementById('fEnabled').checked = a ? !!a.is_enabled : true;
+  document.getElementById('fTimerEnabled').checked = a ? !!a.timer_enabled : false;
+  document.getElementById('fDesc').value = a ? (a.description || '') : '';
+  document.getElementById('fPrompt').value = a ? (a.system_prompt || '') : '';
+  document.getElementById('fDeleteBtn').style.display = (a && !a.is_builtin) ? 'inline-flex' : 'none';
+
+  const selectedTools = new Set(a ? (a.allowed_mcp_tools || []) : []);
+  document.getElementById('fMcpGroups').innerHTML = (overviewData.mcp_groups || []).map(g => `
+    <div class="ag-mcp-group">
+      <div style="font-size:0.82rem;font-weight:700;">${esc(g.group)}</div>
+      <div class="ag-mcp-list">
+        ${(g.tools || []).map(t => `
+          <label class="ag-mcp-item">
+            <input type="checkbox" class="ag-mcp-chk" value="${esc(t.id)}" ${selectedTools.has(t.id) ? 'checked' : ''} onchange="updateMcpCount()" />
+            <span style="flex:1;"><strong>${esc(t.id)}</strong> · ${esc(t.label)}</span>
+            <span class="ag-pill ${t.rw === '只读' ? 'primary' : (t.rw === '确认' ? 'ok' : 'amber')}">${esc(t.rw)}</span>
+          </label>`).join('')}
+      </div>
+    </div>`).join('');
+  updateMcpCount();
+  onTimerModeChange();
+  document.getElementById('agentModal').style.display = 'flex';
+}
+
+function closeAgentModal() { document.getElementById('agentModal').style.display = 'none'; }
+function updateMcpCount() {
+  const cnt = document.querySelectorAll('.ag-mcp-chk:checked').length;
+  document.getElementById('mcpSelCount').textContent = `已勾选 ${cnt} 个 MCP 工具`;
+}
+function onTimerModeChange() {
+  const mode = document.getElementById('fTimerMode').value;
+  document.getElementById('fIntervalWrap').style.opacity = mode === 'interval' ? '1' : '0.45';
+  document.getElementById('fDailyWrap').style.opacity = mode === 'daily' ? '1' : '0.45';
+}
+
+async function saveAgentForm() {
+  const payload = {
+    name: document.getElementById('fName').value.trim(),
+    dept_code: document.getElementById('fDept').value,
+    avatar: document.getElementById('fAvatar').value.trim() || '🤖',
+    llm_account_id: document.getElementById('fLlm').value,
+    timer_mode: document.getElementById('fTimerMode').value,
+    timer_interval_minutes: parseInt(document.getElementById('fInterval').value || '15', 10),
+    timer_daily_times: document.getElementById('fDailyTimes').value.trim(),
+    work_hours: document.getElementById('fWorkHours').value.trim(),
+    is_enabled: document.getElementById('fEnabled').checked,
+    timer_enabled: document.getElementById('fTimerEnabled').checked,
+    description: document.getElementById('fDesc').value.trim(),
+    system_prompt: document.getElementById('fPrompt').value.trim(),
+    allowed_mcp_tools: Array.from(document.querySelectorAll('.ag-mcp-chk:checked')).map(el => el.value),
+  };
+  const url = editingAgentId ? `/api/agents/${encodeURIComponent(editingAgentId)}/update` : '/api/agents/create';
+  const res = await fetch(url, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  const d = await res.json();
+  if (!d.success) { alert(d.message || '保存失败'); return; }
+  closeAgentModal();
+  await loadOverview();
+}
+
+async function deleteCurrentAgent() {
+  if (!editingAgentId || !confirm('确认删除该自定义 AI 员工？')) return;
+  const res = await fetch(`/api/agents/${encodeURIComponent(editingAgentId)}`, { method: 'DELETE' });
+  const d = await res.json();
+  if (!d.success) { alert(d.message || '删除失败'); return; }
+  closeAgentModal();
+  await loadOverview();
+}
+
+async function runAgentNow(agentId) {
+  const res = await fetch(`/api/agents/${encodeURIComponent(agentId)}/run-now`, { method: 'POST' });
+  const d = await res.json();
+  alert(d.message || '已触发');
+  setTimeout(loadOverview, 1200);
+}
+
+async function openLogsModal(agentId, name) {
+  document.getElementById('logsModalTitle').textContent = `📜 ${name} · 打卡与 MCP 调用日志`;
+  document.getElementById('logsModal').style.display = 'flex';
+  const body = document.getElementById('logsModalBody');
+  body.innerHTML = '加载中...';
+  const res = await fetch(`/api/agents/${encodeURIComponent(agentId)}/logs`);
+  const d = await res.json();
+  const logs = d.logs || [];
+  if (!logs.length) { body.innerHTML = '<div style="color:var(--text-muted);">暂无执行记录</div>'; return; }
+  body.innerHTML = logs.map(l => `
+    <div style="background:var(--bg-main);border:1px solid var(--border);border-radius:8px;padding:0.6rem;">
+      <div style="display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.25rem;">
+        <div>
+          <span class="ag-pill ${l.status === 'success' ? 'ok' : (l.status === 'running' ? 'amber' : 'warn')}">${esc(l.status)}</span>
+          <span style="margin-left:4px;font-weight:600;">触发：${esc(l.trigger_type)}</span>
+          ${l.llm_model ? `<span style="color:var(--text-muted);margin-left:4px;">(${esc(l.llm_model)} · ${l.latency_ms}ms)</span>` : ''}
+        </div>
+        <span style="font-family:Consolas,monospace;font-size:0.74rem;color:var(--text-muted);">${esc(l.started_at)}</span>
+      </div>
+      <div style="white-space:pre-wrap;line-height:1.5;">${esc(l.summary || '')}</div>
+      ${(l.mcp_calls || []).length ? `<div style="margin-top:4px;font-size:0.74rem;color:var(--text-muted);font-family:Consolas,monospace;">调用 MCP：${esc(l.mcp_calls.map(x => x.tool).join(', '))}</div>` : ''}
+    </div>`).join('');
+}
+
+async function toggleScheduler() {
+  await fetch('/api/agents/scheduler/toggle', {
+    method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ paused: !overviewData.scheduler_paused })
+  });
+  await loadOverview();
+}
+
+function openCapModal(capId, presetDept) {
+  editingCapId = capId || '';
+  const c = capId ? (overviewData.capabilities || []).find(x => x.cap_id === capId) : null;
+  document.getElementById('capModalTitle').textContent = c ? '🏛 编辑业务能力' : '🏛 新增岗位业务能力';
+  document.getElementById('cDept').innerHTML = (overviewData.departments || []).map(d =>
+    `<option value="${esc(d.code)}">${esc(d.name)}</option>`).join('');
+  document.getElementById('cDept').value = c ? c.dept_code : (presetDept || '0_ceo');
+  document.getElementById('cStatus').value = c ? c.status : 'active';
+  document.getElementById('cTitle').value = c ? c.title : '';
+  document.getElementById('cDesc').value = c ? (c.description || '') : '';
+  document.getElementById('capModal').style.display = 'flex';
+}
+
+async function saveCapForm() {
+  const payload = {
+    dept_code: document.getElementById('cDept').value,
+    status: document.getElementById('cStatus').value,
+    title: document.getElementById('cTitle').value.trim(),
+    description: document.getElementById('cDesc').value.trim(),
+  };
+  const url = editingCapId ? `/api/biz-capabilities/${encodeURIComponent(editingCapId)}/update` : '/api/biz-capabilities/create';
+  const res = await fetch(url, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  const d = await res.json();
+  if (!d.success) { alert(d.message || '保存失败'); return; }
+  document.getElementById('capModal').style.display = 'none';
+  await loadOverview();
+}
+
+async function deleteCap(capId) {
+  if (!confirm('确认删除该业务能力项？')) return;
+  await fetch(`/api/biz-capabilities/${encodeURIComponent(capId)}`, { method: 'DELETE' });
+  await loadOverview();
+}
+
+document.addEventListener('DOMContentLoaded', loadOverview);
+</script>
+{% endblock %}
