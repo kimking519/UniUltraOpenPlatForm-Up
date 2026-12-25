@@ -24,7 +24,7 @@ def create_health_check_router(login_required) -> APIRouter:
         quote_days: int = 90,
         current_user: dict = Depends(login_required),
     ):
-        """一键系统测试：实时运行全部体检项并返回摘要（支持低毛利阈值与报价统计天数配置）。"""
+        """一键系统测试：实时运行全部体检项并返回摘要（支持报价范围统计天数配置；low_margin_pct 参数仅为兼容保留已忽略）。"""
         try:
             return run_global_health_check(force_refresh=True, cfg={"low_margin_pct": low_margin_pct, "quote_days": quote_days})
         except Exception as e:

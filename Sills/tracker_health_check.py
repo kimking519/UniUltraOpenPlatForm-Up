@@ -474,7 +474,7 @@ def _build_c7_shipment_due_close(cur, today: date, cfg: Optional[dict[str, Any]]
         fix = (
             f"① 先联系客户确认这批货使用是否正常；"
             f"② 若客户反馈质量问题 → 不要直接关单，去跟单中心（Case Center）为该客户建立 RMA 售后单跟进；"
-            f"③ 若客户无异常 → 去跟单中心打开 {cid}，确认所有任务已验收、跟单确认与财务确认（三门禁）齐全后执行关闭归档。"
+            f"③ 若客户无异常 → 去跟单中心打开 {cid}，由董事长确认原因后直接关闭或归档（无需财务/跟单审核）。"
         )
         records.append(_rec(
             cid,
@@ -752,14 +752,18 @@ def _build_offer_no_customer(cur, today: date, cfg: Optional[dict[str, Any]] = N
 
 
 def _build_offer_krw_zero(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    """报价 RMB 已报价（>0），但 KRW、USD、JPY 三个外币单价同时为 0 或为空。"""
     cur.execute(
         """
         SELECT o.offer_id, o.offer_date, o.cli_id, c.cli_name, o.status,
                COALESCE(NULLIF(o.quoted_mpn, ''), o.inquiry_mpn, '') AS mpn,
-               o.offer_price_rmb, o.price_kwr
+               o.offer_price_rmb, o.price_kwr, o.price_usd, o.price_jpy
         FROM uni_offer o
         LEFT JOIN uni_cli c ON c.cli_id = o.cli_id
-        WHERE COALESCE(o.price_kwr, 0) <= 0 AND COALESCE(o.offer_price_rmb, 0) > 0
+        WHERE COALESCE(o.offer_price_rmb, 0) > 0
+          AND COALESCE(o.price_kwr, 0) <= 0
+          AND COALESCE(o.price_usd, 0) <= 0
+          AND COALESCE(o.price_jpy, 0) <= 0
         ORDER BY o.created_at DESC
         LIMIT ?
         """,
@@ -775,12 +779,14 @@ def _build_offer_krw_zero(cur, today: date, cfg: Optional[dict[str, Any]] = None
             _fld("客户", r["cli_name"] or r["cli_id"] or "-"),
             _fld("报价RMB", _num_str(price_rmb)),
             _fld("报价KRW", _num_str(r["price_kwr"]), missing=True),
+            _fld("报价USD", _num_str(r["price_usd"]), missing=True),
+            _fld("报价JPY", _num_str(r["price_jpy"]), missing=True),
             _fld("报价日期", r["offer_date"]),
         ]
-        reason = f"报价 RMB 为 {price_rmb}，但韩元报价（price_kwr）为 0 或为空。若直接生成韩文报价单，对应行可能显示 0 韩元。"
+        reason = f"报价 RMB 为 {price_rmb}，但韩元（KRW）、美元（USD）、日元（JPY）三种外币报价同时为 0 或为空。若导出外币报价单/PI/CI，对应外币单价可能显示 0。"
         fix = (
-            f"① 若这是要发韩文报价的新单 → 点「去补KRW」打开 {oid}，手动填入核好的韩元单价保存；"
-            f"② 若这是历史老报价、当时未使用韩元报价或 KRW 有特殊约定 → 不要为了清零而按今日汇率强刷历史价，可在备注注明原因后忽略本提醒。"
+            f"① 若这是需要外币报价的新单 → 点「去补外币价」打开 {oid}，核对并填入 KRW / USD / JPY 对应单价（或先修 RMB 报价触发换算）；"
+            f"② 若这是历史老报价、当时只报人民币或有特殊约定 → 不要为了清零而按今日汇率强刷历史价，可在备注注明原因后忽略本提醒。"
         )
         records.append(_rec(
             oid,
@@ -788,7 +794,7 @@ def _build_offer_krw_zero(cur, today: date, cfg: Optional[dict[str, Any]] = None
             fields,
             reason,
             fix,
-            [{"label": "去补KRW", "url": _quote_url("/offer", "search", oid), "primary": True}],
+            [{"label": "去补外币价", "url": _quote_url("/offer", "search", oid), "primary": True}],
         ))
     return records
 
@@ -840,48 +846,55 @@ def _build_buy_no_vendor(cur, today: date, cfg: Optional[dict[str, Any]] = None)
 
 
 def _build_order_loss(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    """亏本订单预警：挂钩侧边栏有菜单入口的「客户订单管理」表（uni_order_manager），而非无菜单入口的 uni_order 快照表。"""
     cur.execute(
         """
-        SELECT o.order_id, o.order_no, o.order_date, o.inquiry_mpn, o.price_rmb,
-               o.cost_price_rmb, o.is_finished, c.cli_name
-        FROM uni_order o
-        LEFT JOIN uni_cli c ON c.cli_id = o.cli_id
-        WHERE COALESCE(o.price_rmb, 0) > 0 AND COALESCE(o.cost_price_rmb, 0) > o.price_rmb
-        ORDER BY o.order_date DESC
+        SELECT m.manager_id, m.customer_order_no, m.order_date, m.model_count,
+               m.total_price_rmb, m.total_cost_rmb, c.cli_name
+        FROM uni_order_manager m
+        LEFT JOIN uni_cli c ON c.cli_id = m.cli_id
+        WHERE COALESCE(m.total_price_rmb, 0) > 0
+          AND COALESCE(m.total_cost_rmb, 0) > COALESCE(m.total_price_rmb, 0)
+        ORDER BY m.order_date DESC
         LIMIT ?
         """,
         (MAX_RECORDS_PER_CHECK + 1,),
     )
     records = []
+    seen_mgr = set()
     for r in cur.fetchall()[:MAX_RECORDS_PER_CHECK]:
-        oid = _s(r["order_id"])
-        ono = _s(r["order_no"]) or oid
-        price = _f(r["price_rmb"])
-        cost = _f(r["cost_price_rmb"])
+        mid = _s(r["manager_id"])
+        if mid in seen_mgr:
+            continue
+        seen_mgr.add(mid)
+        ono = _s(r["customer_order_no"]) or mid
+        price = _f(r["total_price_rmb"])
+        cost = _f(r["total_cost_rmb"])
         loss = cost - price
         margin_pct = (price - cost) / price * 100.0 if price > 0 else 0
         fields = [
-            _fld("订单号", ono),
-            _fld("型号", r["inquiry_mpn"] or "-"),
+            _fld("客户订单号", ono),
             _fld("客户", r["cli_name"] or "-"),
-            _fld("售价RMB", _num_str(price)),
-            _fld("成本RMB", _num_str(cost)),
-            _fld("单件亏损", f"-{_num_str(loss)}"),
+            _fld("总价(RMB)", _num_str(price)),
+            _fld("总成本(RMB)", _num_str(cost)),
+            _fld("整单亏损", f"-{_num_str(loss)}"),
             _fld("毛利率", f"{margin_pct:.2f}%"),
+            _fld("订单日期", r["order_date"]),
+            _fld("明细型号数", r["model_count"]),
         ]
-        reason = f"订单售价 RMB {_num_str(price)} 低于成本价 RMB {_num_str(cost)}，每卖 1 件账面亏 RMB {_num_str(loss)}（毛利率 {margin_pct:.2f}%）。"
+        reason = f"客户订单 {ono} 总价(RMB) {_num_str(price)} 低于总成本(RMB) {_num_str(cost)}，整单账面亏损 RMB {_num_str(loss)}（毛利率 {margin_pct:.2f}%）。数据来源为客户订单管理表，与详情页汇总金额一致。"
         fix = (
-            f"① 点击「去订单核对」搜索 {oid}，核对是成本价填高了还是销售单价填低了；"
-            f"② 若只是改单价字段有误，单独修正那个字段即可，注意不要让系统顺带按新汇率把 KRW 售价重算掉；"
-            f"③ 若确实是含税/运费口径差异或特批亏本清货单，核对属实后在备注写明原因即可知情保留。"
+            f"① 点击「去客户订单核对」直接打开客户订单 {ono} 详情页（侧边栏「客户订单」菜单可直达），核对顶部总成本/总价与下方报价明细的成本价、报价(RMB)；"
+            f"② 若只是个别明细的成本价或报价录错，去修正对应字段，系统会自动重算客户订单总价与总成本；"
+            f"③ 若属于含税/运费口径差异或特批亏本清货单，核对属实后在该订单备注写明原因即可知情保留。"
         )
         records.append(_rec(
-            oid,
-            _s(r["inquiry_mpn"]) or ono,
+            mid,
+            ono,
             fields,
             reason,
             fix,
-            [{"label": "去订单核对", "url": _quote_url("/order", "search", oid), "primary": True}],
+            [{"label": "去客户订单核对", "url": f"/order_manager/{mid}", "primary": True}],
         ))
     return records
 
@@ -1035,104 +1048,6 @@ def _build_offer_loss(cur, today: date, cfg: Optional[dict[str, Any]] = None) ->
             reason,
             fix,
             [{"label": "去报价核对", "url": _quote_url("/offer", "search", oid), "primary": True}],
-        ))
-    return records
-
-
-def _build_offer_low_margin(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
-    cfg = cfg or {}
-    pct = float(cfg.get("low_margin_pct", 5.0) or 5.0)
-    days = int(cfg.get("quote_days", 90) or 0)
-    sql = """
-        SELECT o.offer_id, o.offer_date, c.cli_name, o.cli_id, o.status,
-               COALESCE(NULLIF(o.quoted_mpn, ''), o.inquiry_mpn, '') AS mpn,
-               o.offer_price_rmb, o.cost_price_rmb
-        FROM uni_offer o
-        LEFT JOIN uni_cli c ON c.cli_id = o.cli_id
-        WHERE o.offer_price_rmb > 0 AND o.cost_price_rmb > 0 AND o.offer_price_rmb >= o.cost_price_rmb
-          AND (o.offer_price_rmb - o.cost_price_rmb) / o.offer_price_rmb < ?
-    """
-    params: list[Any] = [pct / 100.0]
-    if days > 0:
-        sql += " AND o.created_at >= ?"
-        params.append(datetime.now() - timedelta(days=days))
-    sql += " ORDER BY o.created_at DESC LIMIT ?"
-    params.append(MAX_RECORDS_PER_CHECK + 1)
-    cur.execute(sql, tuple(params))
-    scope_txt = f"近 {days} 天" if days > 0 else "全部历史"
-    records = []
-    for r in cur.fetchall()[:MAX_RECORDS_PER_CHECK]:
-        oid = _s(r["offer_id"])
-        price = _f(r["offer_price_rmb"])
-        cost = _f(r["cost_price_rmb"])
-        margin = (price - cost) / price * 100.0 if price > 0 else 0
-        fields = [
-            _fld("报价编号", oid),
-            _fld("型号", r["mpn"] or "-"),
-            _fld("客户", r["cli_name"] or r["cli_id"] or "-"),
-            _fld("报价RMB", _num_str(price)),
-            _fld("成本RMB", _num_str(cost)),
-            _fld("毛利率", f"{margin:.2f}%"),
-        ]
-        reason = f"{scope_txt}报价 {oid} 毛利率为 {margin:.2f}%，低于设定的 {pct:g}% 预警阈值（不含亏本单，亏本单另列一项）。"
-        fix = (
-            f"① 点「去报价调价」查看 {oid}，确认是否还有加价空间或能否换更便宜的货源；"
-            f"② 若认为该型号本身就是薄利多销的常规料，可点模块顶部调整「低毛利阈值%」或勾选「只看未通过」过滤管理，无需强行改价。"
-        )
-        records.append(_rec(
-            oid,
-            _s(r["mpn"]) or oid,
-            fields,
-            reason,
-            fix,
-            [{"label": "去报价调价", "url": _quote_url("/offer", "search", oid), "primary": True}],
-        ))
-    return records
-
-
-def _build_order_low_margin(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
-    cfg = cfg or {}
-    pct = float(cfg.get("low_margin_pct", 5.0) or 5.0)
-    cur.execute(
-        """
-        SELECT o.order_id, o.order_no, o.order_date, o.inquiry_mpn, o.price_rmb,
-               o.cost_price_rmb, o.is_finished, c.cli_name
-        FROM uni_order o
-        LEFT JOIN uni_cli c ON c.cli_id = o.cli_id
-        WHERE o.price_rmb > 0 AND o.cost_price_rmb > 0 AND o.price_rmb >= o.cost_price_rmb
-          AND (o.price_rmb - o.cost_price_rmb) / o.price_rmb < ?
-          AND COALESCE(o.is_finished, 0) = 0
-        ORDER BY o.order_date DESC
-        LIMIT ?
-        """,
-        (pct / 100.0, MAX_RECORDS_PER_CHECK + 1),
-    )
-    records = []
-    for r in cur.fetchall()[:MAX_RECORDS_PER_CHECK]:
-        oid = _s(r["order_id"])
-        price = _f(r["price_rmb"])
-        cost = _f(r["cost_price_rmb"])
-        margin = (price - cost) / price * 100.0 if price > 0 else 0
-        fields = [
-            _fld("订单号", _s(r["order_no"]) or oid),
-            _fld("型号", r["inquiry_mpn"] or "-"),
-            _fld("客户", r["cli_name"] or "-"),
-            _fld("售价RMB", _num_str(price)),
-            _fld("成本RMB", _num_str(cost)),
-            _fld("毛利率", f"{margin:.2f}%"),
-        ]
-        reason = f"未完结订单毛利率为 {margin:.2f}%，低于设定的 {pct:g}% 红线（薄利跟单中，注意控制杂费与汇率损耗）。"
-        fix = (
-            f"① 点「去订单查看」核对 {oid} 的成本与售价口径是否准确（是否含税、含运费）；"
-            f"② 若口径无误属于薄利单，跟单中注意物流/结汇成本不要超支，也可调整顶部阈值过滤。"
-        )
-        records.append(_rec(
-            oid,
-            _s(r["inquiry_mpn"]) or oid,
-            fields,
-            reason,
-            fix,
-            [{"label": "去订单查看", "url": _quote_url("/order", "search", oid), "primary": True}],
         ))
     return records
 
@@ -1355,44 +1270,110 @@ def _build_order_finished_no_buy(cur, today: date, cfg: Optional[dict[str, Any]]
 
 
 def _build_manager_ledger_gap(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    """客户订单与银行货款台账对账差额：仅查 2026-01-01 及以后订单；单币种货款直接按原币对比（避免历史汇率与当前汇率差误报），多币种/缺原币价退回 RMB 折算对比；排除退款流水。"""
+    from Sills.db_bank_ledger import convert_currency, convert_currency_to_rmb, resolve_cur_key
+    from Sills.base import get_exchange_rates
+    kv, uv, jv = get_exchange_rates()
+
     cur.execute(
         """
         SELECT m.manager_id, m.customer_order_no, m.order_date, m.is_finished,
-               m.total_price_rmb, cl.cli_name,
-               COALESCE((SELECT SUM(bl.allocation_amount) FROM uni_bank_ledger bl
-                         WHERE bl.manager_id = m.manager_id), 0) AS paid_sum
+               m.total_price_rmb, m.total_price_kwr, m.total_price_usd, m.total_price_jpy, cl.cli_name
         FROM uni_order_manager m
         LEFT JOIN uni_cli cl ON cl.cli_id = m.cli_id
         WHERE COALESCE(m.total_price_rmb, 0) > 0
-          AND (m.total_price_rmb - COALESCE((
-              SELECT SUM(bl.allocation_amount) FROM uni_bank_ledger bl
-              WHERE bl.manager_id = m.manager_id
-          ), 0)) > 0.01
-        ORDER BY m.order_date DESC LIMIT ?
-        """,
-        (MAX_RECORDS_PER_CHECK + 1,),
+          AND m.order_date >= '2026-01-01'
+        ORDER BY m.order_date DESC
+        """
     )
+    mgr_rows = [dict(r) for r in cur.fetchall()]
+
+    # 一次性取出全部货款类台账并统计各币种原币分摊
+    cur.execute(
+        """
+        SELECT l.manager_id, l.allocation_amount, bt.currency
+        FROM uni_bank_ledger l
+        JOIN uni_bank_transaction bt ON l.transaction_id = bt.transaction_id
+        WHERE COALESCE(l.biz_type, 'payment') = 'payment'
+        """
+    )
+    paid_rmb_map: dict[str, float] = {}
+    orig_by_cur: dict[str, dict[str, float]] = {}
+    for r in cur.fetchall():
+        d = dict(r)
+        mid = _s(d.get("manager_id"))
+        cur_ccy = str(d.get("currency") or "CNY").strip().upper() or "CNY"
+        amt = float(d.get("allocation_amount") or 0)
+        paid_rmb_map[mid] = paid_rmb_map.get(mid, 0.0) + convert_currency_to_rmb(amt, cur_ccy, kv, uv, jv)
+        norm_cur = resolve_cur_key(cur_ccy)
+        orig_by_cur.setdefault(mid, {})
+        orig_by_cur[mid][norm_cur] = orig_by_cur[mid].get(norm_cur, 0.0) + amt
+
+    native_field_map = {"RMB": "total_price_rmb", "KRW": "total_price_kwr", "USD": "total_price_usd", "JPY": "total_price_jpy"}
+
+    scored = []
+    for d in mgr_rows:
+        mid = _s(d.get("manager_id"))
+        total = _f(d.get("total_price_rmb"))
+        paid_rmb = round(paid_rmb_map.get(mid, 0.0), 2)
+        cur_map = orig_by_cur.get(mid, {})
+        cur_parts = [f"{ccy} {amt:,.2f}" for ccy, amt in sorted(cur_map.items())]
+        orig_txt = " / ".join(cur_parts) if cur_parts else "无货款分摊"
+
+        # 优先：单一币种货款且订单对应币种总价 > 0 时，直接按原币金额比对（不经汇率折算）
+        if len(cur_map) == 1:
+            ccy = next(iter(cur_map))
+            paid_orig = round(cur_map[ccy], 2)
+            expected_orig = round(_f(d.get(native_field_map[ccy])), 2)
+            if expected_orig > 0:
+                gap_orig = round(expected_orig - paid_orig, 2)
+                tol_orig = round(max(
+                    _f(convert_currency(10.0, "RMB", ccy, kv, uv, jv)),
+                    round(expected_orig * 0.005, 2),
+                ), 2)
+                if gap_orig > tol_orig:
+                    gap_rmb = round(convert_currency_to_rmb(gap_orig, ccy, kv, uv, jv), 2)
+                    scored.append((gap_rmb, d, total, paid_rmb, orig_txt, ccy, expected_orig, paid_orig, gap_orig, tol_orig))
+                continue
+
+        # 兜底：多币种分摊或订单对应原币总价为 0 时，退回 RMB 折算比对
+        gap = round(total - paid_rmb, 2)
+        tol = max(10.0, round(total * 0.005, 2))
+        if gap > tol:
+            scored.append((gap, d, total, paid_rmb, orig_txt, None, total, paid_rmb, gap, tol))
+
+    scored.sort(key=lambda x: x[0], reverse=True)
     records = []
-    for r in cur.fetchall()[:MAX_RECORDS_PER_CHECK]:
-        mid = _s(r["manager_id"])
-        pono = _s(r["customer_order_no"]) or mid
-        total = _f(r["total_price_rmb"])
-        paid = _f(r["paid_sum"])
-        gap = total - paid
+    for gap_sort, r, total, paid_rmb, orig_txt, ccy, exp_val, paid_val, gap_val, tol_val in scored[:MAX_RECORDS_PER_CHECK]:
+        mid = _s(r.get("manager_id"))
+        pono = _s(r.get("customer_order_no")) or mid
+        unit = ccy or "RMB"
         fields = [
             _fld("管理器ID", mid),
             _fld("客户PO/单号", pono),
-            _fld("客户", r["cli_name"] or "-"),
-            _fld("管理器汇总RMB", _num_str(total)),
-            _fld("台账已分摊RMB", _num_str(paid)),
-            _fld("差额RMB", _num_str(gap)),
-            _fld("完结标记", "已完结" if r["is_finished"] else "未完结"),
+            _fld("客户", r.get("cli_name") or "-"),
+            _fld(f"订单总价({unit})", f"{unit} {_num_str(exp_val)}"),
+            _fld(f"台账已分摊({unit})", f"{unit} {_num_str(paid_val)}"),
+            _fld(f"未对账差额({unit})", f"{unit} {_num_str(gap_val)}"),
+            _fld(f"允许容差({unit})", f"{unit} {_num_str(tol_val)}"),
+            _fld("原币分摊明细", orig_txt),
+            _fld("管理器汇总RMB(参考)", _num_str(total)),
+            _fld("完结标记", "已完结" if r.get("is_finished") else "未完结"),
         ]
-        reason = f"客户订单管理器 {pono} 汇总金额为 RMB {_num_str(total)}，但银行台账分摊合计只有 RMB {_num_str(paid)}，尚有差额 RMB {_num_str(gap)} 未对账匹配。"
+        if ccy:
+            reason = (
+                f"客户订单 {pono} 的 {ccy} 原币总价为 {ccy} {_num_str(exp_val)}，货款银行台账原币分摊合计为 {ccy} {_num_str(paid_val)}，"
+                f"原币未付差额 {ccy} {_num_str(gap_val)} 超过容差 {ccy} {_num_str(tol_val)}（同币种原币直接比对，不受历史报价汇率与当前汇率差影响；已排除退款/退货邮费流水）。"
+            )
+        else:
+            reason = (
+                f"客户订单 {pono} 为多币种分摊或缺原币总价，按 RMB 折算口径核对：汇总总价 RMB {_num_str(total)}，货款分摊折 RMB {_num_str(paid_rmb)}，"
+                f"差额 RMB {_num_str(gap_val)} 超过容差 RMB {_num_str(tol_val)}。"
+            )
         fix = (
-            f"① 点击「去客户订单核对」打开管理器 {pono} 查看关联订单与水单状态；"
-            f"② 去银行流水检查该客户是否有一笔回款未做分摊，或差额是否属于运费/手续费/汇率尾差；"
-            f"③ 注意管理器汇总取自关联报价口径，历史特殊价单若汇总本身有偏差，先核实实际应收金额，不要盲目按汇总数字补钱。"
+            f"① 点击「去客户订单核对」打开客户订单 {pono} 详情，核对原币总价与关联流水原币金额是否一致；"
+            f"② 若银行流水存在漏分摊或部分分摊，到「银行流水」关联到该订单（业务用途选「货款收款」）；"
+            f"③ 若差额属于手续费/汇率尾差且在容差外，在备注注明后人工确认。"
         )
         records.append(_rec(
             mid,
@@ -1401,7 +1382,7 @@ def _build_manager_ledger_gap(cur, today: date, cfg: Optional[dict[str, Any]] = 
             reason,
             fix,
             [
-                {"label": "去客户订单核对", "url": _quote_url("/order_manager", "search", pono), "primary": True},
+                {"label": "去客户订单核对", "url": f"/order_manager/{mid}", "primary": True},
                 {"label": "去银行流水", "url": "/bank"},
             ],
         ))
@@ -1409,12 +1390,18 @@ def _build_manager_ledger_gap(cur, today: date, cfg: Optional[dict[str, Any]] = 
 
 
 def _build_case_closed_gate_audit(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    """非董事长关闭审计：现行规则关闭/归档仅需董事长同意，故仅核查没有董事长关闭留痕的 closed 记录。"""
     cur.execute(
         """
-        SELECT case_id, title, cli_name, order_no, finance_confirmed, tracker_confirmed, updated_at
+        SELECT case_id, title, cli_name, order_no, updated_at
         FROM uni_case
         WHERE status = 'closed'
-          AND (COALESCE(finance_confirmed, 0) = 0 OR COALESCE(tracker_confirmed, 0) = 0)
+          AND NOT EXISTS (
+              SELECT 1 FROM uni_case_event e
+              WHERE e.case_id = uni_case.case_id
+                AND e.event_type = 'closed'
+                AND e.actor_role = 'chairman'
+          )
         ORDER BY updated_at DESC LIMIT ?
         """,
         (MAX_RECORDS_PER_CHECK + 1,),
@@ -1422,25 +1409,20 @@ def _build_case_closed_gate_audit(cur, today: date, cfg: Optional[dict[str, Any]
     records = []
     for r in cur.fetchall()[:MAX_RECORDS_PER_CHECK]:
         cid = _s(r["case_id"])
-        missing = []
-        if not r["tracker_confirmed"]:
-            missing.append("跟单员 MCP 确认")
-        if not r["finance_confirmed"]:
-            missing.append("财务 MCP 确认")
         cur.execute(
-            "SELECT title, content, created_at FROM uni_case_event WHERE case_id = ? AND event_type = 'closed' ORDER BY event_id DESC LIMIT 1",
+            "SELECT title, content, actor_role, created_at FROM uni_case_event WHERE case_id = ? AND event_type = 'closed' ORDER BY event_id DESC LIMIT 1",
             (cid,),
         )
         ev = cur.fetchone() or {}
         fields = [
             _fld("Case编号", cid),
             _fld("客户", r["cli_name"] or "-"),
-            _fld("未满足门禁", "、".join(missing)),
+            _fld("关闭事件标题", _s(ev.get("title")) or "无关闭留痕事件"),
+            _fld("关闭操作角色", _s(ev.get("actor_role")) or "-"),
             _fld("关闭时间", str(ev.get("created_at") or r["updated_at"] or "")[:16]),
-            _fld("关闭说明", _s(ev.get("content"))[:60] or "-"),
         ]
-        reason = f"该 Case 已通过「一键归档」强制关闭（未走完整三门禁：缺 {'、'.join(missing)}），属于管理员主动强归的知情留痕记录，非程序故障。"
-        fix = "此条仅作审计复查参考，通常无需修改。点开「关闭说明」可回看当时填写的一键归档原因（如客户取消、线下完结等）。以后希望严格三门禁流转的订单，走正常验收关单即可。"
+        reason = "该 Case 处于已关闭状态，但时间轴中没有董事长（actor_role=chairman）确认的关闭/归档事件，可能来自旧规则历史数据或非标准入口直接改库。"
+        fix = "请点开跟单详情核对关闭说明：若为历史旧数据且确实已完结，无需处理；若非本人同意关闭的异常单，可在跟单中心填写恢复原因恢复至正式跟单区。"
         records.append(_rec(
             cid,
             _s(r["title"]) or cid,
@@ -1517,11 +1499,11 @@ CHECK_DEFS: list[dict[str, Any]] = [
         "key": "offer_krw_zero",
         "index": 5,
         "group": "quote",
-        "short_name": "报价KRW为0",
-        "item": "报价有RMB但KRW为0核查",
+        "short_name": "报价KRW/USD/JPY同时为0",
+        "item": "报价KRW、USD、JPY 同时为0核查",
         "category": "warn",
-        "rule_desc": "报价单价 offer_price_rmb > 0，但韩元单价 price_kwr <= 0 或为空的报价记录。",
-        "how_to_fix": "准备发韩文报价的新单，去报价页手动补上韩元单价；历史老单若当时没填 KRW 或有特殊汇率约定，不要为清零而按今日汇率强刷历史价，确认后忽略即可。",
+        "rule_desc": "报价单价 offer_price_rmb > 0，但韩元 price_kwr、美元 price_usd、日元 price_jpy 三个外币单价同时 <= 0 或为空的报价记录。",
+        "how_to_fix": "需要发外币报价的新单，去报价页手动补上 KRW / USD / JPY 外币单价；历史老单若当时只报 RMB 或有特殊约定，不要为清零而按今日汇率强刷历史价，确认后忽略即可。",
         "action_label": "去报价管理",
         "action_url": "/offer",
         "builder": _build_offer_krw_zero,
@@ -1583,12 +1565,12 @@ CHECK_DEFS: list[dict[str, Any]] = [
         "index": 10,
         "group": "order_buy",
         "short_name": "亏本订单预警",
-        "item": "亏本订单核查（成本价 > 销售价）",
+        "item": "亏本订单核查（客户订单管理：总成本 > 总价）",
         "category": "warn",
-        "rule_desc": "销售订单售价 price_rmb > 0 但成本价 cost_price_rmb > price_rmb 的订单（按单件价比较，列出单件亏损与毛利率）。",
-        "how_to_fix": "逐条核对是成本录错、售价录错还是含税/运费口径差异，只修正录错的那个字段，避免触发 KRW 按新汇率重算；确属特批亏本清库单的备注原因后知情保留。",
-        "action_label": "去订单管理",
-        "action_url": "/order",
+        "rule_desc": "客户订单管理表（uni_order_manager）中总价(RMB) total_price_rmb > 0 但总成本(RMB) total_cost_rmb > 总价的客户订单；不再挂钩无菜单入口的 uni_order 历史快照单价。",
+        "how_to_fix": "点击「去客户订单核对」直达对应客户订单详情页（侧边栏「客户订单」菜单有入口），核对总成本/总价与明细的成本价、报价(RMB)；只修正录错的字段，避免触发 KRW 按新汇率重算；确属特批亏本单的备注原因后知情保留。",
+        "action_label": "去客户订单管理",
+        "action_url": "/order_manager",
         "builder": _build_order_loss,
     },
     {
@@ -1650,8 +1632,8 @@ CHECK_DEFS: list[dict[str, Any]] = [
         "short_name": "到期未结案",
         "item": "发货后观察期满未结案核查（下月底到期）",
         "category": "followup",
-        "rule_desc": "跟单 Case 的约定观察截止日（auto_close_after）已到但未归档；或订单关联采购全部已发货且最近采购日期推算的次月底已过，订单仍未完结。",
-        "how_to_fix": "按业务规则「货物发给客户后跟踪至下个月底使用情况」执行：先确认客户使用无投诉；没问题的去订单页标记「已完成」、去跟单中心完成三门禁验收并归档；有质量问题的转 RMA 售后。",
+        "rule_desc": "跟单 Case 的约定观察截止日（auto_close_after）已到但未归档；或订单关联采购全部已发货且最近采购日期推算的次月底已过，订单仍未完结（董事长可直接关闭归档）。",
+        "how_to_fix": "按业务规则「货物发给客户后跟踪至下个月底使用情况」执行：先确认客户使用无投诉；没问题的去订单页标记「已完成」、去跟单中心由董事长确认原因后直接关闭/归档；有质量问题的转 RMA 售后。",
         "action_label": "去跟单中心",
         "action_url": "/case-center",
         "builder": _build_c7_shipment_due_close,
@@ -1685,18 +1667,6 @@ _EXTRA_CHECK_DEFS: list[dict[str, Any]] = [
         "builder": _build_offer_loss,
     },
     {
-        "key": "offer_low_margin",
-        "group": "quote",
-        "short_name": "低毛利报价",
-        "item": "低毛利报价核查（阈值可调，不含亏本单）",
-        "category": "warn",
-        "rule_desc": "报价毛利率大于等于 0 但低于设定阈值（默认 5%）的报价，统计范围与顶部「报价范围」联动（默认近 90 天）。",
-        "how_to_fix": "仅作薄利提醒，与「亏本报价」互不重叠。有议价空间的去调价或换更优货源；属于行业常规薄利单的可调整顶部阈值后重跑。",
-        "action_label": "去报价管理",
-        "action_url": "/offer",
-        "builder": _build_offer_low_margin,
-    },
-    {
         "key": "cli_dup_contact",
         "group": "quote",
         "short_name": "客户邮箱/域名重复",
@@ -1707,18 +1677,6 @@ _EXTRA_CHECK_DEFS: list[dict[str, Any]] = [
         "action_label": "去客户表",
         "action_url": "/cli",
         "builder": _build_cli_dup_contact,
-    },
-    {
-        "key": "order_low_margin",
-        "group": "order_buy",
-        "short_name": "低毛利未完结订单",
-        "item": "低毛利未完结订单核查（阈值可调）",
-        "category": "warn",
-        "rule_desc": "未完结客户订单（is_finished=0）中，毛利率大于等于 0 但低于设定阈值（默认 5%，与顶部输入框联动）的订单。",
-        "how_to_fix": "薄利在途单注意控制物流、杂费与结汇损耗；核对成本与售价是否含税口径一致。不含已完结历史单与亏本单。",
-        "action_label": "去订单管理",
-        "action_url": "/order",
-        "builder": _build_order_low_margin,
     },
     {
         "key": "dup_order_offer",
@@ -1786,8 +1744,8 @@ _EXTRA_CHECK_DEFS: list[dict[str, Any]] = [
         "short_name": "管理器台账差额",
         "item": "客户订单管理器与银行台账分摊差额核查",
         "category": "warn",
-        "rule_desc": "uni_order_manager 汇总金额(total_price_rmb) 大于该管理器在银行台账 uni_bank_ledger 已分摊金额之和（差额 > 0.01）。",
-        "how_to_fix": "去客户订单管理器和银行流水双向核对：看是否有回款漏分摊、分笔尾款未到、还是历史管理器汇总口径偏差；先核实再调整分摊，不要盲目改数字。",
+        "rule_desc": "仅检查订单日期在 2026-01-01 及以后的客户订单（此前历史单忽略）。货款流水为单一币种且订单有对应币种总价时，直接按原币总价与台账原币分摊合计比对（不经汇率折算，历史报价汇率与当前汇率差不会误报），差额大于 max(10元折原币, 原币总价0.5%) 才预警；多币种或缺原币总价时退回 RMB 折算比对；均排除退款/退邮流水。",
+        "how_to_fix": "这里列出的是原币金额真实对不上（超出容差）的 2026 年订单。点「去客户订单核对」直达详情核对：① 若客户合并打款/预付导致部分流水未挂本单，去「银行流水」做分摊关联（业务用途选「货款收款」）；② 若差额属于手续费/汇率尾差，在备注注明；③ 若确实未付齐，联系客户收尾款或继续关联货款流水。不要用修改订单币种的方式硬凑金额。",
         "action_label": "去客户订单管理器",
         "action_url": "/order_manager",
         "builder": _build_manager_ledger_gap,
@@ -1795,11 +1753,11 @@ _EXTRA_CHECK_DEFS: list[dict[str, Any]] = [
     {
         "key": "case_closed_gate_audit",
         "group": "delivery",
-        "short_name": "强归三门禁审计",
-        "item": "已关闭 Case 三门禁完整性知情审计",
+        "short_name": "非董事长关单核查",
+        "item": "已关闭 Case 无董事长确认记录核查",
         "category": "audit",
-        "rule_desc": "status='closed' 的 Case 中，tracker_confirmed 或 finance_confirmed 未同时达成的记录（均来自管理员「一键归档（填原因）」强归）。",
-        "how_to_fix": "这是知情审计项（蓝标），展示强制归档记录及其填写的归档原因，不算程序错误，一般无需处理；供你复查哪些单子是线下人工结清而非流程闭环的。",
+        "rule_desc": "现行规则关闭/归档仅需董事长同意（无需财务/跟单确认）。本项仅筛查 status='closed' 但时间轴中缺少董事长关闭/归档事件的异常记录。",
+        "how_to_fix": "供核查非董事长授权的异常关单或历史旧数据；正常由董事长点击「关闭/归档」的记录不会出现在此处。",
         "action_label": "去跟单中心",
         "action_url": "/case-center",
         "builder": _build_case_closed_gate_audit,
@@ -1809,12 +1767,12 @@ _EXTRA_CHECK_DEFS: list[dict[str, Any]] = [
 _CHECK_ORDER_BY_GROUP = {
     "quote": [
         "inquiry_backlog", "offer_price_zero", "offer_cost_zero", "offer_no_customer",
-        "offer_krw_zero", "offer_loss", "offer_low_margin", "cli_missing_fields", "cli_dup_contact",
+        "offer_krw_zero", "offer_loss", "cli_missing_fields", "cli_dup_contact",
     ],
     "order_buy": [
         "transferred_missing_order", "order_missing_purchase", "buy_no_vendor", "dup_order_offer",
         "order_bad_offer_ref", "order_bad_cli_ref", "buy_bad_order_ref", "order_finished_no_buy",
-        "order_loss", "order_low_margin",
+        "order_loss",
     ],
     "finance": [
         "income_unmatched", "income_over_allocated", "manager_ledger_gap", "exchange_rate_stale",
@@ -1876,13 +1834,8 @@ def _dynamic_rule_desc(d: dict[str, Any], norm_cfg: dict[str, Any]) -> str:
     k = d["key"]
     days = norm_cfg["quote_days"]
     scope = f"近 {days} 天" if days > 0 else "全部历史"
-    pct = norm_cfg["low_margin_pct"]
     if k == "offer_loss":
         return f"统计范围「{scope}」内报价价 offer_price_rmb > 0 且成本价 cost_price_rmb > 报价价的记录。"
-    if k == "offer_low_margin":
-        return f"统计范围「{scope}」内毛利率 >= 0 且低于设定阈值 {pct:g}% 的报价（不含亏本单，亏本单单独列一项）。"
-    if k == "order_low_margin":
-        return f"未完结客户订单（is_finished=0）中毛利率 >= 0 且低于设定阈值 {pct:g}% 的订单（不含亏本单与已完结历史单）。"
     return d["rule_desc"]
 
 
