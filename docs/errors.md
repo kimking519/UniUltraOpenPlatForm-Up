@@ -1,5 +1,30 @@
 # 错误记录与修复方案
 
+## 2026-12-25: 最优现货接口500前端报非JSON、滑块弹窗连环卡慢与云汉极验误判无货
+
+### 问题描述
+1. 报价「最优现货价格」初查/复核显示通过后接口偶发 HTTP 500 `Internal Server Error`，前端 JSON 解析报 `Unexpected token 'I'`。
+2. 加入人工滑块验证后单次查询从几十秒拉长到数分钟：桌面连环弹验证窗、同一型号两轮重复弹、进度条长期停 0%。
+3. 人工滑块通过后重查仍判失败（原 `_is_captcha_page` 只搜前 8KB 漏检圣禾堂 6 万字符后的滑块；后补裸词「安全验证」又误伤圣禾堂正常页分类链接「安全验证/加密芯片」）。
+4. 云汉无头高频搜索触发极验点选验证时返回「相关的结果约 0 条」，被误判为「无国内现货」并写入 10 分钟缓存，导致少算云汉比价平台。
+
+### 根因分析
+1. 抽取两轮核验函数时漏带回 `p1/p2/s1/s2/m1/plat1` 局部变量，落库分支 `NameError`；接口未做非 JSON 兜底。
+2. 每次 `StealthyFetcher.fetch` 重开浏览器且等 `load`/`network_idle`（圣禾堂单次 20.5s）；嵌套 `ThreadPoolExecutor` 同时开最多 9 个浏览器触发风控；弹窗全局锁串行排队且超时设置在 `with` 退出 `shutdown(wait=True)` 时失效；第 2 轮重新无头抓取再次触发验证码。
+3. 云汉极验提示为英文隐藏 DOM（`Click to verify` / `geetest_subitem`），未被 `_is_captcha_page` 识别。
+
+### 修复方案
+1. 修正变量引用，前端改用 `res.text()` + try JSON 解析兜底；新增 `/api/offer/best-spot-progress` 阶段进度与前端 120ms 平滑进度、开始/已用/总耗时显示。
+2. 新增 `utils/spot_browser_pool.py`：每平台专属线程常驻 `StealthySession` 与持久用户目录，条件就绪即返回不等 `network_idle`；立创每次清理一次性 `ft_rid`；去掉嵌套线程池改 3 平台并行。
+3. 人工弹窗与无头共用同一 `user_data_dir`，0.8s 轮询商品就绪自动关窗；同一 `job_id` 每平台最多弹一次窗（`utils/interactive_captcha.py`）。
+4. `_is_captcha_page` 剥离 script/style 后精确匹配滑块短语；云汉单独识别极验标记并返回 `captcha` 状态，绝不缓存为无货。
+5. 按用户最新要求去掉第二轮重复抓取核验，报价与邮件 AI 均改为单次实时现货优选直接写入/推荐（报价数量仅在库存小于原数量时下调）。
+
+### 影响模块
+- `utils/price_engine.py`、`utils/spot_browser_pool.py`、`utils/interactive_captcha.py`、`Sills/spot_price_service.py`、`main.py`、`templates/offer.html`、`templates/mail.html`（未改表结构）
+
+---
+
 ## 2026-09-09: 报价生成的 PI/CI 文件型号为询价型号，应为报价型号
 
 ### 问题描述

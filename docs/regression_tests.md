@@ -632,3 +632,16 @@ LM358  TI  50  LG
 ---
 
 *最后更新：2026-12-10*
+
+---
+
+## 现货最优价单次优选回归记录 (2026-12-25)
+
+| 用例 ID | 测试项 | 验证方式 | 预期结果 | 结果 |
+|---------|--------|----------|----------|------|
+| OFF-SPOT-01 | 单次查询不重复跑第2轮 | mock `_fetch_platform_map` 统计调用次数 | `apply_best_spot_to_offers` 全程仅调用 1 次 | ✅ 通过 |
+| OFF-SPOT-02 | 报价数量下调规则 | 库存55/原报价100、库存200/原报价50 两组 | 仅库存<原报价时写 `quoted_qty`，否则不传该字段 | ✅ 通过 |
+| OFF-SPOT-03 | 型号差异与手写备注保留 | 现货型号 `BBB-ALT` ≠ 询价 `BBB` | 写入 `quoted_mpn`、备注含差异提示且保留手写备注、不堆积旧自动行 | ✅ 通过 |
+| OFF-SPOT-04 | 查无现货不写脏数据 | 三平台 `no_stock` mock | 不调用 `update_offer`，原数据不变并返回未写入原因 | ✅ 通过 |
+| MAIL-SPOT-01 | 邮件AI现货单次推荐缓存契约 | `verify_platforms_spot_once` mock | 返回 `verify.mode='single'`，有货 `passed=True`、无货 `False` | ✅ 通过 |
+| UI-SPOT-01 | 报价/邮件模板 JS 语法 | Node `new Function` 解析非 Jinja `<script>` | 无语法错误，无残留 `sumR1`/`round1_s` 变量 | ✅ 通过 |
