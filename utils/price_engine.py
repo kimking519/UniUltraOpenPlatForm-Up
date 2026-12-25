@@ -23,12 +23,25 @@ def _get_html(page) -> str:
 
 
 def _is_captcha_page(html: str) -> bool:
-    """检测是否遇到平台反爬验证码/人机校验页面（遇到则立即停止并返回人工核验提示，不做绕过）"""
+    """精确检测滑块/人机验证码提示文案（不误判正常页脚或「安全验证/加密芯片」分类链接）。
+
+    仅匹配滑块专属提示短语；去掉 script/style 与隐藏脚本字符串后按可见文本检测，兼容 6 万字符之后位置。
+    """
     if not html:
         return False
-    low = html[:8000].lower()
-    markers = ("captcha", "geetest", "slider", "verify you are human", "安全验证", "人机验证", "滑块验证", "行为验证")
-    return any(m in low for m in markers)
+    body_html = re.sub(r"<script[\s\S]*?</script>|<style[\s\S]*?</style>|<!--[\s\S]*?-->", " ", str(html), flags=re.I)
+    text = " ".join(re.sub(r"<[^>]+>", " ", body_html).split())
+    low = text.lower()
+    prompt_markers = (
+        "请按住滑块", "拖动到最右边", "滑块验证", "请完成滑块验证",
+        "为保护您的账号安全，请完成", "verify you are human", "验证您是人类", "人机验证", "行为验证",
+    )
+    if any(m in low for m in prompt_markers):
+        return True
+    # 极短页面且明确要求完成验证（排除正常分类页）
+    if len(text) < 300 and ("请完成验证" in text or "安全验证" in text and "拖动" in text):
+        return True
+    return False
 
 
 def _norm_mpn(text: str) -> str:
@@ -122,17 +135,19 @@ class PriceEngine:
             pass
         return None
 
-    def check_lcsc(self, part_number: str):
+    def check_lcsc(self, part_number: str, manual_verify: bool = False, job_id: str = ""):
         """查询立创商城（https://so.szlcsc.com/global.html?k=）国内现货库存、DC 与内地含税 RMB 阶梯价"""
+        from utils.spot_browser_pool import pool_fetch_page
         enc = urllib.parse.quote(part_number.strip(), safe="")
         url = f"https://so.szlcsc.com/global.html?k={enc}"
         results = []
         try:
-            page = StealthyFetcher.fetch(url, headless=True, timeout=28000)
-            html = _get_html(page)
-            if _is_captcha_page(html):
+            page, is_captcha = pool_fetch_page("lcsc", url, manual_verify=manual_verify, job_id=job_id)
+            if is_captcha:
                 return [{"_captcha": True, "search_url": url}]
-
+            if page is None:
+                raise RuntimeError("立创抓取失败或超时")
+            html = _get_html(page)
             dom_text = re.sub(r"\s+", " ", page.get_all_text() or "")
             data = self._extract_next_data(html)
             if not data:
@@ -206,17 +221,18 @@ class PriceEngine:
             print(f"LCSC Error: {e}")
         return results
 
-    def check_ickey(self, part_number: str):
+    def check_ickey(self, part_number: str, manual_verify: bool = False, job_id: str = ""):
         """查询云汉芯城（https://search.ickey.cn/?keyword=）国内现货库存、DC 与内地含税 RMB 阶梯价"""
+        from utils.spot_browser_pool import pool_fetch_page
         enc = urllib.parse.quote(part_number.strip(), safe="")
         url = f"https://search.ickey.cn/?keyword={enc}"
         results = []
         try:
-            page = StealthyFetcher.fetch(url, headless=True, timeout=28000)
-            html = _get_html(page)
-            if _is_captcha_page(html):
+            page, is_captcha = pool_fetch_page("ickey", url, manual_verify=manual_verify, job_id=job_id)
+            if is_captcha:
                 return [{"_captcha": True, "search_url": url}]
-
+            if page is None:
+                raise RuntimeError("云汉抓取失败或超时")
             rows = page.css(".site-product-item")
             for row in rows:
                 row_txt = re.sub(r"\s+", " ", row.get_all_text() or "").strip()
@@ -314,18 +330,19 @@ class PriceEngine:
             print(f"ICKey Error: {e}")
         return results
 
-    def check_bomman(self, part_number: str):
+    def check_bomman(self, part_number: str, manual_verify: bool = False, job_id: str = ""):
         """查询圣禾堂（https://www.bomman.com/global-search?searchWord=）国内现货库存、DC 与内地含税 RMB 阶梯价"""
+        from utils.spot_browser_pool import pool_fetch_page
         enc = urllib.parse.quote(part_number.strip(), safe="")
         url = f"https://www.bomman.com/global-search?searchWord={enc}"
         results = []
         try:
-            # 圣禾堂库存与阶梯价由客户端异步加载，需要等待 network_idle
-            page = StealthyFetcher.fetch(url, headless=True, network_idle=True, timeout=28000)
-            html = _get_html(page)
-            if _is_captcha_page(html):
+            page, is_captcha = pool_fetch_page("bomman", url, manual_verify=manual_verify, job_id=job_id)
+            if is_captcha:
                 return [{"_captcha": True, "search_url": url}]
-
+            if page is None:
+                raise RuntimeError("圣禾堂抓取失败或超时")
+            html = _get_html(page)
             dom_text = re.sub(r"\s+", " ", page.get_all_text() or "")
             data = self._extract_next_data(html)
 
@@ -376,7 +393,7 @@ class PriceEngine:
                 mpn = meta.get("mpn") or ""
                 if not mpn:
                     # 从 "型号 复制 品牌：" 前提取型号
-                    m_mpn = re.search(r"([A-Za-z0-9][A-Za-z0-9#/_.-]{2,})\s*复制\s*品牌[：:]", head_txt)
+                    m_mpn = re.search(r"([A-Za-z0-9][A-Za-z0-9#+/_.-]{2,})\s*复制\s*品牌[：:]", head_txt)
                     if m_mpn:
                         mpn = m_mpn.group(1).strip()
 
@@ -450,94 +467,69 @@ class PriceEngine:
             print(f"Bomman Error: {e}")
         return results
 
-    def query_single_mpn_platforms(self, part_number: str, force_refresh: bool = False) -> dict:
-        """并发查询单个型号在立创 / 云汉 / 圣禾堂的国内现货库存、批号 DC 与内地含税 RMB 阶梯价（带 10 分钟缓存）"""
-        mpn = (part_number or "").strip()
-        cache_key = mpn.upper()
-        now = time.time()
-        if not force_refresh and cache_key in _PLATFORM_CACHE:
-            ts, cached_val = _PLATFORM_CACHE[cache_key]
-            if now - ts < _PLATFORM_CACHE_TTL:
-                return cached_val
-
+    def _query_platform_result(self, mpn: str, key: str, manual_verify: bool = False, job_id: str = "") -> dict:
         enc = urllib.parse.quote(mpn, safe="")
+        fn_map = {"lcsc": self.check_lcsc, "ickey": self.check_ickey, "bomman": self.check_bomman}
         search_urls = {
             "lcsc": f"https://so.szlcsc.com/global.html?k={enc}",
             "ickey": f"https://search.ickey.cn/?keyword={enc}",
             "bomman": f"https://www.bomman.com/global-search?searchWord={enc}",
         }
-
-        def _wrap_platform(name: str, fn):
-            try:
-                items = fn(mpn)
-                if items and isinstance(items[0], dict) and items[0].get("_captcha"):
-                    return {
-                        "status": "captcha",
-                        "stock": None,
-                        "dc": "-",
-                        "tiers": [],
-                        "tiers_text": "需人工核验",
-                        "link": search_urls[name],
-                        "search_url": search_urls[name],
-                    }
-                best = _pick_best_match(items)
-                if not best:
-                    return {
-                        "status": "no_stock",
-                        "stock": 0,
-                        "dc": "-",
-                        "tiers": [],
-                        "tiers_text": "无国内现货",
-                        "link": search_urls[name],
-                        "search_url": search_urls[name],
-                    }
+        fn = fn_map[key]
+        try:
+            items = fn(mpn, manual_verify=manual_verify, job_id=job_id)
+            if items and isinstance(items[0], dict) and items[0].get("_captcha"):
                 return {
-                    "status": "ok",
-                    "mpn": best.get("mpn") or mpn,
-                    "match_type": best.get("match_type") or "exact",
-                    "spot_tag": best.get("spot_tag") or "国内现货",
-                    "brand": best.get("brand") or "",
-                    "stock": best.get("stock", 0),
-                    "dc": best.get("dc") or "-",
-                    "tiers": best.get("tiers") or [],
-                    "tiers_text": best.get("tiers_text") or best.get("price") or "询价",
-                    "link": best.get("link") or search_urls[name],
-                    "search_url": search_urls[name],
-                }
-            except Exception:
-                return {
-                    "status": "error",
+                    "status": "captcha",
                     "stock": None,
                     "dc": "-",
                     "tiers": [],
-                    "tiers_text": "查询超时",
-                    "link": search_urls[name],
-                    "search_url": search_urls[name],
+                    "tiers_text": "需人工核验",
+                    "link": search_urls[key],
+                    "search_url": search_urls[key],
                 }
-
-        out = {"mpn": mpn}
-        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-            futs = {
-                "lcsc": pool.submit(_wrap_platform, "lcsc", self.check_lcsc),
-                "ickey": pool.submit(_wrap_platform, "ickey", self.check_ickey),
-                "bomman": pool.submit(_wrap_platform, "bomman", self.check_bomman),
+            best = _pick_best_match(items)
+            if not best:
+                return {
+                    "status": "no_stock",
+                    "stock": 0,
+                    "dc": "-",
+                    "tiers": [],
+                    "tiers_text": "无国内现货",
+                    "link": search_urls[key],
+                    "search_url": search_urls[key],
+                }
+            return {
+                "status": "ok",
+                "mpn": best.get("mpn") or mpn,
+                "match_type": best.get("match_type") or "exact",
+                "spot_tag": best.get("spot_tag") or "国内现货",
+                "brand": best.get("brand") or "",
+                "stock": best.get("stock", 0),
+                "dc": best.get("dc") or "-",
+                "tiers": best.get("tiers") or [],
+                "tiers_text": best.get("tiers_text") or best.get("price") or "询价",
+                "link": best.get("link") or search_urls[key],
+                "search_url": search_urls[key],
             }
-            for key, fut in futs.items():
-                try:
-                    out[key] = fut.result(timeout=35)
-                except Exception:
-                    out[key] = {
-                        "status": "error",
-                        "stock": None,
-                        "dc": "-",
-                        "tiers": [],
-                        "tiers_text": "查询超时",
-                        "link": search_urls[key],
-                        "search_url": search_urls[key],
-                    }
+        except Exception as e:
+            print(f"[PriceEngine] {key} {mpn} 查询异常: {e}")
+            return {
+                "status": "error",
+                "stock": None,
+                "dc": "-",
+                "tiers": [],
+                "tiers_text": "查询超时",
+                "link": search_urls[key],
+                "search_url": search_urls[key],
+            }
 
-        _PLATFORM_CACHE[cache_key] = (now, out)
-        return out
+    def query_single_mpn_platforms(self, part_number: str, force_refresh: bool = False, manual_verify: bool = False, job_id: str = "") -> dict:
+        """并发查询单个型号在立创 / 云汉 / 圣禾堂的国内现货库存、批号 DC 与内地含税 RMB 阶梯价"""
+        res = query_three_platforms([part_number], max_mpns=1, force_refresh=force_refresh, manual_verify=manual_verify, job_id=job_id)
+        if res:
+            return res[0]
+        return {"mpn": part_number}
 
     def check_all(self, part_number: str):
         """兼容旧接口：并发查询立创与圣禾堂"""
@@ -561,8 +553,10 @@ class PriceEngine:
         return final
 
 
-def query_three_platforms(mpn_list: list, max_mpns: int = 5, force_refresh: bool = False) -> list:
-    """批量并发查询最多 max_mpns 个型号在立创 / 云汉 / 圣禾堂的国内现货库存、批号 DC 与内地含税 RMB 阶梯价"""
+def query_three_platforms(mpn_list: list, max_mpns: int = 5, force_refresh: bool = False, manual_verify: bool = False, job_id: str = "") -> list:
+    """3 个平台各自一个并行线程查询最多 max_mpns 个型号（平台内复用常驻浏览器会话顺序抓取，避免并发风控与嵌套线程池卡死）。"""
+    import threading
+
     cleaned = []
     seen = set()
     for raw in (mpn_list or []):
@@ -579,12 +573,63 @@ def query_three_platforms(mpn_list: list, max_mpns: int = 5, force_refresh: bool
         return []
 
     engine = PriceEngine()
+    out_map: dict[str, dict] = {}
+    todo: list[str] = []
+    now = time.time()
+    for m in cleaned:
+        k = m.upper()
+        cached = None
+        if not force_refresh and k in _PLATFORM_CACHE:
+            ts, cached_val = _PLATFORM_CACHE[k]
+            if now - ts < _PLATFORM_CACHE_TTL:
+                cached = cached_val
+        if cached is not None:
+            out_map[k] = cached
+        else:
+            out_map[k] = {"mpn": m}
+            todo.append(m)
+
+    if todo:
+        lock = threading.Lock()
+
+        def _plat_worker(pkey: str):
+            for m in todo:
+                r = engine._query_platform_result(m, pkey, manual_verify=manual_verify, job_id=job_id)
+                with lock:
+                    out_map[m.upper()][pkey] = r
+
+        threads = [
+            threading.Thread(target=_plat_worker, args=(pk,), name=f"spot-query-{pk}", daemon=True)
+            for pk in ("lcsc", "ickey", "bomman")
+        ]
+        for t in threads:
+            t.start()
+        deadline = time.time() + (300 if manual_verify else 120)
+        for t in threads:
+            t.join(timeout=max(1.0, deadline - time.time()))
+
     results = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=min(3, len(cleaned))) as pool:
-        futs = [pool.submit(engine.query_single_mpn_platforms, m, force_refresh) for m in cleaned]
-        for fut in futs:
-            try:
-                results.append(fut.result(timeout=45))
-            except Exception:
-                pass
+    for m in cleaned:
+        row = out_map.get(m.upper()) or {"mpn": m}
+        for pk in ("lcsc", "ickey", "bomman"):
+            if pk not in row or not isinstance(row.get(pk), dict):
+                enc = urllib.parse.quote(m, safe="")
+                surl = {
+                    "lcsc": f"https://so.szlcsc.com/global.html?k={enc}",
+                    "ickey": f"https://search.ickey.cn/?keyword={enc}",
+                    "bomman": f"https://www.bomman.com/global-search?searchWord={enc}",
+                }[pk]
+                row[pk] = {
+                    "status": "error",
+                    "stock": None,
+                    "dc": "-",
+                    "tiers": [],
+                    "tiers_text": "查询超时",
+                    "link": surl,
+                    "search_url": surl,
+                }
+        has_unverified = any(row.get(k, {}).get("status") in ("captcha", "error") for k in ("lcsc", "ickey", "bomman"))
+        if not has_unverified:
+            _PLATFORM_CACHE[m.upper()] = (time.time(), row)
+        results.append(row)
     return results
