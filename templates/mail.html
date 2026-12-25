@@ -8334,46 +8334,43 @@
 
     function renderVerifiedRecommendCell(row, reqQty) {
         const v = row && row.verify;
-        if (!v) return '<span style="color:#d97706;font-size:0.78rem;">待两轮安全核验</span>';
+        if (!v) return '<span style="color:#d97706;font-size:0.78rem;">待现货优选查询</span>';
         if (v.passed) {
             const linkHtml = v.link ? ` <a href="${escapeHtml(v.link)}" target="_blank" rel="noopener" style="color:#2563eb;text-decoration:none;font-size:0.75rem;">现货页核对↗</a>` : '';
+            const unverHtml = (v.unverified_labels && v.unverified_labels.length)
+                ? `<div style="font-size:0.71rem;color:#b45309;margin-top:3px;">未核验平台：${escapeHtml(v.unverified_labels.join('、'))}（已按成功查询平台选优）</div>`
+                : '';
             return `
                 <div style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.32);border-radius:7px;padding:0.4rem 0.55rem;">
                     <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
-                        <span style="display:inline-block;padding:1px 6px;border-radius:4px;background:#059669;color:#fff;font-size:0.72rem;font-weight:700;">✔ 两轮核验一致</span>
+                        <span style="display:inline-block;padding:1px 6px;border-radius:4px;background:#059669;color:#fff;font-size:0.72rem;font-weight:700;">✔ 实时现货优选</span>
                         <strong style="font-size:0.84rem;">${escapeHtml(v.platform_label)}</strong>${linkHtml}
                     </div>
                     <div style="margin-top:4px;font-size:0.8rem;">
                         成本参考单价：<strong style="color:#b91c1c;font-size:0.9rem;">¥${Number(v.unit_price).toFixed(4)}</strong>
-                        <span style="color:var(--text-muted);font-size:0.72rem;">（取高 ${v.p1} / ${v.p2}）</span>
                     </div>
                     <div style="font-size:0.77rem;margin-top:2px;">
-                        数量参考库存：<strong style="color:#059669;">${Number(v.stock).toLocaleString()}</strong>
-                        <span style="color:var(--text-muted);font-size:0.72rem;">（取低 ${v.s1}/${v.s2}）</span>
+                        现货库存：<strong style="color:#059669;">${Number(v.stock).toLocaleString()}</strong>
                         · DC <strong>${escapeHtml(v.dc || '-')}</strong>
                     </div>
                     <div style="font-size:0.72rem;color:var(--text-muted);margin-top:3px;">阶梯档位 ${escapeHtml(v.tier_qty_label || '')} · 型号 ${escapeHtml(v.matched_mpn || '')}</div>
+                    ${unverHtml}
                 </div>
             `;
         }
-        const searchLink = (row.lcsc && (row.lcsc.link || row.lcsc.search_url)) || (row.ickey && (row.ickey.link || row.ickey.search_url)) || (row.bomman && (row.bomman.link || row.bomman.search_url)) || '';
+        const searchLink = (v.link) || (row.lcsc && (row.lcsc.link || row.lcsc.search_url)) || (row.ickey && (row.ickey.link || row.ickey.search_url)) || (row.bomman && (row.bomman.link || row.bomman.search_url)) || '';
         const manualLink = searchLink ? ` <a href="${escapeHtml(searchLink)}" target="_blank" rel="noopener" style="color:#2563eb;text-decoration:none;font-size:0.74rem;">去人工核对↗</a>` : '';
         return `
             <div style="background:rgba(245,158,11,0.09);border:1px solid rgba(245,158,11,0.36);border-radius:7px;padding:0.4rem 0.55rem;">
-                <div><span style="display:inline-block;padding:1px 6px;border-radius:4px;background:#d97706;color:#fff;font-size:0.72rem;font-weight:700;">⚠ 两轮差异 · 谨慎参考</span>${manualLink}</div>
+                <div><span style="display:inline-block;padding:1px 6px;border-radius:4px;background:#d97706;color:#fff;font-size:0.72rem;font-weight:700;">⚠ 暂无优选结果</span>${manualLink}</div>
                 <div style="color:#b45309;font-weight:600;font-size:0.78rem;margin-top:4px;">${escapeHtml(v.reason || '')}</div>
-                <div style="font-size:0.75rem;color:var(--text-main);margin-top:3px;line-height:1.5;">
-                    <div>第1轮初查：${escapeHtml(v.pass1_brief || '-')}</div>
-                    <div>第2轮复核：${escapeHtml(v.pass2_brief || '-')}</div>
-                </div>
-                <div style="font-size:0.71rem;color:#92400e;margin-top:3px;">未通过安全一致性校验，请勿直接按单一价格报价。</div>
             </div>
         `;
     }
 
     function renderPlatformRecommendCell(row, reqQty) {
         if (row && row.verify) return renderVerifiedRecommendCell(row, reqQty);
-        return '<span style="color:#d97706;font-size:0.78rem;">正在进行两轮安全核验...</span>';
+        return '<span style="color:#d97706;font-size:0.78rem;">正在进行现货优选查询...</span>';
     }
 
     function renderPlatformPricesTable(items) {
@@ -8386,14 +8383,14 @@
         const qtyMap = window._lastAiMpnQtyMap || {};
         box.innerHTML = `
             <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:0.4rem;line-height:1.5;">
-                两轮实时安全规则：两轮平台与型号一致、单价波动 ≤ 2%、库存波动 ≤ 20% 才给出绿色推荐（单价取高、库存取低）；橙色警示表示两次结果有差异，请人工核对现货页后再报价。
+                单次实时现货优选：实时查询立创/云汉/圣禾堂（强制不走缓存），按精确型号与对应阶梯单价直接选出最优平台；橙色表示暂无可用现货或需人工核对现货页。
             </div>
             <div style="overflow-x:auto;">
                 <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
                     <thead>
                         <tr style="background:var(--bg-main,#f8fafc);">
                             <th style="padding:0.4rem 0.5rem;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;">型号 / 需求量</th>
-                            <th style="padding:0.4rem 0.5rem;text-align:left;border-bottom:1px solid var(--border);min-width:210px;">两轮核验推荐 / 差异提示（含税RMB）</th>
+                            <th style="padding:0.4rem 0.5rem;text-align:left;border-bottom:1px solid var(--border);min-width:210px;">现货优选推荐（含税RMB）</th>
                             <th style="padding:0.4rem 0.5rem;text-align:left;border-bottom:1px solid var(--border);">立创 (LCSC)</th>
                             <th style="padding:0.4rem 0.5rem;text-align:left;border-bottom:1px solid var(--border);">云汉 (ICKey)</th>
                             <th style="padding:0.4rem 0.5rem;text-align:left;border-bottom:1px solid var(--border);">圣禾堂 (Bomman)</th>
@@ -8429,7 +8426,7 @@
             box.innerHTML = `
                 <div class="ai-loading-row" style="color:#2563eb;font-size:0.82rem;">
                     <span class="ai-loading-spinner" style="border-top-color:#2563eb;border-color:rgba(37,99,235,0.2);border-top-color:#2563eb;"></span>
-                    <span>正在进行两轮实时安全核验（第1轮初查 + 第2轮交叉复核，均强制不走缓存，共 ${Math.min(mpns.length, 5)} 个型号，约需 20~50 秒）...</span>
+                    <span>正在实时查询三平台现货（单次抓取不走缓存，若桌面弹出验证窗请手动完成后自动继续）...</span>
                     <span class="ai-loading-dots"><i></i><i></i><i></i></span>
                 </div>
                 <div class="ai-loading-bar"></div>
@@ -8440,7 +8437,7 @@
             const res = await fetch('/api/mail/check-platform-prices', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ mpns: mpns.slice(0, 5), mail_id: mailId, force_refresh: true, verify_two_pass: true, req_qty_map: window._lastAiMpnQtyMap || {} })
+                body: JSON.stringify({ mpns: mpns.slice(0, 5), mail_id: mailId, force_refresh: true, verify_two_pass: false, req_qty_map: window._lastAiMpnQtyMap || {} })
             });
             const data = await res.json();
             if (data && data.success && Array.isArray(data.items)) {
@@ -8496,8 +8493,8 @@
             </div>
             <div style="margin-top:0.6rem;padding:0.55rem 0.7rem;background:var(--card-bg,#ffffff);border:1px solid rgba(59,130,246,0.32);border-radius:8px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.4rem;flex-wrap:wrap;">
-                    <strong style="color:#2563eb;">🏪 三平台现货两轮安全核验（立创 / 云汉 / 圣禾堂）</strong>
-                    <button type="button" id="mailAiRefreshPricesBtn" class="mail-copy-btn" onclick="fetchMailPlatformPrices(currentMailId, window._lastAiExtractedMpns || [], true)">重新两轮核验</button>
+                    <strong style="color:#2563eb;">🏪 三平台现货实时优选（立创 / 云汉 / 圣禾堂）</strong>
+                    <button type="button" id="mailAiRefreshPricesBtn" class="mail-copy-btn" onclick="fetchMailPlatformPrices(currentMailId, window._lastAiExtractedMpns || [], true)">重新查询现货</button>
                 </div>
                 <div id="mailAiPlatformPricesBody"></div>
             </div>
@@ -8525,11 +8522,11 @@
 
         if (extractedMpns.length) {
             const cachedPp = (Array.isArray(a.platform_prices) && a.platform_prices.length) ? a.platform_prices : null;
-            const allVerified = !!(cachedPp && cachedPp.every(r => r && r.verify && typeof r.verify.passed === 'boolean'));
+            const allVerified = !!(cachedPp && cachedPp.every(r => r && r.verify && r.verify.mode === 'single' && typeof r.verify.passed === 'boolean'));
             if (cachedPp && allVerified) {
                 renderPlatformPricesTable(cachedPp);
             } else if (currentMailId) {
-                // 无现货缓存或旧版单次抓取缓存：自动执行两轮实时安全核验并更新缓存
+                // 无现货缓存或旧版两轮缓存：自动执行单次实时现货优选并更新缓存
                 fetchMailPlatformPrices(currentMailId, extractedMpns, true);
             }
         }
