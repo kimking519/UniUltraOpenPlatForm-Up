@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request, Form, Depends, UploadFile, File
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from Sills.base import get_paginated_list, get_db_connection, get_exchange_rates
-from Sills.db_offer import get_offer_list, add_offer, batch_import_offer_text, update_offer, delete_offer, batch_delete_offer
+from Sills.db_offer import get_offer_list, add_offer, batch_import_offer_text, update_offer, delete_offer, batch_delete_offer, count_empty_customer_offers
 from routes.auth import login_required, templates
 
 router = APIRouter(prefix="/offer", tags=["offer"])
@@ -65,7 +65,8 @@ async def offer_page(
         "cli_id": cli_id,
         "is_transferred": is_transferred,
         "vendor_list": vendor_list,
-        "cli_list": cli_list
+        "cli_list": cli_list,
+        "empty_customer_count": count_empty_customer_offers()
     })
 
 

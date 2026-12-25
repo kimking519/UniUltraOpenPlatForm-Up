@@ -22,6 +22,19 @@ def get_recent_offer_clients(limit=5):
         return [dict(row) for row in rows]
 
 
+def count_empty_customer_offers() -> int:
+    """统计客户为空的报价条数（报价自身 cli_id 为空且关联询价 quote 也无 cli_id）。"""
+    sql = """
+    SELECT COUNT(*)
+    FROM uni_offer o
+    LEFT JOIN uni_quote q ON o.quote_id = q.quote_id
+    WHERE COALESCE(NULLIF(TRIM(o.cli_id), ''), NULLIF(TRIM(q.cli_id), '')) IS NULL
+    """
+    with get_db_connection() as conn:
+        row = conn.execute(sql).fetchone()
+        return int(row[0] or 0) if row else 0
+
+
 def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="", cli_id="", is_transferred="", status="", price_filter=""):
     offset = (page - 1) * page_size
 
@@ -30,7 +43,7 @@ def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="
     LEFT JOIN uni_vendor v ON o.vendor_id = v.vendor_id
     LEFT JOIN uni_emp e ON o.emp_id = e.emp_id
     LEFT JOIN uni_quote q ON o.quote_id = q.quote_id
-    LEFT JOIN uni_cli c ON COALESCE(o.cli_id, q.cli_id) = c.cli_id
+    LEFT JOIN uni_cli c ON COALESCE(NULLIF(TRIM(o.cli_id), ''), NULLIF(TRIM(q.cli_id), '')) = c.cli_id
     WHERE (o.inquiry_mpn LIKE ? OR o.quoted_mpn LIKE ? OR o.offer_id LIKE ? OR v.vendor_name LIKE ? OR e.emp_name LIKE ? OR c.cli_name LIKE ?)
     """
     params = [f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%"]
@@ -41,10 +54,12 @@ def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="
     if end_date:
         base_query += " AND o.offer_date <= ?"
         params.append(end_date)
-    if cli_id:
-        # 与页面展示一致：优先报价自己的客户(o.cli_id)，回退到询价表的客户(q.cli_id)
-        # 修复：4月后直接录入的报价无 quote_id，仅 q.cli_id 会漏掉它们
-        base_query += " AND COALESCE(o.cli_id, q.cli_id) = ?"
+    if cli_id == "__EMPTY__":
+        # 空客户筛选：报价自身客户与关联询价客户均为空（NULL 或空字符串）
+        base_query += " AND COALESCE(NULLIF(TRIM(o.cli_id), ''), NULLIF(TRIM(q.cli_id), '')) IS NULL"
+    elif cli_id:
+        # 与页面展示一致：优先报价自己的客户(o.cli_id)，空则回退到询价表的客户(q.cli_id)
+        base_query += " AND COALESCE(NULLIF(TRIM(o.cli_id), ''), NULLIF(TRIM(q.cli_id), '')) = ?"
         params.append(cli_id)
     if is_transferred:
         base_query += " AND o.is_transferred = ?"
@@ -58,9 +73,11 @@ def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="
         base_query += " AND COALESCE(o.offer_price_rmb, 0) > 0"
     elif price_filter == "cost_zero":
         base_query += " AND COALESCE(o.cost_price_rmb, 0) <= 0"
+    elif price_filter == "cost_gt_offer":
+        base_query += " AND COALESCE(o.cost_price_rmb, 0) > COALESCE(o.offer_price_rmb, 0)"
 
     query = f"""
-    SELECT o.*, v.vendor_name, e.emp_name, c.cli_name, COALESCE(o.cli_id, c.cli_id) as cli_id, c.margin_rate,
+    SELECT o.*, v.vendor_name, e.emp_name, c.cli_name, COALESCE(NULLIF(TRIM(o.cli_id), ''), NULLIF(TRIM(q.cli_id), ''), NULLIF(TRIM(c.cli_id), '')) as cli_id, c.margin_rate,
            o.status, o.target_price_rmb,
            (COALESCE(o.quoted_mpn, '') || ' | ' || COALESCE(o.quoted_brand, '') || ' | ' || COALESCE(CAST(o.quoted_qty AS TEXT), '') || ' pcs') as combined_info,
            ('Model: ' || COALESCE(o.quoted_mpn, '') || ' | ' ||
@@ -164,9 +181,11 @@ def _attach_mpn_year_history_hints(conn, results):
         f"""
         SELECT o.offer_id, o.offer_date, o.created_at, o.inquiry_mpn, o.quoted_mpn,
                o.cost_price_rmb, o.offer_price_rmb, o.price_kwr, o.price_usd, o.is_transferred,
-               COALESCE(o.cli_id, q.cli_id) AS resolved_cli_id
+               COALESCE(NULLIF(TRIM(o.cli_id), ''), NULLIF(TRIM(q.cli_id), '')) AS resolved_cli_id,
+               c.cli_name AS resolved_cli_name
         FROM uni_offer o
         LEFT JOIN uni_quote q ON o.quote_id = q.quote_id
+        LEFT JOIN uni_cli c ON COALESCE(NULLIF(TRIM(o.cli_id), ''), NULLIF(TRIM(q.cli_id), '')) = c.cli_id
         WHERE o.offer_date >= ? AND o.offer_date <= ?
           AND (
               UPPER(TRIM(COALESCE(o.inquiry_mpn, ''))) IN ({placeholders})
@@ -200,20 +219,25 @@ def _attach_mpn_year_history_hints(conn, results):
         except Exception:
             return ""
 
-    def _build_hover_tip(latest):
+    def _build_hover_tip(latest, cur_cli_name=""):
         cost_rmb = _fmt_price(latest.get("cost_price_rmb"), "¥", 4) or "-"
         offer_rmb = _fmt_price(latest.get("offer_price_rmb"), "¥", 4) or "-"
         offer_krw = _fmt_price(latest.get("price_kwr"), "₩", 1) or "-"
         offer_usd = _fmt_price(latest.get("price_usd"), "$", 3) or "-"
         oid = latest.get("offer_id") or ""
         odate = latest.get("offer_date") or ""
+        company = str(latest.get("resolved_cli_name") or "").strip() or str(latest.get("resolved_cli_id") or "").strip() or "未填写客户"
+        cur_company = str(cur_cli_name or "").strip()
+        cur_line = f"当前行公司：{cur_company}\n" if cur_company and cur_company != company else ""
         return (
             f"历史报价单 {oid} ({odate})\n"
+            f"公司：{company}\n"
+            f"{cur_line}"
             f"成本RMB: {cost_rmb}\n"
             f"报价RMB: {offer_rmb}\n"
             f"报价KRW: {offer_krw}\n"
             f"报价USD: {offer_usd}\n"
-            f"点击一键原样拷贝到当前行"
+            f"点击「历史报价覆盖」覆盖报价/成本/型号/品牌/批号/交期/供应商/备注（不改当前行客户）"
         )
 
     for r in results:
@@ -266,7 +290,8 @@ def _attach_mpn_year_history_hints(conn, results):
                 "source_offer_id": latest.get("offer_id") or "",
                 "latest_price": price_str,
                 "latest_date": latest.get("offer_date") or "",
-                "hover_tip": _build_hover_tip(latest),
+                "latest_company": str(latest.get("resolved_cli_name") or "").strip(),
+                "hover_tip": _build_hover_tip(latest, r.get("cli_name")),
                 "text": " · ".join(parts),
             }
         else:
@@ -286,7 +311,8 @@ def _attach_mpn_year_history_hints(conn, results):
                 "source_offer_id": latest.get("offer_id") or "",
                 "latest_price": price_str,
                 "latest_date": latest.get("offer_date") or "",
-                "hover_tip": _build_hover_tip(latest),
+                "latest_company": str(latest.get("resolved_cli_name") or "").strip(),
+                "hover_tip": _build_hover_tip(latest, r.get("cli_name")),
                 "text": " · ".join(parts),
             }
 
@@ -330,7 +356,12 @@ def copy_offer_from_history(target_offer_id: str, source_offer_id: str):
             conn.commit()
             if res.rowcount <= 0:
                 return False, f"未找到目标报价单 {target_offer_id}"
-        return True, "历史报价已原样拷贝"
+        try:
+            from Sills.db_order_manager import recalculate_managers_for_offer
+            recalculate_managers_for_offer(target_offer_id)
+        except Exception as _recalc_err:
+            print(f"[Offer] 历史覆盖联动重算客户订单汇总跳过 {target_offer_id}: {_recalc_err}")
+        return True, "历史报价已覆盖当前行"
     except Exception as e:
         return False, f"拷贝失败: {e}"
 
@@ -639,7 +670,14 @@ def update_offer(offer_id, data):
         with get_db_connection() as conn:
             conn.execute(sql, params)
             conn.commit()
-            return True, "更新成功"
+        # 报价价格/成本/数量变化会直接影响关联客户订单的汇总与利润，在数据层统一联动重算（覆盖所有调用入口）
+        if any(k in data for k in ("offer_price_rmb", "cost_price_rmb", "quoted_qty", "inquiry_qty", "price_kwr", "price_usd", "price_jpy")):
+            try:
+                from Sills.db_order_manager import recalculate_managers_for_offer
+                recalculate_managers_for_offer(offer_id)
+            except Exception as _recalc_err:
+                print(f"[Offer] 联动重算客户订单汇总跳过 {offer_id}: {_recalc_err}")
+        return True, "更新成功"
     except Exception as e:
         return False, str(e)
 
