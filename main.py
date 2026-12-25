@@ -389,6 +389,8 @@ app.include_router(create_operator_router(templates, login_required))
 app.include_router(create_case_center_router(templates, login_required))
 app.include_router(create_agent_manager_router(templates, login_required))
 app.include_router(create_health_check_router(login_required))
+from routes.vendor_ext import create_vendor_ext_router
+app.include_router(create_vendor_ext_router(login_required))
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request, current_user: dict = Depends(get_current_user)):
@@ -707,29 +709,60 @@ async def emp_delete_api(emp_id: str = Form(...), current_user: dict = Depends(l
 from Sills.base import get_paginated_list
 
 @app.get("/vendor", response_class=HTMLResponse)
-async def vendor_page(request: Request, page: int = 1, search: str = "", current_user: dict = Depends(login_required)):
-    search_kwargs = {"vendor_name": search} if search else None
-    result = get_paginated_list("uni_vendor", page=page, search_kwargs=search_kwargs)
+async def vendor_page(request: Request, page: int = 1, page_size: int = 20, search: str = "",
+                     vendor_type: str = "", vendor_level: str = "", blacklist: str = "", current_user: dict = Depends(login_required)):
+    from Sills.db_vendor import get_vendor_list, get_all_vendors, get_vendor_filter_options, VENDOR_EXCEL_FIELDS, FIELD_GUIDE, VENDOR_WRITABLE_FIELDS
+    page_size = min(200, max(10, int(page_size or 20)))
+    items, total = get_vendor_list(page=page, page_size=page_size, search_kw=search, vendor_type=vendor_type, vendor_level=vendor_level, blacklist=blacklist)
+    total_pages = max(1, (total + page_size - 1) // page_size)
+    opts = get_vendor_filter_options()
+    all_vendors = [{"vendor_id": v["vendor_id"], "vendor_name": v["vendor_name"]} for v in get_all_vendors()]
+    try:
+        from Sills.vendor_ocr import list_vision_accounts
+        vision_accounts = list_vision_accounts()
+    except Exception:
+        vision_accounts = []
+    fields_meta = [
+        {"key": k, "label": label, "req": FIELD_GUIDE[k][0], "example": FIELD_GUIDE[k][1], "options": FIELD_GUIDE[k][3]}
+        for k, label in VENDOR_EXCEL_FIELDS
+    ]
+    row_items = [{k: ("" if v is None else str(v)) for k, v in it.items()} for it in items]
+    col_widths = {
+        "vendor_id": 100, "vendor_name": 230, "short_name": 130, "credit_code": 185,
+        "vendor_type": 105, "contact_name": 100, "phone": 155, "address": 280,
+        "website": 185, "qq": 125, "wechat": 125, "email": 210, "brand_line": 240,
+        "main_category": 150, "tax_rate": 85, "invoice_type": 120, "payment_terms": 115,
+        "currency": 95, "bank_account_name": 185, "bank_name": 210, "bank_account": 190,
+        "vendor_level": 95, "lead_time": 125, "moq": 100, "source": 170, "remark": 320,
+        "blacklist_flag": 105, "blacklist_reason": 240,
+    }
+    mono_keys = {"vendor_id", "credit_code", "phone", "qq", "bank_account", "tax_rate", "moq"}
+    vendor_table_cols = [
+        {"key": k, "label": label, "width": col_widths.get(k, 140), "mono": k in mono_keys, "editable": k != "vendor_id"}
+        for k, label in VENDOR_EXCEL_FIELDS
+    ]
+    table_total_width = sum(c["width"] for c in vendor_table_cols) + 465
     return templates.TemplateResponse("vendor.html", {
         "request": request, "active_page": "vendor", "current_user": current_user,
-        "items": result["items"], "total_pages": result["total_pages"], 
-        "page": page, "search": search, "active_page": "vendor"
+        "items": items, "row_items": row_items, "total": total, "total_pages": total_pages, "page_size": page_size,
+        "page": min(max(1, page), total_pages), "search": search,
+        "vendor_type": vendor_type, "vendor_level": vendor_level, "blacklist": blacklist,
+        "filter_types": opts["types"], "filter_levels": opts["levels"],
+        "fields_meta": fields_meta, "writable_fields": sorted(list(VENDOR_WRITABLE_FIELDS)),
+        "vendor_table_cols": vendor_table_cols, "table_total_width": table_total_width,
+        "all_vendors": all_vendors, "vision_accounts": vision_accounts,
     })
 
 @app.post("/vendor/add")
-async def vendor_add(
-    vendor_name: str = Form(...), address: str = Form(""), qq: str = Form(""),
-    wechat: str = Form(""), email: str = Form(""), remark: str = Form(""),
-    current_user: dict = Depends(login_required)
-):
+async def vendor_add(request: Request, current_user: dict = Depends(login_required)):
     if current_user['rule'] not in ['3', '0']:
         return RedirectResponse(url="/vendor", status_code=303)
-    data = {
-        "vendor_name": vendor_name, "address": address, "qq": qq,
-        "wechat": wechat, "email": email, "remark": remark
-    }
-    add_vendor(data)
-    return RedirectResponse(url="/vendor", status_code=303)
+    from Sills.db_vendor import VENDOR_WRITABLE_FIELDS
+    form = await request.form()
+    data = {k: form.get(k) for k in VENDOR_WRITABLE_FIELDS if k in form}
+    ok, msg = add_vendor(data)
+    import urllib.parse
+    return RedirectResponse(url=f"/vendor?msg={urllib.parse.quote(msg)}&success={1 if ok else 0}", status_code=303)
 
 @app.post("/vendor/import")
 async def vendor_import(import_text: str = Form(...), current_user: dict = Depends(login_required)):
@@ -742,22 +775,19 @@ async def vendor_import(import_text: str = Form(...), current_user: dict = Depen
 async def vendor_import_csv(csv_file: UploadFile = File(...), current_user: dict = Depends(login_required)):
     if current_user['rule'] not in ['3', '0']:
         return RedirectResponse(url="/vendor", status_code=303)
+    from Sills.db_vendor import import_vendor_file_bytes
     content = await csv_file.read()
-    try:
-        text = content.decode('utf-8-sig').strip()
-    except UnicodeDecodeError:
-        text = content.decode('gbk', errors='replace').strip()
-        
-    if '\n' in text:
-        text = text.split('\n', 1)[1] # skip header
-    success_count, errors = batch_import_vendor_text(text)
-    return RedirectResponse(url=f"/vendor?import_success={success_count}&errors={len(errors)}", status_code=303)
+    res = import_vendor_file_bytes(content, csv_file.filename or "import.csv")
+    cnt = int(res.get("created", 0)) + int(res.get("updated", 0)) if res.get("success") else 0
+    err_cnt = len(res.get("errors") or []) + (0 if res.get("success") else 1)
+    return RedirectResponse(url=f"/vendor?import_success={cnt}&errors={err_cnt}", status_code=303)
 
 @app.post("/api/vendor/update")
 async def vendor_update_api(vendor_id: str = Form(...), field: str = Form(...), value: str = Form(...), current_user: dict = Depends(login_required)):
     if current_user['rule'] not in ['3', '0']:
         return {"success": False, "message": "无权限"}
-    allowed_fields = ['vendor_name', 'address', 'qq', 'wechat', 'email', 'remark']
+    from Sills.db_vendor import VENDOR_WRITABLE_FIELDS
+    allowed_fields = list(VENDOR_WRITABLE_FIELDS)
     if field not in allowed_fields:
         return {"success": False, "message": "非法字段"}
     success, msg = update_vendor(vendor_id, {field: value})
@@ -1323,13 +1353,13 @@ async def quote_export_offer_csv(request: Request, current_user: dict = Depends(
 
 # ---------------- Offer Module ----------------
 @app.get("/offer", response_class=HTMLResponse)
-async def offer_page(request: Request, current_user: dict = Depends(login_required), page: int = 1, page_size: int = 20, search: str = "", start_date: str = "", end_date: str = "", cli_id: str = "", is_transferred: str = "", status: str = "", price_filter: str = ""):
+async def offer_page(request: Request, current_user: dict = Depends(login_required), page: int = 1, page_size: int = 20, search: str = "", start_date: str = "", end_date: str = "", cli_id: str = "", is_transferred: str = "", status: str = "", price_filter: str = "", has_customer_order: str = ""):
     # 搜索关键字自动去除前后空格
     search = (search or "").strip()
     # 从 session 获取筛选条件
     session = request.session
     # 检查 URL 中是否有筛选参数（包括空值）
-    has_params = any(k in request.query_params for k in ['search', 'start_date', 'end_date', 'cli_id', 'is_transferred', 'status', 'price_filter'])
+    has_params = any(k in request.query_params for k in ['search', 'start_date', 'end_date', 'cli_id', 'is_transferred', 'status', 'price_filter', 'has_customer_order'])
 
     if not has_params:
         # 首次访问或无参数，从 session 读取
@@ -1341,6 +1371,7 @@ async def offer_page(request: Request, current_user: dict = Depends(login_requir
         status = session.get("offer_status", "")
         price_filter = session.get("offer_price_filter", "")
         page_size = session.get("offer_page_size", 20)
+        has_customer_order = session.get("offer_has_customer_order", "")
     else:
         # 有参数（包括空值），保存到 session
         session["offer_search"] = search
@@ -1351,11 +1382,33 @@ async def offer_page(request: Request, current_user: dict = Depends(login_requir
         session["offer_status"] = status or ""
         session["offer_price_filter"] = price_filter or ""
         session["offer_page_size"] = page_size
+        session["offer_has_customer_order"] = has_customer_order or ""
 
     # is_transferred 空字符串表示"全部"，直接传递给查询层处理
     query_is_transferred = is_transferred
-    results, total = get_offer_list(page=page, page_size=page_size, search_kw=search, start_date=start_date, end_date=end_date, cli_id=cli_id, is_transferred=query_is_transferred, status=status or "", price_filter=price_filter or "")
+    results, total = get_offer_list(page=page, page_size=page_size, search_kw=search, start_date=start_date, end_date=end_date, cli_id=cli_id, is_transferred=query_is_transferred, status=status or "", price_filter=price_filter or "", has_customer_order=has_customer_order or "")
     total_pages = (total + page_size - 1) // page_size
+    offer_mgr_map = {}
+    if results:
+        oids = [str(r['offer_id']) for r in results if r.get('offer_id')]
+        if oids:
+            ph = ','.join(['?'] * len(oids))
+            with get_db_connection() as conn:
+                mrows = conn.execute(f"""
+                    SELECT DISTINCT o.offer_id, m.customer_order_no, m.manager_id
+                    FROM uni_order o
+                    JOIN uni_order_manager_rel rel ON rel.order_id = o.order_id
+                    JOIN uni_order_manager m ON m.manager_id = rel.manager_id
+                    WHERE o.offer_id IN ({ph})
+                """, oids).fetchall()
+                for mr in mrows:
+                    md = dict(mr)
+                    uno = md.get('customer_order_no') or md.get('manager_id') or ''
+                    mid = md.get('manager_id') or ''
+                    if uno and mid:
+                        lst = offer_mgr_map.setdefault(md['offer_id'], [])
+                        if not any(x['manager_id'] == mid for x in lst):
+                            lst.append({'uno': uno, 'manager_id': mid})
     from Sills.base import get_paginated_list
     vendor_data = get_paginated_list('uni_vendor', page=1, page_size=1000)
     vendor_list = vendor_data['items']
@@ -1368,6 +1421,7 @@ async def offer_page(request: Request, current_user: dict = Depends(login_requir
         "active_page": "offer",
         "current_user": current_user,
         "items": results,
+        "offer_mgr_map": offer_mgr_map,
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -1379,6 +1433,7 @@ async def offer_page(request: Request, current_user: dict = Depends(login_requir
         "is_transferred": is_transferred,
         "status": status or "",
         "price_filter": price_filter or "",
+        "has_customer_order": has_customer_order or "",
         "vendor_list": vendor_list,
         "cli_list": cli_list,
         "recent_client_list": recent_client_list,
@@ -1752,11 +1807,11 @@ async def offer_update_api(offer_id: str = Form(...), field: str = Form(...), va
     if field in ['inquiry_qty', 'actual_qty', 'quoted_qty', 'cost_price_rmb', 'offer_price_rmb', 'price_kwr', 'price_usd', 'price_jpy']:
         # 允许清空字段（空字符串转为 None）
         if value == '' or value is None:
-            success, msg = update_offer(offer_id, {field: None})
+            success, msg = update_offer(offer_id, {field: None}, manual=True)
             return {"success": success, "message": msg}
         try:
             val = float(value) if 'price' in field else int(value)
-            success, msg = update_offer(offer_id, {field: val})
+            success, msg = update_offer(offer_id, {field: val}, manual=True)
             if success and field in ['offer_price_rmb', 'price_kwr', 'price_usd', 'price_jpy']:
                 with get_db_connection() as conn:
                     row = conn.execute(
@@ -1768,10 +1823,10 @@ async def offer_update_api(offer_id: str = Form(...), field: str = Form(...), va
                             "success": True,
                             "message": msg,
                             "prices": {
-                                "offer_price_rmb": round(float(row['offer_price_rmb'] or 0), 4),
-                                "price_kwr": round(float(row['price_kwr'] or 0), 1),
-                                "price_usd": round(float(row['price_usd'] or 0), 3),
-                                "price_jpy": round(float(row['price_jpy'] or 0), 2)
+                                "offer_price_rmb": float(row['offer_price_rmb'] or 0),
+                                "price_kwr": float(row['price_kwr'] or 0),
+                                "price_usd": float(row['price_usd'] or 0),
+                                "price_jpy": float(row['price_jpy'] or 0)
                             }
                         }
             return {"success": success, "message": msg}
@@ -2604,7 +2659,8 @@ async def order_export_csv(request: Request, current_user: dict = Depends(login_
 # ============ 客户订单管理 ============
 
 @app.get("/order_manager", response_class=HTMLResponse)
-async def order_manager_page(request: Request, current_user: dict = Depends(login_required), page: int = 1, page_size: int = None, search: str = "", cli_id: str = "", start_date: str = "", end_date: str = "", is_paid: str = "", is_finished: str = "", has_ledger: str = ""):
+async def order_manager_page(request: Request, current_user: dict = Depends(login_required), page: int = 1, page_size: int = None, search: str = "", cli_id: str = "", start_date: str = "", end_date: str = "", is_paid: str = "", is_finished: str = "", has_ledger: str = "", ledger_gap: str = ""):
+    from Sills.db_order_manager import compute_quote_ledger_gaps
     valid_page_sizes = {20, 50, 100, 200, 500}
     if page_size is None:
         cookie_ps = request.cookies.get("order_manager_page_size", "")
@@ -2616,7 +2672,9 @@ async def order_manager_page(request: Request, current_user: dict = Depends(logi
     elif page_size not in valid_page_sizes:
         page_size = 20
 
-    results, total = get_manager_list(page=page, page_size=page_size, search_kw=search, cli_id=cli_id, start_date=start_date, end_date=end_date, is_paid=is_paid, is_finished=is_finished, has_ledger=has_ledger)
+    ledger_gap_map = compute_quote_ledger_gaps()
+    gap_ids = sorted(mid for mid, info in ledger_gap_map.items() if info.get('is_gap')) if ledger_gap == '1' else None
+    results, total = get_manager_list(page=page, page_size=page_size, search_kw=search, cli_id=cli_id, start_date=start_date, end_date=end_date, is_paid=is_paid, is_finished=is_finished, has_ledger=has_ledger, ledger_gap_ids=gap_ids)
     total_pages = (total + page_size - 1) // page_size
     from Sills.db_cli import get_cli_list
     cli_list, _ = get_cli_list(page=1, page_size=1000)
@@ -2626,7 +2684,8 @@ async def order_manager_page(request: Request, current_user: dict = Depends(logi
         "items": results, "total": total, "page": page, "page_size": page_size,
         "total_pages": total_pages, "search": search, "cli_id": cli_id,
         "start_date": start_date, "end_date": end_date, "cli_list": cli_list,
-        "is_paid": is_paid, "is_finished": is_finished, "has_ledger": has_ledger
+        "is_paid": is_paid, "is_finished": is_finished, "has_ledger": has_ledger,
+        "ledger_gap": ledger_gap, "ledger_gap_map": ledger_gap_map
     })
     response.set_cookie("order_manager_page_size", str(page_size), max_age=31536000, path="/")
     return response
@@ -2974,13 +3033,16 @@ async def order_manager_detail_page(request: Request, manager_id: str, current_u
     from Sills.db_bank_ledger import convert_currency_to_rmb as _c2r
     _kv, _uv, _jv = _get_fx()
     _refund_to_rmb_rate = float(_c2r(1.0, order_currency, _kv, _uv, _jv) or 1.0)
+    from Sills.db_order_manager import compute_quote_ledger_gaps, build_ledger_gap_tooltip
+    ledger_gap_info = compute_quote_ledger_gaps(manager_ids=[manager_id]).get(manager_id)
+    ledger_gap_tip = build_ledger_gap_tooltip(ledger_gap_info) if ledger_gap_info else ''
     return templates.TemplateResponse("order_manager_detail.html", {
         "request": request, "active_page": "order_manager", "current_user": current_user,
         "manager": manager, "orders": offers, "attachments": attachments,
         "available_orders": available_offers, "cli_list": cli_list, "vendors": vendors,
         "unpurchased_orders": unpurchased_orders, "orders_total_rmb": orders_total_rmb, "paid_currency": paid_currency,
         "order_currency": order_currency, "orders_total_native": orders_total_native,
-        "refund_to_rmb_rate": _refund_to_rmb_rate
+        "refund_to_rmb_rate": _refund_to_rmb_rate, "ledger_gap_info": ledger_gap_info, "ledger_gap_tip": ledger_gap_tip
     })
 
 @app.post("/api/order_manager/recalculate")
@@ -3367,10 +3429,10 @@ async def api_order_manager_batch_to_purchase(request: Request, current_user: di
                     ))
                     conn.commit()
 
-            # 3. 创建采购单
+            # 3. 创建采购单（采购型号固定取询价型号 inquiry_mpn，不用报价型号）
             buy_data = {
                 'order_id': order_id,
-                'buy_mpn': offer.get('inquiry_mpn'),
+                'buy_mpn': str(offer.get('inquiry_mpn') or '').strip(),
                 'buy_brand': offer.get('buy_brand', ''),
                 'vendor_id': offer.get('vendor_id'),
                 'buy_price_rmb': offer.get('cost_price_rmb', 0),
@@ -3778,23 +3840,44 @@ async def api_order_manager_generate_contract(request: Request, current_user: di
 # ============ 采购管理 ============
 
 @app.get("/buy", response_class=HTMLResponse)
-async def buy_page(request: Request, current_user: dict = Depends(login_required), page: int = 1, page_size: int = 20, search: str = "", order_id: str = "", start_date: str = "", end_date: str = "", cli_id: str = "", is_shipped: str = ""):
+async def buy_page(request: Request, current_user: dict = Depends(login_required), page: int = 1, page_size: int = 20, search: str = "", order_id: str = "", start_date: str = "", end_date: str = "", cli_id: str = "", is_shipped: str = "", vendor_id: str = ""):
     # 日期默认不选择，保持为空
     # is_shipped 为空表示"全部状态"，不做强制设置
-    results, total = get_buy_list(page=page, page_size=page_size, search_kw=search, order_id=order_id, start_date=start_date, end_date=end_date, cli_id=cli_id, is_shipped=is_shipped)
+    results, total = get_buy_list(page=page, page_size=page_size, search_kw=search, order_id=order_id, start_date=start_date, end_date=end_date, cli_id=cli_id, is_shipped=is_shipped, vendor_id=vendor_id)
     total_pages = (total + page_size - 1) // page_size
     with get_db_connection() as conn:
-        vendors = conn.execute("SELECT vendor_id, vendor_name, address FROM uni_vendor").fetchall()
+        vendors = conn.execute("SELECT vendor_id, vendor_name, address FROM uni_vendor ORDER BY vendor_name, vendor_id").fetchall()
         orders = conn.execute("SELECT order_id, order_no FROM uni_order").fetchall()
         clis = conn.execute("SELECT cli_id, cli_name FROM uni_cli ORDER BY cli_name").fetchall()
         vendor_addresses = {str(v['vendor_id']): (v['address'] or "") for v in vendors}
+        v_counts = {str(dict(r)['vendor_id']): int(dict(r)['c']) for r in conn.execute("SELECT vendor_id, COUNT(*) AS c FROM uni_buy WHERE vendor_id IS NOT NULL GROUP BY vendor_id").fetchall()}
+    v_linked = sorted([v for v in vendors if v_counts.get(str(v['vendor_id']), 0) > 0], key=lambda x: -v_counts.get(str(x['vendor_id']), 0))
+    v_unlinked = [v for v in vendors if v_counts.get(str(v['vendor_id']), 0) == 0]
+    filter_vendor_groups = [
+        (f"已关联采购的供应商（{len(v_linked)}家）", [(v['vendor_id'], v['vendor_name'], v_counts.get(str(v['vendor_id']), 0)) for v in v_linked]),
+        (f"当前0笔采购的供应商（{len(v_unlinked)}家，候选可能仍挂在「金」下）", [(v['vendor_id'], v['vendor_name'], 0) for v in v_unlinked]),
+    ]
+    from Sills.vendor_pinyin_data import get_name_pinyin
+    vendor_select_options = []
+    _py_all, _ini_all = get_name_pinyin('全部供应商')
+    vendor_select_options.append({'vid': '', 'label': '全部供应商', 'vcnt': None, 'py': _py_all, 'initials': _ini_all})
+    _py_none, _ini_none = get_name_pinyin('空白未填供应商')
+    vendor_select_options.append({'vid': '__NONE__', 'label': '（空白/未填供应商编号）', 'vcnt': None, 'py': _py_none, 'initials': _ini_none})
+    _sorted_vendors = sorted(vendors, key=lambda v: (len(v['vendor_name'] or ''), v['vendor_name'] or ''))
+    for v in _sorted_vendors:
+        vname = v['vendor_name'] or v['vendor_id']
+        vid = str(v['vendor_id'])
+        py, initials = get_name_pinyin(vname)
+        vendor_select_options.append({'vid': vid, 'label': vname, 'vcnt': v_counts.get(vid, 0), 'py': py, 'initials': initials})
     return templates.TemplateResponse("buy.html", {
         "request": request, "active_page": "buy", "current_user": current_user,
         "items": results, "total": total, "page": page, "page_size": page_size,
         "total_pages": total_pages, "search": search, "order_id": order_id,
         "start_date": start_date, "end_date": end_date, "cli_id": cli_id,
         "vendor_list": vendors, "order_list": orders, "cli_list": clis,
-        "is_shipped": is_shipped, "vendor_addresses": vendor_addresses
+        "is_shipped": is_shipped, "vendor_addresses": vendor_addresses,
+        "filter_vendor_id": vendor_id, "filter_vendor_groups": filter_vendor_groups,
+        "vendor_select_options": vendor_select_options
     })
 
 @app.post("/buy/import")

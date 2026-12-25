@@ -406,7 +406,7 @@
     <div class="hc-tabs-bar" id="hc-tabs-bar" style="display:none;">
         <div class="hc-tabs" id="hc-tabs"></div>
         <div class="hc-cfg-group">
-            <span title="用于亏本报价的统计时间范围">报价范围 <select id="hc-quote-days" class="hc-cfg-select"><option value="90">近90天</option><option value="180">近180天</option><option value="365">近一年</option><option value="0">全部历史</option></select></span>
+            <span title="用于亏本报价的统计时间范围（统一只统计报价日期在 2026-01-01 之后的记录）">报价范围 <select id="hc-quote-days" class="hc-cfg-select"><option value="0">2026-01-01之后</option><option value="90">近90天</option><option value="180">近180天</option><option value="365">近一年</option></select></span>
             <label class="hc-switch" title="报价范围改好后点「一键系统测试」生效">
                 <input type="checkbox" id="hc-only-failed-cb">
                 <span class="hc-switch-track"></span>
@@ -443,7 +443,7 @@
         elapsedMs: 0,
         checks: [],
         groups: [],
-        cfg: { quote_days: 90 },
+        cfg: { quote_days: 0 },
         activeGroup: 'all',
         onlyFailed: false,
         keyState: {},
@@ -649,7 +649,7 @@
             </div>
             <div class="hc-meta-time">
                 <div>最近测试：<b>${esc(state.checkedAt)}</b></div>
-                <div>本次耗时：<b>${esc(state.elapsedMs)} ms</b> · 报价范围 ${state.cfg.quote_days > 0 ? '近' + state.cfg.quote_days + '天' : '全部历史'}</div>
+                <div>本次耗时：<b>${esc(state.elapsedMs)} ms</b> · 报价范围 ${state.cfg.quote_days > 0 ? '2026-01-01之后·近' + state.cfg.quote_days + '天' : '2026-01-01之后'}</div>
             </div>
         `;
 
@@ -944,7 +944,7 @@
         try {
             const daysVal = parseInt(quoteDaysSel.value, 10);
             const qs = new URLSearchParams({
-                quote_days: String(isNaN(daysVal) ? 90 : daysVal),
+                quote_days: String(isNaN(daysVal) ? 0 : daysVal),
             });
             const res = await fetch('/api/health-check/run?' + qs.toString());
             const d = await res.json();

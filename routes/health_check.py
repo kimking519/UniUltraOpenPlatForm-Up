@@ -21,7 +21,7 @@ def create_health_check_router(login_required) -> APIRouter:
     @router.get("/api/health-check/run")
     def api_health_check_run(
         low_margin_pct: float = 5.0,
-        quote_days: int = 90,
+        quote_days: int = 0,
         current_user: dict = Depends(login_required),
     ):
         """一键系统测试：实时运行全部体检项并返回摘要（支持报价范围统计天数配置；low_margin_pct 参数仅为兼容保留已忽略）。"""

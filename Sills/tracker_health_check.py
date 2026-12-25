@@ -1003,7 +1003,7 @@ def _build_exchange_rate_stale(cur, today: date, cfg: Optional[dict[str, Any]] =
 
 def _build_offer_loss(cur, today: date, cfg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     cfg = cfg or {}
-    days = int(cfg.get("quote_days", 90) or 0)
+    days = int(cfg.get("quote_days", 0) or 0)
     sql = """
         SELECT o.offer_id, o.offer_date, c.cli_name, o.cli_id, o.status,
                COALESCE(NULLIF(o.quoted_mpn, ''), o.inquiry_mpn, '') AS mpn,
@@ -1011,15 +1011,16 @@ def _build_offer_loss(cur, today: date, cfg: Optional[dict[str, Any]] = None) ->
         FROM uni_offer o
         LEFT JOIN uni_cli c ON c.cli_id = o.cli_id
         WHERE COALESCE(o.offer_price_rmb, 0) > 0 AND COALESCE(o.cost_price_rmb, 0) > o.offer_price_rmb
+          AND o.offer_date >= '2026-01-01'
     """
     params: list[Any] = []
     if days > 0:
-        sql += " AND o.created_at >= ?"
-        params.append(datetime.now() - timedelta(days=days))
-    sql += " ORDER BY o.created_at DESC LIMIT ?"
+        sql += " AND o.offer_date >= ?"
+        params.append((today - timedelta(days=days)).strftime("%Y-%m-%d"))
+    sql += " ORDER BY o.offer_date DESC, o.created_at DESC LIMIT ?"
     params.append(MAX_RECORDS_PER_CHECK + 1)
     cur.execute(sql, tuple(params))
-    scope_txt = f"近 {days} 天" if days > 0 else "全部历史"
+    scope_txt = f"2026-01-01之后·近 {days} 天" if days > 0 else "2026-01-01之后"
     records = []
     for r in cur.fetchall()[:MAX_RECORDS_PER_CHECK]:
         oid = _s(r["offer_id"])
@@ -1658,9 +1659,9 @@ _EXTRA_CHECK_DEFS: list[dict[str, Any]] = [
         "key": "offer_loss",
         "group": "quote",
         "short_name": "亏本报价",
-        "item": "亏本报价核查（成本价 > 报价价，范围可调）",
+        "item": "亏本报价核查（2026-01-01之后，成本价 > 报价价）",
         "category": "warn",
-        "rule_desc": "统计报价价 offer_price_rmb > 0 且成本价 cost_price_rmb > 报价价的记录（默认近 90 天，可在顶部调整报价统计范围）。",
+        "rule_desc": "只统计报价日期 offer_date >= 2026-01-01 且报价价 offer_price_rmb > 0、成本价 cost_price_rmb > 报价价的记录（默认统计 2026-01-01 之后全部，可在顶部进一步限定近90/180/365天）。",
         "how_to_fix": "报价阶段亏本要提前拦截。优先点开看是否成本价填错或报价漏改单价；确属引流特批单在备注写明原因后忽略。",
         "action_label": "去报价管理",
         "action_url": "/offer",
@@ -1822,9 +1823,9 @@ def normalize_health_cfg(cfg: Optional[dict[str, Any]] = None) -> dict[str, Any]
     if pct <= 0 or pct > 100:
         pct = 5.0
     try:
-        days = int(cfg.get("quote_days", 90))
+        days = int(cfg.get("quote_days", 0))
     except (TypeError, ValueError):
-        days = 90
+        days = 0
     if days < 0:
         days = 0
     return {"low_margin_pct": round(pct, 2), "quote_days": days}
@@ -1833,9 +1834,9 @@ def normalize_health_cfg(cfg: Optional[dict[str, Any]] = None) -> dict[str, Any]
 def _dynamic_rule_desc(d: dict[str, Any], norm_cfg: dict[str, Any]) -> str:
     k = d["key"]
     days = norm_cfg["quote_days"]
-    scope = f"近 {days} 天" if days > 0 else "全部历史"
+    scope = f"2026-01-01之后·近 {days} 天" if days > 0 else "2026-01-01之后"
     if k == "offer_loss":
-        return f"统计范围「{scope}」内报价价 offer_price_rmb > 0 且成本价 cost_price_rmb > 报价价的记录。"
+        return f"只统计报价日期 offer_date 在 2026-01-01 之后（范围「{scope}」）且报价价 offer_price_rmb > 0、成本价 cost_price_rmb > 报价价的记录（日期按业务报价日期判定，非导入创建时间）。"
     return d["rule_desc"]
 
 
