@@ -104,6 +104,46 @@
     .hc-legend-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.9rem; }
     .hc-legend-item { display: inline-flex; align-items: center; gap: 5px; }
 
+    /* 360 风格总分仪表盘 */
+    .hc-overview-top { display: flex; align-items: center; gap: 1.2rem; flex-wrap: wrap; }
+    .hc-gauge-box {
+        flex-shrink: 0; width: 206px; display: flex; flex-direction: column; align-items: center;
+        padding: 0.45rem 0.7rem 0.55rem; border-radius: 12px;
+        background: var(--bg-glass, rgba(255,255,255,0.85));
+        border: 1px solid rgba(148,163,184,0.2);
+        box-shadow: 0 4px 14px -8px rgba(15,23,42,0.15);
+    }
+    .hc-gauge-svg { width: 186px; height: 112px; display: block; overflow: visible; }
+    .hc-gauge-arc { transition: stroke-dashoffset 1s cubic-bezier(0.22, 1, 0.36, 1); }
+    .hc-gauge-num { font-size: 40px; font-weight: 800; font-family: 'Segoe UI', system-ui, sans-serif; letter-spacing: -1px; }
+    .hc-gauge-max { font-size: 12px; fill: #94A3B8; font-weight: 600; }
+    .hc-gauge-caption { font-size: 0.7rem; color: var(--text-muted, #64748B); margin-top: 2px; }
+    .hc-gauge-label {
+        margin-top: 4px; font-size: 0.76rem; font-weight: 700; padding: 2px 12px; border-radius: 999px;
+    }
+    .hc-gauge-box.hc-gauge-loading .hc-gauge-arc { animation: hcGaugePulse 1.2s ease-in-out infinite; }
+    @keyframes hcGaugePulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+    .hc-overview-main { flex: 1; min-width: 300px; }
+    .hc-score-eval {
+        margin-top: 0.65rem; padding: 0.55rem 0.8rem; border-radius: 10px;
+        background: var(--bg-glass, rgba(255,255,255,0.65));
+        border: 1px solid rgba(148,163,184,0.18);
+        display: flex; flex-direction: column; gap: 0.35rem;
+    }
+    .hc-score-eval-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 700; color: var(--text-main, #0F172A); }
+    .hc-score-eval-text { font-size: 0.79rem; color: var(--text-main, #334155); line-height: 1.55; }
+    [data-theme="dark"] .hc-score-eval-text { color: #CBD5E1; }
+    .hc-score-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; }
+    .hc-score-chip {
+        font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 7px; cursor: pointer;
+        background: rgba(239,68,68,0.08); color: #DC2626; border: 1px solid rgba(239,68,68,0.2);
+        transition: all 0.15s ease;
+    }
+    .hc-score-chip:hover { background: rgba(239,68,68,0.16); transform: translateY(-1px); }
+    .hc-score-chip.warn { background: rgba(168,85,247,0.08); color: #9333EA; border-color: rgba(168,85,247,0.22); }
+    .hc-score-chip.followup { background: rgba(245,158,11,0.1); color: #D97706; border-color: rgba(245,158,11,0.25); }
+    .hc-score-rule { font-size: 0.69rem; color: var(--text-muted, #64748B); margin-top: 2px; }
+
     /* Tab 栏 */
     .hc-tabs-bar {
         margin-top: 1rem; display: flex; flex-wrap: wrap; align-items: center;
@@ -334,7 +374,7 @@
             </div>
             <div>
                 <h2 class="hc-title">全局健康体检 · 系统测试中心 <span class="hc-module-tag">独立测试模块</span></h2>
-                <p class="hc-subtitle">覆盖报价、客户、订单采购、资金汇率、交付门禁共 <b>27 项指标</b>。点击任一卡片查看<b>问题记录、原因与具体改法</b>（新标签页修改后回来一键复测）。</p>
+                <p class="hc-subtitle">覆盖报价、客户、订单采购、资金汇率、交付门禁共 <b id="hc-subtitle-total">多项指标</b>。点击任一卡片查看<b>问题记录、原因与具体改法</b>（新标签页修改后回来一键复测）。</p>
             </div>
         </div>
         <div class="hc-actions">
@@ -344,7 +384,13 @@
     </div>
 
     <div id="hc-overview-wrap" class="hc-summary-box" style="display:none;">
-        <div id="hc-overview-bar" class="hc-stats-row"></div>
+        <div class="hc-overview-top">
+            <div id="hc-score-gauge" class="hc-gauge-box"></div>
+            <div class="hc-overview-main">
+                <div id="hc-overview-bar" class="hc-stats-row"></div>
+                <div id="hc-score-eval" class="hc-score-eval"></div>
+            </div>
+        </div>
         <div id="hc-progress-track" class="hc-progress-track"></div>
         <div class="hc-legend">
             <div class="hc-legend-tags">
@@ -360,9 +406,8 @@
     <div class="hc-tabs-bar" id="hc-tabs-bar" style="display:none;">
         <div class="hc-tabs" id="hc-tabs"></div>
         <div class="hc-cfg-group">
-            <span title="用于低毛利报价与低毛利订单检查">低毛利阈值 <input type="number" id="hc-margin-pct" class="hc-cfg-input" value="5" min="0.1" max="100" step="0.5"> %</span>
-            <span title="用于亏本报价与低毛利报价的统计时间范围">报价范围 <select id="hc-quote-days" class="hc-cfg-select"><option value="90">近90天</option><option value="180">近180天</option><option value="365">近一年</option><option value="0">全部历史</option></select></span>
-            <label class="hc-switch" title="阈值或范围改好后点「一键系统测试」生效">
+            <span title="用于亏本报价的统计时间范围">报价范围 <select id="hc-quote-days" class="hc-cfg-select"><option value="90">近90天</option><option value="180">近180天</option><option value="365">近一年</option><option value="0">全部历史</option></select></span>
+            <label class="hc-switch" title="报价范围改好后点「一键系统测试」生效">
                 <input type="checkbox" id="hc-only-failed-cb">
                 <span class="hc-switch-track"></span>
                 <span>只看未通过</span>
@@ -383,12 +428,13 @@
     const wrapEl = document.getElementById('hc-overview-wrap');
     const barEl = document.getElementById('hc-overview-bar');
     const trackEl = document.getElementById('hc-progress-track');
+    const gaugeEl = document.getElementById('hc-score-gauge');
+    const evalEl = document.getElementById('hc-score-eval');
     const pillEl = document.getElementById('hc-status-pill');
     const runBtn = document.getElementById('hc-run-btn');
     const tabsBarEl = document.getElementById('hc-tabs-bar');
     const tabsEl = document.getElementById('hc-tabs');
     const onlyFailedCb = document.getElementById('hc-only-failed-cb');
-    const marginPctInput = document.getElementById('hc-margin-pct');
     const quoteDaysSel = document.getElementById('hc-quote-days');
 
     const state = {
@@ -397,7 +443,7 @@
         elapsedMs: 0,
         checks: [],
         groups: [],
-        cfg: { low_margin_pct: 5, quote_days: 90 },
+        cfg: { quote_days: 90 },
         activeGroup: 'all',
         onlyFailed: false,
         keyState: {},
@@ -421,9 +467,137 @@
         return c.passed ? 'pass' : (c.category === 'data' || c.error ? 'data' : c.category);
     }
 
+    function computeHealthScore(checks) {
+        let totalDed = 0;
+        const deductions = [];
+        let auditFail = 0;
+        checks.forEach(c => {
+            if (c.passed) return;
+            if (c.category === 'audit' && !c.error) { auditFail++; return; }
+            const cnt = Number(c.count || 0);
+            let d = 0;
+            if (c.error) d = 10;
+            else if (c.category === 'data') d = Math.min(10, 4 + Math.min(cnt, 60) * 0.1);
+            else if (c.category === 'warn') d = Math.min(6, 2 + Math.min(cnt, 60) * 0.06);
+            else d = Math.min(2, 0.5 + Math.min(cnt, 100) * 0.015);
+            totalDed += d;
+            deductions.push({
+                key: c.key, name: c.short_name || c.item, category: c.error ? 'data' : (c.category || 'followup'),
+                ded: Math.round(d * 10) / 10,
+            });
+        });
+        deductions.sort((a, b) => b.ded - a.ded);
+        const score = Math.max(0, Math.min(100, Math.round(100 - totalDed)));
+
+        let tier;
+        if (score >= 100) {
+            tier = { label: '满分健康', color: '#10B981', color2: '#34D399',
+                comment: '太棒了！核心业务指标全部达标，系统数据健康状况满分，请继续保持良好的录入与对账习惯！' };
+        } else if (score >= 90) {
+            tier = { label: '非常健康', color: '#10B981', color2: '#06B6D4',
+                comment: '整体状况非常棒！仅有极少量小问题，顺手点下方扣分项处理掉就能轻松回到 100 分。' };
+        } else if (score >= 75) {
+            tier = { label: '基本健康', color: '#3B82F6', color2: '#38BDF8',
+                comment: '系统整体运转正常，但存在一些数据异常或风险预警。建议优先处理「数据异常」类扣分项，避免影响后续报价与利润核算。' };
+        } else if (score >= 60) {
+            tier = { label: '存在隐患', color: '#F59E0B', color2: '#FBBF24',
+                comment: '当前数据或流程存在较明显隐患，部分金额、成本或关联数据可能需要人工核对。建议今天安排时间按扣分从高到低逐项整改。' };
+        } else {
+            tier = { label: '急需修复', color: '#EF4444', color2: '#F97316',
+                comment: '健康状况亮红灯！检测到较多严重数据异常或检查项报错，建议立即点击扣分项查看「具体怎么修改」并逐项修复，改完后点一键系统测试复测。' };
+        }
+        if (auditFail > 0) {
+            tier.comment += `（另有 ${auditFail} 项知情审计留痕属正常业务记录，不扣分。）`;
+        }
+        return { score, tier, deductions };
+    }
+
+    function renderScoreHero(checks) {
+        const { score, tier, deductions } = computeHealthScore(checks);
+        const LEN = 232.48; // π * 74
+        const offset = (LEN * (1 - score / 100)).toFixed(2);
+
+        let ticks = '';
+        for (let i = 0; i <= 10; i++) {
+            const rad = Math.PI - (Math.PI * i / 10);
+            const x1 = (93 + 83 * Math.cos(rad)).toFixed(1);
+            const y1 = (96 - 83 * Math.sin(rad)).toFixed(1);
+            const x2 = (93 + 87 * Math.cos(rad)).toFixed(1);
+            const y2 = (96 - 87 * Math.sin(rad)).toFixed(1);
+            ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(148,163,184,0.45)" stroke-width="1.4" stroke-linecap="round"/>`;
+        }
+
+        gaugeEl.classList.remove('hc-gauge-loading');
+        gaugeEl.innerHTML = `
+            <svg class="hc-gauge-svg" viewBox="0 0 186 112" aria-label="系统健康总分">
+                <defs>
+                    <linearGradient id="hcGaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="${tier.color}"/>
+                        <stop offset="100%" stop-color="${tier.color2}"/>
+                    </linearGradient>
+                </defs>
+                ${ticks}
+                <path d="M 19 96 A 74 74 0 0 1 167 96" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="12" stroke-linecap="round"/>
+                <path id="hc-gauge-arc-fg" class="hc-gauge-arc" d="M 19 96 A 74 74 0 0 1 167 96" fill="none"
+                      stroke="url(#hcGaugeGrad)" stroke-width="12" stroke-linecap="round"
+                      stroke-dasharray="${LEN}" stroke-dashoffset="${LEN}"/>
+                <text id="hc-gauge-num" x="93" y="80" text-anchor="middle" class="hc-gauge-num" fill="${tier.color}">0</text>
+                <text x="93" y="99" text-anchor="middle" class="hc-gauge-max">/ 100 分</text>
+            </svg>
+            <span class="hc-gauge-label" style="background:${tier.color}1A;color:${tier.color};">${tier.label}</span>
+            <span class="hc-gauge-caption">系统综合健康分</span>
+        `;
+
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            const arc = document.getElementById('hc-gauge-arc-fg');
+            if (arc) arc.style.strokeDashoffset = offset;
+        }));
+
+        const numEl = document.getElementById('hc-gauge-num');
+        const token = (state._scoreAnimToken = (state._scoreAnimToken || 0) + 1);
+        const t0 = performance.now();
+        function step(now) {
+            if (token !== state._scoreAnimToken) return;
+            const p = Math.min(1, (now - t0) / 850);
+            const eased = 1 - Math.pow(1 - p, 3);
+            if (numEl) numEl.textContent = String(Math.round(score * eased));
+            if (p < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+
+        const topChips = deductions.slice(0, 5).map(d =>
+            `<button type="button" class="hc-score-chip ${esc(d.category)}" data-open-check="${esc(d.key)}" title="点击展开该项问题记录与修改方法">${esc(d.name)} <b>-${d.ded}</b></button>`
+        ).join('');
+
+        evalEl.innerHTML = `
+            <div class="hc-score-eval-head">
+                <span style="color:${tier.color};font-size:0.92rem;">${tier.label} · ${score} 分</span>
+            </div>
+            <div class="hc-score-eval-text"><b style="font-weight:600;">综合评价：</b>${esc(tier.comment)}</div>
+            ${deductions.length ? `<div class="hc-score-chips"><span style="font-size:0.72rem;color:var(--text-muted,#64748B);">主要扣分项（点击直达处理）：</span>${topChips}${deductions.length > 5 ? `<span style="font-size:0.71rem;color:var(--text-muted,#64748B);">等 ${deductions.length} 项</span>` : ''}</div>` : ''}
+            <div class="hc-score-rule">计分规则：满分 100 起评 · 数据异常每项扣 4~10 分（检查报错扣 10 分）· 风险预警每项扣 2~6 分 · 业务跟进每项扣 0.5~2 分 · 知情审计不扣分（均随问题记录数递增，单项封顶）</div>
+        `;
+    }
+
+    evalEl.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-open-check]');
+        if (!btn) return;
+        const key = btn.getAttribute('data-open-check');
+        if (!state.checks.some(c => c.key === key)) return;
+        state.activeGroup = 'all';
+        state.onlyFailed = false;
+        onlyFailedCb.checked = false;
+        Object.values(state.keyState).forEach(s => { s.open = false; });
+        renderTabs();
+        toggleCard(key);
+    });
+
     function renderSummary() {
         const checks = state.checks || [];
         if (!checks.length) return;
+        const subTotalEl = document.getElementById('hc-subtitle-total');
+        if (subTotalEl) subTotalEl.textContent = checks.length + ' 项指标';
+        renderScoreHero(checks);
         const passed = checks.filter(c => c.passed).length;
         const dataFail = checks.filter(c => !c.passed && c.category === 'data').length;
         const warnFail = checks.filter(c => !c.passed && c.category === 'warn').length;
@@ -475,7 +649,7 @@
             </div>
             <div class="hc-meta-time">
                 <div>最近测试：<b>${esc(state.checkedAt)}</b></div>
-                <div>本次耗时：<b>${esc(state.elapsedMs)} ms</b> · 阈值 ${esc(state.cfg.low_margin_pct)}% / ${state.cfg.quote_days > 0 ? '近' + state.cfg.quote_days + '天' : '全部历史'}</div>
+                <div>本次耗时：<b>${esc(state.elapsedMs)} ms</b> · 报价范围 ${state.cfg.quote_days > 0 ? '近' + state.cfg.quote_days + '天' : '全部历史'}</div>
             </div>
         `;
 
@@ -765,12 +939,11 @@
         runBtn.innerHTML = '<span class="hc-spin"></span> 正在体检...';
         pillEl.textContent = '正在实时查库测试...';
         pillEl.className = 'hc-status-pill';
+        if (wrapEl.style.display !== 'none') gaugeEl.classList.add('hc-gauge-loading');
 
         try {
-            const pctVal = parseFloat(marginPctInput.value);
             const daysVal = parseInt(quoteDaysSel.value, 10);
             const qs = new URLSearchParams({
-                low_margin_pct: String(isNaN(pctVal) ? 5 : pctVal),
                 quote_days: String(isNaN(daysVal) ? 90 : daysVal),
             });
             const res = await fetch('/api/health-check/run?' + qs.toString());
@@ -785,7 +958,6 @@
             state.groups = d.groups || [];
             if (d.cfg) {
                 state.cfg = d.cfg;
-                marginPctInput.value = String(d.cfg.low_margin_pct);
                 quoteDaysSel.value = String(d.cfg.quote_days);
             }
 
@@ -798,6 +970,9 @@
             pillEl.textContent = '测试执行失败';
             pillEl.className = 'hc-status-pill err';
             wrapEl.style.display = '';
+            gaugeEl.classList.remove('hc-gauge-loading');
+            gaugeEl.innerHTML = '<div style="font-size:0.78rem;color:#DC2626;padding:2.2rem 0;text-align:center;">测试失败<br>暂无评分</div>';
+            evalEl.innerHTML = `<div style="font-size:0.8rem;color:#DC2626;">${esc(e.message)}</div>`;
             barEl.innerHTML = `<div style="color:#DC2626;font-size:0.84rem;">一键系统测试执行失败：${esc(e.message)}（请确认已登录并有访问权限）</div>`;
             trackEl.innerHTML = '';
         } finally {
