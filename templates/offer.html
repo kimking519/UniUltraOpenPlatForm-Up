@@ -4003,15 +4003,14 @@
             </label>
 
             <div style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;margin:4px 0 10px;color:#b45309;font-weight:600;">
-                🔒 安全模式：每条型号连续跑 2 轮实时抓取（第1轮初查 + 第2轮复核，均强制不走缓存），交叉核验通过才写入
+                ⚡ 极速模式：每条型号单次实时抓取（强制不走缓存），选出最优现货平台直接写入，不再重复跑第二轮
             </div>
 
             <div style="font-size:0.79rem;line-height:1.65;background:rgba(16,185,129,0.07);border-left:3px solid #059669;padding:0.65rem 0.85rem;border-radius:6px;margin-bottom:1rem;">
-                <strong>两轮核验与谨慎写回规则：</strong><br>
-                • 每轮选优口径与邮件 AI 分析一致：精确型号优先 → 对应阶梯单价低优先 → 库存大优先。<br>
-                • <b>必须全部满足才写入</b>：两轮都有货、最优供应商平台相同、匹配现货型号相同、单价波动 ≤ 2%、库存波动 ≤ 20%。<br>
-                • 通过后谨慎取值：<b>成本单价取两轮中较高的</b>写入成本价（不虚增利润），<b>库存取两轮中较低的</b>写入报价数量（不超卖）；供应商写最优平台。<br>
-                • <b>保护机制</b>：任何一项不满足 → <b>原数据一字不改</b>，结果表并排展示两次结果供你人工判断。<br>
+                <strong>单次实时现货优选写回规则：</strong><br>
+                • 选优口径：精确型号优先 → 对应阶梯单价低优先 → 库存大优先（立创/云汉/圣禾堂三平台同步比价）。<br>
+                • 查到最优现货即写入：<b>成本单价</b>写最优平台对应阶梯单价，<b>供应商</b>写最优平台；<b>报价数量仅在「现货库存 &lt; 当前报价数量」时下调为该库存，否则不修改报价数量</b>。<br>
+                • <b>保护机制</b>：查不到可用现货时原数据一字不改；若个别平台触发验证码/抓取异常，会基于成功查询的平台选优并在结果中提示。<br>
                 • 型号与原型号不同时把实际型号写入报价型号并在备注加核对提示；备注自动行不覆盖你的手写备注，不改动原报价售价。
             </div>
 
@@ -4029,6 +4028,7 @@
             </div>
             <div class="spp-track"><div id="sppProgressBar" class="spp-bar"></div></div>
             <div id="sppSummaryLine" style="font-size:0.79rem;color:#64748B;margin-top:0.55rem;"></div>
+            <div id="sppTimeInfo" style="font-size:0.77rem;color:var(--text-muted);margin-top:0.35rem;"></div>
 
             <div class="spp-table-wrap">
                 <table class="spp-table">
@@ -4036,12 +4036,12 @@
                         <tr>
                             <th>报价编号</th>
                             <th>原型号</th>
-                            <th>第1轮初查</th>
-                            <th>第2轮复核</th>
+                            <th>最优现货</th>
+                            <th>报价型号</th>
                             <th>写入供应商</th>
                             <th>报价数量</th>
                             <th>成本单价</th>
-                            <th>安全核验结论</th>
+                            <th>处理结论</th>
                         </tr>
                     </thead>
                     <tbody id="sppResultBody"></tbody>
@@ -4117,6 +4117,81 @@
         startSppRun(ids, force);
     };
 
+    let sppJobId = '';
+    let sppTimers = [];
+    let sppDispPct = 0;
+    let sppTargetPct = 0;
+    let sppStageText = '准备查询';
+    let sppServerDone = 0;
+    let sppCurBatchSize = 1;
+    let sppStartTs = 0;
+    let sppEndTs = 0;
+    let sppPollBusy = false;
+
+    function sppFmtDur(ms) {
+        const sec = Math.max(0, Math.floor(ms / 1000));
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return m + ':' + s;
+    }
+    function sppFmtClock(ts) {
+        return new Date(ts).toTimeString().slice(0, 8);
+    }
+    function sppRenderTimeInfo(finished) {
+        const el = document.getElementById('sppTimeInfo');
+        if (!el || !sppStartTs) return;
+        const endMs = finished ? sppEndTs : Date.now();
+        const secs = Math.round((endMs - sppStartTs) / 1000);
+        el.innerHTML = finished
+            ? `开始时间：${sppFmtClock(sppStartTs)} ｜ 完成时间：${sppFmtClock(sppEndTs)} ｜ <b>本次总耗时：${sppFmtDur(sppEndTs - sppStartTs)}</b>（${secs} 秒）`
+            : `开始时间：${sppFmtClock(sppStartTs)} ｜ 已用时：<b style="color:#059669;">${sppFmtDur(Date.now() - sppStartTs)}</b>（${secs} 秒） ｜ 当前阶段：${escSpp(sppStageText)}`;
+    }
+
+    function sppStopTimers() {
+        sppTimers.forEach(t => clearInterval(t));
+        sppTimers = [];
+    }
+
+    function sppStartTimers() {
+        sppStopTimers();
+        // 进度条平滑动画：每 120ms 平滑逼近目标百分比，视觉上持续流动
+        sppTimers.push(setInterval(() => {
+            if (sppDispPct < sppTargetPct) {
+                const diff = sppTargetPct - sppDispPct;
+                sppDispPct = Math.min(sppTargetPct, sppDispPct + Math.max(diff * 0.14, 0.06));
+            }
+            document.getElementById('sppProgressBar').style.width = sppDispPct.toFixed(1) + '%';
+            document.getElementById('sppProgressPct').textContent = Math.floor(sppDispPct) + '%';
+        }, 120));
+
+        // 每秒更新计时文字
+        sppTimers.push(setInterval(() => sppRenderTimeInfo(false), 1000));
+
+        // 每 1.2 秒拉取后端真实阶段进度
+        sppTimers.push(setInterval(async () => {
+            if (sppPollBusy || !sppJobId) return;
+            sppPollBusy = true;
+            try {
+                const r = await fetch('/api/offer/best-spot-progress?job_id=' + encodeURIComponent(sppJobId));
+                const d = await r.json();
+                const p = (d && d.progress) || {};
+                if (p && p.stage) {
+                    sppStageText = p.stage;
+                    const srvDone = Number(p.done || 0);
+                    if (srvDone > sppServerDone) sppServerDone = srvDone;
+                    const sub = p.pass_stage === 'pass1' ? 0.82 : 0.95;
+                    const batchSz = Number(p.batch_size || sppCurBatchSize || 1);
+                    const estDone = Math.min(sppTotal, srvDone + sub * batchSz);
+                    sppTargetPct = Math.max(sppTargetPct, Math.min(99.3, (estDone / sppTotal) * 100));
+                    document.getElementById('sppProgressText').textContent = `${sppStageText}（已完成 ${Math.min(sppTotal, Math.max(srvDone, sppDone))}/${sppTotal} 条；若桌面弹出滑块窗请手动验证）`;
+                }
+            } catch (_) {
+            } finally {
+                sppPollBusy = false;
+            }
+        }, 1200));
+    }
+
     async function startSppRun(ids, force) {
         sppRunning = true;
         sppAnyApplied = false;
@@ -4124,43 +4199,88 @@
         sppTotal = sppQueue.length;
         sppDone = 0;
         sppApplied = 0;
+        sppServerDone = 0;
+        sppDispPct = 0;
+        sppTargetPct = 2;
+        sppStartTs = Date.now();
+        sppEndTs = 0;
+        sppStageText = '正在启动现货实时查询';
+        sppJobId = 'spp_' + sppStartTs + '_' + Math.floor(Math.random() * 1000000);
+        let sumQ = 0;
 
         document.getElementById('sppResultBody').innerHTML = '';
+        document.getElementById('sppSummaryLine').textContent = '';
         document.getElementById('sppFinishBtn').disabled = true;
         document.getElementById('sppFinishBtn').textContent = '处理中...';
         document.getElementById('sppCloseTopBtn').style.display = 'none';
-        updateSppProgress('正在启动三平台现货查询...', 0);
+        document.getElementById('sppProgressBar').style.width = '0%';
+        document.getElementById('sppProgressPct').textContent = '0%';
+
+        sppStartTimers();
+        sppRenderTimeInfo(false);
+        updateSppProgress('正在启动现货价格实时查询（立创/云汉/圣禾堂）...', 2);
 
         try {
             for (let i = 0; i < sppQueue.length; i += 5) {
                 const batch = sppQueue.slice(i, i + 5);
-                const pctBefore = Math.round(sppDone / sppTotal * 100);
-                updateSppProgress(`正在处理第 ${sppDone + 1} ~ ${Math.min(i + 5, sppTotal)} 条 / 共 ${sppTotal} 条：第1轮实时初查 + 第2轮交叉复核（两轮强制不走缓存，单批约需 30~60 秒）...`, pctBefore);
+                sppCurBatchSize = batch.length;
+                sppStageText = `第 ${sppDone + 1} ~ ${Math.min(i + 5, sppTotal)} 条：现货实时抓取中`;
+                updateSppProgress(`${sppStageText}（强制不走缓存；如桌面弹出验证窗请手动完成，完成后自动继续）...`, sppTargetPct);
 
                 try {
                     const res = await fetch('/api/offer/best-spot-price', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ offer_ids: batch, force_refresh: force })
+                        body: JSON.stringify({
+                            offer_ids: batch,
+                            force_refresh: force,
+                            job_id: sppJobId,
+                            progress_done_base: sppDone,
+                            progress_total_all: sppTotal
+                        })
                     });
-                    const d = await res.json();
+                    const rawText = await res.text();
+                    let d = null;
+                    try {
+                        d = JSON.parse(rawText);
+                    } catch (_) {
+                        batch.forEach(oid => handleSppItemResult({ offer_id: oid, ok: false, applied: false, pass1_brief: '-', pass2_brief: '-', message: `服务返回非JSON内容（HTTP ${res.status}）：${rawText.slice(0, 80)}` }));
+                        sppDone += batch.length;
+                        sppServerDone = sppDone;
+                        sppTargetPct = (sppDone / sppTotal) * 100;
+                        continue;
+                    }
+                    sumQ += Number(d.query_s || 0);
                     if (d && Array.isArray(d.results) && d.results.length) {
                         d.results.forEach(r => handleSppItemResult(r));
                     } else {
-                        batch.forEach(oid => handleSppItemResult({ offer_id: oid, ok: false, applied: false, message: d.message || '接口未返回结果' }));
+                        batch.forEach(oid => handleSppItemResult({ offer_id: oid, ok: false, applied: false, pass1_brief: '-', pass2_brief: '-', message: d.message || '接口未返回结果' }));
                     }
                 } catch (err) {
-                    batch.forEach(oid => handleSppItemResult({ offer_id: oid, ok: false, applied: false, message: '请求异常：' + (err.message || err) }));
+                    batch.forEach(oid => handleSppItemResult({ offer_id: oid, ok: false, applied: false, pass1_brief: '-', pass2_brief: '-', message: '请求异常：' + (err.message || err) }));
                 }
                 sppDone += batch.length;
-                updateSppProgress(sppDone >= sppTotal ? '本批次处理完成' : `已完成 ${sppDone} / ${sppTotal} 条，继续下一批...`, Math.round(sppDone / sppTotal * 100));
-                await new Promise(r => setTimeout(r, 150));
+                sppServerDone = sppDone;
+                sppStageText = sppDone >= sppTotal ? '全部批次查询写回完成' : `已完成 ${sppDone} 条，继续下一批`;
+                sppTargetPct = (sppDone / sppTotal) * 100;
+                updateSppProgress(sppStageText, sppTargetPct);
+                await new Promise(r => setTimeout(r, 120));
             }
         } finally {
+            sppStopTimers();
             sppRunning = false;
+            sppDispPct = 100;
+            sppTargetPct = 100;
+            document.getElementById('sppProgressBar').style.width = '100%';
+            document.getElementById('sppProgressPct').textContent = '100%';
+            sppEndTs = Date.now();
+            sppStageText = '现货实时优选已完成';
+            document.getElementById('sppProgressText').textContent = '全部现货实时查询与优选写回已完成';
+            sppRenderTimeInfo(true);
             document.getElementById('sppCloseTopBtn').style.display = '';
             const failCnt = sppTotal - sppApplied;
-            document.getElementById('sppSummaryLine').innerHTML = `处理完成：共 <b>${sppTotal}</b> 条，成功写入 <b style="color:#059669;">${sppApplied}</b> 条，未查到/未写入 <b style="color:#d97706;">${failCnt}</b> 条。`;
+            const rTimeTxt = sumQ > 0 ? ` ｜ 现货查询累计耗时：${sumQ.toFixed(1)} 秒` : '';
+            document.getElementById('sppSummaryLine').innerHTML = `处理完成：共 <b>${sppTotal}</b> 条，成功写入 <b style="color:#059669;">${sppApplied}</b> 条，未查到/未写入 <b style="color:#d97706;">${failCnt}</b> 条${escSpp(rTimeTxt)}`;
             const fin = document.getElementById('sppFinishBtn');
             fin.disabled = false;
             fin.textContent = sppAnyApplied ? '完成并刷新列表' : '关闭窗口';
@@ -4168,12 +4288,8 @@
     }
 
     function updateSppProgress(text, pct) {
-        document.getElementById('sppProgressText').textContent = text;
-        document.getElementById('sppProgressBar').style.width = Math.min(100, Math.max(0, pct)) + '%';
-        document.getElementById('sppProgressPct').textContent = pct + '%';
-        if (sppDone === 0 && sppTotal === 1 && pct === 100) {
-            document.getElementById('sppSummaryLine').textContent = '';
-        }
+        if (text) document.getElementById('sppProgressText').textContent = text;
+        sppTargetPct = Math.min(100, Math.max(sppTargetPct, Math.max(0, pct || 0)));
     }
 
     function handleSppItemResult(r) {
@@ -4183,24 +4299,23 @@
         const tbody = document.getElementById('sppResultBody');
         const tr = document.createElement('tr');
         let statusCell = '';
+        const diffTagInline = r.model_diff ? ' <span class="spp-tag diff">已改型号</span>' : '';
         if (r.applied) {
             const diffTag = r.model_diff ? ' <span class="spp-tag diff">型号不同已改报价型号</span>' : '';
             const warnTxt = (r.warnings && r.warnings.length) ? `<div style="color:#d97706;font-size:0.73rem;margin-top:2px;">${escSpp(r.warnings.join('；'))}</div>` : '';
-            statusCell = `<span class="spp-tag ok">两轮一致已写入</span>${diffTag}${warnTxt}${r.link ? `<div style="margin-top:3px;"><a href="${escSpp(r.link)}" target="_blank" rel="noopener" style="color:#2563eb;font-size:0.73rem;">现货页核对↗</a></div>` : ''}`;
+            statusCell = `<span class="spp-tag ok">已优选写入</span>${warnTxt}${r.link ? `<div style="margin-top:3px;"><a href="${escSpp(r.link)}" target="_blank" rel="noopener" style="color:#2563eb;font-size:0.73rem;">现货页核对↗</a></div>` : ''}`;
         } else {
-            const hasDiff = r.message && (r.message.indexOf('不一致') >= 0 || r.message.indexOf('波动') >= 0 || r.message.indexOf('超过') >= 0);
-            const tagHtml = hasDiff ? '<span class="spp-tag diff">安全保护未写入</span>' : '<span class="spp-tag fail">未查到未写入</span>';
-            statusCell = `${tagHtml} <span style="color:#475569;font-size:0.74rem;">${escSpp(r.message || '')}</span>`;
+            statusCell = `<span class="spp-tag fail">未写入</span> <span style="color:#475569;font-size:0.74rem;">${escSpp(r.message || '')}</span>${r.link ? '<div style="margin-top:3px;"><a href="' + escSpp(r.link) + '" target="_blank" rel="noopener" style="color:#2563eb;font-size:0.74rem;">去人工核对现货↗</a></div>' : ''}`;
         }
         tr.innerHTML = `
             <td style="font-family:monospace;font-weight:600;">${escSpp(r.offer_id)}</td>
             <td>${escSpp(r.query_mpn || '-')}</td>
             <td style="font-size:0.74rem;">${escSpp(r.pass1_brief || '-')}</td>
-            <td style="font-size:0.74rem;">${escSpp(r.pass2_brief || '-')}</td>
+            <td style="font-size:0.74rem;">${escSpp(r.matched_mpn || r.query_mpn || '-')}${r.applied ? diffTagInline : ''}</td>
             <td>${r.applied ? '<strong>' + escSpp(r.vendor_name || r.platform_label) + '</strong>' : '-'}</td>
-            <td>${r.applied ? escSpp(r.quoted_qty) : '-'}</td>
+            <td>${r.applied ? (r.qty_updated ? '<span style="color:#d97706;font-weight:700;">' + escSpp(r.quoted_qty) + '</span><div style="font-size:0.68rem;color:#d97706;">已下调·原' + escSpp(r.orig_quoted_qty) + '</div>' : escSpp(r.quoted_qty) + '<div style="font-size:0.68rem;color:#64748B;">保持不变</div>') : '-'}</td>
             <td>${r.applied ? '<span style="color:#dc2626;font-weight:700;">¥' + Number(r.unit_price).toFixed(4) + '</span>' : '-'}</td>
-            <td>${statusCell}</td>
+            <td>${statusCell}<div style="font-size:0.68rem;color:#94a3b8;margin-top:2px;">完成于 ${new Date().toTimeString().slice(0,8)}</div></td>
         `;
         tbody.appendChild(tr);
         if (!sppTotal || sppTotal === 1) {
@@ -4237,7 +4352,7 @@
                 }
             }
         }
-        setSpanText('quoted_qty', String(r.quoted_qty));
+        if (r.qty_updated) setSpanText('quoted_qty', String(r.quoted_qty));
         setSpanText('cost_price_rmb', Number(r.unit_price).toFixed(4));
 
         if (r.quoted_mpn_new) {
