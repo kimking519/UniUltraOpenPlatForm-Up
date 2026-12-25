@@ -150,6 +150,28 @@
 | wechat | TEXT | - | 微信 |
 | email | TEXT | - | 邮箱 |
 | remark | TEXT | - | 备注 |
+| credit_code | TEXT | - | 统一社会信用代码 |
+| short_name | TEXT | - | 供应商简称 |
+| vendor_type | TEXT | - | 供应商类型（原厂/代理商/贸易商/现货平台/其他） |
+| website | TEXT | - | 官网网址 |
+| contact_name | TEXT | - | 联系人 |
+| phone | TEXT | - | 联系电话 |
+| brand_line | TEXT | - | 主营品牌 |
+| main_category | TEXT | - | 主营品类 |
+| tax_rate | TEXT | - | 税率(%) |
+| invoice_type | TEXT | - | 发票类型 |
+| payment_terms | TEXT | - | 付款账期 |
+| currency | TEXT | DEFAULT 'RMB' | 结算币种 |
+| bank_account_name | TEXT | - | 开户户名 |
+| bank_name | TEXT | - | 开户银行 |
+| bank_account | TEXT | - | 银行账号 |
+| vendor_level | TEXT | - | 供应商等级（A/B/C） |
+| lead_time | TEXT | - | 常规货期 |
+| moq | TEXT | - | 最小起订量 |
+| source | TEXT | - | 资料来源 |
+| blacklist_flag | TEXT | DEFAULT '' | 黑名单标记（'是'表示黑名单，空为正常） |
+| blacklist_reason | TEXT | - | 黑名单原因 |
+| updated_at | TIMESTAMP | - | 更新时间 |
 | created_at | DATETIME | DEFAULT now | 创建时间 |
 
 ---
@@ -768,3 +790,34 @@ CREATE INDEX IF NOT EXISTS idx_todo_parent ON uni_todo_task(parent_id, sort_orde
 | 字段 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | biz_type | TEXT | `'payment'` | 业务用途：`payment` 货款收款（计入订单已收款与 `paid_amount`）、`refund` 退货退款流水（不计已收款，按原币金额汇总到订单币种口径的 `refund_amount`）、`return_ship` 退货邮费流水（自动汇总到 `return_shipping_fee`）；旧 `match_type` CHECK 约束与 `UNIQUE(transaction_id, manager_id)` 保持不变 |
+
+---
+
+### uni_vendor（供应商表）扩展字段 (2026-12-25 经用户确认新增 20 列)
+
+保留原有 `vendor_id, vendor_name, address, qq, wechat, email, remark, created_at` 8 列不变，新增以下 20 列（除 `updated_at` 为时间戳外均为 TEXT）：
+
+| 字段 | 类型 | 中文含义 | 说明 |
+|------|------|----------|------|
+| credit_code | TEXT | 统一社会信用代码 | 18位信用代码/纳税人识别号，防重复导入匹配依据之一 |
+| short_name | TEXT | 供应商简称 | 日常简称，支持关键词搜索 |
+| vendor_type | TEXT | 供应商类型 | 原厂/代理商/贸易商/现货平台/其他 |
+| website | TEXT | 官网网址 | |
+| contact_name | TEXT | 联系人 | |
+| phone | TEXT | 联系电话 | |
+| brand_line | TEXT | 主营品牌 | |
+| main_category | TEXT | 主营品类 | |
+| tax_rate | TEXT | 税率(%) | 存数字文本如 `13`，兼容输入去 `%` |
+| invoice_type | TEXT | 发票类型 | 增值税专票/普通发票/不含税 |
+| payment_terms | TEXT | 付款账期 | 如 款到发货、月结30天 |
+| currency | TEXT | 结算币种 | 默认 RMB |
+| bank_account_name | TEXT | 开户户名 | |
+| bank_name | TEXT | 开户银行 | |
+| bank_account | TEXT | 银行账号 | 文本格式保留前导0 |
+| vendor_level | TEXT | 供应商等级 | A/B/C |
+| lead_time | TEXT | 常规货期 | |
+| moq | TEXT | 最小起订量 | |
+| source | TEXT | 资料来源 | 如 截图补录 |
+| updated_at | TIMESTAMP/DATETIME | 资料更新时间 | 数据层自动维护 |
+
+模板与导出固定 26 个业务列（`VENDOR_EXCEL_FIELDS`），顺序与中文表头严格一致；不含 `created_at`/`updated_at`（更新时间由系统自动维护）。

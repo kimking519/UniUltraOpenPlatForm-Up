@@ -94,8 +94,53 @@ CREATE TABLE IF NOT EXISTS uni_vendor (
     wechat TEXT,
     email TEXT,
     remark TEXT,
+    credit_code TEXT,
+    short_name TEXT,
+    vendor_type TEXT,
+    website TEXT,
+    contact_name TEXT,
+    phone TEXT,
+    brand_line TEXT,
+    main_category TEXT,
+    tax_rate TEXT,
+    invoice_type TEXT,
+    payment_terms TEXT,
+    currency TEXT DEFAULT 'RMB',
+    bank_account_name TEXT,
+    bank_name TEXT,
+    bank_account TEXT,
+    vendor_level TEXT,
+    lead_time TEXT,
+    moq TEXT,
+    source TEXT,
+    blacklist_flag TEXT DEFAULT '',
+    blacklist_reason TEXT,
+    updated_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT NOW()
 );
+
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS credit_code TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS short_name TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS vendor_type TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS website TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS contact_name TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS brand_line TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS main_category TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS tax_rate TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS invoice_type TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS payment_terms TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS currency TEXT DEFAULT 'RMB';
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS bank_account_name TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS bank_name TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS bank_account TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS vendor_level TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS lead_time TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS moq TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS source TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS blacklist_flag TEXT DEFAULT '';
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS blacklist_reason TEXT;
+ALTER TABLE uni_vendor ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP;
 
 -- 报价表
 CREATE TABLE IF NOT EXISTS uni_offer (

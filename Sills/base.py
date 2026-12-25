@@ -803,6 +803,28 @@ def _init_db_sqlite():
         wechat TEXT,
         email TEXT,
         remark TEXT,
+        credit_code TEXT,
+        short_name TEXT,
+        vendor_type TEXT,
+        website TEXT,
+        contact_name TEXT,
+        phone TEXT,
+        brand_line TEXT,
+        main_category TEXT,
+        tax_rate TEXT,
+        invoice_type TEXT,
+        payment_terms TEXT,
+        currency TEXT DEFAULT 'RMB',
+        bank_account_name TEXT,
+        bank_name TEXT,
+        bank_account TEXT,
+        vendor_level TEXT,
+        lead_time TEXT,
+        moq TEXT,
+        source TEXT,
+        blacklist_flag TEXT DEFAULT '',
+        blacklist_reason TEXT,
+        updated_at DATETIME,
         created_at DATETIME DEFAULT (datetime('now', 'localtime'))
     );
 
@@ -1507,6 +1529,24 @@ def _init_db_sqlite():
             pass  # 列已存在，忽略
 
         conn.executescript(schema)
+
+        # 迁移：uni_vendor 供应商扩展字段（幂等补列）
+        try:
+            _v_cols = {row[1] for row in conn.execute("PRAGMA table_info(uni_vendor)").fetchall()}
+            _v_new = {
+                'credit_code': 'TEXT', 'short_name': 'TEXT', 'vendor_type': 'TEXT', 'website': 'TEXT',
+                'contact_name': 'TEXT', 'phone': 'TEXT', 'brand_line': 'TEXT', 'main_category': 'TEXT',
+                'tax_rate': 'TEXT', 'invoice_type': 'TEXT', 'payment_terms': 'TEXT',
+                'currency': "TEXT DEFAULT 'RMB'", 'bank_account_name': 'TEXT', 'bank_name': 'TEXT',
+                'bank_account': 'TEXT', 'vendor_level': 'TEXT', 'lead_time': 'TEXT', 'moq': 'TEXT',
+                'source': 'TEXT', 'blacklist_flag': "TEXT DEFAULT ''", 'blacklist_reason': 'TEXT', 'updated_at': 'DATETIME',
+            }
+            for _cn, _ct in _v_new.items():
+                if _cn not in _v_cols:
+                    conn.execute(f"ALTER TABLE uni_vendor ADD COLUMN {_cn} {_ct}")
+            conn.commit()
+        except sqlite3.OperationalError as e:
+            print(f"[DB] uni_vendor 扩展列迁移跳过: {e}")
 
         # 迁移：为 uni_cli 添加营销相关字段
         try:
