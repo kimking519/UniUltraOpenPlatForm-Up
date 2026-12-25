@@ -88,30 +88,59 @@
         border: var(--glass-border);
     }
     .bank-table {
-        width: 100%;
-        min-width: 1800px;
+        table-layout: fixed;
+        width: 2635px;
+        min-width: 100%;
         border-collapse: collapse;
-        font-size: 0.8rem;
+        font-size: 0.875rem;
     }
     .bank-table th {
         background: var(--bg-glass);
         color: var(--text-muted);
-        padding: 0.5rem 0.6rem;
+        padding: 0.5rem 0.65rem;
         text-align: left;
         font-weight: 600;
+        font-size: 0.9rem;
         border-bottom: 1px solid var(--border);
         white-space: nowrap;
         position: sticky;
         top: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
     .bank-table td {
-        padding: 0.5rem 0.6rem;
+        padding: 0.5rem 0.65rem;
         border-bottom: 1px solid var(--border);
         color: var(--text-main);
-        max-width: 150px;
+        max-width: none;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+        vertical-align: middle;
+    }
+    .col-resize-handle {
+        position: absolute; right: 0; top: 0; bottom: 0; width: 9px;
+        cursor: col-resize; z-index: 6; user-select: none; touch-action: none;
+    }
+    .col-resize-handle::after {
+        content: ''; position: absolute; right: 3px; top: 22%; bottom: 22%; width: 2px;
+        background: rgba(148, 163, 184, 0.55); border-radius: 2px;
+    }
+    .col-resize-handle:hover::after, .col-resize-handle.active::after {
+        background: var(--primary, #6366F1);
+    }
+    .col-resize-handle:hover, .col-resize-handle.active {
+        background: rgba(99, 102, 241, 0.14);
+    }
+    .bank-table td.col-no-full {
+        max-width: none;
+        overflow: hidden;
+        text-overflow: clip;
+        white-space: normal;
+        word-break: break-all;
+        font-family: 'Inter', ui-monospace, monospace;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.45;
     }
     .bank-table tr:hover td {
         background: rgba(99, 102, 241, 0.05);
@@ -135,9 +164,9 @@
         display: inline-flex;
         align-items: center;
         gap: 0.2rem;
-        padding: 0.2rem 0.4rem;
+        padding: 0.22rem 0.5rem;
         border-radius: 9999px;
-        font-size: 0.7rem;
+        font-size: 0.75rem;
         font-weight: 500;
     }
     .matched-status.unmatched {
@@ -158,13 +187,13 @@
         white-space: nowrap;
     }
     .btn-action {
-        padding: 0.25rem 0.4rem;
+        padding: 0.3rem 0.55rem;
         border: 1px solid var(--border);
         border-radius: var(--radius);
         background: var(--bg-glass);
         color: var(--text-main);
         cursor: pointer;
-        font-size: 0.7rem;
+        font-size: 0.8rem;
     }
     .btn-action:hover { background: rgba(99, 102, 241, 0.1); }
     .btn-action.primary { border-color: var(--primary); color: var(--primary); }
@@ -383,10 +412,12 @@
             <option value="100">100条/页</option>
             <option value="1000">1000条/页</option>
         </select>
-        <input type="text" id="filterPayer" placeholder="付款方搜索">
+        <input type="text" id="filterKeyword" placeholder="交易编号 / 记账流水号 / 付款方" style="width: 230px;" title="一个关键词同时模糊匹配：交易编号、记账流水号、付款方（任一命中即显示）" onkeydown="if(event.key==='Enter'){currentPage=1;loadTransactions();}">
         <input type="number" id="filterMinAmount" placeholder="最小金额" style="width: 80px;">
         <input type="number" id="filterMaxAmount" placeholder="最大金额" style="width: 80px;">
         <button onclick="currentPage=1; loadTransactions();" class="btn-action primary">筛选</button>
+        <button onclick="resetFilters()" class="btn-action" title="清空全部筛选条件">重置</button>
+        <button onclick="resetBankColumnWidths()" class="btn-action" title="恢复所有列的默认宽度">列宽重置</button>
     </div>
     <div class="header-actions">
         <span class="selection-info" id="selectionInfo"></span>
@@ -427,7 +458,11 @@
 
 <!-- 流水列表 -->
 <div class="bank-table-wrapper" style="padding: 1rem;">
-    <table class="bank-table">
+    <table class="bank-table" id="bankTable">
+        <colgroup id="bankColgroup">
+            <col><col><col><col><col><col><col><col><col><col>
+            <col><col><col><col><col><col><col><col><col>
+        </colgroup>
         <thead>
             <tr>
                 <th class="checkbox-col"><input type="checkbox" id="selectAll" onchange="toggleSelectAll()"></th>
@@ -524,7 +559,7 @@ function loadTransactions() {
         start_date: document.getElementById('filterStartDate').value,
         end_date: document.getElementById('filterEndDate').value,
         is_matched: document.getElementById('filterMatched').value,
-        payer_name: document.getElementById('filterPayer').value,
+        keyword: document.getElementById('filterKeyword').value,
         min_amount: document.getElementById('filterMinAmount').value,
         max_amount: document.getElementById('filterMaxAmount').value
     });
@@ -544,6 +579,105 @@ function loadTransactions() {
         });
 }
 
+const BANK_COL_STORAGE_KEY = 'bank_col_widths_v1';
+const BANK_DEFAULT_WIDTHS = [46, 132, 238, 238, 88, 180, 62, 116, 116, 160, 140, 160, 150, 130, 160, 130, 160, 100, 178];
+
+function applyBankColWidths(widths) {
+    const table = document.getElementById('bankTable');
+    const colgroup = document.getElementById('bankColgroup');
+    if (!table || !colgroup) return;
+    const cols = colgroup.querySelectorAll('col');
+    let total = 0;
+    cols.forEach((col, i) => {
+        const w = Math.max(40, Math.round(Number(widths[i]) || BANK_DEFAULT_WIDTHS[i] || 120));
+        col.style.width = w + 'px';
+        total += w;
+    });
+    table.style.width = total + 'px';
+}
+
+function getSavedBankColWidths() {
+    try {
+        const arr = JSON.parse(localStorage.getItem(BANK_COL_STORAGE_KEY) || 'null');
+        if (Array.isArray(arr) && arr.length === BANK_DEFAULT_WIDTHS.length) return arr.map(Number);
+    } catch (_) {}
+    return BANK_DEFAULT_WIDTHS.slice();
+}
+
+function resetBankColumnWidths() {
+    localStorage.removeItem(BANK_COL_STORAGE_KEY);
+    applyBankColWidths(BANK_DEFAULT_WIDTHS.slice());
+}
+
+function initBankColumnResize() {
+    const table = document.getElementById('bankTable');
+    if (!table) return;
+    applyBankColWidths(getSavedBankColWidths());
+    const colgroup = document.getElementById('bankColgroup');
+    table.querySelectorAll('thead th').forEach((th, idx) => {
+        const handle = document.createElement('div');
+        handle.className = 'col-resize-handle';
+        handle.title = '左右拖动调整列宽（双击恢复本列默认宽度）';
+        handle.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const startX = e.clientX;
+            const cols = colgroup.querySelectorAll('col');
+            const startW = parseInt(cols[idx].style.width, 10) || BANK_DEFAULT_WIDTHS[idx];
+            handle.classList.add('active');
+            document.body.style.cursor = 'col-resize';
+            document.body.style.userSelect = 'none';
+
+            function readWidths() {
+                const arr = [];
+                cols.forEach(c => arr.push(parseInt(c.style.width, 10) || BANK_DEFAULT_WIDTHS[0]));
+                return arr;
+            }
+            function onMove(ev) {
+                const widths = readWidths();
+                widths[idx] = Math.max(40, startW + (ev.clientX - startX));
+                applyBankColWidths(widths);
+            }
+            function onUp() {
+                handle.classList.remove('active');
+                document.body.style.cursor = '';
+                document.body.style.userSelect = '';
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onUp);
+                localStorage.setItem(BANK_COL_STORAGE_KEY, JSON.stringify(readWidths()));
+            }
+            document.addEventListener('mousemove', onMove);
+            document.addEventListener('mouseup', onUp);
+        });
+        handle.addEventListener('dblclick', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const widths = getSavedBankColWidths();
+            widths[idx] = BANK_DEFAULT_WIDTHS[idx];
+            applyBankColWidths(widths);
+            localStorage.setItem(BANK_COL_STORAGE_KEY, JSON.stringify(widths));
+        });
+        th.appendChild(handle);
+    });
+}
+
+initBankColumnResize();
+
+function escapeHtml(text) {
+    return String(text == null ? '' : text).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[ch]);
+}
+
+function resetFilters() {
+    ['filterStartDate', 'filterEndDate', 'filterKeyword', 'filterMinAmount', 'filterMaxAmount'].forEach(id => {
+        document.getElementById(id).value = '';
+    });
+    document.getElementById('filterMatched').value = '';
+    currentPage = 1;
+    loadTransactions();
+}
+
 function renderTransactions(items) {
     if (!items.length) {
         document.getElementById('transactionList').innerHTML = '<tr><td colspan="19" style="text-align: center; color: var(--text-muted);">暂无数据</td></tr>';
@@ -559,8 +693,8 @@ function renderTransactions(items) {
         html += `<tr>
             <td class="checkbox-col"><input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleSelect('${tx.transaction_id}', ${tx.is_matched})"></td>
             <td>${tx.transaction_time ? tx.transaction_time.substring(0, 16) : '--'}</td>
-            <td title="${tx.transaction_no || ''}">${tx.transaction_no ? (tx.transaction_no.length > 20 ? tx.transaction_no.substring(0, 20) + '...' : tx.transaction_no) : '--'}</td>
-            <td title="${tx.ledger_no || ''}">${tx.ledger_no ? (tx.ledger_no.length > 20 ? tx.ledger_no.substring(0, 20) + '...' : tx.ledger_no) : '--'}</td>
+            <td class="col-no-full">${tx.transaction_no ? escapeHtml(String(tx.transaction_no)) : '--'}</td>
+            <td class="col-no-full">${tx.ledger_no ? escapeHtml(String(tx.ledger_no)) : '--'}</td>
             <td>${tx.transaction_type || '--'}</td>
             <td title="${tx.transaction_detail || ''}">${tx.transaction_detail ? (tx.transaction_detail.length > 30 ? tx.transaction_detail.substring(0, 30) + '...' : tx.transaction_detail) : '--'}</td>
             <td>${tx.currency || 'CNY'}</td>
@@ -864,7 +998,15 @@ function deleteTx(txId) {
     });
 }
 
-// 页面加载
-loadTransactions();
+// 页面加载：支持 ?keyword=xxx（兼容 transaction_no / ledger_no / payer_name 参数）自动填入并搜索
+(function initBankFromUrl() {
+    const qs = new URLSearchParams(window.location.search);
+    const kw = qs.get('keyword') || qs.get('transaction_no') || qs.get('ledger_no') || qs.get('payer_name') || '';
+    if (kw) {
+        const input = document.getElementById('filterKeyword');
+        if (input) input.value = kw;
+    }
+    loadTransactions();
+})();
 </script>
 {% endblock %}
