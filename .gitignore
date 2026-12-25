@@ -119,3 +119,4 @@ config/mail_ai_analysis_cache.json
 config/operator_sessions.json
 data/draft_attachments/
 data/mail_attachments/
+.cache/
