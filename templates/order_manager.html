@@ -1121,7 +1121,7 @@ async function batchGeneratePI() {
         alert('请先选择要生成PI的客户订单');
         return;
     }
-    if (!confirm(`确定要为选中的 ${checkboxes.length} 个客户订单生成PI吗？`)) return;
+    if (!confirm(`确定要为选中的 ${checkboxes.length} 个客户订单生成PI吗？\n（按订单「币种」自动选模板：USD→美元PI、KRW→韩元PI、JPY→日元PI）`)) return;
 
     const ids = Array.from(checkboxes).map(cb => cb.value);
 
@@ -1143,7 +1143,8 @@ async function batchGeneratePI() {
         if (result.success) {
             const outputDir = result.output_dir || '';
             if (outputDir) navigator.clipboard.writeText(outputDir);
-            alert(result.message + '\n\n文件已保存到: ' + outputDir + '\n📂 路径已复制到剪贴板');
+            const filesTxt = (result.generated_files || []).slice(0, 8).join('\n');
+            alert(result.message + (filesTxt ? '\n\n生成文件：\n' + filesTxt : '') + '\n\n保存位置: ' + outputDir + '\n📂 路径已复制到剪贴板' + ((result.errors && result.errors.length) ? '\n\n失败明细：\n' + result.errors.join('\n') : ''));
         } else {
             alert('生成失败: ' + result.message);
         }
@@ -1159,7 +1160,7 @@ async function batchGenerateCI() {
         alert('请先选择要生成CI的客户订单');
         return;
     }
-    if (!confirm(`确定要为选中的 ${checkboxes.length} 个客户订单生成CI吗？\n（将根据报价币种自动选择模板）`)) return;
+    if (!confirm(`确定要为选中的 ${checkboxes.length} 个客户订单生成CI吗？\n（按订单「币种」自动选模板：USD→美元CI、KRW→韩元CI、JPY→日元CI）`)) return;
 
     const ids = Array.from(checkboxes).map(cb => cb.value);
 
@@ -1181,7 +1182,8 @@ async function batchGenerateCI() {
         if (result.success) {
             const outputDir = result.output_dir || '';
             if (outputDir) navigator.clipboard.writeText(outputDir);
-            alert(result.message + '\n\n文件已保存到: ' + outputDir + '\n📂 路径已复制到剪贴板');
+            const filesTxt = (result.generated_files || []).slice(0, 8).join('\n');
+            alert(result.message + (filesTxt ? '\n\n生成文件：\n' + filesTxt : '') + '\n\n保存位置: ' + outputDir + '\n📂 路径已复制到剪贴板' + ((result.errors && result.errors.length) ? '\n\n失败明细：\n' + result.errors.join('\n') : ''));
         } else {
             alert('生成失败: ' + result.message + (result.errors ? '\n' + result.errors.join('\n') : ''));
         }

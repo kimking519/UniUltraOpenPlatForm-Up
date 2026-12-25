@@ -111,6 +111,7 @@ def get_manager_list(page=1, page_size=10, search_kw="", cli_id="", start_date="
             item['purchase_complete'] = False
             results.append(item)
 
+        _apply_live_totals_to_items(conn, results)
     return results, total
 
 
@@ -119,6 +120,10 @@ def get_manager_by_id(manager_id):
     with get_db_connection() as conn:
         row = conn.execute("""
             SELECT m.*, c.cli_name, c.cli_full_name,
+                   COALESCE(
+                       (SELECT bt.currency FROM uni_bank_transaction bt WHERE m.transaction_code IS NOT NULL AND m.transaction_code <> '' AND (bt.transaction_no = m.transaction_code OR LTRIM(bt.transaction_no, '0') = LTRIM(m.transaction_code, '0')) LIMIT 1),
+                       (SELECT bt2.currency FROM uni_bank_ledger l JOIN uni_bank_transaction bt2 ON l.transaction_id = bt2.transaction_id WHERE l.manager_id = m.manager_id ORDER BY l.is_primary DESC, l.created_at ASC LIMIT 1)
+                   ) as transaction_currency,
                    (SELECT COUNT(*) FROM uni_order_manager_rel WHERE manager_id = m.manager_id) as rel_count
             FROM uni_order_manager m
             JOIN uni_cli c ON m.cli_id = c.cli_id
@@ -130,8 +135,121 @@ def get_manager_by_id(manager_id):
             rel_count = result.get('rel_count', 0)
             result['purchase_progress'] = f"0/{rel_count}" if rel_count > 0 else "0/0"
             result['purchase_complete'] = False
+            _apply_live_totals_to_items(conn, [result])
             return result
         return None
+
+
+def resolve_order_currency(raw_cur) -> str:
+    """将银行/交易币种归一化为 RMB / KRW / USD / JPY（CNY 视为 RMB）。"""
+    c = str(raw_cur or "RMB").strip().upper()
+    if c in ("CNY", "RMB", "人民币", ""):
+        return "RMB"
+    if c in ("KRW", "USD", "JPY"):
+        return c
+    return "RMB"
+
+
+def resolve_doc_currency(manager: dict) -> str:
+    """按订单交易币种决定 PI/CI 模板币种（KRW / USD / JPY，与列表「币种」列一致；无模板币种兜底 KRW）。"""
+    oc = resolve_order_currency((manager or {}).get("transaction_currency"))
+    return oc if oc in ("KRW", "USD", "JPY") else "KRW"
+
+
+def currency_price_field(currency: str) -> str:
+    return {"USD": "price_usd", "KRW": "price_kwr", "JPY": "price_jpy"}.get(resolve_order_currency(currency), "offer_price_rmb")
+
+
+def compute_order_native_total(offers: list, currency: str) -> float:
+    pf = currency_price_field(currency)
+    return round(sum(round(float(o.get(pf) or 0) * int(o.get("quoted_qty") or 1), 2) for o in (offers or [])), 2)
+
+
+def update_order_native_total(manager_id: str, new_total: float, currency: str = "") -> tuple[bool, str]:
+    """按新总报价按比例调整关联报价单在指定币种的单价（尾差修正到数量最大行），触发 RMB 与汇总自动重算。"""
+    try:
+        new_t = float(new_total)
+    except Exception:
+        return False, "总报价必须是有效数字"
+    if new_t <= 0:
+        return False, "总报价必须大于 0"
+    mgr = get_manager_by_id(manager_id)
+    if not mgr:
+        return False, "客户订单不存在"
+    cur = resolve_order_currency(currency or mgr.get("transaction_currency"))
+    pf = currency_price_field(cur)
+    offers = get_manager_offers(manager_id)
+    if not offers:
+        return False, "该客户订单暂无关联报价明细，无法分摊总报价"
+
+    items = []
+    for o in offers:
+        q = int(o.get("quoted_qty") or 1)
+        if q <= 0:
+            q = 1
+        u = float(o.get(pf) or 0)
+        items.append({"offer_id": o.get("offer_id"), "qty": q, "u": u})
+    old_sum = sum(it["u"] * it["qty"] for it in items)
+
+    from Sills.db_offer import update_offer
+    if old_sum > 0:
+        factor = new_t / old_sum
+        for it in items:
+            it["nu"] = round(it["u"] * factor, 4)
+    else:
+        tot_q = sum(it["qty"] for it in items)
+        for it in items:
+            it["nu"] = round(new_t / tot_q, 4)
+
+    # 尾差修正：把因四舍五入造成的微小尾差放到数量最大的一行，尽量让总价精确等于目标值
+    cur_sum = sum(round(it["nu"] * it["qty"], 4) for it in items)
+    diff = new_t - cur_sum
+    if abs(diff) > 1e-6:
+        big = max(items, key=lambda x: x["qty"])
+        adj_u = round(big["nu"] + diff / big["qty"], 4)
+        if adj_u > 0:
+            big["nu"] = adj_u
+
+    for it in items:
+        ok, msg = update_offer(str(it["offer_id"]), {pf: it["nu"]})
+        if not ok:
+            return False, f"更新报价 {it['offer_id']} 单价失败：{msg}"
+    try:
+        recalculate_manager_totals(manager_id)
+    except Exception:
+        pass
+    return True, f"总报价已更新（{cur}），已按比例分摊到 {len(items)} 行单价"
+
+
+def update_single_offer_native_total(offer_id: str, new_row_total: float, currency: str = "") -> tuple[bool, str]:
+    """修改单条报价明细在指定币种的总报价：反算单价写回对应币种报价字段。"""
+    try:
+        rt = float(new_row_total)
+    except Exception:
+        return False, "金额必须是有效数字"
+    if rt < 0:
+        return False, "总报价不能为负数"
+    cur = resolve_order_currency(currency)
+    pf = currency_price_field(cur)
+    with get_db_connection() as conn:
+        row = conn.execute("SELECT offer_id, quoted_qty, inquiry_qty FROM uni_offer WHERE offer_id = ?", (offer_id,)).fetchone()
+    if not row:
+        return False, f"未找到报价 {offer_id}"
+    d = dict(row)
+    qty = int(d.get("quoted_qty") or d.get("inquiry_qty") or 1)
+    if qty <= 0:
+        qty = 1
+    unit_price = round(rt / qty, 4)
+    from Sills.db_offer import update_offer
+    ok, msg = update_offer(offer_id, {pf: unit_price})
+    if not ok:
+        return False, msg
+    # 同时重算所有关联该报价的客户订单汇总（update_offer 已处理，这里确保无遗漏）
+    try:
+        recalculate_managers_for_offer(offer_id)
+    except Exception:
+        pass
+    return True, f"该行总报价已更新（{cur}），单价为 {unit_price}"
 
 
 def get_manager_by_order_no(customer_order_no):
@@ -190,10 +308,79 @@ def add_manager(data):
         return False, f"数据库错误：{str(e)}"
 
 
+def sync_manager_return_amounts(manager_id: str) -> dict[str, float]:
+    """根据关联退款/退邮流水自动同步订单退货字段。
+
+    - 退款金额 refund_amount：按订单币种原币口径汇总（与订单货币单位一致；若某笔流水币种不同则折算为订单币种后求和）；
+    - 退货邮费 return_shipping_fee：人民币口径；
+    - 无该类关联流水时保留手工登记值。
+    """
+    from Sills.db_bank_ledger import convert_currency_to_rmb, convert_currency
+    from Sills.base import get_exchange_rates
+    krw_val, usd_val, jpy_val = get_exchange_rates()
+
+    with get_db_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT COALESCE(l.biz_type, 'payment') AS biz_type, l.allocation_amount, bt.currency
+            FROM uni_bank_ledger l
+            JOIN uni_bank_transaction bt ON l.transaction_id = bt.transaction_id
+            WHERE l.manager_id = ?
+            """,
+            (manager_id,),
+        ).fetchall()
+        mrow = conn.execute(
+            """
+            SELECT refund_amount, return_shipping_fee,
+                   COALESCE(
+                       (SELECT bt.currency FROM uni_bank_transaction bt WHERE uni_order_manager.transaction_code IS NOT NULL AND uni_order_manager.transaction_code <> '' AND (bt.transaction_no = uni_order_manager.transaction_code OR LTRIM(bt.transaction_no, '0') = LTRIM(uni_order_manager.transaction_code, '0')) LIMIT 1),
+                       (SELECT bt2.currency FROM uni_bank_ledger l JOIN uni_bank_transaction bt2 ON l.transaction_id = bt2.transaction_id WHERE l.manager_id = uni_order_manager.manager_id AND COALESCE(l.biz_type, 'payment') = 'payment' ORDER BY l.is_primary DESC, l.created_at ASC LIMIT 1)
+                   ) AS transaction_currency
+            FROM uni_order_manager WHERE manager_id = ?
+            """,
+            (manager_id,),
+        ).fetchone()
+        mcur = dict(mrow) if mrow else {}
+        order_cur = resolve_order_currency(mcur.get("transaction_currency"))
+
+        refund_sum_cur = 0.0
+        rship_auto_rmb = 0.0
+        refund_cnt = 0
+        rship_cnt = 0
+        for r in rows:
+            rd = dict(r)
+            bt = str(rd.get("biz_type") or "payment")
+            if bt == "refund":
+                refund_sum_cur += convert_currency(rd.get("allocation_amount"), rd.get("currency"), order_cur, krw_val, usd_val, jpy_val)
+                refund_cnt += 1
+            elif bt == "return_ship":
+                rship_auto_rmb += convert_currency_to_rmb(rd.get("allocation_amount"), rd.get("currency"), krw_val, usd_val, jpy_val)
+                rship_cnt += 1
+
+        final_refund = round(refund_sum_cur, 2) if refund_cnt > 0 else round(float(mcur.get("refund_amount") or 0), 2)
+        final_rship = round(rship_auto_rmb, 2) if rship_cnt > 0 else round(float(mcur.get("return_shipping_fee") or 0), 2)
+
+        conn.execute(
+            "UPDATE uni_order_manager SET refund_amount = ?, return_shipping_fee = ? WHERE manager_id = ?",
+            (final_refund, final_rship, manager_id),
+        )
+        conn.commit()
+
+    recalculate_manager_totals(manager_id)
+    return {
+        "refund_amount": final_refund,
+        "refund_currency": order_cur,
+        "return_shipping_fee": final_rship,
+        "refund_count": refund_cnt,
+        "return_ship_count": rship_cnt,
+    }
+
+
 def update_manager(manager_id, data):
     """更新客户订单基本信息"""
     try:
         allowed_fields = ['customer_order_no', 'order_date', 'cli_id', 'shipping_fee',
+                         'return_shipping_fee', 'refund_amount',
                          'tracking_no', 'query_link', 'mail_id', 'mail_notes', 'remark',
                          'is_paid', 'is_finished', 'paid_amount']
 
@@ -204,7 +391,7 @@ def update_manager(manager_id, data):
                 if k in ['is_paid', 'is_finished']:
                     set_cols.append(f"{k} = ?")
                     params.append(int(v))
-                elif k in ['shipping_fee', 'paid_amount']:
+                elif k in ['shipping_fee', 'paid_amount', 'return_shipping_fee', 'refund_amount']:
                     set_cols.append(f"{k} = ?")
                     params.append(float(v))
                 else:
@@ -220,7 +407,12 @@ def update_manager(manager_id, data):
         with get_db_connection() as conn:
             conn.execute(sql, params)
             conn.commit()
-        return True, "更新成功"
+            if any(k in data for k in ('shipping_fee', 'return_shipping_fee', 'refund_amount')):
+                try:
+                    recalculate_manager_totals(manager_id)
+                except Exception:
+                    pass
+            return True, "更新成功"
     except Exception as e:
         return False, f"数据库错误：{str(e)}"
 
@@ -393,54 +585,136 @@ def remove_offer_from_manager(manager_id, offer_id):
         return False, f"数据库错误：{str(e)}"
 
 
+def _compute_totals_from_rows(rows: list, shipping_fee: float = 0.0, refund_amount: float = 0.0, return_shipping_fee: float = 0.0, refund_currency: str = 'RMB', fx_rates: tuple = None) -> dict[str, float]:
+    """按明细行金额（与页面明细行显示的 total_price 一致，按行四舍五入到分）汇总，保证各处汇总与明细行之和分毫不差。"""
+    tp = sum(round(float(dict(r).get("price_rmb") or 0) * int(dict(r).get("qty") or 1), 2) for r in rows)
+    tc = sum(round(float(dict(r).get("cost_price_rmb") or 0) * int(dict(r).get("qty") or 1), 2) for r in rows) + round(float(shipping_fee or 0), 2) + round(float(return_shipping_fee or 0), 2)
+    tk = sum(round(float(dict(r).get("price_kwr") or 0) * int(dict(r).get("qty") or 1), 2) for r in rows)
+    tu = sum(round(float(dict(r).get("price_usd") or 0) * int(dict(r).get("qty") or 1), 2) for r in rows)
+    tj = sum(round(float(dict(r).get("price_jpy") or 0) * int(dict(r).get("qty") or 1), 2) for r in rows)
+    tq = sum(int(dict(r).get("qty") or 1) for r in rows)
+    from Sills.db_bank_ledger import convert_currency_to_rmb
+    _fx = fx_rates if fx_rates else (None, None, None)
+    refund_rmb = round(convert_currency_to_rmb(refund_amount, refund_currency, *_fx), 2)
+    tp, tc = round(tp, 2), round(tc, 2)
+    return {
+        "total_price_rmb": tp,
+        "total_cost_rmb": tc,
+        "total_price_kwr": round(tk, 2),
+        "total_price_usd": round(tu, 2),
+        "total_price_jpy": round(tj, 2),
+        "net_price_rmb": round(tp - refund_rmb, 2),
+        "profit_rmb": round((tp - refund_rmb) - tc, 2),
+        "total_qty": tq,
+        "model_count": len(rows),
+    }
+
+
+def _fetch_live_totals_map(conn, manager_ids: list) -> dict:
+    """批量查询若干客户订单当前明细行合计（与 get_manager_offers / recalculate 同一 JOIN 链）。"""
+    ids = [str(m) for m in (manager_ids or []) if m]
+    if not ids:
+        return {}
+    ph = ",".join(["?"] * len(ids))
+    rows = conn.execute(
+        f"""
+        SELECT r.manager_id, o.offer_price_rmb AS price_rmb, o.price_kwr, o.price_usd, o.price_jpy, o.cost_price_rmb,
+               COALESCE(o.quoted_qty, 1) AS qty
+        FROM uni_order_manager_rel r
+        JOIN uni_order ord ON r.order_id = ord.order_id
+        JOIN uni_offer o ON ord.offer_id = o.offer_id
+        WHERE r.manager_id IN ({ph})
+        """,
+        tuple(ids),
+    ).fetchall()
+    grouped: dict[str, list] = {}
+    for r in rows:
+        d = dict(r)
+        grouped.setdefault(str(d.get("manager_id")), []).append(d)
+    from Sills.base import get_exchange_rates
+    fx = get_exchange_rates()
+    ship_rows = conn.execute(
+        f"""
+        SELECT manager_id, shipping_fee, refund_amount, return_shipping_fee,
+               COALESCE(
+                   (SELECT bt.currency FROM uni_bank_transaction bt WHERE uni_order_manager.transaction_code IS NOT NULL AND uni_order_manager.transaction_code <> '' AND (bt.transaction_no = uni_order_manager.transaction_code OR LTRIM(bt.transaction_no, '0') = LTRIM(uni_order_manager.transaction_code, '0')) LIMIT 1),
+                   (SELECT bt2.currency FROM uni_bank_ledger l JOIN uni_bank_transaction bt2 ON l.transaction_id = bt2.transaction_id WHERE l.manager_id = uni_order_manager.manager_id AND COALESCE(l.biz_type, 'payment') = 'payment' ORDER BY l.is_primary DESC, l.created_at ASC LIMIT 1)
+               ) AS transaction_currency
+        FROM uni_order_manager WHERE manager_id IN ({ph})
+        """,
+        tuple(ids),
+    ).fetchall()
+    ship_map = {str(dict(sr)["manager_id"]): dict(sr) for sr in ship_rows}
+    out = {}
+    for mid in ids:
+        sm = ship_map.get(mid) or {}
+        out[mid] = _compute_totals_from_rows(
+            grouped.get(mid, []),
+            float(sm.get("shipping_fee") or 0),
+            float(sm.get("refund_amount") or 0),
+            float(sm.get("return_shipping_fee") or 0),
+            resolve_order_currency(sm.get("transaction_currency")),
+            fx,
+        )
+    return out
+
+
+def _apply_live_totals_to_items(conn, items: list) -> None:
+    """用当前明细实时汇总覆盖存储字段，保证读取到的汇总永远与明细行自洽（不依赖是否及时写缓存）。"""
+    if not items:
+        return
+    m_map = _fetch_live_totals_map(conn, [it.get("manager_id") for it in items])
+    for it in items:
+        mid = str(it.get("manager_id") or "")
+        if mid in m_map:
+            it.update(m_map[mid])
+
+
 def recalculate_manager_totals(manager_id):
-    """重新计算客户订单的汇总字段"""
+    """重新计算并落库客户订单的汇总字段（统一按明细行四舍五入后求和）。"""
     with get_db_connection() as conn:
-        # 查询所有关联的销售订单，再关联报价获取价格信息
-        rows = conn.execute("""
-            SELECT o.offer_price_rmb as price_rmb, o.price_kwr, o.price_usd, o.price_jpy, o.cost_price_rmb,
-                   COALESCE(o.quoted_qty, 1) as qty
-            FROM uni_order_manager_rel r
-            JOIN uni_order ord ON r.order_id = ord.order_id
-            JOIN uni_offer o ON ord.offer_id = o.offer_id
-            WHERE r.manager_id = ?
-        """, (manager_id,)).fetchall()
-
-        total_price_rmb = 0.0
-        total_price_kwr = 0.0
-        total_price_usd = 0.0
-        total_price_jpy = 0.0
-        total_cost_rmb = 0.0
-        total_qty = 0
-
-        for r in rows:
-            qty = int(r['qty'] or 1)
-            price_rmb = float(r['price_rmb'] or 0)
-            price_kwr = float(r['price_kwr'] or 0)
-            price_usd = float(r['price_usd'] or 0)
-            price_jpy = float(r['price_jpy'] or 0)
-            cost_rmb = float(r['cost_price_rmb'] or 0)
-
-            # 价格 × 数量 = 总价
-            total_price_rmb += price_rmb * qty
-            total_price_kwr += price_kwr * qty
-            total_price_usd += price_usd * qty
-            total_price_jpy += price_jpy * qty
-            total_cost_rmb += cost_rmb * qty
-            total_qty += qty
-
-        model_count = len(rows)
-        profit_rmb = total_price_rmb - total_cost_rmb
-
-        # 更新客户订单
+        totals = _fetch_live_totals_map(conn, [manager_id]).get(manager_id) or _compute_totals_from_rows([])
         conn.execute("""
             UPDATE uni_order_manager SET
                 total_price_rmb = ?, total_price_kwr = ?, total_price_usd = ?, total_price_jpy = ?,
                 total_cost_rmb = ?, profit_rmb = ?, model_count = ?, total_qty = ?
             WHERE manager_id = ?
-        """, (round(total_price_rmb, 2), round(total_price_kwr, 2), round(total_price_usd, 2), round(total_price_jpy, 2),
-              round(total_cost_rmb, 2), round(profit_rmb, 2), model_count, total_qty, manager_id))
+        """, (totals["total_price_rmb"], totals["total_price_kwr"], totals["total_price_usd"], totals["total_price_jpy"],
+              totals["total_cost_rmb"], totals["profit_rmb"], totals["model_count"], totals["total_qty"], manager_id))
         conn.commit()
+
+
+def recalculate_all_manager_totals() -> int:
+    """重算全部客户订单汇总缓存字段，返回处理客户订单数。"""
+    with get_db_connection() as conn:
+        ids = [dict(r)["manager_id"] for r in conn.execute("SELECT manager_id FROM uni_order_manager").fetchall()]
+    for mid in ids:
+        recalculate_manager_totals(mid)
+    return len(ids)
+
+
+def recalculate_managers_for_offer(offer_id: str) -> int:
+    """报价价格/数量变更后，自动重算所有通过销售订单关联到该报价的客户订单汇总金额。"""
+    if not offer_id:
+        return 0
+    try:
+        with get_db_connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT DISTINCT r.manager_id
+                FROM uni_order_manager_rel r
+                JOIN uni_order ord ON r.order_id = ord.order_id
+                WHERE ord.offer_id = ?
+                """,
+                (str(offer_id),),
+            ).fetchall()
+        mids = [dict(r)["manager_id"] for r in rows if dict(r).get("manager_id")]
+        for mid in mids:
+            recalculate_manager_totals(mid)
+        return len(mids)
+    except Exception as e:
+        print(f"[OrderManager] 联动重算客户订单汇总跳过 offer={offer_id}: {e}")
+        return 0
 
 
 def get_manager_offers(manager_id):
@@ -1054,13 +1328,8 @@ def batch_link_transactions(manager_ids, emp_id=None):
                 })
                 continue
 
-            # 计算订单金额（取第一个有值的币种）
-            order_amount = float(
-                manager['total_price_rmb'] or
-                manager['total_price_kwr'] or
-                manager['total_price_jpy'] or
-                manager['total_price_usd'] or 0
-            )
+            # 订单金额统一用 RMB 总价作为权重基准，后面按比例换算到流水币种再分配
+            order_amount = float(manager['total_price_rmb'] or 0)
 
             # 收集订单信息
             order_info[manager_id] = {
@@ -1082,7 +1351,7 @@ def batch_link_transactions(manager_ids, emp_id=None):
         for transaction_code, orders in orders_by_tx.items():
             # 查找银行流水（兼容前导 0 差异）
             tx = conn.execute("""
-                SELECT transaction_id, transaction_amount
+                SELECT transaction_id, transaction_amount, currency
                 FROM uni_bank_transaction
                 WHERE transaction_no = ? OR ledger_no = ?
                    OR LTRIM(transaction_no, '0') = ? OR LTRIM(ledger_no, '0') = ?
@@ -1101,6 +1370,7 @@ def batch_link_transactions(manager_ids, emp_id=None):
                 continue
 
             transaction_id = tx['transaction_id']
+            tx_currency = str(tx['currency'] or 'CNY').strip().upper()
             tx_amount = float(tx['transaction_amount'] or 0)
 
             # 计算订单总金额
@@ -1138,14 +1408,17 @@ def batch_link_transactions(manager_ids, emp_id=None):
             # 按比例计算分配金额
             unassigned_total = sum(o['amount'] for o in unassigned_orders)
 
-            for o in unassigned_orders:
-                if unassigned_total > 0 and o['amount'] > 0:
-                    allocation_amount = round(remaining_amount * (o['amount'] / unassigned_total), 2)
-                elif o['amount'] > 0:
-                    # 单订单，使用订单金额或流水金额
-                    allocation_amount = min(o['amount'], remaining_amount)
+            from Sills.db_bank_ledger import convert_currency
+            # 先将各未分配订单的 RMB 金额折算到流水原币币种，保证分摊与 min() 在同一种货币下计算
+            amounts_in_tx_cur = [convert_currency(o['amount'], 'RMB', tx_currency) for o in unassigned_orders]
+            unassigned_tx_sum = sum(amounts_in_tx_cur)
+
+            for o, o_amt_tx in zip(unassigned_orders, amounts_in_tx_cur):
+                if unassigned_tx_sum > 0 and o_amt_tx > 0:
+                    allocation_amount = round(remaining_amount * (o_amt_tx / unassigned_tx_sum), 2)
+                elif o_amt_tx > 0:
+                    allocation_amount = min(round(o_amt_tx, 2), round(remaining_amount, 2))
                 else:
-                    # 订单金额为0，使用流水金额平均分配
                     allocation_amount = round(remaining_amount / len(unassigned_orders), 2)
 
                 # 创建关联

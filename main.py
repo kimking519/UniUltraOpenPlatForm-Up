@@ -12,7 +12,7 @@ from Sills.db_emp import get_emp_list, add_employee, batch_import_text, verify_l
 from Sills.db_vendor import add_vendor, batch_import_vendor_text, update_vendor, delete_vendor
 from Sills.db_cli import get_cli_list, add_cli, batch_import_cli_text, update_cli, delete_cli
 from Sills.db_quote import get_quote_list, add_quote, batch_import_quote_text, batch_import_quote_from_rows, delete_quote, update_quote, batch_delete_quote, batch_copy_quote, batch_add_quotes
-from Sills.db_offer import get_offer_list, get_all_offers, get_recent_offer_clients, add_offer, batch_import_offer_text, update_offer, delete_offer, batch_delete_offer, batch_convert_from_quote
+from Sills.db_offer import get_offer_list, get_all_offers, get_recent_offer_clients, add_offer, batch_import_offer_text, update_offer, delete_offer, batch_delete_offer, batch_convert_from_quote, count_empty_customer_offers
 from Sills.db_order import get_order_list, add_order, update_order_status, update_order, delete_order, batch_import_order, batch_delete_order, batch_convert_from_offer, get_order_by_id
 from Sills.db_buy import get_buy_list, add_buy, update_buy_node, update_buy, delete_buy, batch_import_buy, batch_delete_buy, batch_convert_from_order, batch_mark_shipped
 from Sills.db_order_manager import (
@@ -1362,6 +1362,7 @@ async def offer_page(request: Request, current_user: dict = Depends(login_requir
     cli_data = get_paginated_list('uni_cli', page=1, page_size=1000)
     cli_list = sorted(cli_data['items'], key=lambda x: x.get('cli_name', '').upper())
     recent_client_list = get_recent_offer_clients()
+    empty_customer_count = count_empty_customer_offers()
     return templates.TemplateResponse("offer.html", {
         "request": request,
         "active_page": "offer",
@@ -1380,7 +1381,8 @@ async def offer_page(request: Request, current_user: dict = Depends(login_requir
         "price_filter": price_filter or "",
         "vendor_list": vendor_list,
         "cli_list": cli_list,
-        "recent_client_list": recent_client_list
+        "recent_client_list": recent_client_list,
+        "empty_customer_count": empty_customer_count
     })
 
 @app.post("/offer/add")
@@ -1776,6 +1778,9 @@ async def offer_update_api(offer_id: str = Form(...), field: str = Form(...), va
         except:
             return {"success": False, "message": "必须是数字"}
             
+    if field in ['cli_id', 'vendor_id', 'quote_id'] and value == '':
+        value = None
+
     success, msg = update_offer(offer_id, {field: value})
     return {"success": success, "message": msg}
 
@@ -2950,12 +2955,95 @@ async def order_manager_detail_page(request: Request, manager_id: str, current_u
     cli_list, _ = get_cli_list(page=1, page_size=1000)
     cli_list = sorted(cli_list, key=lambda x: x.get('cli_name', '').upper())
     vendors, _ = get_vendor_list(page=1, page_size=1000)
+    from Sills.db_order_manager import resolve_order_currency, currency_price_field
+    order_currency = resolve_order_currency(manager.get("transaction_currency") or "RMB")
+    _pf = currency_price_field(order_currency)
+    for _o in offers:
+        _o["_native_total"] = round(float(_o.get(_pf) or 0) * int(_o.get("quoted_qty") or 1), 2)
+    orders_total_native = round(sum(float(_o["_native_total"]) for _o in offers), 2)
+    orders_total_rmb = round(sum(float(o.get("total_price") or 0) for o in offers), 2)
+    try:
+        _ledgers, _ = get_ledger_by_manager(manager_id)
+        paid_currency = next((l.get("currency") for l in _ledgers if l.get("is_primary") == 1 and l.get("currency")), None) or (_ledgers[0].get("currency") if _ledgers else "RMB")
+        _ct = {str(l.get("currency") or "") for l in _ledgers if l.get("currency")}
+        if len(_ct) > 1:
+            paid_currency = "多币种"
+    except Exception:
+        paid_currency = "RMB"
+    from Sills.base import get_exchange_rates as _get_fx
+    from Sills.db_bank_ledger import convert_currency_to_rmb as _c2r
+    _kv, _uv, _jv = _get_fx()
+    _refund_to_rmb_rate = float(_c2r(1.0, order_currency, _kv, _uv, _jv) or 1.0)
     return templates.TemplateResponse("order_manager_detail.html", {
         "request": request, "active_page": "order_manager", "current_user": current_user,
         "manager": manager, "orders": offers, "attachments": attachments,
         "available_orders": available_offers, "cli_list": cli_list, "vendors": vendors,
-        "unpurchased_orders": unpurchased_orders
+        "unpurchased_orders": unpurchased_orders, "orders_total_rmb": orders_total_rmb, "paid_currency": paid_currency,
+        "order_currency": order_currency, "orders_total_native": orders_total_native,
+        "refund_to_rmb_rate": _refund_to_rmb_rate
     })
+
+@app.post("/api/order_manager/recalculate")
+async def api_order_manager_recalculate(request: Request, current_user: dict = Depends(login_required)):
+    """手动/编辑后重算客户订单汇总缓存并返回最新汇总数据。"""
+    if current_user.get("rule") not in ("2", "3", "0"):
+        return {"success": False, "message": "无修改权限"}
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+    manager_id = str(data.get("manager_id") or "").strip()
+    if not manager_id:
+        return {"success": False, "message": "缺少 manager_id"}
+    from Sills.db_order_manager import (
+        recalculate_manager_totals, resolve_order_currency, currency_price_field, compute_order_native_total,
+    )
+    recalculate_manager_totals(manager_id)
+    mgr = get_manager_by_id(manager_id)
+    offers = get_manager_offers(manager_id)
+    if not mgr:
+        return {"success": False, "message": "客户订单不存在"}
+    cur = resolve_order_currency(mgr.get("transaction_currency") or "RMB")
+    orders_total_native = compute_order_native_total(offers, cur)
+    orders_total_rmb = round(sum(float(o.get("total_price") or 0) for o in offers), 2)
+    return {
+        "success": True,
+        "message": "已按当前明细重新核算汇总",
+        "order_currency": cur,
+        "summary": {
+            "orders_total_native": orders_total_native,
+            "orders_total_rmb": orders_total_rmb,
+            "total_cost_rmb": mgr.get("total_cost_rmb"),
+            "profit_rmb": mgr.get("profit_rmb"),
+            "total_price_kwr": mgr.get("total_price_kwr"),
+            "total_price_usd": mgr.get("total_price_usd"),
+            "total_qty": mgr.get("total_qty"),
+        },
+    }
+
+
+@app.post("/api/order_manager/update_total_price")
+async def api_order_manager_update_total_price(request: Request, current_user: dict = Depends(login_required)):
+    """修改客户订单总报价（整单按比例分摊 或 单条明细总报价修改），支持 RMB/USD/KRW/JPY 原币口径。"""
+    if current_user.get("rule") not in ("3", "0"):
+        return {"success": False, "message": "无修改权限"}
+    try:
+        data = await request.json()
+    except Exception:
+        return {"success": False, "message": "请求参数格式错误"}
+    from Sills.db_order_manager import update_order_native_total, update_single_offer_native_total
+    new_total = data.get("new_total")
+    currency = str(data.get("currency") or "").strip()
+    offer_id = str(data.get("offer_id") or "").strip()
+    manager_id = str(data.get("manager_id") or "").strip()
+    if offer_id:
+        ok, msg = update_single_offer_native_total(offer_id, new_total, currency or "RMB")
+    elif manager_id:
+        ok, msg = update_order_native_total(manager_id, new_total, currency)
+    else:
+        return {"success": False, "message": "缺少 manager_id 或 offer_id"}
+    return {"success": ok, "message": msg}
+
 
 @app.post("/api/order_manager/add")
 async def api_order_manager_add(
@@ -3504,13 +3592,7 @@ async def api_order_manager_generate_pi_ci_us(request: Request, current_user: di
 
 @app.post("/api/order_manager/generate_pi")
 async def api_order_manager_generate_pi(request: Request, current_user: dict = Depends(login_required)):
-    """批量生成PI文件（智能判断币种）
-
-    判断逻辑：
-    1. 首先检查客户订单汇总字段：total_price_kwr, total_price_usd, total_price_jpy
-    2. 如果汇总字段都为零，检查报价单价格字段：price_kwr, price_usd, price_jpy
-    3. 取首个非零值决定币种，优先级：KRW > USD > JPY
-    """
+    """批量生成PI文件：严格按客户订单交易币种（transaction_currency，与列表「币种」列一致）选择 KRW / USD / JPY 模板。"""
     from Sills.db_order_manager import get_manager_by_id, get_manager_offers
     from Sills.document_generator import generate_pi_from_offers, generate_pi_us_from_offers, generate_pi_jp_from_offers
 
@@ -3548,39 +3630,9 @@ async def api_order_manager_generate_pi(request: Request, current_user: dict = D
 
             offer_ids = [o['offer_id'] for o in offers]
 
-            # 判断币种：优先使用客户订单汇总字段
-            currency_type = None
-            total_kwr = float(manager.get('total_price_kwr') or 0)
-            total_usd = float(manager.get('total_price_usd') or 0)
-            total_jpy = float(manager.get('total_price_jpy') or 0)
-
-            if total_kwr > 0:
-                currency_type = "KRW"
-            elif total_usd > 0:
-                currency_type = "USD"
-            elif total_jpy > 0:
-                currency_type = "JPY"
-
-            # 如果汇总字段都为零，检查报价单价格字段
-            if not currency_type:
-                for offer in offers:
-                    price_kwr = float(offer.get('price_kwr') or 0)
-                    price_usd = float(offer.get('price_usd') or 0)
-                    price_jpy = float(offer.get('price_jpy') or 0)
-
-                    if price_kwr > 0:
-                        currency_type = "KRW"
-                        break
-                    elif price_usd > 0:
-                        currency_type = "USD"
-                        break
-                    elif price_jpy > 0:
-                        currency_type = "JPY"
-                        break
-
-            # 默认使用 KRW
-            if not currency_type:
-                currency_type = "KRW"
+            # 按订单交易币种（银行/流水币种）选模板，不能用 price_kwr>0 优先判断（因报价单普遍会换算出 KRW 价）
+            from Sills.db_order_manager import resolve_doc_currency
+            currency_type = resolve_doc_currency(manager)
 
             # 根据币种生成 PI（传入customer_order_no作为invoice_no，order_date作为invoice_date）
             order_date = manager.get('order_date', '')
@@ -3606,9 +3658,13 @@ async def api_order_manager_generate_pi(request: Request, current_user: dict = D
         except Exception as e:
             errors.append(f"{manager_id}: {str(e)}")
 
+    cur_list = [f.rsplit('_', 1)[-1].replace('.xlsx', '') for f in generated_files]
+    from collections import Counter
+    cur_dist = dict(Counter(cur_list))
+    cur_txt = "、".join(f"{k}:{v}" for k, v in cur_dist.items()) if cur_dist else ""
     return {
         "success": success_count > 0,
-        "message": f"成功生成 {success_count} 个PI文件" + (f" (失败 {len(errors)} 条)" if errors else ""),
+        "message": f"成功生成 {success_count} 个PI文件" + (f"（币种：{cur_txt}）" if cur_txt else "") + (f" (失败 {len(errors)} 条)" if errors else ""),
         "output_dir": output_dir,
         "generated_files": generated_files,
         "errors": errors
@@ -3617,13 +3673,7 @@ async def api_order_manager_generate_pi(request: Request, current_user: dict = D
 
 @app.post("/api/order_manager/generate_ci")
 async def api_order_manager_generate_ci(request: Request, current_user: dict = Depends(login_required)):
-    """批量生成CI文件（智能判断币种）
-
-    判断逻辑：
-    1. 首先检查客户订单汇总字段：total_price_kwr, total_price_usd, total_price_jpy
-    2. 如果汇总字段都为零，检查报价单价格字段：price_kwr, price_usd, price_jpy
-    3. 取首个非零值决定币种，优先级：KRW > USD > JPY
-    """
+    """批量生成CI文件：严格按客户订单交易币种（transaction_currency，与列表「币种」列一致）选择 KRW / USD / JPY 模板。"""
     from Sills.db_order_manager import get_manager_by_id, get_manager_offers
     from Sills.ci_generator import generate_ci_kr_from_offers, generate_ci_jp_from_offers
     from Sills.document_generator import generate_ci_us_from_offers
@@ -3662,39 +3712,9 @@ async def api_order_manager_generate_ci(request: Request, current_user: dict = D
 
             offer_ids = [o['offer_id'] for o in offers]
 
-            # 判断币种：优先使用客户订单汇总字段
-            currency_type = None
-            total_kwr = float(manager.get('total_price_kwr') or 0)
-            total_usd = float(manager.get('total_price_usd') or 0)
-            total_jpy = float(manager.get('total_price_jpy') or 0)
-
-            if total_kwr > 0:
-                currency_type = "KRW"
-            elif total_usd > 0:
-                currency_type = "USD"
-            elif total_jpy > 0:
-                currency_type = "JPY"
-
-            # 如果汇总字段都为零，检查报价单价格字段
-            if not currency_type:
-                for offer in offers:
-                    price_kwr = float(offer.get('price_kwr') or 0)
-                    price_usd = float(offer.get('price_usd') or 0)
-                    price_jpy = float(offer.get('price_jpy') or 0)
-
-                    if price_kwr > 0:
-                        currency_type = "KRW"
-                        break
-                    elif price_usd > 0:
-                        currency_type = "USD"
-                        break
-                    elif price_jpy > 0:
-                        currency_type = "JPY"
-                        break
-
-            # 默认使用 KRW
-            if not currency_type:
-                currency_type = "KRW"
+            # 按订单交易币种（银行/流水币种）选模板，不能用 price_kwr>0 优先判断（因报价单普遍会换算出 KRW 价）
+            from Sills.db_order_manager import resolve_doc_currency
+            currency_type = resolve_doc_currency(manager)
 
             # 根据币种生成 CI（传入customer_order_no作为invoice_no，order_date作为invoice_date）
             order_date = manager.get('order_date', '')
@@ -3720,9 +3740,13 @@ async def api_order_manager_generate_ci(request: Request, current_user: dict = D
         except Exception as e:
             errors.append(f"{manager_id}: {str(e)}")
 
+    cur_list = [f.rsplit('_', 1)[-1].replace('.xlsx', '') for f in generated_files]
+    from collections import Counter
+    cur_dist = dict(Counter(cur_list))
+    cur_txt = "、".join(f"{k}:{v}" for k, v in cur_dist.items()) if cur_dist else ""
     return {
         "success": success_count > 0,
-        "message": f"成功生成 {success_count} 个CI文件" + (f" (失败 {len(errors)} 条)" if errors else ""),
+        "message": f"成功生成 {success_count} 个CI文件" + (f"（币种：{cur_txt}）" if cur_txt else "") + (f" (失败 {len(errors)} 条)" if errors else ""),
         "output_dir": output_dir,
         "generated_files": generated_files,
         "errors": errors
@@ -8734,9 +8758,12 @@ async def api_bank_list(
     transaction_type: str = "",
     is_matched: str = "",
     payer_name: str = "",
+    transaction_no: str = "",
+    ledger_no: str = "",
     min_amount: str = "",
     max_amount: str = "",
     import_batch: str = "",
+    keyword: str = "",
     current_user: dict = Depends(login_required)
 ):
     """获取银行流水列表"""
@@ -8750,7 +8777,10 @@ async def api_bank_list(
         payer_name=payer_name,
         min_amount=min_amount,
         max_amount=max_amount,
-        import_batch=import_batch
+        import_batch=import_batch,
+        keyword=keyword,
+        transaction_no=transaction_no,
+        ledger_no=ledger_no
     )
     return {
         "items": results,
@@ -9037,9 +9067,34 @@ async def api_ledger_by_transaction(transaction_id: str, current_user: dict = De
 
 @app.get("/api/ledger/by_order/{manager_id}")
 async def api_ledger_by_order(manager_id: str, current_user: dict = Depends(login_required)):
-    """查询订单关联的所有流水"""
-    ledgers, total_received = get_ledger_by_manager(manager_id)
-    return {"items": ledgers, "total_received": total_received}
+    """查询订单关联流水：货款列表与退款/退货邮费流水分组返回，已收款只统计货款。"""
+    ledgers, _ = get_ledger_by_manager(manager_id)
+    from Sills.db_bank_ledger import summarize_ledgers_rmb
+    for l in ledgers:
+        l["biz_type"] = l.get("biz_type") or "payment"
+    pay_items = [l for l in ledgers if l["biz_type"] == "payment"]
+    refund_items = [l for l in ledgers if l["biz_type"] == "refund"]
+    rship_items = [l for l in ledgers if l["biz_type"] == "return_ship"]
+
+    total_received = round(sum(float(l.get("allocation_amount") or 0) for l in pay_items), 2)
+    total_received_rmb, cur_totals = summarize_ledgers_rmb(pay_items)
+    paid_currency = next((l.get("currency") for l in pay_items if l.get("is_primary") == 1 and l.get("currency")), None) or (pay_items[0].get("currency") if pay_items else "RMB")
+    if len(cur_totals) > 1:
+        paid_currency = "多币种"
+
+    mgr = get_manager_by_id(manager_id) or {}
+    return {
+        "items": pay_items,
+        "refund_items": refund_items,
+        "return_ship_items": rship_items,
+        "refund_count": len(refund_items),
+        "return_ship_count": len(rship_items),
+        "refund_amount": float(mgr.get("refund_amount") or 0),
+        "return_shipping_fee": float(mgr.get("return_shipping_fee") or 0),
+        "total_received": total_received,
+        "total_received_rmb": total_received_rmb, "currency_totals": cur_totals,
+        "paid_currency": paid_currency
+    }
 
 
 @app.get("/api/ledger/summary/{manager_id}")
@@ -9060,13 +9115,15 @@ async def api_ledger_link(request: Request, current_user: dict = Depends(login_r
     if not transaction_id or not manager_id or not allocation_amount:
         return {"success": False, "message": "缺少必要参数"}
 
+    biz_type = str(data.get("biz_type") or "payment").strip()
     success, result = create_ledger(
         transaction_id=transaction_id,
         manager_id=manager_id,
         allocation_amount=float(allocation_amount),
         match_type=data.get("match_type", "manual"),
         created_by=current_user.get("emp_id"),
-        remark=data.get("remark", "")
+        remark=data.get("remark", ""),
+        biz_type=biz_type
     )
 
     if success:
@@ -9098,7 +9155,8 @@ async def api_ledger_update(request: Request, current_user: dict = Depends(login
     success, message = update_ledger(
         ledger_id=ledger_id,
         allocation_amount=data.get("allocation_amount"),
-        remark=data.get("remark")
+        remark=data.get("remark"),
+        biz_type=data.get("biz_type")
     )
     return {"success": success, "message": message}
 
