@@ -71,7 +71,8 @@ api_router = APIRouter(tags=["vendor-api"])
 @api_router.post("/api/vendor/update")
 async def vendor_update_api(vendor_id: str = Form(...), field: str = Form(...), value: str = Form(...), current_user: dict = Depends(login_required)):
     """更新供应商API"""
-    allowed_fields = ['vendor_name', 'address', 'qq', 'wechat', 'email', 'remark']
+    from Sills.db_vendor import VENDOR_WRITABLE_FIELDS
+    allowed_fields = list(VENDOR_WRITABLE_FIELDS)
     if field not in allowed_fields:
         return {"success": False, "message": "非法字段"}
 
