@@ -1,5 +1,27 @@
 # 错误记录与修复方案
 
+## 2026-12-25: 供应商批量导入模板链接 404 与导入/资料编辑隐患修复
+
+### 问题与根因
+1. 旧供应商页「下载CSV模板」链接指向 `/static/template_vendor.csv`，仓库中该文件不存在（点击 404）；CSV 解析直接 `split(',')` 且无条件跳过第一行，无表头文件会丢第一条数据，文本含英文逗号也会错位。
+2. 新版导入测试中暴露出：若 Excel 单元格留空，空字符串进入 `update_vendor` 会覆盖系统原有非空字段。
+3. 供应商页传给前端 `tojson` 的行字典含 `datetime` 字段（`created_at`/`updated_at`）导致 Jinja 渲染 `TypeError: Object of type datetime is not JSON serializable`（HTTP 500）。
+
+### 修复方案
+- 改为后端动态生成 `.xlsx` 模板 `/api/vendor/template.xlsx`（无示例脏数据行、带批注与下拉验证、附填写说明 Sheet）；CSV 用 `csv.reader` 解析并只在检测到表头行时跳过；导入前过滤空白值仅传非空字段到 `update_vendor`，保证空白格不清空原数据。
+- 路由层将 `row_items` 所有值预先转成字符串再 `tojson` 传给前端 `ROW_DATA`；弹窗布局补 `min-height:0` 与作用域 CSS 覆盖全局竖排样式。已用内存单测与 8001 浏览器测试验证。
+
+## 2026-12-25: 订单详情手动改 KRW/USD/JPY 后外币价格被重算变化
+
+### 根因分析
+1. Sills/db_offer.py 的 update_offer 在修改 price_kwr/price_usd/price_jpy 时，反算 RMB 后又用 RMB 把另外两个外币字段重算覆盖写库；导致改 KRW 会改掉手填的 USD/JPY，改总报价分摊单价时也会覆盖其它币种。
+2. /api/offer/update（main.py 与 routes/offer.py）返回 prices 时对 price_kwr 强制 round(...,1)、price_jpy round(...,2)，前端 applyReturnedPrices 用该返回值覆盖整行 4 个价格单元格（含刚编辑的单元格），导致刚输入的原币小数位被舍入变化。
+
+### 修复方案
+- update_offer：修改任一外币字段时原币值按输入原样写库，仅反算 offer_price_rmb 供利润/汇总联动；不再覆盖其它两个外币字段。手动改 offer_price_rmb 时的 RMB→外汇联动保留（原有测试 test_rmb_update_recalculates_only_current_offer 依赖此行为）。
+- 两处 /api/offer/update 的 prices 改为返回未舍入 float；订单详情前端 applyReturnedPrices 增加 editedField 参数跳过刚编辑的单元格，编辑框失焦后原样显示用户输入值；改行总报价弹窗提示同步去掉「自动回算其它币种」。
+- 新增单元测试 test_fx_update_preserves_other_currencies_and_exact_input，pytest 6/6 通过。
+
 ## 2026-12-25: 客户订单详情银行流水金额显示 241,006.04 而非 477,000 韩元
 
 ### 根因分析
@@ -1020,3 +1042,22 @@ Playwright 实测：3666 人名单打开弹窗渲染耗时约 1.03 秒，搜索�
 
 ### 经验
 - 内联输入框同时监听 `Enter` 与 `blur/focusout` 提交时，必须在读取值后立即清空 `input.value` 并加防重入锁，防止 DOM 重绘触发二次提交。
+
+## 重点记录：报价 RMB/USD/KRW/JPY 非手动原因被联动改价（发生 ≥3 次，2026-12-26 彻底收口）
+- **现象**：未手动修改某币种报价时，另一币种或报价KRW刷新后发生变化（如 KRW 被按「报价RMB×当前汇率」重算，或 KRW 为 0 时页面显示临时折算值随汇率变动）。
+- **根因**：① `update_offer` 内部对 RMB 与外币做无条件汇率互算，自动写价场景（最优现货价回填等）调用 `update_offer` 也会误触发联动；② `get_offer_list` / `get_all_offers` 在读取展示时对 `price_kwr`/`price_usd` 为 0 的行临时按当前汇率补算显示值，导致数据库未变但页面/导出随汇率波动。
+- **收口方案**：`update_offer(offer_id, data, manual=False)` 新增 `manual` 开关且**默认 False（不联动）**；仅手动改价入口（`/api/offer/update` 页面双击/手动API、`routes/offer.py` 对应接口、客户订单详情手动重算/分摊单价）显式传 `manual=True` 保留原联动规则（手动改 RMB 重算外币；手动改某外币保留该原币值并反算 RMB，不动其余外币）。去掉列表与全量导出的显示时汇率补算，原样展示数据库值。新增回归单测 `test_system_update_offer_does_not_trigger_fx_linkage`，`tests/test_exchange_rate_cache.py` + 供应商单测共 12/12 通过，线上非订单关联报价自还原测试通过（改前原值 100% 还原）。
+
+## 2026-12-26 历史导入报价型号截短并传导至采购型号（已修复）
+- **现象**：客户订单 `UNI2025120401` 中 `AC0201KRX7R8BB222` 转采购后变成 `AC0201KRX7R8BB22`（末尾少 `2`）。
+- **根因**：
+  1. 非数据库字段长度问题（`inquiry_mpn`/`quoted_mpn`/`buy_mpn` 均为 `TEXT`）。12-18 历史导入 Excel「历史订单导入模板」中的「报价型号」列单元格原值本身已被截短（与 12-17 报价导出表相比被改短），`db_history_import.py` 原样写入 `uni_offer.quoted_mpn`。
+  2. `get_manager_orders_for_purchase` / `get_all_manager_orders_for_purchase` SQL 写成 `o.quoted_mpn as inquiry_mpn`（把报价型号取别名询价型号），`batch_to_purchase` 再取 `offer['inquiry_mpn']` 写入 `buy_mpn` 与新建 `uni_order.inquiry_mpn`，导致截短型号一路传导。
+- **修复**：
+  - 存量：先备份再改——24 条被截短的 `uni_offer.quoted_mpn` 恢复为完整 `inquiry_mpn`（排除 `TCA6408 APWR(TSSOP-16)`->`TCA6408 APWR` 正常去括号封装后缀的 1 条）；同步修正对应 11 条 `uni_order.inquiry_mpn` 与 11 条 `uni_buy.buy_mpn`（仅改仍等于旧截短值的行）。备份与恢复脚本在 `temp_wpt_work/backup/`，明细表在 `C:\Users\96272\Desktop\tmp\截短型号修复明细_报价24_采购11.xlsx`。
+  - 逻辑：两处采购查询 SQL 改为 `o.inquiry_mpn AS inquiry_mpn` 并单独返回 `o.quoted_mpn AS quoted_mpn`，`buy_brand` 取 `COALESCE(NULLIF(o.quoted_brand,''), o.inquiry_brand)`；`batch_to_purchase` 采购型号固定取询价型号 `inquiry_mpn` 并 `.strip()`。
+
+## 2026-12-26 采购管理修改行内供应商后整页刷新跳回顶部（已修复）
+- **现象**：在采购管理表格「供应商」列选择供应商后，页面自动刷新并滑回顶部，打断连续操作。
+- **根因**：`templates/buy.html` 的 `updateVendorChange` 在 `/api/buy/update` 成功后执行 `window.location.reload()`。
+- **修复**：改为局部更新不刷新页面：成功后仅更新当前行隐藏 select 的已保存值（`data-saved-vendor`）、自定义下拉按钮文字与供应商地址单元格，并以浅绿闪烁提示已保存，保留原纵向/横向滚动位置；并发重复提交去重（`data-saving`）；失败或网络异常时自动回滚到上次已保存的供应商、按钮文字与地址并提示。已用 Playwright 验证成功与失败回滚场景下页面零导航、目标行视口坐标完全不变。
