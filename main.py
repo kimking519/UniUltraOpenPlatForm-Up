@@ -1799,9 +1799,15 @@ async def offer_pin_api(request: Request, current_user: dict = Depends(login_req
     success, msg = pin_offer_to_top(offer_id)
     return {"success": success, "message": msg}
 
+@app.get("/api/offer/best-spot-progress")
+async def offer_best_spot_progress_api(job_id: str = "", current_user: dict = Depends(login_required)):
+    """查询最优现货两轮核验任务的实时进度（供前端进度条平滑更新）。"""
+    from Sills.spot_price_service import get_spot_progress
+    return {"success": True, "progress": get_spot_progress(job_id)}
+
 @app.post("/api/offer/best-spot-price")
 async def offer_best_spot_price_api(request: Request, current_user: dict = Depends(login_required)):
-    """查询立创/云汉/圣禾堂最优现货价并回写供应商/报价数量/成本价/差异型号与备注（单次最多5条）。"""
+    """单次实时查询立创/云汉/圣禾堂最优现货价并回写供应商/报价数量/成本价/差异型号与备注（单次最多5条，不做第二轮复核）。"""
     import asyncio
     if current_user['rule'] not in ['3', '0']:
         return {"success": False, "message": "无修改权限，仅管理员可操作"}
@@ -1814,7 +1820,30 @@ async def offer_best_spot_price_api(request: Request, current_user: dict = Depen
         return {"success": False, "message": "请先选择要处理的报价记录"}
     force_refresh = bool(data.get("force_refresh", False))
     from Sills.spot_price_service import apply_best_spot_to_offers
-    return await asyncio.to_thread(apply_best_spot_to_offers, offer_ids, force_refresh)
+    try:
+        job_id = str(data.get("job_id") or "")
+        progress_done_base = int(data.get("progress_done_base") or 0)
+        progress_total_all = int(data.get("progress_total_all") or 0)
+        res = await asyncio.to_thread(apply_best_spot_to_offers, offer_ids, force_refresh, True, job_id, progress_done_base, progress_total_all)
+        if isinstance(res, dict) and "results" not in res:
+            res["results"] = [
+                {"offer_id": str(x), "ok": False, "applied": False, "pass1_brief": "-", "pass2_brief": "-", "message": res.get("message") or "未获取到结果"}
+                for x in offer_ids[:5]
+            ]
+        return res
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return {
+            "success": True,
+            "applied_count": 0,
+            "total": len(offer_ids[:5]),
+            "message": f"现货比价服务异常：{e}",
+            "results": [
+                {"offer_id": str(x), "ok": False, "applied": False, "pass1_brief": "-", "pass2_brief": "-", "message": f"处理异常未写入：{e}"}
+                for x in offer_ids[:5]
+            ],
+        }
 
 @app.post("/api/offer/add_simple")
 async def offer_add_simple_api(
@@ -6133,7 +6162,7 @@ async def api_mail_mark_read(mail_id: int, current_user: dict = Depends(login_re
 
 @app.post("/api/mail/check-platform-prices")
 async def api_mail_check_platform_prices(request: Request, current_user: dict = Depends(login_required)):
-    """查询邮件 AI 提取型号的三平台现货：默认执行两轮实时核验（初查+复核均不走缓存），谨慎推荐"""
+    """查询邮件 AI 提取型号的三平台现货：单次实时查询（强制不走缓存）并给出最优现货推荐"""
     import asyncio
     from utils.price_engine import query_three_platforms
     from Sills.ai_agent_config import get_mail_analysis_cache, save_mail_analysis_cache
@@ -6147,11 +6176,10 @@ async def api_mail_check_platform_prices(request: Request, current_user: dict = 
     if not isinstance(mpns, list) or not mpns:
         return {"success": False, "message": "缺少待查询型号", "items": []}
 
-    if verify_two_pass:
-        from Sills.spot_price_service import verify_platforms_two_pass
-        items = await asyncio.to_thread(verify_platforms_two_pass, mpns, req_qty_map)
-    else:
-        items = await asyncio.to_thread(query_three_platforms, mpns, 5, force_refresh)
+    import time as _time
+    from Sills.spot_price_service import verify_platforms_spot_once
+    _job_id = f"mail_{int(_time.time() * 1000)}"
+    items = await asyncio.to_thread(verify_platforms_spot_once, mpns, req_qty_map, True, _job_id)
 
     # 若存在该邮件的 AI 分析缓存，顺便合并落盘，下次打开秒显三平台结果
     if mail_id:
