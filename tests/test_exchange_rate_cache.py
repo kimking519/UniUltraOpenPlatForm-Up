@@ -140,7 +140,7 @@ def test_rmb_update_recalculates_only_current_offer(temp_db, monkeypatch):
     temp_db.commit()
     monkeypatch.setattr(db_offer, "get_exchange_rates", lambda: (206.42, 6.5519, 24.41))
 
-    ok, _ = db_offer.update_offer("O1", {"offer_price_rmb": 100})
+    ok, _ = db_offer.update_offer("O1", {"offer_price_rmb": 100}, manual=True)
 
     assert ok is True
     updated = temp_db.execute(
@@ -161,6 +161,40 @@ def test_rmb_update_recalculates_only_current_offer(temp_db, monkeypatch):
         "price_usd": 3.054,
         "price_jpy": 483.2,
     }
+
+
+def test_fx_update_preserves_other_currencies_and_exact_input(temp_db, monkeypatch):
+    temp_db.executemany("""
+        INSERT INTO uni_offer
+            (offer_id, offer_price_rmb, price_kwr, price_usd, price_jpy)
+        VALUES (?, ?, ?, ?, ?)
+    """, [
+        ("O1", 2260.0, 477000.0, 32.425, 5097.11),
+    ])
+    temp_db.commit()
+    monkeypatch.setattr(db_offer, "get_exchange_rates", lambda: (205.84, 6.5589, 24.68))
+
+    ok, _ = db_offer.update_offer("O1", {"price_kwr": 477123.45}, manual=True)
+    assert ok is True
+    row = dict(temp_db.execute("SELECT * FROM uni_offer WHERE offer_id = 'O1'").fetchone())
+    assert row["price_kwr"] == 477123.45
+    assert row["price_usd"] == 32.425
+    assert row["price_jpy"] == 5097.11
+    assert row["offer_price_rmb"] == round(477123.45 / 205.84, 4)
+
+    ok, _ = db_offer.update_offer("O1", {"price_usd": 33.789}, manual=True)
+    assert ok is True
+    row = dict(temp_db.execute("SELECT * FROM uni_offer WHERE offer_id = 'O1'").fetchone())
+    assert row["price_usd"] == 33.789
+    assert row["price_kwr"] == 477123.45
+    assert row["price_jpy"] == 5097.11
+
+    ok, _ = db_offer.update_offer("O1", {"price_jpy": 5123.45}, manual=True)
+    assert ok is True
+    row = dict(temp_db.execute("SELECT * FROM uni_offer WHERE offer_id = 'O1'").fetchone())
+    assert row["price_jpy"] == 5123.45
+    assert row["price_kwr"] == 477123.45
+    assert row["price_usd"] == 33.789
 
 
 def test_offer_update_api_uses_latest_adjusted_rates(temp_db, monkeypatch):
@@ -201,3 +235,32 @@ def test_offer_update_api_uses_latest_adjusted_rates(temp_db, monkeypatch):
         }
     finally:
         main.app.dependency_overrides.clear()
+
+
+def test_system_update_offer_does_not_trigger_fx_linkage(temp_db, monkeypatch):
+    """系统/程序原因调用 update_offer（默认 manual=False）时，修改任一价格绝不联动改变其它币种价格"""
+    temp_db.execute("""
+        INSERT INTO uni_offer
+            (offer_id, offer_price_rmb, price_kwr, price_usd, price_jpy)
+        VALUES ('O1', 2260.0, 477000.0, 32.425, 5097.11)
+    """)
+    temp_db.commit()
+    monkeypatch.setattr(db_offer, "get_exchange_rates", lambda: (205.84, 6.5589, 24.68))
+
+    ok, _ = db_offer.update_offer("O1", {"offer_price_rmb": 100})
+    assert ok is True
+    row = dict(temp_db.execute("SELECT * FROM uni_offer WHERE offer_id = 'O1'").fetchone())
+    assert row == {"offer_id": "O1", "offer_price_rmb": 100, "price_kwr": 477000.0, "price_usd": 32.425, "price_jpy": 5097.11}
+
+    ok, _ = db_offer.update_offer("O1", {"price_kwr": 477123.45})
+    assert ok is True
+    row = dict(temp_db.execute("SELECT * FROM uni_offer WHERE offer_id = 'O1'").fetchone())
+    assert row == {"offer_id": "O1", "offer_price_rmb": 100, "price_kwr": 477123.45, "price_usd": 32.425, "price_jpy": 5097.11}
+
+    ok, _ = db_offer.update_offer("O1", {"price_usd": 33.789})
+    assert ok is True
+    ok, _ = db_offer.update_offer("O1", {"price_jpy": 5123.45})
+    assert ok is True
+    row = dict(temp_db.execute("SELECT * FROM uni_offer WHERE offer_id = 'O1'").fetchone())
+    assert row["offer_price_rmb"] == 100 and row["price_kwr"] == 477123.45
+    assert row["price_usd"] == 33.789 and row["price_jpy"] == 5123.45

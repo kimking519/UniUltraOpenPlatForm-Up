@@ -35,7 +35,7 @@ def count_empty_customer_offers() -> int:
         return int(row[0] or 0) if row else 0
 
 
-def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="", cli_id="", is_transferred="", status="", price_filter=""):
+def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="", cli_id="", is_transferred="", status="", price_filter="", has_customer_order=""):
     offset = (page - 1) * page_size
 
     base_query = """
@@ -44,9 +44,9 @@ def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="
     LEFT JOIN uni_emp e ON o.emp_id = e.emp_id
     LEFT JOIN uni_quote q ON o.quote_id = q.quote_id
     LEFT JOIN uni_cli c ON COALESCE(NULLIF(TRIM(o.cli_id), ''), NULLIF(TRIM(q.cli_id), '')) = c.cli_id
-    WHERE (o.inquiry_mpn LIKE ? OR o.quoted_mpn LIKE ? OR o.offer_id LIKE ? OR v.vendor_name LIKE ? OR e.emp_name LIKE ? OR c.cli_name LIKE ?)
+    WHERE (o.inquiry_mpn LIKE ? OR o.quoted_mpn LIKE ? OR o.offer_id LIKE ? OR o.quote_id LIKE ? OR v.vendor_name LIKE ? OR e.emp_name LIKE ? OR c.cli_name LIKE ?)
     """
-    params = [f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%"]
+    params = [f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%"]
 
     if start_date:
         base_query += " AND o.offer_date >= ?"
@@ -75,6 +75,10 @@ def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="
         base_query += " AND COALESCE(o.cost_price_rmb, 0) <= 0"
     elif price_filter == "cost_gt_offer":
         base_query += " AND COALESCE(o.cost_price_rmb, 0) > COALESCE(o.offer_price_rmb, 0)"
+    if has_customer_order == '1':
+        base_query += " AND EXISTS (SELECT 1 FROM uni_order uo JOIN uni_order_manager_rel ur ON ur.order_id = uo.order_id WHERE uo.offer_id = o.offer_id)"
+    elif has_customer_order == '0':
+        base_query += " AND NOT EXISTS (SELECT 1 FROM uni_order uo JOIN uni_order_manager_rel ur ON ur.order_id = uo.order_id WHERE uo.offer_id = o.offer_id)"
 
     query = f"""
     SELECT o.*, v.vendor_name, e.emp_name, c.cli_name, COALESCE(NULLIF(TRIM(o.cli_id), ''), NULLIF(TRIM(q.cli_id), ''), NULLIF(TRIM(c.cli_id), '')) as cli_id, c.margin_rate,
@@ -106,31 +110,13 @@ def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="
             d = dict(row)
             results.append({k: ("" if v is None else v) for k, v in d.items()})
 
-        # 使用缓存的汇率
-        krw_val, usd_val, _ = get_exchange_rates()
-
         for r in results:
             remark = r.get('remark') or ""
             r['remark'] = remark.replace(' | ', '\n').replace('|', '\n')
-
-            # 报价(RMB)保留4位小数
             try:
-                offer_price = float(r.get('offer_price_rmb') or 0.0)
-                r['offer_price_rmb'] = round(offer_price, 4)
-            except:
+                r['offer_price_rmb'] = round(float(r.get('offer_price_rmb') or 0.0), 4)
+            except Exception:
                 r['offer_price_rmb'] = 0.0
-
-            # 只在数据库中没有值时才计算汇率，不覆盖已保存的值（和销售订单逻辑一致）
-            offer_price = float(r.get('offer_price_rmb') or 0.0)
-            try:
-                if not r.get('price_kwr') or float(r.get('price_kwr') or 0) == 0:
-                    if krw_val > 10: r['price_kwr'] = round(offer_price * krw_val, 1)
-                    else: r['price_kwr'] = round(offer_price / krw_val, 1) if krw_val else 0.0
-                # USD汇率表示 1 USD = X RMB，需要除法
-                if not r.get('price_usd') or float(r.get('price_usd') or 0) == 0:
-                    r['price_usd'] = round(offer_price / usd_val, 3) if usd_val else 0.0
-            except:
-                pass
 
         # 批量统计当前页型号 1 年内的历史报价提醒（单次聚合查询，不改表结构）
         _attach_mpn_year_history_hints(conn, results)
@@ -366,7 +352,7 @@ def copy_offer_from_history(target_offer_id: str, source_offer_id: str):
         return False, f"拷贝失败: {e}"
 
 def get_all_offers():
-    """获取全部报价记录（含关联名称、组合信息、汇率补算与利润计算）用于全量导出"""
+    """获取全部报价记录（含关联名称、组合信息与利润计算，价格字段原样读取不按汇率补算）用于全量导出"""
     query = """
     SELECT o.*, v.vendor_name, e.emp_name, c.cli_name, COALESCE(o.cli_id, q.cli_id) AS resolved_cli_id,
            (COALESCE(o.quoted_mpn, '') || ' | ' || COALESCE(o.quoted_brand, '') || ' | ' || COALESCE(CAST(o.quoted_qty AS TEXT), '') || ' pcs') AS combined_info,
@@ -382,26 +368,14 @@ def get_all_offers():
     with get_db_connection() as conn:
         rows = conn.execute(query).fetchall()
 
-    krw_val, usd_val, _ = get_exchange_rates()
     results = []
     for row in rows:
         r = dict(row)
         r['cli_id'] = r.get('resolved_cli_id') or r.get('cli_id') or ''
         try:
-            offer_price = round(float(r.get('offer_price_rmb') or 0.0), 4)
+            r['offer_price_rmb'] = round(float(r.get('offer_price_rmb') or 0.0), 4)
         except Exception:
-            offer_price = 0.0
-        r['offer_price_rmb'] = offer_price
-        try:
-            if not r.get('price_kwr') or float(r.get('price_kwr') or 0) == 0:
-                if krw_val > 10:
-                    r['price_kwr'] = round(offer_price * krw_val, 1)
-                else:
-                    r['price_kwr'] = round(offer_price / krw_val, 1) if krw_val else 0.0
-            if not r.get('price_usd') or float(r.get('price_usd') or 0) == 0:
-                r['price_usd'] = round(offer_price / usd_val, 3) if usd_val else 0.0
-        except Exception:
-            pass
+            r['offer_price_rmb'] = 0.0
         results.append(r)
     return results
 
@@ -615,47 +589,35 @@ def get_offer_by_id(offer_id):
     return r
 
 
-def update_offer(offer_id, data):
+def update_offer(offer_id, data, manual: bool = False):
+    """更新报价记录。汇率联动默认关闭（manual=False），只有手动改价入口显式传 manual=True 才触发跨币种换算，保证系统原因写入不改其它币种价格。"""
     try:
+        data = dict(data or {})
         if 'emp_id' in data:
             del data['emp_id'] # Prevent changing owner post-creation
 
-        # 获取推荐汇率
-        krw_val, usd_val, jpy_val = get_exchange_rates()
+        if manual:
+            krw_val, usd_val, jpy_val = get_exchange_rates()
+            if 'offer_price_rmb' in data:
+                offer_price = float(data.get('offer_price_rmb') or 0)
+                data['price_kwr'] = round(offer_price * krw_val, 1) if krw_val else 0.0
+                data['price_usd'] = round(offer_price / usd_val, 3) if usd_val else 0.0
+                data['price_jpy'] = round(offer_price * jpy_val, 2) if jpy_val else 0.0
 
-        # 修改 RMB 报价时，仅重算当前记录的各外币价格
-        if 'offer_price_rmb' in data:
-            offer_price = float(data.get('offer_price_rmb') or 0)
-            data['price_kwr'] = round(offer_price * krw_val, 1) if krw_val else 0.0
-            data['price_usd'] = round(offer_price / usd_val, 3) if usd_val else 0.0
-            data['price_jpy'] = round(offer_price * jpy_val, 2) if jpy_val else 0.0
+            if 'price_kwr' in data and 'offer_price_rmb' not in data:
+                price_kwr = float(data.get('price_kwr') or 0)
+                data['price_kwr'] = price_kwr
+                data['offer_price_rmb'] = round(price_kwr / krw_val, 4) if krw_val else 0.0
 
-        # 如果更新了 price_kwr，反向计算 RMB
-        if 'price_kwr' in data and 'offer_price_rmb' not in data:
-            price_kwr = float(data.get('price_kwr') or 0)
-            # RMB = KWR ÷ KRW汇率
-            data['offer_price_rmb'] = round(price_kwr / krw_val, 4) if krw_val else 0.0
-            # 同时更新 USD 和 JPY
-            data['price_usd'] = round(data['offer_price_rmb'] / usd_val, 3) if usd_val else 0.0
-            data['price_jpy'] = round(data['offer_price_rmb'] * jpy_val, 2) if jpy_val else 0.0
+            if 'price_usd' in data and 'offer_price_rmb' not in data:
+                price_usd = float(data.get('price_usd') or 0)
+                data['price_usd'] = price_usd
+                data['offer_price_rmb'] = round(price_usd * usd_val, 4) if usd_val else 0.0
 
-        # 如果更新了 price_usd，反向计算 RMB
-        if 'price_usd' in data and 'offer_price_rmb' not in data:
-            price_usd = float(data.get('price_usd') or 0)
-            # RMB = USD × USD汇率
-            data['offer_price_rmb'] = round(price_usd * usd_val, 4) if usd_val else 0.0
-            # 同时更新 KWR 和 JPY
-            data['price_kwr'] = round(data['offer_price_rmb'] * krw_val, 1) if krw_val else 0.0
-            data['price_jpy'] = round(data['offer_price_rmb'] * jpy_val, 2) if jpy_val else 0.0
-
-        # 如果更新了 price_jpy，反向计算 RMB
-        if 'price_jpy' in data and 'offer_price_rmb' not in data:
-            price_jpy = float(data.get('price_jpy') or 0)
-            # RMB = JPY ÷ JPY汇率
-            data['offer_price_rmb'] = round(price_jpy / jpy_val, 4) if jpy_val else 0.0
-            # 同时更新 KWR 和 USD
-            data['price_kwr'] = round(data['offer_price_rmb'] * krw_val, 1) if krw_val else 0.0
-            data['price_usd'] = round(data['offer_price_rmb'] / usd_val, 3) if usd_val else 0.0
+            if 'price_jpy' in data and 'offer_price_rmb' not in data:
+                price_jpy = float(data.get('price_jpy') or 0)
+                data['price_jpy'] = price_jpy
+                data['offer_price_rmb'] = round(price_jpy / jpy_val, 4) if jpy_val else 0.0
 
         set_cols = []
         params = []

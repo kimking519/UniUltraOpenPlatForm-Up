@@ -154,7 +154,7 @@ async def offer_update_api(offer_id: str = Form(...), field: str = Form(...), va
     if field in ['quoted_qty', 'offer_price_rmb', 'price_kwr', 'price_usd', 'price_jpy', 'cost_price_rmb']:
         try:
             val = float(value)
-            success, msg = update_offer(offer_id, {field: val})
+            success, msg = update_offer(offer_id, {field: val}, manual=True)
 
             # 如果是价格字段更新，返回更新后的所有价格值供前端刷新
             if success and field in ['offer_price_rmb', 'price_kwr', 'price_usd', 'price_jpy']:
@@ -168,17 +168,17 @@ async def offer_update_api(offer_id: str = Form(...), field: str = Form(...), va
                             "success": True,
                             "message": msg,
                             "prices": {
-                                "offer_price_rmb": round(float(row['offer_price_rmb'] or 0), 4),
-                                "price_kwr": round(float(row['price_kwr'] or 0), 1),
-                                "price_usd": round(float(row['price_usd'] or 0), 3),
-                                "price_jpy": round(float(row['price_jpy'] or 0), 2)
+                                "offer_price_rmb": float(row['offer_price_rmb'] or 0),
+                                "price_kwr": float(row['price_kwr'] or 0),
+                                "price_usd": float(row['price_usd'] or 0),
+                                "price_jpy": float(row['price_jpy'] or 0)
                             }
                         }
             return {"success": success, "message": msg}
         except:
             return {"success": False, "message": "必须是数字"}
 
-    success, msg = update_offer(offer_id, {field: value})
+    success, msg = update_offer(offer_id, {field: value}, manual=True)
     return {"success": success, "message": msg}
 
 
