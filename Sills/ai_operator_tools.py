@@ -262,12 +262,64 @@ def get_openai_tools_schema(mode: str = "safe") -> list[dict[str, Any]]:
             },
         ])
 
+    tools.extend([
+        {
+            "type": "function",
+            "function": {
+                "name": "memory_search",
+                "description": "搜索 OP 自己的长期记忆库（MEMORY.md），查找老板偏好、历史决定、业务规则与经验；不查业务表",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string", "description": "记忆检索关键词或问题"},
+                        "top_k": {"type": "integer", "description": "最多返回条数，默认8，最大15"},
+                    },
+                    "required": ["query"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "memory_save",
+                "description": "把值得跨会话记住的老板偏好、重要经营决定、业务规则变更或关键功能更新写入长期记忆 MEMORY.md（自动去重合并，不改动业务数据）",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "content": {"type": "string", "description": "一句话精炼记忆内容"},
+                        "category": {"type": "string", "description": "记忆分类，如 老板偏好/业务规则/经营决策/平台风控经验"},
+                        "importance": {"type": "string", "enum": ["核心", "高", "普通"], "description": "重要度，默认普通"},
+                    },
+                    "required": ["content"],
+                },
+            },
+        },
+    ])
     return tools
 
 
 def execute_erp_tool(name: str, arguments: dict[str, Any], mode: str = "safe") -> str:
-    """执行指定 ERP 工具并返回 JSON 字符串结果（带安全边界检查）。"""
+    """执行指定 ERP 工具并返回 JSON 字符串结果（带安全边界检查）。
+
+    memory_search / memory_save 只操作 OP 自身的 MEMORY.md 记忆文件，不读写业务表，故只读模式下也允许使用。
+    """
     args = arguments or {}
+    if name == "memory_search":
+        from Sills.ai_memory import search_memory
+        tk = min(15, max(1, int(args.get("top_k") or 8)))
+        res = search_memory(str(args.get("query") or ""), top_k=tk)
+        return json.dumps(_json_safe({"success": True, "total_memories": res["total"], "mode": res["mode"], "matched": res["items"]}), ensure_ascii=False)
+
+    if name == "memory_save":
+        from Sills.ai_memory import add_memory
+        res = add_memory(
+            str(args.get("content") or ""),
+            category=str(args.get("category") or "通用"),
+            importance=str(args.get("importance") or "普通"),
+            source="tool_call",
+        )
+        return json.dumps(_json_safe(res), ensure_ascii=False)
+
     if mode == "readonly" and name in WRITE_TOOL_NAMES:
         return json.dumps({"success": False, "error": "当前处于只读模式，已拦截写操作。请切换到标准/安全模式后重试。"}, ensure_ascii=False)
 

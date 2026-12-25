@@ -25,9 +25,11 @@ from typing import Any, Generator, Optional
 from Sills.ai_agent_config import (
     CONFIG_FILE as AI_AGENTS_CONFIG_FILE,
     PROVIDER_CATALOG,
+    is_reasoning_model,
     resolve_model_temperature,
 )
 from Sills.ai_operator_tools import execute_erp_tool, get_openai_tools_schema
+from Sills import ai_memory as op_memory
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SESSIONS_FILE = PROJECT_ROOT / "config" / "operator_sessions.json"
@@ -39,8 +41,8 @@ _ACTIVE_PROCS: dict[str, Any] = {}  # session_id -> subprocess.Popen or threadin
 OPERATOR_SYSTEM_PROMPT = (
     "你是 UniUltraOpenPlatForm 电子元器件贸易 ERP 的「AI 系统操作员（--role ceo）」，直接服务于董事长。\n"
     "工作原则：\n"
-    "1. 接到指令后，优先调用 ERP 工具（MCP 或 Function Calling）查询真实数据，严禁编造任何客户、型号、价格、订单或金额。\n"
-    "2. 回答简洁专业、结构清晰（多条数据尽量用 Markdown 表格呈现），用中文回复。\n"
+    "1. 按需调用工具：只有涉及 ERP 业务数据查询或业务操作时才调用工具，严禁编造客户、型号、价格、订单或金额；打招呼、寒暄、闲聊（如“在吗”“你好”“谢谢”）或纯对话问题直接简短友好回复，严禁调用任何工具。\n"
+    "2. 回答简洁专业、结构清晰（先给核心结论，多条数据尽量用 Markdown 表格呈现），用中文回复；工具数据已足够回答时立即输出汇报，同一问题不要重复用相同参数调用工具。\n"
     "3. 权限边界（--role ceo）：允许只读查询、创建邮件草稿、创建待办、创建或呈批审批工单；"
     "严禁直接对外发送真实邮件、严禁删除业务数据、严禁代替董事长批准工单。如董事长要求执行高危操作，请先清晰列出待确认参数并提示其确认或前往审批台拍板。\n"
 )
@@ -106,6 +108,10 @@ def create_operator_session(title: str = "新对话", engine_key: str = "gemini_
         sessions = _load_sessions_unlocked()
         sessions.insert(0, session)
         _save_sessions_unlocked(sessions[:100])
+    try:
+        op_memory.on_session_start()
+    except Exception:
+        pass
     return session
 
 
@@ -286,10 +292,10 @@ def _stream_gemini_cli(
 
     # 首次会话带上角色边界提示，后续续轮直接传用户指令
     if prev_cli_sid:
-        prompt = user_text
+        prompt = op_memory.build_cli_followup_prompt(user_text)
     else:
         mode_note = "【当前为只读模式：禁止任何写操作，仅允许查询汇报】\n" if mode == "readonly" else ""
-        prompt = f"{OPERATOR_SYSTEM_PROMPT}{mode_note}\n董事长指令：{user_text}"
+        prompt = f"{op_memory.build_system_prompt(OPERATOR_SYSTEM_PROMPT + mode_note, user_text)}\n董事长指令：{user_text}"
 
     approval_mode = "plan" if mode == "readonly" else "yolo"
     cmd = [
@@ -377,6 +383,7 @@ def _stream_gemini_cli(
             mode=mode,
             cli_sid_update=("gemini_cli", captured_cli_sid) if captured_cli_sid else None,
         )
+        op_memory.schedule_post_turn_extract(user_text, final_text)
         yield {"type": "done", "elapsed_s": round(time.time() - t0, 1), "engine": "gemini_cli"}
     finally:
         with _ACTIVE_PROCS_LOCK:
@@ -403,10 +410,10 @@ def _stream_agy_cli(
     prev_conv_id = (session.get("cli_session_ids") or {}).get("agy_cli")
 
     if prev_conv_id:
-        prompt = user_text
+        prompt = op_memory.build_cli_followup_prompt(user_text)
     else:
         mode_note = "【当前为只读模式：禁止任何写操作，仅允许查询汇报】\n" if mode == "readonly" else ""
-        prompt = f"{OPERATOR_SYSTEM_PROMPT}{mode_note}\n请优先通过 uniultra-erp MCP 工具完成以下董事长指令：\n{user_text}"
+        prompt = f"{op_memory.build_system_prompt(OPERATOR_SYSTEM_PROMPT + mode_note, user_text)}\n请完成以下董事长指令（业务数据可调用 uniultra-erp MCP 工具，闲聊无需调用工具）：\n{user_text}"
 
     cmd = [
         agy_bin,
@@ -534,6 +541,7 @@ def _stream_agy_cli(
             mode=mode,
             cli_sid_update=("agy_cli", captured_conv_id) if captured_conv_id else None,
         )
+        op_memory.schedule_post_turn_extract(user_text, final_text)
         yield {"type": "done", "elapsed_s": round(time.time() - t0, 1), "engine": "agy_cli"}
     finally:
         with _ACTIVE_PROCS_LOCK:
@@ -544,6 +552,80 @@ def _stream_agy_cli(
                 proc.terminate()
             except Exception:
                 pass
+
+
+def _extract_msg_text(raw_content: Any) -> str:
+    """兼容 OpenAI 兼容接口 content 为字符串或 [{type:'text', text:...}] 分块列表的情况。"""
+    if isinstance(raw_content, str):
+        return raw_content
+    if isinstance(raw_content, list):
+        parts: list[str] = []
+        for blk in raw_content:
+            if isinstance(blk, str):
+                parts.append(blk)
+            elif isinstance(blk, dict):
+                if blk.get("type") in (None, "text") and isinstance(blk.get("text"), str):
+                    parts.append(blk["text"])
+        return "\n".join(parts)
+    return "" if raw_content is None else str(raw_content)
+
+
+def _compact_tool_result_json(t_out: str, max_chars: int = 7000) -> str:
+    """工具结果超长时按完整记录条数裁剪并保持合法 JSON，避免 [:N] 硬截断产生残缺 JSON 误导模型。"""
+    if len(t_out) <= max_chars:
+        return t_out
+    try:
+        obj = json.loads(t_out)
+    except Exception:
+        return t_out[:max_chars] + f"...（已截断，原长度{len(t_out)}字符）"
+    if isinstance(obj, dict) and isinstance(obj.get("items"), list) and obj["items"]:
+        total = obj.get("total", len(obj["items"]))
+        kept: list[Any] = []
+        base_overhead = len(json.dumps({"total": total, "items": [], "_note": ""}, ensure_ascii=False))
+        used = base_overhead
+        for it in obj["items"]:
+            s_it = json.dumps(it, ensure_ascii=False)
+            if used + len(s_it) + 1 > max_chars and kept:
+                break
+            kept.append(it)
+            used += len(s_it) + 1
+        compact = dict(obj)
+        compact["items"] = kept
+        compact["_note"] = f"总数共{total}条，本次截取前{len(kept)}条完整记录（原始JSON过长已按整条裁剪）"
+        return json.dumps(_json_safe_op(compact), ensure_ascii=False)
+    return t_out[:max_chars]
+
+
+def _json_safe_op(v: Any) -> Any:
+    from decimal import Decimal
+    from datetime import date, datetime
+    if isinstance(v, (datetime, date)):
+        return v.isoformat()
+    if isinstance(v, Decimal):
+        return float(v)
+    if isinstance(v, dict):
+        return {str(k): _json_safe_op(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_json_safe_op(x) for x in v]
+    return v
+
+
+import re as _re
+
+_CHITCHAT_EXACT = {
+    "在吗", "在么", "在不在", "在", "你好", "您好", "哈喽", "嗨", "hi", "hello", "hey",
+    "早", "早上好", "下午好", "晚上好", "谢谢", "感谢", "辛苦了", "好的", "好", "ok", "okay",
+    "收到", "嗯", "嗯嗯", "哦", "哦哦", "哈哈", "是的", "对", "再见", "拜", "bye",
+    "who are you", "你是谁",
+}
+
+
+def _is_simple_chitchat(text: str) -> bool:
+    t = (text or "").strip().lower()
+    if not t or len(t) > 20:
+        return False
+    t_clean = _re.sub(r"[\s~!！?？。.、,，~～]+", "", t)
+    return t_clean in _CHITCHAT_EXACT or t in _CHITCHAT_EXACT
 
 
 def _stream_openai_compat_agent(
@@ -576,22 +658,126 @@ def _stream_openai_compat_agent(
     t0 = time.time()
     tools_schema = get_openai_tools_schema(mode=mode)
     mode_note = "\n【当前为只读模式：禁止调用任何写操作】" if mode == "readonly" else ""
+    reasoning_flag = is_reasoning_model(provider, model)
+    init_max_tokens = 8192 if reasoning_flag else 4096
 
-    # 拼装最近 10 轮历史消息保持上下文
     chat_messages: list[dict[str, Any]] = [
-        {"role": "system", "content": OPERATOR_SYSTEM_PROMPT + mode_note}
+        {"role": "system", "content": op_memory.build_system_prompt(OPERATOR_SYSTEM_PROMPT + mode_note, user_text)}
     ]
     for m in (session.get("messages") or [])[-12:]:
         if m.get("role") in ("user", "assistant") and m.get("content"):
-            chat_messages.append({"role": m["role"], "content": str(m["content"])[:4000]})
+            content_str = str(m["content"])
+            # 历史里旧的空兜底文案不作为有效参考上下文，避免模型模仿只回一句“已完成处理”
+            if content_str.strip() in ("已完成处理。", "已完成执行（无文本输出）。"):
+                continue
+            chat_messages.append({"role": m["role"], "content": content_str[:4000]})
     chat_messages.append({"role": "user", "content": user_text})
 
     tool_events: list[dict[str, Any]] = []
     final_text = ""
 
+    def _post_chat(body_obj: dict[str, Any], req_timeout: int = 120) -> dict[str, Any]:
+        req = urllib.request.Request(
+            endpoint,
+            data=json.dumps(body_obj).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {api_key}",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=req_timeout) as resp:
+            return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+    def _post_with_temp_retry(body_obj: dict[str, Any], req_timeout: int = 120) -> tuple[Optional[dict[str, Any]], str]:
+        """返回 (data, error_message)；处理 temperature 限制 400 重试。"""
+        try:
+            return _post_chat(body_obj, req_timeout), ""
+        except urllib.error.HTTPError as he:
+            err_body = he.read().decode("utf-8", errors="replace")[:300]
+            if he.code == 400 and "temperature" in err_body.lower():
+                retry_body = dict(body_obj)
+                if "only 1 is allowed" in err_body.lower():
+                    retry_body["temperature"] = 1
+                else:
+                    retry_body.pop("temperature", None)
+                try:
+                    return _post_chat(retry_body, req_timeout), ""
+                except urllib.error.HTTPError as he2:
+                    err2 = he2.read().decode("utf-8", errors="replace")[:300]
+                    return None, f"模型 API 请求失败（HTTP {he2.code}）：{err2}"
+                except Exception as e2:
+                    return None, f"模型 API 连接异常：{e2}"
+            return None, f"模型 API 请求失败（HTTP {he.code}）：{err_body}"
+        except Exception as e:
+            return None, f"模型 API 连接异常：{e}"
+
+    def _forced_summary_text(why_note: str) -> tuple[str, str]:
+        """正文为空或工具轮次用尽时：不带 tools 强制模型基于已查工具数据输出正式汇报（最多2次预算递增尝试）。"""
+        nudge = (
+            f"{why_note}\n请立即基于上面工具已经返回的数据，直接输出一份完整的中文汇报（核心结论在前 + 要点或 Markdown 表格）。"
+            "禁止再调用工具，禁止只回复“已完成处理”这类空话；若某些维度数据不足也请明确写出已查到的部分和缺口。"
+        )
+        msgs_for_summary = list(chat_messages) + [{"role": "user", "content": nudge}]
+        budgets = [16384, 32768] if reasoning_flag else [8192, 16384]
+        last_err = ""
+        for mt in budgets:
+            if stop_event.is_set():
+                return "", "已中止当前任务。"
+            body: dict[str, Any] = {
+                "model": model,
+                "messages": msgs_for_summary,
+                "max_tokens": mt,
+            }
+            eff_t = resolve_model_temperature(provider, model, 0.2)
+            if eff_t is not None:
+                body["temperature"] = eff_t
+            data, err_msg = _post_with_temp_retry(body, req_timeout=180 if reasoning_flag else 120)
+            if err_msg:
+                last_err = err_msg
+                continue
+            ch = (data.get("choices") or [{}])[0]
+            m_sum = ch.get("message") or {}
+            txt = _extract_msg_text(m_sum.get("content")).strip()
+            if txt and not txt.endswith("已完成处理。"):
+                return txt, ""
+            last_err = "模型仍未输出正文（可能思考链过长）"
+        return "", last_err or "模型未返回有效正文"
+
     try:
-        # 最多允许 6 轮工具调用闭环
-        for _step in range(6):
+        if _is_simple_chitchat(user_text):
+            chitchat_msgs = [
+                {"role": "system", "content": op_memory.build_chitchat_prompt()}
+            ]
+            for m in (session.get("messages") or [])[-4:]:
+                if m.get("role") in ("user", "assistant") and m.get("content") and "已完成处理" not in str(m["content"]):
+                    chitchat_msgs.append({"role": m["role"], "content": str(m["content"])[:500]})
+            chitchat_msgs.append({"role": "user", "content": user_text})
+            cbody: dict[str, Any] = {"model": model, "messages": chitchat_msgs, "max_tokens": 2048}
+            ceff_t = resolve_model_temperature(provider, model, 0.2)
+            if ceff_t is not None:
+                cbody["temperature"] = ceff_t
+            cdata, cerr = _post_with_temp_retry(cbody, req_timeout=60)
+            if cerr:
+                yield {"type": "error", "message": cerr}
+                return
+            cmsg = ((cdata.get("choices") or [{}])[0].get("message") or {})
+            final_text = _extract_msg_text(cmsg.get("content")).strip() or "在的，请问有什么需要我帮您查的？"
+            yield {"type": "delta", "content": final_text}
+            _append_messages(
+                session_id=session_id,
+                user_text=user_text,
+                assistant_text=final_text,
+                tool_events=[],
+                engine_key=engine_key,
+                mode=mode,
+            )
+            yield {"type": "done", "elapsed_s": round(time.time() - t0, 1), "engine": engine_key}
+            return
+
+        MAX_TOOL_CALLS_PER_TURN = 15
+        MAX_TOOL_STEPS = 6
+        for _step in range(MAX_TOOL_STEPS):
             if stop_event.is_set():
                 yield {"type": "error", "message": "已中止当前任务。"}
                 return
@@ -601,49 +787,15 @@ def _stream_openai_compat_agent(
                 "messages": chat_messages,
                 "tools": tools_schema,
                 "tool_choice": "auto",
-                "max_tokens": 4096 if provider == "kimi_code" else 2048,
+                "max_tokens": init_max_tokens,
             }
             eff_temp = resolve_model_temperature(provider, model, 0.2)
             if eff_temp is not None:
                 req_body["temperature"] = eff_temp
 
-            def _do_post(body_obj: dict[str, Any]) -> dict[str, Any]:
-                req = urllib.request.Request(
-                    endpoint,
-                    data=json.dumps(body_obj).encode("utf-8"),
-                    headers={
-                        "Content-Type": "application/json",
-                        "Authorization": f"Bearer {api_key}",
-                    },
-                    method="POST",
-                )
-                with urllib.request.urlopen(req, timeout=90) as resp:
-                    return json.loads(resp.read().decode("utf-8", errors="replace"))
-
-            try:
-                resp_data = _do_post(req_body)
-            except urllib.error.HTTPError as he:
-                err_body = he.read().decode("utf-8", errors="replace")[:300]
-                if he.code == 400 and "temperature" in err_body.lower():
-                    retry_body = dict(req_body)
-                    if "only 1 is allowed" in err_body.lower():
-                        retry_body["temperature"] = 1
-                    else:
-                        retry_body.pop("temperature", None)
-                    try:
-                        resp_data = _do_post(retry_body)
-                    except urllib.error.HTTPError as he2:
-                        err2 = he2.read().decode("utf-8", errors="replace")[:300]
-                        yield {"type": "error", "message": f"模型 API 请求失败（HTTP {he2.code}）：{err2}"}
-                        return
-                    except Exception as e2:
-                        yield {"type": "error", "message": f"模型 API 连接异常：{e2}"}
-                        return
-                else:
-                    yield {"type": "error", "message": f"模型 API 请求失败（HTTP {he.code}）：{err_body}"}
-                    return
-            except Exception as e:
-                yield {"type": "error", "message": f"模型 API 连接异常：{e}"}
+            resp_data, post_err = _post_with_temp_retry(req_body, req_timeout=150 if reasoning_flag else 90)
+            if post_err:
+                yield {"type": "error", "message": post_err}
                 return
 
             choices = resp_data.get("choices") or []
@@ -651,9 +803,11 @@ def _stream_openai_compat_agent(
                 yield {"type": "error", "message": "模型未返回有效结果。"}
                 return
 
-            msg = choices[0].get("message") or {}
+            choice0 = choices[0]
+            msg = choice0.get("message") or {}
             tool_calls = msg.get("tool_calls") or []
-            content = str(msg.get("content") or "")
+            content = _extract_msg_text(msg.get("content"))
+            finish_reason = str(choice0.get("finish_reason") or "").lower()
 
             if tool_calls:
                 assistant_msg: dict[str, Any] = {
@@ -664,6 +818,7 @@ def _stream_openai_compat_agent(
                 if msg.get("reasoning_content") is not None:
                     assistant_msg["reasoning_content"] = msg.get("reasoning_content")
                 chat_messages.append(assistant_msg)
+                budget_exceeded = False
                 for tc in tool_calls:
                     if stop_event.is_set():
                         yield {"type": "error", "message": "已中止当前任务。"}
@@ -671,6 +826,16 @@ def _stream_openai_compat_agent(
                     fn = tc.get("function") or {}
                     t_name = str(fn.get("name") or "")
                     raw_args = fn.get("arguments") or "{}"
+                    tc_id = tc.get("id") or f"call_{uuid.uuid4().hex[:8]}"
+                    if len(tool_events) >= MAX_TOOL_CALLS_PER_TURN:
+                        budget_exceeded = True
+                        chat_messages.append({
+                            "role": "tool",
+                            "tool_call_id": tc_id,
+                            "name": t_name,
+                            "content": '{"_skipped": true, "_note": "本轮工具调用次数已达上限，此调用未执行；请直接基于已返回的数据给出汇报"}',
+                        })
+                        continue
                     try:
                         parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else (raw_args or {})
                     except Exception:
@@ -679,24 +844,60 @@ def _stream_openai_compat_agent(
                     yield {"type": "tool_call", "name": t_name, "args": parsed_args}
 
                     t_out = execute_erp_tool(t_name, parsed_args, mode=mode)
+                    compact_out = _compact_tool_result_json(t_out, 7000)
                     tool_events[-1]["status"] = "success"
                     tool_events[-1]["output"] = t_out[:300]
                     yield {"type": "tool_result", "status": "success", "output": t_out[:300]}
 
                     chat_messages.append({
                         "role": "tool",
-                        "tool_call_id": tc.get("id") or f"call_{uuid.uuid4().hex[:8]}",
+                        "tool_call_id": tc_id,
                         "name": t_name,
-                        "content": t_out[:8000],
+                        "content": compact_out,
                     })
+                if budget_exceeded or len(tool_events) >= MAX_TOOL_CALLS_PER_TURN:
+                    summary_txt, sum_err = _forced_summary_text("已完成充分的数据查询（工具调用已达本轮上限），无需再补充查询。")
+                    if summary_txt:
+                        final_text = summary_txt
+                    else:
+                        final_text = (
+                            f"本次共执行了 {len(tool_events)} 次数据查询（汇总生成提示：{sum_err or '模型超时'}）。为避免无效空等已停止继续查询，请换个更具体的条件（如指定客户或日期）再发我一次。"
+                        )
+                    yield {"type": "delta", "content": final_text}
+                    break
                 continue
 
-            final_text = content.strip() or "已完成处理。"
-            yield {"type": "delta", "content": final_text}
+            if content.strip():
+                final_text = content.strip()
+                yield {"type": "delta", "content": final_text}
+                break
+
+            # content 为空（常见原因：finish_reason=length 时思考链耗尽 max_tokens）：立即强制生成一次正式总结
+            why = "刚才的响应输出长度预算被思考过程用尽，正文为空。" if finish_reason == "length" else "刚才的响应正文为空。"
+            summary_txt, sum_err = _forced_summary_text(why)
+            if summary_txt:
+                final_text = summary_txt
+                yield {"type": "delta", "content": final_text}
+            else:
+                final_text = (
+                    f"已完成 {len(tool_events)} 次 ERP 数据查询，但模型本次未能生成文字汇报（{sum_err or '输出为空'}）。"
+                    "请重试一次或换更简短的指令，我会直接基于已查到的数据给出结论。"
+                )
+                yield {"type": "delta", "content": final_text}
             break
 
-        if not final_text:
-            final_text = "已达到最大工具调用轮次，请细化指令后继续。"
+        if not final_text and tool_events:
+            summary_txt, sum_err = _forced_summary_text("已执行多轮工具查询。")
+            if summary_txt:
+                final_text = summary_txt
+            else:
+                final_text = (
+                    f"已执行 {len(tool_events)} 次工具查询，但未能在限定轮次内汇总成文（{sum_err or '已达最大轮次'}）。"
+                    "请把问题再缩小一点（如指定客户或时间范围）后重试。"
+                )
+            yield {"type": "delta", "content": final_text}
+        elif not final_text:
+            final_text = "模型本次未返回有效内容，请重试或更换模型。"
             yield {"type": "delta", "content": final_text}
 
         _append_messages(
@@ -707,6 +908,7 @@ def _stream_openai_compat_agent(
             engine_key=engine_key,
             mode=mode,
         )
+        op_memory.schedule_post_turn_extract(user_text, final_text, account_id=str(acc.get("id") or ""))
         yield {"type": "done", "elapsed_s": round(time.time() - t0, 1), "engine": engine_key}
     finally:
         with _ACTIVE_PROCS_LOCK:

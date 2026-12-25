@@ -768,8 +768,8 @@
         line-height: 1.6;
         resize: none;
         outline: none;
-        max-height: 160px;
-        min-height: 28px;
+        max-height: 320px;
+        min-height: 72px;
         font-family: inherit;
     }
     .op-textarea::placeholder { color: var(--op-ink-sub); }
@@ -869,7 +869,7 @@
 
         <div class="op-input-wrap">
             <div class="op-input-box">
-                <textarea id="opInput" class="op-textarea" rows="1" placeholder="输入指令直接操作 ERP（例如：汇总今日新询价邮件、查未核销银行流水、给客户起草回复草稿）..."></textarea>
+                <textarea id="opInput" class="op-textarea" rows="3" placeholder="输入指令直接操作 ERP（例如：汇总今日新询价邮件、查未核销银行流水、给客户起草回复草稿）..."></textarea>
                 <button type="button" class="op-send-btn" id="opSendBtn" onclick="handleSendOrStop()">发送</button>
             </div>
             <div class="op-input-hint">
@@ -1221,6 +1221,7 @@
 
         input.value = '';
         input.style.height = 'auto';
+        try { localStorage.removeItem(OP_INPUT_DRAFT_KEY); } catch (e) {}
         document.getElementById('opLatencyHint').textContent = '执行中...';
 
         const box = document.getElementById('opMessages');
@@ -1359,15 +1360,43 @@
         }
     }
 
+    const OP_INPUT_DRAFT_KEY = 'uni_op_input_draft_v1';
+
+    function saveOpInputDraft(val) {
+        try {
+            if (val) localStorage.setItem(OP_INPUT_DRAFT_KEY, val);
+            else localStorage.removeItem(OP_INPUT_DRAFT_KEY);
+        } catch (e) {}
+    }
+
+    function restoreOpInputDraft() {
+        const input = document.getElementById('opInput');
+        if (!input) return;
+        try {
+            const saved = localStorage.getItem(OP_INPUT_DRAFT_KEY) || '';
+            if (saved) {
+                input.value = saved;
+                input.style.height = 'auto';
+                input.style.height = Math.max(72, Math.min(300, input.scrollHeight)) + 'px';
+            }
+        } catch (e) {}
+    }
+
     document.addEventListener('DOMContentLoaded', async () => {
+        restoreOpInputDraft();
+        const input = document.getElementById('opInput');
+        input.addEventListener('input', () => {
+            saveOpInputDraft(input.value);
+            input.style.height = 'auto';
+            input.style.height = Math.max(72, Math.min(300, input.scrollHeight)) + 'px';
+        });
+        window.addEventListener('beforeunload', () => saveOpInputDraft(input.value));
+        window.addEventListener('pagehide', () => saveOpInputDraft(input.value));
+        window.addEventListener('pageshow', (e) => { if (e.persisted) restoreOpInputDraft(); });
+
         await loadStatus();
         await loadSessions(true);
         document.getElementById('opEngineSelect').addEventListener('change', updateMcpDot);
-        const input = document.getElementById('opInput');
-        input.addEventListener('input', () => {
-            input.style.height = 'auto';
-            input.style.height = Math.min(150, input.scrollHeight) + 'px';
-        });
         input.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
