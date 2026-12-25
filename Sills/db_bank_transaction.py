@@ -24,8 +24,9 @@ def generate_batch_id():
 
 def get_transaction_list(page=1, page_size=20, start_date="", end_date="",
                          transaction_type="", is_matched="", payer_name="",
-                         min_amount="", max_amount="", import_batch=""):
-    """分页查询银行流水列表"""
+                         min_amount="", max_amount="", import_batch="", keyword="",
+                         transaction_no="", ledger_no=""):
+    """分页查询银行流水列表（keyword 可同时按交易编号/记账流水号/付款方/收款方模糊搜索）"""
     offset = (page - 1) * page_size
     query = "FROM uni_bank_transaction WHERE 1=1"
     params = []
@@ -45,6 +46,12 @@ def get_transaction_list(page=1, page_size=20, start_date="", end_date="",
     if payer_name:
         query += " AND payer_name LIKE ?"
         params.append(f"%{payer_name}%")
+    if transaction_no:
+        query += " AND transaction_no LIKE ?"
+        params.append(f"%{transaction_no.strip()}%")
+    if ledger_no:
+        query += " AND ledger_no LIKE ?"
+        params.append(f"%{ledger_no.strip()}%")
     if min_amount:
         query += " AND transaction_amount >= ?"
         params.append(float(min_amount))
@@ -54,6 +61,10 @@ def get_transaction_list(page=1, page_size=20, start_date="", end_date="",
     if import_batch:
         query += " AND import_batch = ?"
         params.append(import_batch)
+    if keyword:
+        kw = f"%{keyword.strip()}%"
+        query += " AND (transaction_no LIKE ? OR ledger_no LIKE ? OR payer_name LIKE ? OR payee_name LIKE ?)"
+        params.extend([kw, kw, kw, kw])
 
     count_sql = "SELECT COUNT(*) " + query
     data_sql = "SELECT * " + query + " ORDER BY transaction_time DESC LIMIT ? OFFSET ?"
