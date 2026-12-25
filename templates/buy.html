@@ -164,6 +164,29 @@
     .header-filters input[type="text"] { width: 140px; }
     .header-filters input[type="date"] { width: 120px; }
     .header-filters select { min-width: 80px; }
+    .buy-vendor-select {
+        width: 100%;
+        min-width: 128px;
+        min-height: 32px;
+        padding: 4px 8px;
+        font-size: 13.5px;
+        line-height: 1.4;
+        border: 1px solid var(--border, #cbd5e1);
+        border-radius: 6px;
+        background: #ffffff;
+        color: #0f172a;
+        cursor: pointer;
+        box-sizing: border-box;
+        transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .buy-vendor-select:hover { border-color: #6366f1; }
+    .buy-vendor-select:focus {
+        outline: none;
+        border-color: #6366f1;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    }
+    .buy-vendor-select option { font-size: 14px; padding: 4px 6px; }
+    [data-theme="dark"] .buy-vendor-select { background: #1e293b; color: #f1f5f9; border-color: #475569; }
     .page-actions-dropdown {
         margin-left: auto;
         position: relative;
@@ -309,8 +332,8 @@
                     <th>客户名称</th>
                     <th>报价型号</th>
                     <th>报价品牌</th>
-                    <th>批号(DC)</th>
-                    <th>货期</th>
+                    <th title="双击单元格可修改（同步到关联报价单）">批号(DC)</th>
+                    <th title="双击单元格可修改（同步到关联报价单）">货期</th>
                     <th>采购单价(RMB)</th>
                     <th>销售报价(RMB)</th>
                     <th>数量</th>
@@ -334,8 +357,8 @@
                         style="cursor: pointer; color: var(--primary);">{{ item.buy_mpn }}<button class="copy-btn" onclick="event.stopPropagation(); copyToClipboard('{{ item.buy_mpn }}', this)">复制</button></td>
                     <td class="copyable-cell" ondblclick="editField(this, '{{ item.buy_id }}', 'buy_brand')"
                         style="cursor: pointer; color: var(--primary);">{{ item.buy_brand }}<button class="copy-btn" onclick="event.stopPropagation(); copyToClipboard('{{ item.buy_brand }}', this)">复制</button></td>
-                    <td>{{ item.date_code or '' }}</td>
-                    <td>{{ item.delivery_date or '' }}</td>
+                    <td data-offer-field="date_code" ondblclick="editOfferFieldFromBuy(this, '{{ item.offer_id or '' }}', 'date_code', '批号(DC)')" style="cursor: pointer;" title="双击修改批号（同步更新关联报价单）">{{ item.date_code or '' }}</td>
+                    <td data-offer-field="delivery_date" ondblclick="editOfferFieldFromBuy(this, '{{ item.offer_id or '' }}', 'delivery_date', '货期')" style="cursor: pointer;" title="双击修改货期（同步更新关联报价单）">{{ item.delivery_date or '' }}</td>
                     <td ondblclick="editField(this, '{{ item.buy_id }}', 'buy_price_rmb')"
                         style="cursor: pointer; color: var(--primary); font-weight: 600;">{{ "%.4f"|format(item.buy_price_rmb or 0) }}</td>
                     <td ondblclick="editField(this, '{{ item.buy_id }}', 'sales_price_rmb')"
@@ -343,9 +366,8 @@
                     <td ondblclick="editField(this, '{{ item.buy_id }}', 'buy_qty')"
                         style="cursor: pointer; color: var(--primary); font-weight: 600;">{{ item.buy_qty }}</td>
                     <td style="font-weight: 700;">{{ item.total_amount }}</td>
-                    <td style="min-width: 100px;">
-                        <select onchange="updateVendorChange('{{ item.buy_id }}', this.value)"
-                            style="width: 100%; padding: 2px; font-size: 0.55rem; border: 1px solid var(--border); border-radius: 4px;">
+                    <td style="min-width: 138px;">
+                        <select class="buy-vendor-select" title="选择供应商" onchange="updateVendorChange('{{ item.buy_id }}', this.value)">
                             <option value="">--未选择--</option>
                             {% for v in vendor_list %}
                             <option value="{{ v.vendor_id }}" {% if v.vendor_id==item.vendor_id %}selected{% endif %}>{{
@@ -649,6 +671,44 @@
                 if (value) nodeDiv.classList.add('active');
                 else nodeDiv.classList.remove('active');
             }
+        }
+    }
+
+    async function editOfferFieldFromBuy(td, offerId, field, label) {
+        if (!offerId) {
+            alert('该采购记录未关联报价单，无法修改' + label + '。请先为该订单关联报价单后再修改。');
+            return;
+        }
+        if (td.dataset.editing === '1') return;
+        const currentVal = (td.innerText || '').trim();
+        const newVal = prompt(`修改 ${label}（将同步保存到关联报价单 ${offerId}）：`, currentVal);
+        if (newVal === null || newVal.trim() === currentVal) return;
+
+        const val = newVal.trim();
+        const formData = new FormData();
+        formData.append('offer_id', offerId);
+        formData.append('field', field);
+        formData.append('value', val);
+
+        td.dataset.editing = '1';
+        try {
+            const resp = await fetch('/api/offer/update', { method: 'POST', body: formData });
+            const res = await resp.json();
+            if (res && res.success) {
+                td.textContent = val;
+                td.style.color = '#059669';
+                td.style.fontWeight = '600';
+                setTimeout(() => {
+                    td.style.color = '';
+                    td.style.fontWeight = '';
+                }, 1200);
+            } else {
+                alert((label + '保存失败：') + ((res && res.message) || '未知错误'));
+            }
+        } catch (e) {
+            alert(label + '保存请求失败：' + (e.message || e));
+        } finally {
+            delete td.dataset.editing;
         }
     }
 

@@ -36,7 +36,7 @@ def get_buy_list(page=1, page_size=10, search_kw="", order_id="", start_date="",
 
     query = f"""
     SELECT b.*, ord.order_no, v.vendor_name, v.address as vendor_address, c.cli_id, c.cli_name, c.margin_rate, off.offer_price_rmb,
-           off.inquiry_qty, off.date_code, off.delivery_date, m.customer_order_no, m.manager_id
+           off.offer_id AS offer_id, off.inquiry_qty, off.date_code, off.delivery_date, m.customer_order_no, m.manager_id
     {base_query}
     ORDER BY b.created_at DESC
     LIMIT ? OFFSET ?
@@ -309,6 +309,22 @@ def batch_mark_shipped(buy_ids):
             return True, f"已批量标记 {updated} 条记录为已发货"
     except Exception as e:
         return False, str(e)
+
+def batch_set_buy_vendor(vendor_id, buy_ids=None):
+    """批量设置采购记录的供应商（buy_ids 为 None 时更新全部采购记录），返回更新条数。"""
+    vid = str(vendor_id or "").strip() or None
+    with get_db_connection() as conn:
+        if buy_ids is None:
+            res = conn.execute("UPDATE uni_buy SET vendor_id = ?", (vid,))
+        else:
+            clean_ids = [str(x) for x in buy_ids if str(x or "").strip()]
+            if not clean_ids:
+                return 0
+            ph = ",".join(["?"] * len(clean_ids))
+            res = conn.execute(f"UPDATE uni_buy SET vendor_id = ? WHERE buy_id IN ({ph})", [vid] + clean_ids)
+        conn.commit()
+        return int(getattr(res, "rowcount", 0) or 0)
+
 
 def update_buy(buy_id, data):
     try:
