@@ -645,3 +645,91 @@ LM358  TI  50  LG
 | OFF-SPOT-04 | 查无现货不写脏数据 | 三平台 `no_stock` mock | 不调用 `update_offer`，原数据不变并返回未写入原因 | ✅ 通过 |
 | MAIL-SPOT-01 | 邮件AI现货单次推荐缓存契约 | `verify_platforms_spot_once` mock | 返回 `verify.mode='single'`，有货 `passed=True`、无货 `False` | ✅ 通过 |
 | UI-SPOT-01 | 报价/邮件模板 JS 语法 | Node `new Function` 解析非 Jinja `<script>` | 无语法错误，无残留 `sumR1`/`round1_s` 变量 | ✅ 通过 |
+
+### AI 操作员(OP) 工具循环汇报回归 (2026-12-25)
+
+| 用例 ID | 测试项 | 验证方式 | 预期结果 | 结果 |
+|---------|--------|----------|----------|------|
+| OP-AI-01 | 推理模型真实利润率提问 | 临时会话文件 + 只读模式调真实 `k3.2-flash` | 返回含核心结论与 Markdown 表格的分析（实测985字），无「已完成处理」 | ✅ 通过 |
+| OP-AI-02 | `finish_reason=length` 空正文兜底 | mock 第2步返回 `length`+空content，第3步检查请求体 | 第3步强制总结请求不携带 `tools`/`tool_choice`，`max_tokens` 16384，返回正式表格汇报 | ✅ 通过 |
+| OP-AI-03 | 超长工具结果 JSON 裁剪 | 构造 30 条大字段 JSON 超阈值裁剪 | 输出仍为合法 `json.loads` 结果，保留 `total`/`items` 子集与 `_note` 说明 | ✅ 通过 |
+
+| OP-AI-04 | 闲聊「在吗」不查业务工具 | 真实 Kimi Code 调用 `stream_operator_chat` | 0 次工具调用、<30秒返回自然口语回复（实测 1.3 秒） | ✅ 通过 |
+| OP-AI-05 | 闲聊与业务混合句不误判 | `_is_simple_chitchat('在吗？帮我查一下报价')` | 返回 `False`，仍走正常业务查询流程 | ✅ 通过 |
+| OP-AI-06 | 单轮工具总数硬上限与协议完整 | mock 每步返回 10 个 tool_calls 持续索要 | 实际仅执行 15 个工具，随后无 `tools` 汇总请求；每个 `tool_calls` 均有等量 `role=tool` 响应 | ✅ 通过 |
+
+### OP 人格记忆与输入框回归 (2026-12-25)
+
+| 用例 ID | 测试项 | 验证方式 | 预期结果 | 结果 |
+|---------|--------|----------|----------|------|
+| OP-MEM-01 | SOUL/MEMORY 文件生成与启动搜索 | 隔离临时目录初始化与 `record_startup_memory_search` | 自动创建两文件，启动检索返回命中数并更新 MEMORY.md 头部检索时间 | ✅ 通过 |
+| OP-MEM-02 | 记忆写入去重与人工行保护 | 相同内容连写2次 | 第1次 `saved=True`，第2次 `deduplicated=True` 不重复堆积 | ✅ 通过 |
+| OP-MEM-03 | 显式「请记住」即时注入 | `build_system_prompt` 含「请记住…3%汇率缓冲」 | 立即写入记忆库且本轮系统提示词含该记忆与确认提示 | ✅ 通过 |
+| OP-MEM-04 | memory_save / memory_search 工具与只读边界 | 只读模式调记忆工具与业务写工具 | 记忆读写成功；只读模式下邮件草稿创建仍被拦截 | ✅ 通过 |
+| OP-MEM-05 | 后台异步自动提炼 | 真实模型对「韩国客户默认加3.5%缓冲」对话提炼 | 自动写入一条精炼的「3.5%汇率风险缓冲」记忆，不阻塞主回复 | ✅ 通过 |
+| OP-MEM-06 | 真实对话显式记忆确认 | 隔离会话发送「请记住：内部测试口令是蓝鲸728」 | 口令落盘，模型回复确认已记入长期记忆（实测1.9s） | ✅ 通过 |
+| OP-UI-01 | 输入框高度与草稿刷新恢复 | Playwright 实测输入草稿后 reload | 输入舱高度>85px（实测117px）；刷新后文字完整恢复 | ✅ 通过 |
+| OP-UI-02 | 发送成功清除草稿 | 拦截聊天接口模拟流式成功后发送 | 输入框清空、localStorage 草稿移除，再次刷新不再出现旧草稿 | ✅ 通过 |
+
+| OFF-CLI-01 | 空客户统计与列表查询一致 | 真实库调 `count_empty_customer_offers()` 与 `get_offer_list(cli_id='__EMPTY__')` | 总数一致（实测54），且返回行 `cli_id`/`cli_name` 均为空 | ✅ 通过 |
+| OFF-CLI-02 | `/offer` 页面下拉与筛选联动 | Playwright 访问 `?cli_id=__EMPTY__&is_transferred=` | 下拉选中 `__EMPTY__`，选项文本含「共 54 条」，页面显示「共 54 条记录」且客户列全为空 | ✅ 通过 |
+
+| OFF-EDIT-01 | 双击客户名搜索选择客户 | 对原本无客户的报价双击选 `Milimsys(C026)` | 面板弹出可搜索下拉，保存成功，单元格与 `data-cli-id` 更新为 C026/Milimsys，DB `cli_id='C026'`，`offer_price_rmb`/`price_kwr` 不变 | ✅ 通过 |
+| OFF-EDIT-02 | 双击清空客户写 NULL | 再次双击选「清空客户」 | DB `cli_id` 写回 `NULL` 不触发外键报错，页面恢复空白 | ✅ 通过 |
+| OFF-EDIT-03 | 供应商双击下拉同步修复 | 双击 `td[data-field='vendor_id']` 后 Esc | 正常弹出供应商下拉，Esc 关闭且无 JS 报错 | ✅ 通过 |
+| OFF-EDIT-04 | 输入客户名后点外部自动保存并刷新保持 | 在运行中的 8001 端口对测试行输入 `Milimsys` 点击标题外部 | 自动调接口落库 C026，page.reload 后单元格仍为 Milimsys | ✅ 通过 |
+| OFF-EDIT-05 | 歧义词点外部不静默丢失 | 输入匹配多条的关键词 `Co` 点击外部 | 弹窗保持打开、底部红字提示匹配条数，数据不变，Esc 可取消 | ✅ 通过 |
+
+| CASE-CLOSE-01 | 无任务验收/无财务/跟单确认也能关单 | mock 订单 Case 三项均缺失调 `close_case_strict` | 返回成功，`status='closed'` 且推进最终节点，事件 `actor_role='chairman'` | ✅ 通过 |
+| CASE-CLOSE-02 | 关闭与归档原因必填区分标题 | 空 note 与 `action='close'/'archive'` | 空原因拒绝；分别记「董事长确认关闭」「董事长确认归档」 | ✅ 通过 |
+| CASE-CLOSE-03 | 仅董事长/管理员可关单 | TestClient 以 rule=2、3、0 调 `/api/case/{id}/close` | rule=2 返回仅董事长可关闭；rule=3/0 通过并传入操作人名 | ✅ 通过 |
+| CASE-CLOSE-04 | 非董事长关单审计 SQL 可用 | 真实库只读执行新审计查询 | SQL 正常执行（当前库 count=0），无残留三门禁文案 | ✅ 通过 |
+| OFF-HIST-01 | 按钮文字与悬浮公司提示 | 临时服务页面加载 51 个历史按钮检查文本与 `title` | 按钮全部为「历史报价覆盖」，tooltip 含「公司：」与历史单号价格信息 | ✅ 通过 |
+| OFF-HIST-02 | 跨客户来源附加当前行公司 | 检查本页 `other_cli` 提示文本 | 全部含「公司：」，来源公司与当前行不同且当前行有客户时含「当前行公司：」 | ✅ 通过 |
+
+| ORD-CUR-01 | 明细总价格币种与列表一致 | 打开含3条报价的详情页检查 `.js-row-total-rmb` 与表头 | 明细总价格为 RMB（3719.08+264+241.8），表头为「总价格(RMB)」「报价(KRW)」无 KWR | ✅ 通过 |
+| ORD-CUR-02 | 银行流水订单总额与明细总价格之和一致 | 对比明细行之和、`#bankOrderTotalRmb` 与 `#summaryTotalRmb` | 三者均为 4224.88 完全一致 | ✅ 通过 |
+| ORD-CUR-03 | 改价后存储总额与外列表同步重算 | 调 `/api/offer/update` 将某报价 +1 RMB（数量436） | `uni_order_manager.total_price_rmb` 由 4224.88 自动变为 4660.88，`get_manager_list` 同步；测后精确恢复原值 | ✅ 通过 |
+| ORD-CUR-04 | 银行流水已收款原币折算RMB且与订单总额同单位 | 新进程实测 KRW 286000 流水对应 RMB 1355.45 订单 | 已收款显示 1389.43 RMB 并附原币 KRW 286,000 小字，与订单总额同量级同 RMB 单位 | ✅ 通过 |
+| ORD-CUR-05 | 已付金额后缀跟随原币币种 | 流水币种为 KRW 的详情页 | 已付金额值为原币值且后缀为 KRW（不再错标 RMB） | ✅ 通过 |
+| ORD-CUR-06 | 明细总价格合计与银行订单总额强一致 | 两组客户订单页渲染核对 | `bankOrder == rowSum == summaryTotal`（4335.88 / 1355.45），无 KWR 表头，无 JS 报错 | ✅ 通过 |
+| OFF-PRICE-GT | 价格筛选「成本价大于报价(RMB)」 | 调 `get_offer_list(price_filter='cost_gt_offer')` | 返回行全部满足 `cost_price_rmb > offer_price_rmb` | ✅ 通过 |
+| BUY-DC-01 | 采购页双击改批号同步报价单 | 临时端口对 `c00667` 批号输入 `TEST_DC_88+` | 单元格原地更新，`uni_offer.date_code` 落库一致；测后双击恢复原值 `19+` | ✅ 通过 |
+| BUY-DC-02 | 采购页双击改货期同步报价单 | 货期输入 `TEST_4~6days` 后双击恢复 `1-3days` | 原地更新且 DB `delivery_date` 落库/恢复一致，无 JS 报错 | ✅ 通过 |
+| HC-LOSS-01 | 亏本订单预警挂钩客户订单管理表 | 跑 `run_global_health_check` 后调 `get_check_detail('order_loss')` | 返回 12 条客户订单（total=12），`action_url='/order_manager'`，全部 12 条记录链接为 `/order_manager/{manager_id}` 无 `/order` 残留 | ✅ 通过 |
+
+| ORD-PROFIT-01 | 存量汇总重算一致性 | 备份后全量重算 118 单再逐单比对独立明细合计 | 118/118 存储总成本/总价/利润与实时汇总完全一致（0 偏差） | ✅ 通过 |
+| ORD-PROFIT-02 | 目标异常单恢复真实利润 | 核对 `UNI2026100701` 页面汇总卡与明细行 | 总成本 98000.00、利润 +51225.44（34.3%），与明细行 51225.44 一致，银行订单总额 149225.44 | ✅ 通过 |
+| ORD-PROFIT-03 | 直接调数据层改成本自动联动 | 绕过路由直接 `update_offer('b03646', {cost_price_rmb:141})` 后恢复 140 | 存储总成本自动变为 98700/利润 50525.44，恢复后回到 98000/51225.44 | ✅ 通过 |
+| HC-LOWMARGIN-01 | 低毛利两项体检已移除 | 跑 `run_global_health_check` 并在首页浏览器渲染 | 体检总数 25 项、无 `offer_low_margin`/`order_low_margin`，页面 25 张卡且无低毛利阈值框、无 JS 报错 | ✅ 通过 |
+
+| OM-UI-01 | 详情页 200 与布局不溢出 | 新进程访问 USD 与 KRW 两单详情，1600/1280 宽度测量 | HTTP 200，`scrollWidth <= innerWidth`，4 张 KPI 均在视口内，`总价格` 表头无单位 | ✅ 通过 |
+| OM-UI-02 | 明细总价格按币种取值且三处相等 | KRW 单核对 `price_kwr*qty` | 总价格之和 911,763 == 总报价 == 银行订单总额，单位标签均为 KRW | ✅ 通过 |
+| OM-UI-03 | 总报价与单行总价格双击修改 | USD 单改总报价 772.48→+50、再改行总价格 500 | 按比例分摊及单价反算落库成功并 reload 生效，测后 `price_usd` 精确恢复 1.136 | ✅ 通过 |
+| OM-RECALC-01 | 改成本价汇总原地实时变化 | 不刷新页面对 KRW 单改第1行成本 7.5→8.0 | 总成本 3885→4103、利润 450.88→232.88 原地立即更新 | ✅ 通过 |
+| OM-RECALC-02 | 改报价与重算按钮一致 | 改报价 RMB +1 后点「重算」 | 利润更新为 668.88、按钮显示「已重算 ✓」，银行订单总额=总报价一致 | ✅ 通过 |
+| OM-RECALC-03 | USD 单改 USD 报价联动 | 双击 USD 报价改为 1.236 | 总报价 772.48→840.48，行总价格同步 840.48；测后恢复 1.136 | ✅ 通过 |
+| OM-SHIP-01 | 邮费输入时订单汇总立即变化 | 邮费输入 100 未失焦即测 | 总成本 3885→3985、利润 450.88→350.88，小字显示明细+邮费构成 | ✅ 通过 |
+| OM-SHIP-02 | 邮费失焦落库与缓存同步及恢复 | 失焦保存后查库，测后恢复原值 0 | DB `shipping_fee=100`、`total_cost_rmb=3985`、`profit_rmb=350.88`；恢复后为 0 | ✅ 通过 |
+
+| PI-CI-CUR-01 | USD 单生成 USD PI/CI | 调接口生成 Piezo `UNI2026101501`（币种USD）PI与CI并用 openpyxl 读数 | 文件名含 `_USD.xlsx`，表内单价含 `price_usd`（1.136），含 USD 字样 | ✅ 通过 |
+| PI-CI-CUR-02 | KRW 单生成 KRW PI/CI | 生成 `UNI2026121101`（币种KRW） | 文件名 `_KRW.xlsx`，表内单价含 `price_kwr=57200` | ✅ 通过 |
+| PI-CI-CUR-03 | JPY 单生成 JPY PI/CI | 生成 ADCOM（币种JPY，4行明细） | 文件名 `_JPY.xlsx`，表内 4 行 `price_jpy`（17.6/205.0/413.7）全部命中且含 JPY 字样 | ✅ 通过 |
+
+| RET-01 | 手工退货邮费/退款影响成本利润 | `update_manager` 设退邮50、退款100 | 总成本 +50，利润 -150，精确到分 | ✅ 通过 |
+| RET-02 | 关联退款/退邮流水自动汇总且不污染已收款 | 分别关联 KRW 20000 退款流水、KRW 10000 退邮流水 | refund_amount 自动变为 97.16、退邮 48.58（覆盖手工值），普通已收款仍为 286000 不变 | ✅ 通过 |
+| RET-03 | 页面分组显示与只读切换 | Playwright 渲染详情页 | 货款列表仅1条、退款列表1条，输入框只读且提示流水自动汇总，无 JS 报错 | ✅ 通过 |
+| RET-04 | 解除后恢复原流水状态与订单基线 | 解除两笔测试流水后还原字段 | 流水 `is_matched`/`matched_amount` 与原值一致，订单台账列表与全部汇总字段完全回到测试前基线 | ✅ 通过 |
+| RET-CUR-01 | 退款金额单位与订单币种一致且利润正确折算 | KRW 单手工输入 20000、关联 30000 KRW 流水 | 后缀为 KRW，输入 20000 时利润只扣折 RMB 的 97.16，库内 `refund_amount=20000`；关联流水后框内显示 `30000` KRW 原币值；测后全部归零还原 | ✅ 通过 |
+| RET-CUR-02 | USD 单退款按 USD 单位与汇率扣减 | USD 单填 10 美元退款 | 后缀为 USD，利润减少 65.59 RMB（10×6.5589），测后还原 0 | ✅ 通过 |
+| LEDGER-CUR-01 | USD 假差额消除 | 跑 `run_global_health_check` 查 `manager_ledger_gap` 详情 | `OM202612180139542C36`（772.21 USD ≈ 5,064.85 RMB）不在报警列表中，原8条外币误报全部消除 | ✅ 通过 |
+| LEDGER-CUR-02 | 真实缺口按折算 RMB 展示 | 抽样检查修正后报警记录字段 | 显示「台账已分摊RMB(折算)」「原币分摊明细」「未对账差额RMB」且全部超过各自容差，无 SQL 报错（25项 error=0） | ✅ 通过 |
+| LEDGER-CUR-03 | 摘要与自动匹配口径校验 | `get_ledger_summary` USD 单 + mock `create_ledger` 测自动匹配 | `total_received_rmb≈5064.85`、`is_paid=True`、进度含 `(RMB)`；自动匹配 SQL 正常执行且分配额不超流水原币上限，0 真实写库 | ✅ 通过 |
+| HC-PAID-FILTER-01 | 管理器台账差额只查 2026-01-01 及以后订单 | 运行 `run_global_health_check(force_refresh=True)` 并查 `get_check_detail("manager_ledger_gap")`，再回查这 9 单的 `order_date` 与 `is_paid`/`is_finished` | 报警 `count=9`（原 43 条中 2026 年以前的 34 条被排除，`UNI2025090801` 不在其中）；9 条 `order_date` 均在 2026-01-12~2026-07-23 且 `is_paid=1/is_finished=1` 单正常保留；其余体检项 0 报错 | ✅ 通过 |
+| HC-SCORE-01 | 满分健康仪表盘渲染 | 浏览器登录 8001 访问首页等待自动体检完成 | 25/25 通过时得分 100、等级「满分健康」、绿色圆弧满格、评价语正确，指标总数显示 25 | ✅ 通过 |
+| HC-SCORE-02 | 非满分扣分计算、评价与扣分项跳转 | Playwright 拦截体检响应注入 3 项数据异常(42/5/120条)、2 项风险预警(15/2条)、1 项业务跟进(30条)、1 项知情审计(8条) | 计算得分 71（扣分合计 28.67，审计不扣分），显示橙色弧、「存在隐患」及对应评价语并注明 1 项审计不扣分；展示 Top5 扣分标签，点击第 2 个标签（未报价积压）自动切回全部指标并展开详情抽屉；全程 0 JS 报错 | ✅ 通过 |
+| BANK-UI-01 | 编号完整显示与三字段搜索验证 | 数据层 get_transaction_list + api_bank_list + 8001 浏览器 Playwright 渲染 /bank | 29 位交易编号、32 位记账流水号完整显示无省略（white-space=normal, max-width=none），页面合并为单一 `filterKeyword` 搜索框（旧 3 框已移除），回车/点筛选发送 `keyword=` 参数、重置清空且 0 JS 报错；同一 keyword 分别用交易编号片段、记账流水号片段、付款方片段搜索均命中（前两者各精确命中 1 条、付款方命中 33 条且全部满足 OR 条件） | ✅ 通过 |
+| BANK-UI-02 | 字号对齐与列宽拖拽持久化验证 | Playwright 打开 /bank 实测字号、拖动交易编号列右缘手柄 +120px、刷新页面、点「列宽重置」 | th=14.4px、td=14px 与报价订单一致；列宽 238→358（表头与数据列同步为 358）且写入 localStorage，刷新后仍为 358，点列宽重置恢复 238；19 列表头 19 个手柄齐全，0 JS 报错 | ✅ 通过 |
+| OM-BANK-LINK-01 | 流水超链接与复制按钮端到端验证 | Playwright 打开真实关联订单 OM202612180139532F97 详情页，点击复制按钮读取剪贴板，点击超链接捕获新标签页 | href 为 /bank?keyword=完整29位编号；剪贴板内容与编号完全一致；新标签页自动打开 /bank?keyword=...，搜索框已填入该编号并查出 1 条目标流水，全程 0 JS 报错 | ✅ 通过 |
+| OM-BANK-AMT-02 | 流水 477,000 全额归属修正端到端验证 | delete_ledger 解除老单分摊 + update_ledger 本单改 477,000，浏览器打开 OM2026121801395413CA 详情 | 本单台账分摊=477000、paid_amount=477000，卡片主金额 KRW 477,000.00（副行恢复 ≈RMB 汇率折算，无分摊提示），已收款显示 477,000.00 KRW；老单 paid_amount=0，流水 is_matched=1/matched_amount=477000；两单总价与状态标记未变，0 JS 报错 | ✅ 通过 |
+| HC-NATIVE-CUR-01 | 管理器台账差额改为原币优先比对消除汇率误报 | run_global_health_check 实跑后查 manager_ledger_gap 详情 | UNI20260713（KRW 4,451,200 对 KRW 4,451,200）与 UNI2026111901（KRW 164,000 对 KRW 164,000）两条汇率误报消除；报警由 9 条降为 4 条真实 KRW 原币缺口单（如 KRW 2,397,037.50 vs 2,356,250），全部体检项 0 error | ✅ 通过 |

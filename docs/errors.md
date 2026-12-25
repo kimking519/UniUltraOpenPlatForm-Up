@@ -1,5 +1,223 @@
 # 错误记录与修复方案
 
+## 2026-12-25: 客户订单详情银行流水金额显示 241,006.04 而非 477,000 韩元
+
+### 根因分析
+订单 OM2026121801395413CA（UNI2026012102，总价 KRW 477,000）关联的银行流水 BT-20261218011338-998F 原始金额确为 KRW 477,000。因两个订单的 transaction_code 填了同一交易编号（2025 年老单 UNI2025012102 的前导 0 在 Excel 中丢失为 19901...），历史导入（2026-12-18 01:39:54）将同一笔流水同时关联到两单并拆分了 allocation_amount：本单 241,006.04 + 老单 UNI2025012102 235,993.96 = 477,000.00。详情卡片原本展示 allocation_amount（分摊额）故显示非全额。
+
+### 处理方案
+1. 展示层（已完成）：卡片主金额改为银行流水总额 transaction_amount，部分分摊时附橙色「本单分摊」小字说明。
+2. 数据层（已按用户确认执行完成）：通过 `delete_ledger('LED-20261218013954-4BFEAE96')` 先解除老单 UNI2025012102 的分摊，再 `update_ledger('LED-20261218013954-85158D35', allocation_amount=477000)` 将本单分摊改为全额。结果：本单 `paid_amount` 241006.04→477000.0、老单 `paid_amount` 235993.96→0.0，两单总价缓存与 `is_paid`/`is_finished` 人工标记均未变动；流水 `BT-20261218011338-998F` `is_matched=1`、`matched_amount=477000`。注意老单的 `transaction_code` 仍保留 `1990100019000026030422726243`（未按用户指示清空），手动再次执行「批量补关联流水」时仍可能按交易编码重新挂上该笔流水。
+
+## 2026-12-25: 已完结历史订单在「管理器台账差额」体检中误报（客户先付款/合并打款）
+
+### 问题描述
+客户订单如 `UNI2025090801`（`OM2026121801395362B7`）标记已完结，管理器汇总 RMB 118,473.87，但体检报台账已分摊折算只有 RMB 70,549.78，差额 RMB 47,924.09。
+
+### 根因分析
+业务上客户先合并/预付打款，历史允许一笔银行流水对应多个订单；历史导入时受「一单一交易编码」限制只关联了部分流水，差额挂在其他流水或未补挂。所有 43 条报警单经核查 100% 均为 `is_paid=1 且 is_finished=1`，属于人工已确认收款的历史账务状态，并非未收款风险。而体检未过滤 `is_paid`/`is_finished`，把历史已人工确认完结的单重新报为风险。
+
+### 修复方案（用户最终确认：按订单日期过滤）
+先按用户选定改动 A 加了 `is_paid=0 AND is_finished=0`，随后用户要求改为「不要忽略已付款/已完结，只忽略 2026-01-01 以前的数据」。最终 SQL 过滤条件为：`COALESCE(m.total_price_rmb, 0) > 0 AND m.order_date >= '2026-01-01'`，同步更新 `rule_desc`/`how_to_fix` 与函数 docstring；不放开一单多流水补关联逻辑，不修改任何历史订单、流水或台账数据。验证结果：报警 9 条，全部为 2026-01 至 2026-07 订单（含已付款已完结单），2025 年订单 `UNI2025090801` 已排除。
+
+## 2026-12-25: 跳转客户订单详情页时闪出大图标（FOUC 未套样式先渲染）
+
+### 问题描述
+打开/跳转到 `/order_manager/{id}` 详情页瞬间会闪出一个大图标。
+
+### 根因分析
+详情页 `<style>` 块放在第 549 行（在所有页面正文和 `#addOrderModal`/`#purchaseModal` 两个弹窗 HTML 之后），且两个弹窗没有内联 `display:none`（只靠后面的 CSS 隐藏），其中添加报价弹窗内的放大镜 SVG `.om-search-icon` 等多个 `<svg>` 标签没有写 `width`/`height` 属性。浏览器流式解析 HTML 在读到第 549 行样式前会先绘制页面，导致弹窗短暂可见且 SVG 按浏览器默认大尺寸（300×150）渲染，形成大图标闪现。
+
+### 修复方案
+1. `layout.html` 的 `<head>` 末尾新增通用 `{% block extra_css %}` 槽位（对其他页面默认空块无影响）；将详情页整个 `<style>` 块移入该槽位（在 `<head>` 内先于首屏绘制加载）。
+2. `#addOrderModal`、`#purchaseModal` 直接加内联 `style="display: none;"` 兜底（弹窗打开/关闭 JS 直接写 `style.display` 完全兼容）。
+3. 详情页所有缺少宽高的 `<svg>` 补齐固定像素属性（搜索图标 18×18，其余小图标 16×16）。
+
+### 验证结果
+模板热更新在 8001 生效（无需重启）。用 MutationObserver + RAF 在普通模式与 6 倍 CPU 降速下全程监测：首屏可见 SVG 最大宽度仅 26px、无任何 >60px 的大图标出现；两个弹窗打开（display=flex）与关闭（display=none）均正常。
+
+---
+
+## 2026-12-25: 体检「管理器台账差额」把美元/韩元原币当人民币相减致误报与漏报，台账自动匹配混算币种
+
+### 问题描述
+客户订单 `UNI2026101501`（USD 单，RMB 总价 5,064.84）在银行流水有 `772.21` 分配额，体检报「台账已分摊RMB 772.21、差额RMB 4,292.63」。实际该笔分配是 **USD 772.21 美元**（按汇率 6.5589 折算 RMB 5,064.85，与总价仅差 0.01 元汇率尾差），货款早已收齐。
+
+### 根因分析
+1. `_build_manager_ledger_gap` SQL 直接 `SUM(bl.allocation_amount)` 不区分币种，把原币数当 RMB 与 `total_price_rmb` 相减，阈值仅 `> 0.01` 无汇率容差；且未过滤 `biz_type`，退款/退邮流水也会被算入分摊。结果：对小额 USD/JPY 原币单造出假缺口（旧口径当前 8 条全是此类误报）；对几十万/上百万的 KRW 流水又误判已超额收齐，掩盖了约数十单真实收款缺口。
+2. 同类币种混算：`get_ledger_summary` 将原币 `total_received` 与 RMB `total_price` 比较计算 `payment_progress` 和 `is_paid`；`auto_match_by_payer_name` 拿原币 `tx_amount` 和「RMB总价 − 原币paid_amount」做金额相近比较，且 SQL 中字面量 `'%'` 在 PostgreSQL psycopg3 下触发占位符转义错误直接崩溃；`batch_link_transactions` 拿订单 RMB 金额与流水原币剩余额做 `min()`/分摊，导致单订单只分摊到一千多原币。
+
+### 修复方案
+1. 体检 `_build_manager_ledger_gap`：逐笔按流水币种 `convert_currency_to_rmb` 折算 RMB 汇总，只统计 `biz_type='payment'` 货款流水；差额需 `> max(10元, 订单总额0.5%)` 容差才预警；详情同时展示折算 RMB、原币分摊明细与允许容差，按钮直达 `/order_manager/{manager_id}`；`rule_desc` 与修改建议同步更新。
+2. `get_ledger_summary` 用货款流水 RMB 合计计算进度与已付判定并返回 `total_received_rmb`。
+3. `auto_match_by_payer_name` 将订单未收尾款 RMB 用 `convert_currency` 换算到流水原币后再做 ±10% 相近比较；SQL 中 `'%'` 改为绑定参数避免 psycopg3 转义报错；创建关联时分配额不超过流水剩余可分配原币额。
+4. `batch_link_transactions` 将未分配订单的 RMB 金额先换算到流水原币币种，再计算分摊权重与 `min()` 分配上限。
+
+### 影响模块与验证
+- `Sills/tracker_health_check.py`、`Sills/db_bank_ledger.py`、`Sills/db_order_manager.py`（不改表结构、不改任何真实数据；修复后 `UNI2026101501` 等 8 条外币误报全部消除，25 项体检 SQL 报错为 0，mock 测试未产生任何真实台账写入）
+
+---
+
+## 2026-12-25: 订单详情顶部汇总卡「已收款 (RMB)」一直显示 `--` 空白
+
+### 问题描述
+订单详情页顶部第 4 张汇总卡「已收款 (RMB)」金额位置一直显示 `--`，而左下方银行流水卡的「已收款」正常有值。
+
+### 根因分析
+重构流水加载与汇总实时重算时，进度条与百分比胶囊已改为在 `recalcDetailDOM()` 中通过 `window._lastRecvRmb` 更新，但大数字元素 `#sumReceivedRmb` 的 `textContent` 赋值在替换 `loadBankLedgers` 时被遗漏，DOM 初始占位符 `--` 无人覆盖。
+
+### 修复方案
+在 `recalcDetailDOM()` 中补充 `setTxt('sumReceivedRmb', fmtComma(recvRmb))`，并同步注释说明。已在运行中的 8001 实测 KRW 单显示 4,331.28、USD 单显示 5,064.85（均与左侧流水卡折算 RMB 一致）。
+
+### 影响模块
+- `templates/order_manager_detail.html`
+
+---
+
+## 2026-12-25: 客户订单管理生成PI/CI币种错误（USD单生成成KRW的PI/CI）
+
+### 问题描述
+客户订单管理列表中币种（`transaction_currency`）为 USD 的订单（如 `UNI2026101501`），勾选后点「生成PI」实际生成的是 KRW 模板的 PI；JPY 订单同理也会先命中 KRW。
+
+### 根因分析
+`/api/order_manager/generate_pi` 与 `/api/order_manager/generate_ci` 的币种判断为：`if total_price_kwr > 0: KRW elif total_price_usd > 0: USD elif total_price_jpy > 0: JPY`（报价行价格字段也同样先判 `price_kwr > 0`）。但系统里每条报价单都会被汇率换算自动填上 `price_kwr`/`total_price_kwr`，导致所有币种非零的 KRW 值永远优先命中，USD/JPY 订单几乎全部走错为 KRW。
+
+### 修复方案
+1. `Sills/db_order_manager.py` 新增 `resolve_doc_currency(manager)`：直接取订单交易币种 `transaction_currency`（经 `resolve_order_currency` 归一化为 KRW/USD/JPY，与列表「币种」列完全一致；模板无对应币种时兜底 KRW）。
+2. `main.py` 两个接口统一改为 `currency_type = resolve_doc_currency(manager)` 并映射对应生成器：PI 分别走 `generate_pi_from_offers`（KRW）/`generate_pi_us_from_offers`（USD）/`generate_pi_jp_from_offers`（JPY）；CI 分别走 `generate_ci_kr_from_offers`/`generate_ci_us_from_offers`/`generate_ci_jp_from_offers`。生成器内部各自正确读取 `price_kwr`/`price_usd`/`price_jpy`。
+3. 返回 `message` 附带币种数量分布（如 `币种：USD:1`），文件名保留 `_USD/_KRW/_JPY` 后缀；前端确认弹窗提示按订单币种选模板，结果弹窗展示生成的文件名与失败明细。
+
+### 影响模块
+- `main.py`、`Sills/db_order_manager.py`、`templates/order_manager.html`（未改表结构）
+
+---
+
+## 2026-12-25: 订单详情页 UI 改造时银行卡上移导致 `_orders_total_rmb` 未定义 500
+
+### 问题描述
+重构 `order_manager_detail.html` 侧边卡片顺序后，`/order_manager/{id}` 全部返回 HTTP 500，浏览器看不到 `.om-detail-layout`。
+
+### 根因分析
+`{% set _ns_tot %}` 与 `{% set _orders_total_rmb %}` 定义块原先放在 `<!-- 银行流水卡片 -->` 正上方；上移脚本按注释锚点切片移动卡片时只包含注释本身，把这 3 行 `set` 留在了原位置，导致前移后的银行卡片引用 `_orders_total_rmb` 时变量尚未定义（`jinja2.exceptions.UndefinedError: '_orders_total_rmb' is undefined`）。
+
+### 修复方案
+将所有汇总与币种派生变量（`_oc`、`_cur_pf`、`_ns_row`、`_orders_total_native`、`_orders_total_rmb`）统一放到 `{% block content %}` 内 `.om-cockpit` 容器顶部只定义一次，删除下方残留定义；所有模板变量均带 `is defined` 兜底以兼容未重启旧进程上下文。用 `TestClient(raise_server_exceptions=True)` 与真实新进程 uvicorn 双重验证返回 200。
+
+---
+
+## 2026-12-25: 客户订单详情页汇总利润与明细利润矛盾（如明细赚5.1万汇总却亏125万）
+
+### 问题描述
+客户订单详情页 `UNI2026100701`：明细行成本 140、报价 213.1792、数量 700，明细利润 `+51,225.44 RMB`；但顶部「订单汇总」卡却显示总成本 `1,400,000 RMB`、利润(RMB) `-1,250,711`，体检也因此误报亏本。
+
+### 根因分析
+1. `uni_order_manager` 的 `total_cost_rmb`/`total_price_rmb`/`profit_rmb` 是关联/取消关联报价那一刻写入的缓存快照（当时成本误录为 2000，2000×700=1,400,000），后来报价单成本改为 140、单价微调后，缓存未更新。
+2. 重算函数 `recalculate_manager_totals` 之前只在关联/移除报价时触发；后续补的挂钩只挂在网页路由 `/api/offer/update` 上，而「最优现货价」「历史报价覆盖」（直接 SQL UPDATE uni_offer）等入口绕过路由直接调 `Sills.db_offer.update_offer` 或直接写 SQL，全部漏掉重算。
+3. 页面两套口径并存：明细行 `get_manager_offers` 用当前 `uni_offer` 现算利润（+5.1 万），而汇总卡读存储的 `manager.profit_rmb`（-125 万），同一页自相矛盾。全库 118 单排查：14 单存储总成本失真、34 单存储利润失真。
+
+### 修复方案
+1. 统一计算函数 `_compute_totals_from_rows` 与批量查询 `_fetch_live_totals_map`（与 `get_manager_offers` 同一 JOIN 链，按明细行四舍五入到分求和，`profit_rmb = round(总价-总成本, 2)`），同时供 `recalculate_manager_totals` 落库和读取覆盖使用；`get_manager_list`、`get_manager_by_id` 读取时统一用实时明细汇总覆盖存储字段，外列表、详情汇总卡、银行订单总额永远自洽。
+2. 联动重算下沉到 `Sills/db_offer.py`：`update_offer` 在改价格/成本/数量字段提交成功后自动调 `recalculate_managers_for_offer`（覆盖最优现货、网页编辑等所有走 `update_offer` 的入口），`copy_offer_from_history` 直接 SQL 更新后也补挂钩；`main.py` 路由里重复挂钩移除。
+3. 存量数据修复：全库 118 单原汇总字段先备份至 `.backups/manager_totals_before_profit_fix_20261225_164025.json`，再执行 `recalculate_all_manager_totals()` 全量重算（重算后 118/118 校验零偏差）。
+
+### 影响模块
+- `Sills/db_order_manager.py`、`Sills/db_offer.py`、`main.py`（未改表结构）
+
+---
+
+## 2026-12-25: 客户订单详情总价格币种与列表不一致、银行流水订单总额与明细总价格不一致
+
+### 问题描述
+1. 客户订单管理列表 `/order_manager` 显示 `总价(RMB)`，点进详情 `/order_manager/{id}` 后明细表「总价格」显示的却是韩元数值。
+2. 详情页「银行流水」卡片中的「订单总额」（RMB）与明细表「总价格」列合计对不上。
+
+### 根因分析
+1. `order_manager_detail.html` 明细「总价格」列模板优先取 `order.price_kwr`（非零时优先 KRW，再 USD/JPY）乘 `quoted_qty`，表头只写「总价格」未标币种；而外列表与详情汇总卡取的是 `offer_price_rmb` 计算的 RMB 总价，币种单位不同导致数值相差上百倍。另有 `报价(KWR)` 拼写错误（应为 KRW）。
+2. 银行流水「订单总额」直接读存储字段 `uni_order_manager.total_price_rmb`，该字段只在关联/取消关联报价时重算；行内改价或改数量走 `/api/offer/update` 只更新 `uni_offer` 不重算客户订单汇总，改价后存储总额与明细实际合计失真。
+
+### 修复方案
+1. 明细「总价格(RMB)」列改用 `order.total_price`（`offer_price_rmb * quoted_qty`），表头统一标明币种：`成本价(RMB)`、`报价(RMB)`、`报价(KRW)`、`报价(USD)`、`报价(JPY)`、`利润(RMB)`、`总价格(RMB)`。
+2. 后端详情路由计算 `orders_total_rmb`（明细 `total_price` 之和），银行流水「订单总额」（`#bankOrderTotalRmb`）与汇总卡「总价(RMB)」（`#summaryTotalRmb`）统一使用该合计，保证与明细列之和精确相等。
+3. 新增 `Sills/db_order_manager.py::recalculate_managers_for_offer(offer_id)`，在 `/api/offer/update` 中价格/成本/报价数量字段更新成功后（放在价格提前 return 之前）自动重算所有通过 `uni_order` 关联到该报价的客户订单汇总字段。
+
+### 影响模块
+- `templates/order_manager_detail.html`、`main.py`、`Sills/db_order_manager.py`（未改表结构）
+
+### 二次根因补充（同日：用户反馈问题仍在）
+1. **服务进程未重启**：当时 8001 进程为 12:57 启动，而 `main.py` 新计算在 15:45 之后才写入，后端 `orders_total_rmb` 未加载，模板走了 `manager.total_price_rmb` 旧存储字段兜底。
+2. **更深的币种混标根因**：银行台账 `uni_bank_ledger.allocation_amount` 存的是**原币金额**（如 KRW 286000），`get_ledger_by_manager` 直接把原币 `allocation_amount` 累加为 `total_received` 并在前端标成 `RMB`；同时 `loadBankLedgers()` 把该原币合计塞入后缀写死 `RMB` 的「已付金额」输入框（DB `paid_amount` 同样存的是原币值，外列表币种列显示 KRW 才对应）。导致银行卡里显示「已收款 286000 RMB vs 订单总额 1355.45 RMB」的荒谬对比。
+3. 详情页改外币单价反算 RMB 时 `newRmb = newValue * exchangeRate` 对 KRW/JPY 方向写反（KRW/JPY 汇率为每 RMB 对应外币数，应该除；USD 汇率为每 USD 对应 RMB 数，应该乘）。
+
+### 二次修复
+1. `Sills/db_bank_ledger.py` 新增 `convert_currency_to_rmb`（CNY 原值、KRW/汇率、USD×汇率、JPY/汇率）并为每条台账附加 `allocation_rmb`，新增 `summarize_ledgers_rmb`；`/api/ledger/by_order` 返回 `total_received_rmb`、`currency_totals`、`paid_currency`（保持原 `total_received` 字段兼容其它调用方）。
+2. 银行流水卡「已收款」显示 `total_received_rmb`（RMB）并附原币小字，「订单总额」与汇总卡「总价(RMB)」统一使用模板内由明细 `total_price` 现算的 `_orders_total_rmb`（即使旧进程未重启也会与明细「总价格(RMB)」列之和相等）；每条流水行同时显示原币金额与 `≈ RMB` 折算值。
+3. 「已付金额」后缀改为动态 `#paidCurrencySuffix` 跟随流水真实币种（KRW/USD/多币种），不再硬编码 RMB；详情 `makeEditablePrice` 反算 RMB 修正为 USD 乘汇率、KRW/JPY 除汇率。
+
+---
+
+## 2026-12-25: 报价订单双击客户名称无法编辑（makeEditableSelect 未定义）
+
+### 问题描述
+/offer 报价订单列表双击「客户名称」单元格无任何反应，无法修改客户。
+
+### 根因分析
+1. 客户列与供应商列的 `<td ondblclick="makeEditableSelect(...)">` 调用了 `makeEditableSelect`，但全模板与静态 JS 中该函数从未定义（此前将行内下拉改为 `createFloatingEditor` 文本悬浮框时遗漏了下拉型编辑器实现），双击直接抛 `ReferenceError: makeEditableSelect is not defined`。
+2. 客户 `<td>` 缺少 `data-field="cli_id"`，导致 `applySpotRowToDom` 等按 `data-field` 定位的逻辑找不到该列。
+3. 隐藏外键坑：`uni_offer.cli_id` 有引用 `uni_cli(cli_id)` 的外键（库内空值均为 NULL），若下拉选「清空」传 `''` 空串写库会触发外键约束失败。
+
+### 修复方案
+1. 新增全局 `makeEditableSelect(td, offerId, field, currentId, optionsHtml)`：悬浮可搜索下拉面板（支持名称/编号模糊过滤、单击即选、↑↓ 移动、Enter 确认、Esc/点击外部取消），保存成功后更新 `data-current-val`、单元格文字与 `<tr data-cli-id>`；供应商列 `makeEditableSelect` 一并恢复正常。
+2. 客户 `<td>` 补 `data-field="cli_id"`、`data-current-val` 和 `title="双击修改客户"`。
+3. `main.py` `/api/offer/update` 对 `cli_id`/`vendor_id`/`quote_id` 收到空字符串时统一转 `None` 写 NULL，避免外键报错；`update_offer` 改客户不触发价格/汇率重算。
+
+### 影响模块
+- `templates/offer.html`、`main.py`（未改表结构）
+
+### 二次补充（同日：修改后未保存，刷新变回旧值）
+用户按页面文本输入框习惯「双击→输入名称→点击外部」操作时，下拉编辑器原先将点击外部定义为「取消不保存」，导致输入内容被静默丢弃；输入不完全匹配名称时按 Enter 也可能无反馈或取非预期项。修正：输入内容有改动后点击外部若唯一匹配（精确名称或仅1条候选）自动保存；输入空白点外部自动清空为 NULL；匹配多条歧义时不静默丢弃，保持弹窗打开并在底部红字提示匹配条数；Enter 优先全库精确名称匹配；提交加 `committing` 锁防重复提交。已在 8001 实测输入后点外部自动落库、刷新页面保持新值。
+
+---
+
+## 2026-12-25: OP 收到一句「在吗」竟调用 53 次 ERP 工具并卡在「正在整理结果」72 秒
+
+### 问题描述
+向 AI 系统操作员（Kimi Code k3.2-flash）发送「在吗」，界面显示「正在整理结果 72.1s」「已调用 53 次 ERP 工具」。
+
+### 根因分析
+1. 系统提示词原规则写「接到指令后，优先调用 ERP 工具」，未区分闲聊与业务指令，导致模型对「在吗」也去查业务统计；且所有请求都挂 `tools` + `tool_choice=auto`。
+2. 工具循环仅限制 8 轮步数，未限制单轮并行 `tool_calls` 个数与累计执行总数（8 轮 × 每轮 7 个并行调用 ≈ 53 次）。
+3. 8 轮耗尽后进入 `_forced_summary_text`（16384→32768 token 预算），叠加前 8 轮抓取耗时形成 72 秒「正在整理结果」长等待。
+
+### 修复方案
+1. `OPERATOR_SYSTEM_PROMPT` 第 1 条改为「按需调用工具：仅业务数据查询/操作才调用工具；打招呼、寒暄、闲聊直接简短友好回复，严禁调用任何工具」。
+2. 新增 `_is_simple_chitchat`（≤20 字纯寒暄精确匹配，避免误伤「在吗？帮我查报价」）：命中后走**不带 `tools`/`tool_choice`** 的直连请求，`max_tokens=2048`，`tool_events=[]` 落库。
+3. 业务工具循环限制 `MAX_TOOL_STEPS=6`、`MAX_TOOL_CALLS_PER_TURN=15`：超出预算的 `tool_calls` 不实际执行也不发前端工具事件，但按 OpenAI 协议补写 `role="tool"` 的 `_skipped` 占位响应，随后立即走无工具汇总并结束本轮。
+
+### 影响模块
+- `Sills/ai_operator.py`（API Function Calling 分支；未改表结构）
+
+---
+
+## 2026-12-25: AI系统操作员(OP)查完工具后只回复「已完成处理。」不做格式化汇报
+
+### 问题描述
+在 AI 系统操作员中使用 Kimi Code（k3.2-flash）询问「总结一下今天的情况」「目前的利润率如何？」，工具正常执行并返回 `[success]` 后，最终回答只有一句「已完成处理。」。
+
+### 根因分析
+1. 主因（已真实复现）：`k3.2-flash` 属推理模型，思考链 `reasoning_tokens` 计入 `max_tokens`。原 `_stream_openai_compat_agent` 对 `kimi_code` 只给 `max_tokens=4096`（其他模型甚至 2048），第 3 步实测 `completion_tokens=4096` 中 `reasoning_tokens=4093`，`finish_reason="length"` 且 `content=""`。
+2. 直接诱因：循环内 `if not tool_calls` 分支直接执行 `final_text = content.strip() or "已完成处理。"` 并 `break`，把「正文为空的异常/截断响应」当成正常完成落库并展示，且写入历史后模型后续模仿该回复。
+3. 次要因素：单次工具结果高达 20~34KB 被 `t_out[:8000]` 硬截断成残缺 JSON，导致模型多轮反复补查工具，进一步拉长推理链。
+
+### 修复方案
+1. 推理模型初始 `max_tokens` 提至 8192（非推理 4096）；系统提示词要求「先给核心结论，数据足够立即汇报，避免重复查询」；历史上下文中过滤掉旧的「已完成处理。」假回复防止模仿。
+2. 正文为空（含 `finish_reason='length'`）或工具轮次（8轮）用尽时，自动调用 `_forced_summary_text`：**不携带 tools 参数**、追加「立即基于已查数据直接输出中文汇报（Markdown表格），禁止只回已完成处理」指令，预算 16384→32768 递增最多重试 2 次；仍失败才给出明确原因说明而非「已完成处理。」。
+3. 新增 `_extract_msg_text` 兼容分块列表 `content`；新增 `_compact_tool_result_json` 对超 7000 字符工具结果按整条记录裁剪并附 `_note` 保持合法 JSON。
+
+### 影响模块
+- `Sills/ai_operator.py`（仅 API Function Calling 分支 `_stream_openai_compat_agent`，不影响 CLI 引擎；未改表结构）
+
+---
+
 ## 2026-12-25: 最优现货接口500前端报非JSON、滑块弹窗连环卡慢与云汉极验误判无货
 
 ### 问题描述
