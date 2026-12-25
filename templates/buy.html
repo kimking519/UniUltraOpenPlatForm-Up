@@ -211,8 +211,8 @@
         right: 0;
         top: 100%;
         margin-top: 0.5rem;
-        background: var(--card-bg);
-        border: var(--glass-border);
+        background: var(--card-bg-solid, #ffffff);
+        border: 1px solid var(--border, #cbd5e1);
         border-radius: var(--radius);
         box-shadow: var(--shadow-lg);
         z-index: 100;
@@ -235,7 +235,7 @@
         font-size: 0.85rem;
         transition: background 0.2s;
         border: none;
-        background: var(--bg-glass);
+        background: transparent;
         border-radius: var(--radius);
         white-space: nowrap;
     }
@@ -243,6 +243,98 @@
     .page-actions-dropdown .dropdown-item.danger { color: #EF4444; }
     .page-actions-dropdown .dropdown-item.danger:hover { background: rgba(239, 68, 68, 0.1); }
     .page-actions-dropdown .dropdown-divider { display: none !important; }
+
+    .vendor-search-select { position: relative; flex-shrink: 0; }
+    .vss-trigger {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 230px;
+        height: 35px;
+        padding: 0 10px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--card-bg-solid, #ffffff);
+        color: var(--text-main);
+        font-size: 0.85rem;
+        cursor: pointer;
+        user-select: none;
+        box-sizing: border-box;
+    }
+    .vss-trigger:hover { border-color: var(--primary); }
+    .vss-trigger.active-filter { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(99,102,241,0.12); }
+    .vss-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .vss-trigger.active-filter .vss-label { color: var(--primary); font-weight: 600; }
+    .vss-arrow { flex-shrink: 0; color: #64748b; }
+    .vss-panel {
+        position: fixed;
+        z-index: 5000;
+        width: 340px;
+        background: var(--card-bg-solid, #ffffff);
+        border: 1px solid var(--border, #cbd5e1);
+        border-radius: 10px;
+        box-shadow: 0 12px 32px rgba(15,23,42,0.25);
+        overflow: hidden;
+    }
+    [data-theme="dark"] .vss-panel { background: #1e293b; }
+    [data-theme="dark"] .vss-trigger { background: #1e293b; color: #f1f5f9; }
+    [data-theme="dark"] .vss-input { background: #0f172a; color: #f1f5f9; }
+    .vss-search-wrap { padding: 8px; border-bottom: 1px solid var(--border, #e2e8f0); background: inherit; }
+    .vss-input {
+        width: 100% !important;
+        height: 34px;
+        padding: 6px 10px !important;
+        font-size: 0.85rem !important;
+        border: 1px solid var(--border, #cbd5e1);
+        border-radius: 6px;
+        background: var(--card-bg-solid, #ffffff);
+        color: var(--text-main);
+        box-sizing: border-box;
+    }
+    .vss-input:focus { outline: none; border-color: var(--primary); }
+    .vss-tip { font-size: 11px; color: #94a3b8; padding: 4px 10px 6px; }
+    .vss-list { max-height: 280px; overflow-y: auto; padding: 4px; }
+    .vss-opt {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 7px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 0.84rem;
+        color: var(--text-main);
+    }
+    .vss-opt:hover, .vss-opt.focused { background: rgba(99,102,241,0.1); }
+    .vss-opt.selected { background: rgba(99,102,241,0.14); color: var(--primary); font-weight: 600; }
+    .vss-opt-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .vss-opt-meta { flex-shrink: 0; font-size: 11px; color: #94a3b8; display: flex; align-items: center; gap: 6px; }
+    .vss-cnt { padding: 1px 6px; border-radius: 999px; background: rgba(16,185,129,0.12); color: #059669; font-weight: 600; }
+    .vss-cnt.zero { background: rgba(148,163,184,0.15); color: #94a3b8; }
+    .vss-empty { padding: 18px 12px; text-align: center; color: #94a3b8; font-size: 0.84rem; }
+    .vss-field-trigger {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        width: 100%;
+        min-height: 30px;
+        padding: 3px 8px;
+        font-size: 13px;
+        line-height: 1.3;
+        border: 1px solid var(--border, #cbd5e1);
+        border-radius: 6px;
+        background: var(--card-bg-solid, #ffffff);
+        color: var(--text-main, #0f172a);
+        cursor: pointer;
+        box-sizing: border-box;
+        text-align: left;
+    }
+    .vss-field-trigger:hover { border-color: #6366f1; }
+    [data-theme="dark"] .vss-field-trigger { background: #1e293b; color: #f1f5f9; }
+    .vss-field-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .vss-field-trigger i { font-style: normal; color: #94a3b8; font-size: 11px; flex-shrink: 0; }
 </style>
 
 <div class="page-header">
@@ -254,26 +346,28 @@
     </h1>
     <!-- 筛选项放到标题右边 -->
     <div class="header-filters">
+        <div class="vendor-search-select" id="vendorSearchSelect">
+            <div class="vss-trigger" id="vssTrigger" tabindex="0" title="点击搜索供应商（支持中文、拼音全拼、拼音首字母模糊匹配）">
+                <span class="vss-label" id="vssLabel">全部供应商</span>
+                <svg class="vss-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+            </div>
+        </div>
+        <input type="hidden" id="filter_vendor" value="{{ filter_vendor_id or '' }}">
         <select id="filter_cli" onchange="applyFilter()">
             <option value="">全部客户</option>
             {% for c in cli_list %}
             <option value="{{ c.cli_id }}" {% if cli_id==c.cli_id %}selected{% endif %}>{{ c.cli_name }}</option>
             {% endfor %}
         </select>
-        <select id="filter_order" onchange="applyFilter()">
-            <option value="">全部订单</option>
-            {% for o in order_list %}
-            <option value="{{ o.order_id }}" {% if order_id==o.order_id %}selected{% endif %}>{{ o.order_no }} ({{ o.order_id }})</option>
-            {% endfor %}
-        </select>
+        <input type="hidden" id="filter_order" value="{{ order_id or '' }}">
         <select id="filter_shipped" onchange="applyFilter()">
             <option value="">全部状态</option>
             <option value="0" {% if is_shipped=='0' %}selected{% endif %}>未发货</option>
             <option value="1" {% if is_shipped=='1' %}selected{% endif %}>已发货</option>
         </select>
-        <input type="date" id="start_date" value="{{ start_date }}">
-        <input type="date" id="end_date" value="{{ end_date }}">
-        <input type="text" id="search_input" value="{{ search }}" placeholder="采购单/型号/供应商...">
+        <input type="date" id="start_date" value="{{ start_date }}" title="按订单日期筛选（开始日期）">
+        <input type="date" id="end_date" value="{{ end_date }}" title="按订单日期筛选（结束日期）">
+        <input type="text" id="search_input" value="{{ search }}" placeholder="采购单/客户订单号/型号/供应商..." title="支持按采购编号、对应客户订单号、型号、供应商模糊搜索，回车执行" onkeydown="if(event.key==='Enter')applyFilter()">
         <div class="page-size-control" style="display: flex; flex-direction: row; align-items: center; gap: 0.25rem; flex-shrink: 0;">
             <span style="white-space: nowrap;">每页</span>
             <select id="page_size" onchange="changePageSize(this.value)" style="width: 60px;">
@@ -325,7 +419,8 @@
             <thead>
                 <tr>
                     <th style="width: 30px;"><input type="checkbox" id="select_all" onclick="toggleSelectAll(this.checked)"></th>
-                    <th>日期</th>
+                    <th title="采购日期">采购日期</th>
+                    <th title="订单对应的下单日期（顶部日期筛选按此列过滤）">订单日期</th>
                     <th>采购编号</th>
                     <th>对应客户单</th>
                     <th>客户 ID</th>
@@ -348,7 +443,8 @@
                 {% for item in items %}
                 <tr data-id="{{ item.buy_id }}">
                     <td><input type="checkbox" class="row-checkbox" value="{{ item.buy_id }}"></td>
-                    <td>{{ item.buy_date }}</td>
+                    <td style="white-space:nowrap;">{{ item.buy_date }}</td>
+                    <td style="white-space:nowrap;">{{ item.order_date }}</td>
                     <td class="copyable-cell">{{ item.buy_id }}<button class="copy-btn" onclick="copyToClipboard('{{ item.buy_id }}', this)">复制</button></td>
                     <td>{% if item.manager_id %}<a href="/order_manager/{{ item.manager_id }}" target="_blank" style="color: var(--primary);">{{ item.customer_order_no }}</a>{% else %}{{ item.order_no }}{% endif %}</td>
                     <td>{{ item.cli_id }}</td>
@@ -367,7 +463,7 @@
                         style="cursor: pointer; color: var(--primary); font-weight: 600;">{{ item.buy_qty }}</td>
                     <td style="font-weight: 700;">{{ item.total_amount }}</td>
                     <td style="min-width: 138px;">
-                        <select class="buy-vendor-select" title="选择供应商" onchange="updateVendorChange('{{ item.buy_id }}', this.value)">
+                        <select class="buy-vendor-select" data-buy-id="{{ item.buy_id }}" style="display:none;" title="选择供应商" onchange="updateVendorChange('{{ item.buy_id }}', this.value)">
                             <option value="">--未选择--</option>
                             {% for v in vendor_list %}
                             <option value="{{ v.vendor_id }}" {% if v.vendor_id==item.vendor_id %}selected{% endif %}>{{
@@ -418,13 +514,13 @@
 
 <div class="pagination" style="margin-top: 1rem; display: flex; gap: 0.5rem; justify-content: center; align-items: center;">
     {% if page is defined and page > 1 %}
-    <a href="/buy?page={{ page-1 }}&page_size={{ page_size }}&search={{ search }}&order_id={{ order_id }}&cli_id={{ cli_id }}&start_date={{ start_date }}&end_date={{ end_date }}&is_shipped={{ is_shipped }}"
+    <a href="/buy?page={{ page-1 }}&page_size={{ page_size }}&search={{ search|urlencode }}&order_id={{ order_id }}&cli_id={{ cli_id }}&start_date={{ start_date }}&end_date={{ end_date }}&is_shipped={{ is_shipped }}&vendor_id={{ filter_vendor_id|urlencode }}"
         class="btn">上一页</a>
     {% endif %}
     <span>第 {{ page if page is defined else 1 }} / {{ total_pages if total_pages is defined else 1 }} 页 (共 {{ total if
         total is defined else 0 }} 条)</span>
     {% if page is defined and total_pages is defined and page < total_pages %} <a
-        href="/buy?page={{ page+1 }}&page_size={{ page_size }}&search={{ search }}&order_id={{ order_id }}&cli_id={{ cli_id }}&start_date={{ start_date }}&end_date={{ end_date }}&is_shipped={{ is_shipped }}"
+        href="/buy?page={{ page+1 }}&page_size={{ page_size }}&search={{ search|urlencode }}&order_id={{ order_id }}&cli_id={{ cli_id }}&start_date={{ start_date }}&end_date={{ end_date }}&is_shipped={{ is_shipped }}&vendor_id={{ filter_vendor_id|urlencode }}"
         class="btn">下一页</a>
         {% endif %}
 </div>
@@ -446,8 +542,8 @@
             </div>
             <div style="grid-column: span 2;">
                 <label>供应商</label><br>
-                <select name="vendor_id" required onchange="updateModalAddress(this.value)"
-                    style="width: 100%; padding: 0.5rem;">
+                <select name="vendor_id" onchange="updateModalAddress(this.value)"
+                    style="display: none;">
                     <option value="">--请选择--</option>
                     {% for v in vendor_list %}
                     <option value="{{ v.vendor_id }}">{{ v.vendor_name }}</option>
@@ -548,11 +644,19 @@
     }
 
     async function updateVendorChange(buyId, vid) {
-        // Update local address display immediately
         const addrCell = document.getElementById(`addr-${buyId}`);
-        if (addrCell) addrCell.innerText = vendorAddresses[vid] || "";
+        const oldAddr = addrCell ? addrCell.innerText : "";
+        const sel = document.querySelector(`select.buy-vendor-select[data-buy-id="${buyId}"]`);
+        if (sel && sel.dataset.saving === '1') return;
+        const prevSavedVal = sel ? (sel.dataset.savedVendor !== undefined ? sel.dataset.savedVendor : '') : '';
+        if (sel) sel.dataset.saving = '1';
 
-        // Send to backend
+        const syncTriggerText = () => {
+            if (sel) sel.dispatchEvent(new Event('vss:sync'));
+        };
+        if (addrCell) addrCell.innerText = vendorAddresses[vid] || "";
+        syncTriggerText();
+
         const formData = new FormData();
         formData.append('buy_id', buyId);
         formData.append('field', 'vendor_id');
@@ -561,23 +665,412 @@
         try {
             const resp = await fetch('/api/buy/update', { method: 'POST', body: formData });
             const res = await resp.json();
-            if (!res.success) alert(res.message);
-            else window.location.reload(); // Reload to confirm change and sync UI
+            if (!res.success) {
+                if (sel) { sel.value = prevSavedVal; syncTriggerText(); }
+                if (addrCell) addrCell.innerText = oldAddr;
+                alert(res.message || '保存供应商失败');
+            } else {
+                if (sel) sel.dataset.savedVendor = vid;
+                const btn = sel ? sel.nextElementSibling : null;
+                const flashEl = (btn && btn.classList.contains('vss-field-trigger')) ? btn : addrCell;
+                if (flashEl) {
+                    flashEl.style.transition = 'background-color 0.3s ease';
+                    flashEl.style.backgroundColor = '#dcfce7';
+                    setTimeout(() => { flashEl.style.backgroundColor = ''; }, 800);
+                }
+            }
         } catch (e) {
             console.error(e);
+            if (sel) { sel.value = prevSavedVal; syncTriggerText(); }
+            if (addrCell) addrCell.innerText = oldAddr;
             alert("更新失败，请检查网络或后端。");
+        } finally {
+            if (sel) sel.dataset.saving = '0';
         }
     }
+
+    const BUY_VENDOR_OPTIONS = {{ vendor_select_options | tojson }};
+    (function initVendorSearchSelect() {
+        const trigger = document.getElementById('vssTrigger');
+        const labelEl = document.getElementById('vssLabel');
+        const hiddenInput = document.getElementById('filter_vendor');
+        if (!trigger || !hiddenInput) return;
+
+        const panel = document.createElement('div');
+        panel.className = 'vss-panel';
+        panel.style.display = 'none';
+        panel.innerHTML = `
+            <div class="vss-search-wrap"><input type="text" class="vss-input" id="vssInput" placeholder="搜索中文 / 拼音全拼 / 首字母 / 编号，如 kys、科亿盛、szkys" autocomplete="off"></div>
+            <div class="vss-tip" id="vssTip"></div>
+            <div class="vss-list" id="vssList"></div>`;
+        document.body.appendChild(panel);
+
+        const input = panel.querySelector('#vssInput');
+        const listEl = panel.querySelector('#vssList');
+        const tipEl = panel.querySelector('#vssTip');
+        let filtered = BUY_VENDOR_OPTIONS.slice();
+        let focusIdx = 0;
+
+        function isSubseq(needle, hay) {
+            if (!needle || needle.length < 2 || !hay) return false;
+            let i = 0;
+            for (let j = 0; j < hay.length && i < needle.length; j++) {
+                if (hay[j] === needle[i]) i++;
+            }
+            return i === needle.length;
+        }
+
+        function matchOpt(o, rawQ) {
+            const q = rawQ.trim().toLowerCase().replace(/\s+/g, '');
+            if (!q) return true;
+            const label = o.label.toLowerCase();
+            if (o.vid.toLowerCase().includes(q)) return true;
+            if (label.includes(q) || label.includes(rawQ.trim().toLowerCase())) return true;
+            if (o.py && (o.py.includes(q) || o.initials.includes(q))) return true;
+            if (isSubseq(q, o.py) || isSubseq(q, o.initials)) return true;
+            if (isSubseq(q, label)) return true;
+            return false;
+        }
+
+        function syncLabel() {
+            const cur = BUY_VENDOR_OPTIONS.find(o => o.vid === hiddenInput.value);
+            if (cur) {
+                labelEl.textContent = cur.label;
+                trigger.title = cur.vcnt !== null ? `${cur.label}（${cur.vcnt}笔）· ${cur.vid} · 点击可重新搜索` : `${cur.label} · 点击可重新搜索`;
+                trigger.classList.toggle('active-filter', cur.vid !== '');
+            } else {
+                labelEl.textContent = '全部供应商';
+                trigger.classList.remove('active-filter');
+            }
+        }
+
+        function matchTier(o, rawQ) {
+            const q = rawQ.trim().toLowerCase().replace(/\s+/g, '');
+            const label = o.label.toLowerCase();
+            if (label.includes(q) || o.vid.toLowerCase().includes(q)) return 0;
+            if ((o.py && o.py.includes(q)) || (o.initials && o.initials.includes(q))) return 1;
+            return 2;
+        }
+
+        function renderList() {
+            const rawQ = input.value || '';
+            const q = rawQ.trim();
+            filtered = BUY_VENDOR_OPTIONS
+                .map((o, i) => ({ o, i }))
+                .filter(x => matchOpt(x.o, rawQ))
+                .sort((a, b) => (q ? matchTier(a.o, rawQ) - matchTier(b.o, rawQ) : 0) || (a.i - b.i))
+                .map(x => x.o);
+            tipEl.textContent = `共匹配 ${filtered.length} 项（按名称长度由短到长排列）· Enter 选中`;
+            focusIdx = Math.min(focusIdx, Math.max(0, filtered.length - 1));
+            if (!filtered.length) {
+                listEl.innerHTML = `<div class="vss-empty">没有找到匹配的供应商，换个拼音或简称试试</div>`;
+                return;
+            }
+            listEl.innerHTML = filtered.map((o, idx) => {
+                const cntHtml = o.vcnt === null ? '' : `<span class="vss-cnt ${o.vcnt === 0 ? 'zero' : ''}">${o.vcnt}笔</span>`;
+                const selCls = o.vid === hiddenInput.value ? ' selected' : '';
+                const focCls = idx === focusIdx ? ' focused' : '';
+                return `<div class="vss-opt${selCls}${focCls}" data-idx="${idx}">
+                    <span class="vss-opt-name"></span>
+                    <span class="vss-opt-meta">${cntHtml}<span>${o.vid || '全部'}</span></span>
+                </div>`;
+            }).join('');
+            listEl.querySelectorAll('.vss-opt').forEach(el => {
+                const o = filtered[Number(el.dataset.idx)];
+                el.querySelector('.vss-opt-name').textContent = o.label;
+                el.querySelector('.vss-opt-name').title = o.label + (o.py ? ` (${o.py})` : '');
+                el.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    chooseOpt(o);
+                });
+            });
+            const foc = listEl.querySelector('.vss-opt.focused');
+            if (foc) foc.scrollIntoView({ block: 'nearest' });
+        }
+
+        function positionPanel() {
+            const r = trigger.getBoundingClientRect();
+            const w = Math.max(340, r.width);
+            let left = r.left;
+            if (left + w > window.innerWidth - 8) left = window.innerWidth - w - 8;
+            panel.style.left = Math.max(8, left) + 'px';
+            panel.style.width = w + 'px';
+            panel.style.top = (r.bottom + 4) + 'px';
+        }
+
+        function openPanel() {
+            positionPanel();
+            panel.style.display = 'block';
+            input.value = '';
+            focusIdx = 0;
+            renderList();
+            setTimeout(() => input.focus(), 10);
+        }
+
+        function closePanel() {
+            panel.style.display = 'none';
+        }
+
+        function chooseOpt(o) {
+            hiddenInput.value = o.vid;
+            syncLabel();
+            closePanel();
+            applyFilter();
+        }
+
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (panel.style.display === 'block') closePanel();
+            else openPanel();
+        });
+        trigger.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                openPanel();
+            }
+        });
+        input.addEventListener('input', () => { focusIdx = 0; renderList(); });
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (filtered.length) { focusIdx = (focusIdx + 1) % filtered.length; renderList(); }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (filtered.length) { focusIdx = (focusIdx - 1 + filtered.length) % filtered.length; renderList(); }
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (filtered[focusIdx]) chooseOpt(filtered[focusIdx]);
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                closePanel();
+            }
+        });
+        document.addEventListener('mousedown', (e) => {
+            if (panel.style.display === 'block' && !panel.contains(e.target) && !trigger.contains(e.target)) {
+                closePanel();
+            }
+        });
+        window.addEventListener('resize', () => { if (panel.style.display === 'block') positionPanel(); });
+        window.addEventListener('scroll', (e) => {
+            if (panel.style.display === 'block' && !panel.contains(e.target)) closePanel();
+        }, true);
+
+        syncLabel();
+    })();
+
+    (function initVendorFieldSelects() {
+        const FIELD_OPTS = [
+            { vid: '', label: '--请选择--', vcnt: null, py: 'qingxuanze', initials: 'qxz' },
+            ...BUY_VENDOR_OPTIONS.filter(o => o.vid !== '' && o.vid !== '__NONE__')
+        ];
+
+        const panel = document.createElement('div');
+        panel.className = 'vss-panel';
+        panel.style.display = 'none';
+        panel.style.zIndex = '6000';
+        panel.innerHTML = `
+            <div class="vss-search-wrap"><input type="text" class="vss-input" id="vssFieldInput" placeholder="搜索中文 / 拼音全拼 / 首字母，如 kys、科亿盛" autocomplete="off"></div>
+            <div class="vss-tip" id="vssFieldTip"></div>
+            <div class="vss-list" id="vssFieldList"></div>`;
+        document.body.appendChild(panel);
+
+        const input = panel.querySelector('#vssFieldInput');
+        const listEl = panel.querySelector('#vssFieldList');
+        const tipEl = panel.querySelector('#vssFieldTip');
+        let currentSelect = null;
+        let currentTrigger = null;
+        let filtered = FIELD_OPTS.slice();
+        let focusIdx = 0;
+
+        function isSubseq(needle, hay) {
+            if (!needle || needle.length < 2 || !hay) return false;
+            let i = 0;
+            for (let j = 0; j < hay.length && i < needle.length; j++) {
+                if (hay[j] === needle[i]) i++;
+            }
+            return i === needle.length;
+        }
+
+        function matchOpt(o, rawQ) {
+            const q = rawQ.trim().toLowerCase().replace(/\s+/g, '');
+            if (!q) return true;
+            const label = o.label.toLowerCase();
+            if (o.vid.toLowerCase().includes(q)) return true;
+            if (label.includes(rawQ.trim().toLowerCase())) return true;
+            if (o.py && (o.py.includes(q) || o.initials.includes(q))) return true;
+            if (isSubseq(q, o.py) || isSubseq(q, o.initials) || isSubseq(q, label)) return true;
+            return false;
+        }
+
+        function matchTier(o, rawQ) {
+            const q = rawQ.trim().toLowerCase().replace(/\s+/g, '');
+            const label = o.label.toLowerCase();
+            if (label.includes(q) || o.vid.toLowerCase().includes(q)) return 0;
+            if ((o.py && o.py.includes(q)) || (o.initials && o.initials.includes(q))) return 1;
+            return 2;
+        }
+
+        function renderList() {
+            const rawQ = input.value || '';
+            const q = rawQ.trim();
+            filtered = FIELD_OPTS
+                .map((o, i) => ({ o, i }))
+                .filter(x => matchOpt(x.o, rawQ))
+                .sort((a, b) => (q ? matchTier(a.o, rawQ) - matchTier(b.o, rawQ) : 0) || (a.i - b.i))
+                .map(x => x.o);
+            tipEl.textContent = `共匹配 ${filtered.length} 项（按名称长度由短到长）· Enter 选择`;
+            focusIdx = Math.min(focusIdx, Math.max(0, filtered.length - 1));
+            if (!filtered.length) {
+                listEl.innerHTML = `<div class="vss-empty">没有匹配的供应商</div>`;
+                return;
+            }
+            listEl.innerHTML = filtered.map((o, idx) => {
+                const cntHtml = o.vcnt === null ? '' : `<span class="vss-cnt ${o.vcnt === 0 ? 'zero' : ''}">${o.vcnt}笔</span>`;
+                const selCls = currentSelect && o.vid === currentSelect.value ? ' selected' : '';
+                const focCls = idx === focusIdx ? ' focused' : '';
+                return `<div class="vss-opt${selCls}${focCls}" data-idx="${idx}">
+                    <span class="vss-opt-name"></span>
+                    <span class="vss-opt-meta">${cntHtml}<span>${o.vid || ''}</span></span>
+                </div>`;
+            }).join('');
+            listEl.querySelectorAll('.vss-opt').forEach(el => {
+                const o = filtered[Number(el.dataset.idx)];
+                const nm = el.querySelector('.vss-opt-name');
+                nm.textContent = o.label;
+                nm.title = o.label;
+                el.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    chooseOpt(o);
+                });
+            });
+            const foc = listEl.querySelector('.vss-opt.focused');
+            if (foc) foc.scrollIntoView({ block: 'nearest' });
+        }
+
+        function positionPanel() {
+            if (!currentTrigger) return;
+            const r = currentTrigger.getBoundingClientRect();
+            const w = Math.max(320, r.width);
+            let left = r.left;
+            if (left + w > window.innerWidth - 8) left = window.innerWidth - w - 8;
+            let top = r.bottom + 4;
+            if (top + 360 > window.innerHeight) {
+                top = Math.max(8, r.top - 364);
+            }
+            panel.style.left = Math.max(8, left) + 'px';
+            panel.style.width = w + 'px';
+            panel.style.top = top + 'px';
+        }
+
+        function closePanel() {
+            panel.style.display = 'none';
+            currentSelect = null;
+            currentTrigger = null;
+        }
+
+        function chooseOpt(o) {
+            if (!currentSelect) return;
+            const sel = currentSelect;
+            const changed = sel.value !== o.vid;
+            sel.value = o.vid;
+            if (currentTrigger) {
+                currentTrigger.querySelector('span').textContent = o.label;
+                currentTrigger.title = o.label;
+            }
+            closePanel();
+            if (changed) sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        function enhance(nativeSelect) {
+            if (!nativeSelect || nativeSelect.dataset.vssEnhanced) return;
+            nativeSelect.dataset.vssEnhanced = '1';
+            nativeSelect.style.display = 'none';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'vss-field-trigger';
+            btn.innerHTML = '<span></span><i>▾</i>';
+            nativeSelect.insertAdjacentElement('afterend', btn);
+
+            nativeSelect.dataset.savedVendor = nativeSelect.value;
+            const syncText = () => {
+                const cur = FIELD_OPTS.find(o => o.vid === nativeSelect.value);
+                const txt = cur ? cur.label : (nativeSelect.selectedOptions[0]?.textContent || '--请选择--');
+                btn.querySelector('span').textContent = txt;
+                btn.title = txt + '（点击可搜索更换）';
+            };
+            syncText();
+
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (panel.style.display === 'block' && currentSelect === nativeSelect) {
+                    closePanel();
+                    return;
+                }
+                currentSelect = nativeSelect;
+                currentTrigger = btn;
+                input.value = '';
+                focusIdx = 0;
+                positionPanel();
+                panel.style.display = 'block';
+                renderList();
+                setTimeout(() => input.focus(), 10);
+            });
+            nativeSelect.addEventListener('vss:sync', syncText);
+        }
+
+        input.addEventListener('input', () => { focusIdx = 0; renderList(); });
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (filtered.length) { focusIdx = (focusIdx + 1) % filtered.length; renderList(); }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (filtered.length) { focusIdx = (focusIdx - 1 + filtered.length) % filtered.length; renderList(); }
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (filtered[focusIdx]) chooseOpt(filtered[focusIdx]);
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                closePanel();
+            }
+        });
+        document.addEventListener('mousedown', (e) => {
+            if (panel.style.display === 'block' && !panel.contains(e.target) && !(currentTrigger && currentTrigger.contains(e.target))) {
+                closePanel();
+            }
+        });
+        window.addEventListener('resize', closePanel);
+        window.addEventListener('scroll', (e) => {
+            if (panel.style.display === 'block' && !panel.contains(e.target)) closePanel();
+        }, true);
+
+        document.querySelectorAll('select.buy-vendor-select, #buyForm select[name="vendor_id"]').forEach(enhance);
+
+        const form = document.getElementById('buyForm');
+        if (form) {
+            form.addEventListener('submit', (e) => {
+                const vs = form.querySelector('select[name="vendor_id"]');
+                if (!vs || !vs.value) {
+                    e.preventDefault();
+                    alert('请选择供应商（可输入中文或拼音搜索选择）');
+                }
+            });
+        }
+    })();
 
     function applyFilter() {
         const cli = document.getElementById('filter_cli').value;
         const ord = document.getElementById('filter_order').value;
         const shipped = document.getElementById('filter_shipped').value;
-        const search = document.getElementById('search_input').value;
+        const searchInput = document.getElementById('search_input');
+        const search = searchInput.value.trim();
+        searchInput.value = search;
         const start = document.getElementById('start_date').value;
         const end = document.getElementById('end_date').value;
+        const vendor = document.getElementById('filter_vendor').value;
         const pageSize = document.getElementById('page_size')?.value || 20;
-        window.location.href = `/buy?order_id=${ord}&cli_id=${cli}&is_shipped=${shipped}&search=${search}&start_date=${start}&end_date=${end}&page_size=${pageSize}`;
+        window.location.href = `/buy?order_id=${ord}&cli_id=${cli}&is_shipped=${shipped}&search=${encodeURIComponent(search)}&start_date=${start}&end_date=${end}&page_size=${pageSize}&vendor_id=${encodeURIComponent(vendor)}`;
     }
 
     function changePageSize(size) {
@@ -587,7 +1080,8 @@
         const search = document.getElementById('search_input').value;
         const start = document.getElementById('start_date').value;
         const end = document.getElementById('end_date').value;
-        window.location.href = `/buy?page=1&page_size=${size}&order_id=${ord}&cli_id=${cli}&is_shipped=${shipped}&search=${search}&start_date=${start}&end_date=${end}`;
+        const vendor = document.getElementById('filter_vendor').value;
+        window.location.href = `/buy?page=1&page_size=${size}&order_id=${ord}&cli_id=${cli}&is_shipped=${shipped}&search=${encodeURIComponent(search)}&start_date=${start}&end_date=${end}&vendor_id=${encodeURIComponent(vendor)}`;
     }
 
     function toggleSelectAll(checked) {
