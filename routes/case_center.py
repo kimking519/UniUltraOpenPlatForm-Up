@@ -5,7 +5,7 @@
 - 社媒/人工/邮件随时录入 Case；
 - 单笔 Case 自定义阶段节点加减、关联报价编号（offer_ids）加减；
 - 董事长派发任务给任意 AI 员工（严格经 MCP 网关执行）、验收通过、打回重做(v1->v2)；
-- 硬性三门禁关闭（全任务验收 + 跟单员 MCP 标准确认 + 财务 MCP 标准确认）；
+- 关闭/归档仅需董事长（管理员）同意，无需财务与跟单确认；
 - 邮件检测员一键巡查与跟单员 8 项全局体检。
 """
 
@@ -316,19 +316,27 @@ def create_case_center_router(templates, login_required) -> APIRouter:
 
     @router.post("/api/case/{case_id}/close")
     async def api_case_close(case_id: str, request: Request, current_user: dict = Depends(login_required)):
-        """董事长归档 Case（支持一键归档，必填归档原因备注）。"""
-        c0 = get_case_detail(case_id)
-        if c0 and c0.get("status") == "pending_review":
-            return {"success": False, "message": "该记录尚在待转区，不能归档；如不跟进请直接点击「删除」。"}
+        """董事长（管理员）关闭或归档 Case：仅需董事长同意，无需财务/跟单审核；必填原因/备注。"""
+        if str(current_user.get("rule") or "") not in ("3", "0"):
+            return {"success": False, "message": "仅董事长（管理员）可关闭或归档 Case"}
         note = ""
-        force = False
+        force = True
+        action = "archive"
         try:
             data = await request.json()
             note = str(data.get("note") or "").strip()
-            force = bool(data.get("force", False))
+            if "force" in data:
+                force = bool(data.get("force"))
+            action = str(data.get("action") or "archive").strip() or "archive"
         except Exception:
             pass
-        ok, msg = close_case_strict(case_id, note=note, force=force)
+        ok, msg = close_case_strict(
+            case_id,
+            note=note,
+            force=force,
+            actor=str(current_user.get("emp_name") or "chairman"),
+            action=action,
+        )
         return {"success": ok, "message": msg, "case": get_case_detail(case_id)}
 
     @router.post("/api/case/{case_id}/restore")

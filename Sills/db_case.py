@@ -5,11 +5,8 @@
 2. 订单默认 8 步骤（询价/下单/收款/采购/入库/发货/退款退货/验收通过），每笔 Case 支持董事长手动加减节点；
 3. 关联询价/报价编号（offer_ids_json）1 对多绑定，支持随时加减；
 4. 每个派发任务记录所属/完成阶段、版本号(v1/v2...)、MCP调用记录与董事长验收/打回状态；
-5. 硬性三门禁关闭（订单/售后类）：
-   ① 本单全部任务已由董事长验收通过；
-   ② 跟单员通过 MCP 标准验收确认（tracker_confirmed = 1）；
-   ③ 财务通过 MCP 标准验收确认（finance_confirmed = 1）。
-   （非订单 ops 类需满足 ① 全部任务已验收通过，即可由董事长归档。）
+5. 关闭/归档权限：仅需董事长（管理员）本人同意即可关闭或归档，不再要求财务确认或跟单确认；
+   归档原因/备注写入时间轴留痕（actor_role='chairman'）。
 """
 
 from __future__ import annotations
@@ -400,7 +397,7 @@ def list_cases(
 
 
 def get_case_stats() -> dict[str, Any]:
-    """统计各阶段、待验收任务、财务预警及双签待关闭数。"""
+    """统计各阶段、待验收任务、财务预警及任务已齐可关单数（关单本身仅需董事长同意）。"""
     cases = list_cases(limit=200)
     order_cases = [c for c in cases if c["case_type"] in ("order", "rma")]
     ops_cases = [c for c in cases if c["case_type"] == "ops"]
@@ -412,7 +409,7 @@ def get_case_stats() -> dict[str, Any]:
     finance_warn = sum(1 for c in order_cases if c["status"] == "active" and c["finance_status"] == "warn")
     ready_to_close = sum(
         1 for c in order_cases
-        if c["status"] == "active" and c["all_tasks_accepted"] and c["tracker_confirmed"] == 1 and c["finance_confirmed"] == 1
+        if c["status"] == "active" and c["all_tasks_accepted"]
     )
     with get_db_connection() as conn:
         with conn.cursor() as cur:
@@ -600,64 +597,53 @@ def reject_case_task(case_id: str, task_id: str, reason: str) -> tuple[bool, str
     return True, "已打回重做", target
 
 
-def close_case_strict(case_id: str, note: str = "", force: bool = False) -> tuple[bool, str]:
-    """归档/关闭 Case：
-    - force=True（董事长一键归档）：任意阶段均可归档，但必须填写归档原因/备注，并在时间轴留痕门禁状态；
-    - force=False（标准三门禁关闭）：要求全部任务验收通过，且 order/rma 类需跟单员+财务 MCP 确认无误。
+def close_case_strict(case_id: str, note: str = "", force: bool = True, actor: str = "chairman", action: str = "archive") -> tuple[bool, str]:
+    """关闭/归档 Case：仅需董事长（管理员）同意即可，无需财务确认或跟单确认（由路由层校验管理员权限）。
+
+    - 必填关闭/归档原因（note），记录进时间轴供事后复查；
+    - 关闭与归档均将 status 置为 closed（归入「已归档（已关闭归档）」列表），并推进到最终节点；
+    - action 仅用于区分时间轴标题（close=关闭 / archive=归档）。
     """
     c = get_case_detail(case_id)
     if not c:
         return False, "跟单不存在"
     if c.get("status") == "closed":
-        return True, "该单已归档"
+        return True, "该单已关闭归档"
+    if c.get("status") == "pending_review":
+        return False, "该记录尚在待转区，请先同意转入正式区（或删除），无需关闭归档"
 
     reason = (note or "").strip()
-    if force and not reason:
-        return False, "归档原因/备注不能为空，请说明归档原因"
+    if not reason:
+        return False, "原因/备注不能为空，请说明关闭或归档原因"
 
-    missing = []
     tasks = c.get("tasks") or []
-    unaccepted = [t for t in tasks if t.get("status") != "accepted"]
-    if unaccepted:
-        missing.append(f"尚有 {len(unaccepted)} 个任务未验收通过")
-    elif not tasks:
-        missing.append("尚未派发并验收任务")
+    unaccepted_cnt = sum(1 for t in tasks if t.get("status") != "accepted")
+    stages = c.get("stages") or []
+    final_stage = stages[-1]["id"] if stages else ("done" if c.get("case_type") == "ops" else "accepted")
+    final_label = stages[-1]["label"] if stages else "已关闭归档"
 
+    is_close = str(action or "archive").lower() == "close"
+    update_case_fields(case_id, {"status": "closed", "stage": final_stage})
+
+    ref_notes = []
+    if unaccepted_cnt:
+        ref_notes.append(f"{unaccepted_cnt} 个任务未验收")
     if c.get("case_type") in ("order", "rma"):
         if int(c.get("tracker_confirmed") or 0) != 1:
-            missing.append("未完成跟单员 MCP 确认")
+            ref_notes.append("跟单未确认")
         if int(c.get("finance_confirmed") or 0) != 1:
-            missing.append("未完成财务 MCP 确认")
-
-    if missing and not force:
-        return False, "无法关闭：" + "；".join(missing)
-
-    stages = c.get("stages") or []
-    cur_stage = c.get("stage") or ""
-    cur_label = next((s["label"] for s in stages if s["id"] == cur_stage), cur_stage or "归档")
-    final_stage = stages[-1]["id"] if stages else ("done" if c.get("case_type") == "ops" else "accepted")
-    final_label = stages[-1]["label"] if stages else "已归档"
-
-    if missing:
-        update_case_fields(case_id, {"status": "closed"})
-        event_stage = cur_label
-        event_title = "董事长一键归档"
-        event_content = f"归档原因：{reason}\n（归档时门禁状态：{'；'.join(missing)}）"
-    else:
-        update_case_fields(case_id, {"status": "closed", "stage": final_stage})
-        event_stage = final_label
-        event_title = "董事长确认正式归档"
-        event_content = f"归档原因：{reason}" if reason else "所有门禁校验通过，已正式归档。"
+            ref_notes.append("财务未确认")
+    ref_txt = f"\n（关单时参考状态：{'；'.join(ref_notes)}）" if ref_notes else ""
 
     append_case_event(
         case_id=case_id,
-        stage=event_stage,
+        stage=final_label,
         actor_role="chairman",
         event_type="closed",
-        title=event_title,
-        content=event_content,
+        title=("董事长确认关闭" if is_close else "董事长确认归档"),
+        content=f"原因/备注：{reason}{ref_txt}",
     )
-    return True, "已归档并移入「已归档」"
+    return True, ("已关闭并移入「已归档」" if is_close else "已归档并移入「已归档」")
 
 
 def restore_case(case_id: str, reason: str, actor: str = "chairman") -> tuple[bool, str]:

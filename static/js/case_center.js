@@ -173,10 +173,8 @@ function renderCaseList() {
     const stages = c.stages || [];
     const stLbl = (stages.find(s => s.id === c.stage) || {}).label || c.stage;
     const isOrder = c.case_type !== 'ops';
-    const finBadge = !isOrder ? '' : (c.finance_status === 'warn'
-      ? '<span class="cc-tag warn">财务红灯</span>'
-      : (c.finance_confirmed ? '<span class="cc-tag ok">财务确认</span>' : '<span class="cc-tag muted">待财务</span>'));
-    const trkBadge = (isOrder && c.tracker_confirmed) ? '<span class="cc-tag ok">跟单确认</span>' : '';
+    const finBadge = (isOrder && c.finance_status === 'warn') ? '<span class="cc-tag warn">财务红灯</span>' : '';
+    const trkBadge = '';
     const revBadge = c.pending_review_count > 0 ? `<span class="cc-tag amber"><span class="cc-dot pulse"></span>${c.pending_review_count} 待验收</span>` : '';
     return `
       <div class="cc-case-card ${c.case_id === selectedCaseId ? 'selected' : ''}" style="animation-delay:${Math.min(idx * 35, 240)}ms" onclick="selectCase('${esc(c.case_id)}')">
@@ -239,7 +237,7 @@ function renderDetail(c) {
   const pendingTasks = tasks.filter(t => t.status === 'pending_review');
   const allAccepted = tasks.length > 0 && tasks.every(t => t.status === 'accepted');
   const isOrder = c.case_type !== 'ops';
-  const canClose = c.status !== 'closed' && allAccepted && (!isOrder || (c.tracker_confirmed === 1 && c.finance_confirmed === 1));
+  const canClose = c.status !== 'closed' && c.status !== 'pending_review';
 
   const enabledAgents = (overviewData.agents || []).filter(a => a.is_enabled);
   const agentOptions = enabledAgents.map(a => `<option value="${esc(a.agent_id)}">${esc(a.name)}</option>`).join('');
@@ -265,7 +263,7 @@ function renderDetail(c) {
           ` : (c.status === 'closed' ? `
             <button class="cc-btn primary" onclick="openRestoreModal('${esc(c.case_id)}')">↩ 恢复归档</button>
           ` : `
-            ${c.status !== 'closed' ? `<button class="cc-btn ${canClose || c.stage === 'accepted' || c.stage === 'done' ? 'success' : ''}" onclick="openArchiveModal('${esc(c.case_id)}')">一键归档</button>` : ''}
+            ${c.status !== 'closed' ? `<button class="cc-btn success" onclick="openArchiveModal('${esc(c.case_id)}', 'close')">关闭</button> <button class="cc-btn primary" onclick="openArchiveModal('${esc(c.case_id)}', 'archive')">归档</button>` : ''}
             ${isOrder && c.status !== 'closed' ? `<button class="cc-btn" onclick="splitPartialCase('${esc(c.case_id)}')">部分成交拆分</button>` : ''}
           `)}
         </div>
@@ -371,17 +369,19 @@ function renderDetail(c) {
         </div>
       </div>
 
-      <!-- 三门禁关闭条 -->
+      <!-- 董事长关闭/归档操作条（无需财务或跟单审核） -->
       <div class="cc-gate-bar">
         <div style="display:flex;flex-wrap:wrap;gap:0.7rem;align-items:center;font-size:0.8rem;">
-          <strong>${isOrder ? '关闭三门禁' : '归档门禁'}：</strong>
-          <span class="cc-gate-item ${allAccepted ? 'ok' : 'wait'}">${allAccepted ? '[已通过] 全部任务验收' : '[未完成] 尚有未验收/未派发任务'}</span>
-          ${isOrder ? `<span class="cc-gate-item ${c.tracker_confirmed ? 'ok' : ''}">${c.tracker_confirmed ? '[已通过] 跟单员 MCP 确认' : '[待确认] 跟单员 MCP 确认'}</span>` : ''}
-          ${isOrder ? `<span class="cc-gate-item ${c.finance_confirmed ? 'ok' : ''}">${c.finance_confirmed ? '[已通过] 财务 MCP 确认' : '[待确认] 财务 MCP 确认'}</span>` : ''}
+          <strong>关闭 / 归档规则：</strong>
+          <span class="cc-gate-item ok">仅需董事长同意即可执行（无需财务、跟单审核）</span>
+          <span class="cc-gate-item ${allAccepted ? 'ok' : 'wait'}">任务验收参考：${allAccepted ? '全部任务已验收' : '尚有未验收/未派发任务（不影响董事长关单）'}</span>
         </div>
-        <button class="cc-btn ${c.status === 'closed' ? '' : (canClose ? 'success' : 'primary')}" ${c.status === 'closed' ? 'disabled' : ''} onclick="openArchiveModal('${esc(c.case_id)}')">
-          ${c.status === 'closed' ? '已归档' : (canClose ? '归档（加入已归档）' : '一键归档（需填原因）')}
-        </button>
+        <div style="display:flex;gap:0.4rem;flex-shrink:0;">
+          ${c.status === 'closed'
+            ? `<button class="cc-btn" disabled>已关闭归档</button>`
+            : `<button class="cc-btn success" onclick="openArchiveModal('${esc(c.case_id)}', 'close')">关闭</button>
+               <button class="cc-btn primary" onclick="openArchiveModal('${esc(c.case_id)}', 'archive')">归档</button>`}
+        </div>
       </div>
       ` : ''}
 
@@ -895,9 +895,22 @@ async function splitPartialCase(caseId) {
 }
 
 let archivingCaseId = '';
+let archiveMode = 'archive';
 
-function openArchiveModal(caseId) {
+function openArchiveModal(caseId, mode = 'archive') {
   archivingCaseId = caseId;
+  archiveMode = mode === 'close' ? 'close' : 'archive';
+  const isClose = archiveMode === 'close';
+  const titleEl = document.getElementById('archiveModalTitle');
+  if (titleEl) titleEl.textContent = isClose ? '董事长确认关闭（仅需本人同意）' : '董事长确认归档（仅需本人同意）';
+  const subEl = document.getElementById('archiveModalRuleTip');
+  if (subEl) subEl.textContent = isClose
+    ? '关闭后移入「已归档（已关闭归档）」，无需财务或跟单审核。'
+    : '归档后移入「已归档（已关闭归档）」，无需财务或跟单审核。';
+  const btnSubmit = document.getElementById('archiveSubmitBtn');
+  if (btnSubmit) btnSubmit.textContent = isClose ? '确认关闭' : '确认归档';
+  const labelEl = document.getElementById('archiveReasonLabel');
+  if (labelEl) labelEl.innerHTML = (isClose ? '关闭原因 / 备注' : '归档原因 / 备注') + ' <span style="color:var(--cc-danger);">*</span>';
   const c = selectedCaseObj && selectedCaseObj.case_id === caseId ? selectedCaseObj : null;
   const hint = document.getElementById('archiveCaseHint');
   if (hint) {
@@ -927,32 +940,33 @@ async function submitArchiveCase() {
   if (!archivingCaseId) return;
   const input = document.getElementById('archiveReasonInput');
   const reason = (input && input.value || '').trim();
+  const isClose = archiveMode === 'close';
   if (!reason) {
-    notify('请填写归档原因/备注', 'error');
+    notify(isClose ? '请填写关闭原因/备注' : '请填写归档原因/备注', 'error');
     if (input) input.focus();
     return;
   }
   const btn = document.getElementById('archiveSubmitBtn');
   btn.disabled = true;
-  btn.textContent = '归档中...';
+  btn.textContent = isClose ? '关闭中...' : '归档中...';
   try {
     const res = await fetch(`/api/case/${encodeURIComponent(archivingCaseId)}/close`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ note: reason, force: true })
+      body: JSON.stringify({ note: reason, force: true, action: archiveMode })
     });
     const d = await res.json();
     if (!d.success) {
-      notify(d.message || '归档失败', 'error');
+      notify(d.message || (isClose ? '关闭失败' : '归档失败'), 'error');
       return;
     }
     closeArchiveModal();
-    notify('已归档并加入「已归档」列表');
+    notify(d.message || (isClose ? '已关闭并移入「已归档」' : '已归档并加入「已归档」列表'));
     selectedCaseId = '';
     await loadCases();
   } finally {
     btn.disabled = false;
-    btn.textContent = '确认归档';
+    btn.textContent = isClose ? '确认关闭' : '确认归档';
   }
 }
 

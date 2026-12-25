@@ -264,11 +264,11 @@
         <span>全生命周期跟单中心</span>
         <span class="cc-tag primary">董事长唯一决策 · AI 仅走 MCP 执行</span>
       </div>
-      <div class="cc-hero-sub">围绕订单运行 · 社媒/邮件随时立项 · 订单关闭强制「全任务验收 + 跟单员 MCP + 财务 MCP」三门禁</div>
+      <div class="cc-hero-sub">围绕订单运行 · 社媒/邮件随时立项 · 关闭或归档仅需董事长同意（无需财务/跟单审核）</div>
       <div class="cc-kpi-strip">
         <span class="cc-kpi-chip">待验收任务 <strong id="kpi-pending" style="color:var(--cc-amber);">0</strong></span>
         <span class="cc-kpi-chip">财务红灯(&lt;5%) <strong id="kpi-warn" style="color:var(--cc-warn);">0</strong></span>
-        <span class="cc-kpi-chip">三门齐待关单 <strong id="kpi-ready" style="color:var(--cc-ok);">0</strong></span>
+        <span class="cc-kpi-chip">任务齐可关单 <strong id="kpi-ready" style="color:var(--cc-ok);">0</strong></span>
       </div>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">
@@ -487,14 +487,15 @@
   </div>
 </div>
 
-<!-- 弹窗 6：一键归档（必填归档原因） -->
+<!-- 弹窗 6：董事长关闭/归档（必填原因备注） -->
 <div id="archiveModal" class="cc-modal-mask">
   <div class="cc-modal" style="max-width:520px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
-      <h3 style="margin:0;font-size:1.05rem;">一键归档（需填写归档原因）</h3>
+      <h3 id="archiveModalTitle" style="margin:0;font-size:1.05rem;">董事长确认归档（仅需本人同意）</h3>
       <button class="cc-btn sm" onclick="closeArchiveModal()">×</button>
     </div>
-    <div id="archiveCaseHint" style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.65rem;"></div>
+    <div id="archiveCaseHint" style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.35rem;"></div>
+    <div id="archiveModalRuleTip" style="font-size:0.78rem;color:var(--cc-ok);margin-bottom:0.65rem;">归档后移入「已归档（已关闭归档）」，无需财务或跟单审核。</div>
     <div style="margin-bottom:0.6rem;">
       <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.35rem;">快捷原因（点击填入，可继续补充）：</div>
       <div style="display:flex;flex-wrap:wrap;gap:0.35rem;">
@@ -506,7 +507,7 @@
       </div>
     </div>
     <div style="margin-bottom:0.85rem;">
-      <label style="font-size:0.8rem;color:var(--text-main);font-weight:600;display:block;margin-bottom:0.25rem;">归档原因 / 备注 <span style="color:var(--cc-danger);">*</span></label>
+      <label id="archiveReasonLabel" style="font-size:0.8rem;color:var(--text-main);font-weight:600;display:block;margin-bottom:0.25rem;">归档原因 / 备注 <span style="color:var(--cc-danger);">*</span></label>
       <textarea id="archiveReasonInput" rows="3" class="cc-input" placeholder="请说明归档原因（必填，将记录到该单时间轴与已归档详情中）..."></textarea>
     </div>
     <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
@@ -653,5 +654,5 @@
   </div>
 </div>
 
-<script src="/static/js/case_center.js?v=20261225d"></script>
+<script src="/static/js/case_center.js?v=20261225e"></script>
 {% endblock %}
