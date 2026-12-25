@@ -283,6 +283,8 @@
 | is_finished | INTEGER | DEFAULT 0 | 已完成 (0/1) |
 | paid_amount | REAL | DEFAULT 0 | 已付金额 |
 | shipping_fee | REAL | DEFAULT 0 | 运费 |
+| return_shipping_fee | DOUBLE PRECISION (RMB) | DEFAULT 0 | 退货邮费（计入订单成本，2026-12-25 经确认新增） |
+| refund_amount | DOUBLE PRECISION (订单币种原币) | DEFAULT 0 | 退款金额（单位与订单币种一致，如 KRW 单存 KRW 金额；计算 RMB 利润时先按当前汇率折算成 RMB 再扣减；有退款流水时按流水原币自动汇总） |
 | tracking_no | TEXT | - | 快递单号 |
 | query_link | TEXT | - | 物流查询链接 |
 | mail_id | TEXT | - | 关联邮件ID |
@@ -758,3 +760,11 @@ CREATE INDEX IF NOT EXISTS idx_todo_parent ON uni_todo_task(parent_id, sort_orde
 ---
 
 *最后更新：2026-12-10*
+
+---
+
+### 附：uni_bank_ledger（银行流水关联台账）字段增补 (2026-12-25)
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| biz_type | TEXT | `'payment'` | 业务用途：`payment` 货款收款（计入订单已收款与 `paid_amount`）、`refund` 退货退款流水（不计已收款，按原币金额汇总到订单币种口径的 `refund_amount`）、`return_ship` 退货邮费流水（自动汇总到 `return_shipping_fee`）；旧 `match_type` CHECK 约束与 `UNIQUE(transaction_id, manager_id)` 保持不变 |

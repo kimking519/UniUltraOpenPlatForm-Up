@@ -200,6 +200,8 @@ CREATE TABLE IF NOT EXISTS uni_order_manager (
     is_finished INTEGER DEFAULT 0,
     paid_amount DOUBLE PRECISION DEFAULT 0,
     shipping_fee DOUBLE PRECISION DEFAULT 0,
+    return_shipping_fee DOUBLE PRECISION DEFAULT 0, -- 退货邮费（人民币）
+    refund_amount DOUBLE PRECISION DEFAULT 0,    -- 退款金额（订单币种原币金额，与订单货币单位一致）
     tracking_no TEXT,
     query_link TEXT,
     mail_id TEXT,
@@ -674,6 +676,7 @@ CREATE TABLE IF NOT EXISTS uni_bank_ledger (
     allocation_amount DOUBLE PRECISION NOT NULL,  -- 分配金额
     is_primary INTEGER DEFAULT 0,                 -- 是否主要匹配：0=否，1=是
     match_type TEXT DEFAULT 'manual',             -- 匹配类型：manual/auto/partial
+    biz_type TEXT DEFAULT 'payment',              -- 业务用途：payment=货款收款 / refund=退货退款 / return_ship=退货邮费
     remark TEXT,                                  -- 备注
     created_by TEXT,                              -- 创建人（员工ID）
     created_at TIMESTAMP DEFAULT NOW(),

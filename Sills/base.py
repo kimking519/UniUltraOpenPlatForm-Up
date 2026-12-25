@@ -903,6 +903,8 @@ def _init_db_sqlite():
         is_finished INTEGER DEFAULT 0 CHECK(is_finished IN (0,1)),
         paid_amount REAL DEFAULT 0,
         shipping_fee REAL DEFAULT 0,
+        return_shipping_fee REAL DEFAULT 0,    -- 退货邮费（人民币）
+        refund_amount REAL DEFAULT 0,         -- 退款金额（订单币种原币金额，与订单货币单位一致）
         tracking_no TEXT,
         query_link TEXT,
         mail_id TEXT,
@@ -1292,6 +1294,7 @@ def _init_db_sqlite():
         allocation_amount REAL NOT NULL CHECK(allocation_amount > 0),
         is_primary INTEGER DEFAULT 0 CHECK(is_primary IN (0,1)),
         match_type TEXT DEFAULT 'manual' CHECK(match_type IN ('manual', 'auto', 'partial')),
+        biz_type TEXT DEFAULT 'payment',
         remark TEXT,
         created_by TEXT,
         created_at DATETIME DEFAULT (datetime('now', 'localtime')),
