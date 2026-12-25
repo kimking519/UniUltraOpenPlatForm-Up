@@ -5,49 +5,84 @@
     .page-header {
         display: flex;
         align-items: center;
-        margin-bottom: 1rem;
-        gap: 1rem;
-        flex-wrap: wrap;
+        margin-bottom: 0.85rem;
+        gap: 0.45rem;
+        flex-wrap: nowrap;
     }
     .page-header h1 {
-        font-size: 1.5rem;
+        font-size: 1.35rem;
         font-weight: 700;
         color: var(--text-main);
         display: flex;
         align-items: center;
-        gap: 0.5rem;
+        gap: 0.4rem;
         white-space: nowrap;
+        flex-shrink: 0;
+        margin: 0;
     }
     .page-header h1 svg {
-        width: 28px;
-        height: 28px;
+        width: 26px;
+        height: 26px;
         color: var(--primary);
     }
     .header-filters {
         display: flex;
-        gap: 0.5rem;
+        gap: 0.3rem;
         align-items: center;
         flex-wrap: nowrap;
         overflow-x: auto;
+        flex: 1 1 auto;
+        min-width: 0;
+        scrollbar-width: none;
     }
+    .header-filters::-webkit-scrollbar { display: none; }
     .header-filters input,
     .header-filters select {
-        padding: 0.4rem 0.6rem;
+        padding: 0.35rem 0.5rem;
         font-size: 0.8rem;
         border: 1px solid var(--border);
         border-radius: var(--radius);
-        background: var(--card-bg);
+        background-color: var(--card-bg);
         color: var(--text-main);
+        flex: 0 0 auto;
+        min-width: 0;
     }
-    .header-filters input[type="text"] { width: 140px; }
-    .header-filters input[type="date"] { width: 120px; }
-    .header-filters select { min-width: 80px; }
+    .header-filters select {
+        padding-right: 1.65rem;
+        background-position: right 0.35rem center;
+    }
+    .header-filters input[type="text"] { width: 92px; }
+    .header-filters input[type="date"] { width: 114px; }
+    #cli_id { width: 94px; }
+    #page_size { width: 78px; }
+    #is_transferred { width: 66px; }
+    #has_customer_order { width: 102px; }
+    #status { width: 84px; }
+    #price_filter { width: 86px; }
+    .header-filters .only-today-toggle { height: 29px; padding: 0 8px; font-size: 0.78rem; }
     .page-actions-group {
         margin-left: auto;
         display: flex;
-        gap: 0.5rem;
+        gap: 0.4rem;
         align-items: center;
+        flex-shrink: 0;
     }
+    .page-actions-group > .btn {
+        margin-right: 0 !important;
+    }
+    .page-actions-group > .btn,
+    .page-actions-group .price-increase-group .btn {
+        padding: 0.35rem 0.5rem;
+        font-size: 0.8rem;
+        white-space: nowrap;
+    }
+    .page-actions-group .price-increase-group input {
+        width: 50px !important;
+        padding: 0.35rem 0.25rem !important;
+        font-size: 0.8rem;
+    }
+    .page-actions-group .price-increase-group span { margin: 0 2px !important; }
+    .page-actions-group .dropdown-toggle { width: 34px; height: 34px; }
     .price-increase-group {
         display: flex;
         gap: 0.25rem;
@@ -618,6 +653,58 @@
         accent-color: #f59e0b;
         cursor: pointer;
     }
+    .data-table .badge { white-space: nowrap; }
+    .data-table td.offer-date-cell { white-space: nowrap; min-width: 90px; }
+    .data-table td[data-field="date_code"] { white-space: nowrap; min-width: 62px; }
+    .data-table td[data-field="quoted_qty"] { white-space: nowrap; }
+    .data-table td[data-field="remark"] { min-width: 180px; max-width: 220px; }
+    .data-table td[data-field="remark"] > span {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        white-space: normal !important;
+        word-break: break-word;
+        line-height: 1.35;
+    }
+    td.offer-id-cell { min-width: 112px; vertical-align: middle; }
+    .offer-id-main { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .offer-id-code { font-family: monospace; font-weight: 600; color: var(--text-main); }
+    .offer-id-copy {
+        position: static !important;
+        transform: none !important;
+        background: rgba(99, 102, 241, 0.1);
+        color: #4f46e5;
+        border: 1px solid rgba(99, 102, 241, 0.25);
+        border-radius: 4px;
+        padding: 1px 5px;
+        font-size: 10px;
+        line-height: 1.3;
+        cursor: pointer;
+        opacity: 0.65;
+    }
+    td.offer-id-cell:hover .offer-id-copy { opacity: 1; }
+    .offer-id-copy:hover { background: #6366F1; color: #fff; }
+    .offer-mgr-links { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+    .offer-mgr-link {
+        display: inline-block;
+        max-width: 190px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: #EFF6FF;
+        color: #1D4ED8;
+        border: 1px solid #BFDBFE;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.35;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+    .offer-mgr-link:hover { background: #DBEAFE; }
+    [data-theme="dark"] .offer-mgr-link { background: rgba(37, 99, 235, 0.2); color: #93c5fd; border-color: rgba(96, 165, 250, 0.35); }
+    .offer-mgr-none { font-size: 11px; color: #94a3b8; line-height: 1.3; margin-top: 2px; }
     .only-today-toggle.active {
         border-color: #f59e0b;
         background: rgba(245, 158, 11, 0.14);
@@ -660,10 +747,15 @@
             <option value="500" {% if page_size==500 %}selected{% endif %}>500条/页</option>
             <option value="1000" {% if page_size==1000 %}selected{% endif %}>1000条/页</option>
         </select>
-        <select id="is_transferred">
+        <select id="is_transferred" title="按是否已转客户订单筛选">
             <option value="" {% if is_transferred=='' %}selected{% endif %}>全部</option>
             <option value="未转" {% if is_transferred=='未转' %}selected{% endif %}>未转</option>
             <option value="已转" {% if is_transferred=='已转' %}selected{% endif %}>已转</option>
+        </select>
+        <select id="has_customer_order" title="按是否已关联客户订单筛选（对应报价编号下方的关联客户单号）">
+            <option value="" {% if has_customer_order=='' %}selected{% endif %}>关联：全部</option>
+            <option value="1" {% if has_customer_order=='1' %}selected{% endif %}>已关联</option>
+            <option value="0" {% if has_customer_order=='0' %}selected{% endif %}>未关联</option>
         </select>
         <select id="status">
             <option value="" {% if status=='' %}selected{% endif %}>全部状态</option>
@@ -741,9 +833,9 @@
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
                     一键转入跟单 Case
                 </button>
-                <button class="dropdown-item" onclick="exportAllOffers()">
+                <button class="dropdown-item" onclick="exportAllOffers()" title="导出全部报价订单为 Excel（不受当前筛选和勾选影响）">
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                    批量导出
+                    全量导出
                 </button>
                 <button class="dropdown-item" onclick="copyKrwOffers()" style="color: #F59E0B;">
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
@@ -826,7 +918,23 @@
                             value="{{ row.offer_id }}"></td>
                     {% endif %}
                     <td class="offer-date-cell">{{ row.offer_date }}</td>
-                    <td class="copyable-cell">{{ row.offer_id }}<button class="copy-btn" onclick="copyToClipboard('{{ row.offer_id }}', this)">复制</button></td>
+                    <td class="offer-id-cell">
+                        <div class="offer-id-main">
+                            <span class="offer-id-code">{{ row.offer_id }}</span>
+                            <button type="button" class="offer-id-copy" onclick="copyToClipboard('{{ row.offer_id }}', this)" title="复制报价编号">复制</button>
+                        </div>
+                        {% set mgrs = offer_mgr_map.get(row.offer_id, []) if offer_mgr_map is defined else [] %}
+                        {% if mgrs %}
+                        <div class="offer-mgr-links">
+                            {% for mg in mgrs %}
+                            <a href="/order_manager/{{ mg.manager_id }}" target="_blank" rel="noopener" onclick="event.stopPropagation();" class="offer-mgr-link"
+                               title="已关联客户订单 {{ mg.uno }} · 点击新窗口打开客户订单详情">{{ mg.uno }} ↗</a>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <div class="offer-mgr-none">未关联</div>
+                        {% endif %}
+                    </td>
                     {% if current_user.rule == '3' or current_user.rule == '0' %}
                     <td data-field="cli_id" data-current-val="{{ row.cli_id }}" ondblclick="makeEditableSelect(this, '{{ row.offer_id }}', 'cli_id', '{{ row.cli_id }}', cliOptions)" title="双击修改客户">
                         <span>{{ row.cli_name }}</span>
@@ -883,8 +991,8 @@
                             {{ row.is_transferred }}
                         </span>
                     </td>
-                    <td data-field="remark" ondblclick="makeRemarkEditable(this, '{{ row.offer_id }}')" title="双击添加/修改备注" style="min-width:130px;max-width:240px;">
-                        <span style="white-space:pre-wrap;word-break:break-word;">{{ row.remark or '' }}</span>
+                    <td data-field="remark" ondblclick="makeRemarkEditable(this, '{{ row.offer_id }}')" title="{{ row.remark or '双击添加/修改备注' }}">
+                        <span class="remark-text">{{ row.remark or '' }}</span>
                     </td>
 
                     {% if current_user.rule == '3' %}
@@ -928,14 +1036,14 @@
         <span style="color: var(--secondary); font-size: 0.9rem;">共 {{ total }} 条记录</span>
         <div style="display: flex; gap: 0.5rem;">
             {% if page > 1 %}
-            <a href="/offer?page={{ page - 1 }}&search={{ search }}&start_date={{ start_date }}&end_date={{ end_date }}&page_size={{ page_size }}&is_transferred={{ is_transferred }}&status={{ status }}&cli_id={{ cli_id|urlencode }}&price_filter={{ price_filter }}"
+            <a href="/offer?page={{ page - 1 }}&search={{ search }}&start_date={{ start_date }}&end_date={{ end_date }}&page_size={{ page_size }}&is_transferred={{ is_transferred }}&status={{ status }}&cli_id={{ cli_id|urlencode }}&price_filter={{ price_filter }}&has_customer_order={{ has_customer_order|default('') }}"
                 class="btn"
                 style="padding: 0.3rem 0.8rem; text-decoration: none; color: var(--text); border: 1px solid var(--border);">上一页</a>
             {% endif %}
             <span style="padding: 0.3rem 0.8rem; background: var(--primary); color: white; border-radius: 4px;">{{ page
                 }} / {{ total_pages if total_pages > 0 else 1 }}</span>
             {% if page < total_pages %} <a
-                href="/offer?page={{ page + 1 }}&search={{ search }}&start_date={{ start_date }}&end_date={{ end_date }}&page_size={{ page_size }}&is_transferred={{ is_transferred }}&status={{ status }}&cli_id={{ cli_id|urlencode }}&price_filter={{ price_filter }}"
+                href="/offer?page={{ page + 1 }}&search={{ search }}&start_date={{ start_date }}&end_date={{ end_date }}&page_size={{ page_size }}&is_transferred={{ is_transferred }}&status={{ status }}&cli_id={{ cli_id|urlencode }}&price_filter={{ price_filter }}&has_customer_order={{ has_customer_order|default('') }}"
                 class="btn"
                 style="padding: 0.3rem 0.8rem; text-decoration: none; color: var(--text); border: 1px solid var(--border);">
                 下一页</a>
@@ -3450,9 +3558,11 @@
         const is_transferred = "{{ is_transferred }}";
         const status = "{{ status }}";
         const page_size = "{{ page_size }}";
+        const has_customer_order = "{{ has_customer_order|default('') }}";
 
         // 设置表单值
         if (search) document.getElementById('search').value = search;
+        if (document.getElementById('has_customer_order')) document.getElementById('has_customer_order').value = has_customer_order;
         if (start_date) document.getElementById('start_date').value = start_date;
         if (end_date) document.getElementById('end_date').value = end_date;
         if (cli_id) document.getElementById('cli_id').value = cli_id;
@@ -3476,11 +3586,13 @@
         };
         const savedOnlyToday = localStorage.getItem(ONLY_TODAY_KEY) === '1';
         if (onlyTodayCb) {
-            onlyTodayCb.checked = savedOnlyToday;
-            syncOnlyTodayStyle(savedOnlyToday);
+            // 通过链接带 search 参数跳转搜索报价时，不启用「只看今天」过滤，避免挡住历史报价
+            const fromSearchJump = !!new URLSearchParams(window.location.search).get('search');
+            onlyTodayCb.checked = fromSearchJump ? false : savedOnlyToday;
+            syncOnlyTodayStyle(fromSearchJump ? false : savedOnlyToday);
             const todayStr = getLocalTodayStr();
             // 若已开启「只看今天」，但当前页面日期不是今天（如重新进入或跨天），立即同步为今天并刷新
-            if (savedOnlyToday && (start_date !== todayStr || end_date !== todayStr)) {
+            if (!fromSearchJump && savedOnlyToday && (start_date !== todayStr || end_date !== todayStr)) {
                 document.getElementById('start_date').value = todayStr;
                 document.getElementById('end_date').value = todayStr;
                 applyFilters(1);
@@ -3503,7 +3615,7 @@
         }
 
         // 为所有筛选控件添加 change 事件，自动提交
-        ['search', 'start_date', 'end_date', 'cli_id', 'is_transferred', 'status', 'price_filter', 'page_size'].forEach(id => {
+        ['search', 'start_date', 'end_date', 'cli_id', 'is_transferred', 'status', 'price_filter', 'page_size', 'has_customer_order'].forEach(id => {
             const el = document.getElementById(id);
             if (el) {
                 el.addEventListener('change', () => {
@@ -3980,8 +4092,9 @@
         const price_filter = document.getElementById('price_filter').value;
         const page_size = document.getElementById('page_size').value;
 
-        // 始终传递 is_transferred、status 和 price_filter 参数（即使是空值）
-        let url = `/offer?page=${page}&page_size=${page_size}&is_transferred=${encodeURIComponent(is_transferred)}&status=${encodeURIComponent(status)}&price_filter=${encodeURIComponent(price_filter)}`;
+        const has_customer_order = document.getElementById('has_customer_order') ? document.getElementById('has_customer_order').value : '';
+        // 始终传递 is_transferred、status、price_filter 和 has_customer_order 参数（即使是空值）
+        let url = `/offer?page=${page}&page_size=${page_size}&is_transferred=${encodeURIComponent(is_transferred)}&status=${encodeURIComponent(status)}&price_filter=${encodeURIComponent(price_filter)}&has_customer_order=${encodeURIComponent(has_customer_order)}`;
         if (search) url += `&search=${search}`;
         if (start_date) url += `&start_date=${start_date}`;
         if (end_date) url += `&end_date=${end_date}`;
