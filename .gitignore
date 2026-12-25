@@ -120,3 +120,5 @@ config/operator_sessions.json
 data/draft_attachments/
 data/mail_attachments/
 .cache/
+# OP 个人长期记忆（本地业务隐私记忆，不入库）
+MEMORY.md
