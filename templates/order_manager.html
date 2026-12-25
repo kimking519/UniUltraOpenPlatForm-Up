@@ -544,9 +544,13 @@
             <option value="0" {% if has_ledger=='0' %}selected{% endif %}>未关联</option>
             <option value="1" {% if has_ledger=='1' %}selected{% endif %}>已关联</option>
         </select>
+        <select id="filter_ledger_gap" onchange="applyFilter()" title="只显示总报价与外贸收款（货款流水台账）差额异常的订单，口径与全局体检「管理器台账差额」一致">
+            <option value="" {% if ledger_gap=='' %}selected{% endif %}>差额状态</option>
+            <option value="1" {% if ledger_gap=='1' %}selected{% endif %}>⚠ 仅报价流水差额异常</option>
+        </select>
         <input type="date" id="start_date" value="{{ start_date }}" onchange="applyFilter()">
         <input type="date" id="end_date" value="{{ end_date }}" onchange="applyFilter()">
-        <input type="text" id="search_input" value="{{ search }}" placeholder="订单号/客户名...">
+        <input type="text" id="search_input" value="{{ search }}" placeholder="订单号/客户名/型号..." title="支持客户订单号、客户名称、报价型号/需求型号/采购型号模糊查询，自动去除首尾空格">
     </div>
     <!-- 按钮整合到加号下拉菜单 -->
     <div class="page-actions-dropdown">
@@ -636,7 +640,12 @@
                 <tr data-id="{{ item.manager_id }}">
                     <td><input type="checkbox" class="row-checkbox" value="{{ item.manager_id }}"></td>
                     <td>{{ (item.order_date or '').replace('/', '-') }}</td>
-                    <td><a href="/order_manager/{{ item.manager_id }}" class="link">{{ item.customer_order_no }}</a></td>
+                    <td>
+                        <a href="/order_manager/{{ item.manager_id }}" class="link">{{ item.customer_order_no }}</a>
+                        {% if ledger_gap_map is defined and ledger_gap_map.get(item.manager_id) and ledger_gap_map.get(item.manager_id).get('is_gap') %}
+                        <span title="报价流水差额异常（点击查看详情）" style="color:#DC2626;font-size:13px;margin-left:4px;font-weight:700;">⚠</span>
+                        {% endif %}
+                    </td>
                     <td>{{ item.cli_name or '-' }}</td>
                     <td class="num">{{ "%.2f"|format(item.total_cost_rmb or 0) }}</td>
                     <td class="num">{{ "%.2f"|format(item.total_price_rmb or 0) }}</td>
@@ -688,12 +697,12 @@
         <span>共 {{ total }} 条，第 {{ page }}/{{ total_pages }} 页</span>
         <div>
             {% if page > 1 %}
-            <a href="?page=1&page_size={{ page_size }}&search={{ search }}&cli_id={{ cli_id }}&start_date={{ start_date }}&end_date={{ end_date }}&is_paid={{ is_paid }}&is_finished={{ is_finished }}&has_ledger={{ has_ledger }}">首页</a>
-            <a href="?page={{ page - 1 }}&page_size={{ page_size }}&search={{ search }}&cli_id={{ cli_id }}&start_date={{ start_date }}&end_date={{ end_date }}&is_paid={{ is_paid }}&is_finished={{ is_finished }}&has_ledger={{ has_ledger }}">上一页</a>
+            <a href="?page=1&page_size={{ page_size }}&search={{ search }}&cli_id={{ cli_id }}&start_date={{ start_date }}&end_date={{ end_date }}&is_paid={{ is_paid }}&is_finished={{ is_finished }}&has_ledger={{ has_ledger }}&ledger_gap={{ ledger_gap|default('') }}">首页</a>
+            <a href="?page={{ page - 1 }}&page_size={{ page_size }}&search={{ search }}&cli_id={{ cli_id }}&start_date={{ start_date }}&end_date={{ end_date }}&is_paid={{ is_paid }}&is_finished={{ is_finished }}&has_ledger={{ has_ledger }}&ledger_gap={{ ledger_gap|default('') }}">上一页</a>
             {% endif %}
             {% if page < total_pages %}
-            <a href="?page={{ page + 1 }}&page_size={{ page_size }}&search={{ search }}&cli_id={{ cli_id }}&start_date={{ start_date }}&end_date={{ end_date }}&is_paid={{ is_paid }}&is_finished={{ is_finished }}&has_ledger={{ has_ledger }}">下一页</a>
-            <a href="?page={{ total_pages }}&page_size={{ page_size }}&search={{ search }}&cli_id={{ cli_id }}&start_date={{ start_date }}&end_date={{ end_date }}&is_paid={{ is_paid }}&is_finished={{ is_finished }}&has_ledger={{ has_ledger }}">末页</a>
+            <a href="?page={{ page + 1 }}&page_size={{ page_size }}&search={{ search }}&cli_id={{ cli_id }}&start_date={{ start_date }}&end_date={{ end_date }}&is_paid={{ is_paid }}&is_finished={{ is_finished }}&has_ledger={{ has_ledger }}&ledger_gap={{ ledger_gap|default('') }}">下一页</a>
+            <a href="?page={{ total_pages }}&page_size={{ page_size }}&search={{ search }}&cli_id={{ cli_id }}&start_date={{ start_date }}&end_date={{ end_date }}&is_paid={{ is_paid }}&is_finished={{ is_finished }}&has_ledger={{ has_ledger }}&ledger_gap={{ ledger_gap|default('') }}">末页</a>
             {% endif %}
         </div>
     </div>
@@ -867,7 +876,9 @@
 <script>
 // 筛选功能
 function applyFilter() {
-    const search = document.getElementById('search_input').value;
+    const searchInput = document.getElementById('search_input');
+    const search = searchInput.value.trim();
+    searchInput.value = search;
     const cliId = document.getElementById('filter_cli').value;
     const isPaid = document.getElementById('filter_paid').value;
     const isFinished = document.getElementById('filter_finished').value;
@@ -884,13 +895,18 @@ function applyFilter() {
     if (endDate) url += 'end_date=' + endDate + '&';
     const hasLedger = document.getElementById('filter_has_ledger') ? document.getElementById('filter_has_ledger').value : '';
     if (hasLedger) url += 'has_ledger=' + hasLedger + '&';
+    const ledgerGap = document.getElementById('filter_ledger_gap') ? document.getElementById('filter_ledger_gap').value : '';
+    if (ledgerGap) url += 'ledger_gap=' + ledgerGap + '&';
 
     window.location.href = url;
 }
 
 // 回车触发搜索
 document.getElementById('search_input').addEventListener('keypress', function(e) {
-    if (e.key === 'Enter') applyFilter();
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        applyFilter();
+    }
 });
 
 // 下拉菜单

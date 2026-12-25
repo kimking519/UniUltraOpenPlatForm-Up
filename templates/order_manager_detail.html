@@ -1000,7 +1000,7 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
             <div class="om-card-body">
                 <div class="om-bank-summary">
                     <div class="om-info-row" style="flex-wrap:wrap;">
-                        <span class="om-info-label">已收款</span>
+                        <span class="om-info-label">已收款 {% if ledger_gap_info and ledger_gap_info.is_gap %}<span title="{{ ledger_gap_tip }}" style="color:#DC2626;font-weight:700;cursor:help;">⚠</span>{% endif %}</span>
                         <span class="om-info-value om-text-success" id="totalReceived">0.00</span>
                         <span class="om-info-unit" id="totalReceivedUnit">{{ _oc }}</span>
                     </div>
@@ -1158,7 +1158,11 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
         <!-- 汇总卡片 -->
         <div class="om-card om-card-summary">
             <div class="om-card-header">
-                <h3 class="om-card-title">订单汇总 <span class="om-sub-tag">总报价按订单币种 · 成本利润 RMB</span></h3>
+                <h3 class="om-card-title">订单汇总 <span class="om-sub-tag">总报价按订单币种 · 成本利润 RMB</span>
+                    {% if ledger_gap_info and ledger_gap_info.is_gap %}
+                    <span title="{{ ledger_gap_tip }}" style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:3px 10px;border-radius:999px;background:#FEF2F2;color:#DC2626;border:1px solid #FECACA;font-size:12px;font-weight:700;cursor:help;vertical-align:middle;">⚠ 报价流水差额异常</span>
+                    {% endif %}
+                </h3>
                 <div style="display:flex;align-items:center;gap:10px;">
                     <span class="om-sum-date">订单日期 {{ manager.order_date }}</span>
                     <button type="button" class="om-recalc-btn" id="recalcSummaryBtn" onclick="recalcSummaryManual()" title="按当前明细立即重算订单汇总并同步数据库缓存">
@@ -1169,8 +1173,8 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
             </div>
             <div class="om-card-body">
                 <div class="om-summary-grid om-kpi-hero">
-                    <div class="om-summary-item om-summary-highlight om-editable-kpi" title="双击修改总报价（按比例分摊到各行对应币种单价）" ondblclick="editSummaryTotalPrice()">
-                        <div class="om-kpi-top"><span class="om-summary-label">总报价</span><span class="om-kpi-tag primary">{{ _oc }} · 可改</span></div>
+                    <div class="om-summary-item om-summary-highlight om-editable-kpi" {% if ledger_gap_info and ledger_gap_info.is_gap %}style="border-color:#F87171;background:#FEF2F2;"{% endif %} title="{% if ledger_gap_info and ledger_gap_info.is_gap %}{{ ledger_gap_tip }}{% else %}双击修改总报价（按比例分摊到各行对应币种单价）{% endif %}" ondblclick="editSummaryTotalPrice()">
+                        <div class="om-kpi-top"><span class="om-summary-label">总报价 {% if ledger_gap_info and ledger_gap_info.is_gap %}<span title="{{ ledger_gap_tip }}" style="color:#DC2626;font-size:15px;cursor:help;">⚠</span>{% endif %}</span><span class="om-kpi-tag {% if ledger_gap_info and ledger_gap_info.is_gap %}primary" style="background:#FEE2E2;color:#B91C1C;">差额异常{% else %}primary">{% endif %}{{ _oc }}{% if not (ledger_gap_info and ledger_gap_info.is_gap) %} · 可改{% endif %}</span></div>
                         <span class="om-summary-value" id="summaryNativeTotal">{{ "{:,.2f}".format(_orders_total_native) }}</span>
                         <div class="om-kpi-foot">币种 {{ _oc }} · 双击修改总额</div>
                     </div>
@@ -1250,8 +1254,18 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
                             {% for order in orders %}
                             <tr data-offer-id="{{ order.offer_id }}">
                                 <td>{{ order.offer_date or '' }}</td>
-                                <td class="om-font-mono">{{ order.offer_id }}</td>
-                                <td class="om-font-mono">{{ order.quote_id or '-' }}</td>
+                                <td class="om-font-mono">
+                                    <a href="/offer?search={{ order.offer_id | urlencode }}&is_transferred=&start_date=&end_date=&has_customer_order=" target="_blank" rel="noopener"
+                                       title="新窗口打开报价订单并搜索报价编号 {{ order.offer_id }}"
+                                       style="color:#2563eb;font-weight:600;text-decoration:none;border-bottom:1px dashed #60a5fa;">{{ order.offer_id }} ↗</a>
+                                </td>
+                                <td class="om-font-mono">
+                                    {% if order.quote_id %}
+                                    <a href="/offer?search={{ order.quote_id | urlencode }}&is_transferred=&start_date=&end_date=&has_customer_order=" target="_blank" rel="noopener"
+                                       title="新窗口打开报价订单并搜索需求编号 {{ order.quote_id }}"
+                                       style="color:#2563eb;text-decoration:none;border-bottom:1px dashed #60a5fa;">{{ order.quote_id }} ↗</a>
+                                    {% else %}-{% endif %}
+                                </td>
                                 <td>{{ order.cli_name or '-' }}</td>
                                 <td ondblclick="makeEditableSelect(this, '{{ order.offer_id }}', 'vendor_id', '{{ order.vendor_id or '' }}')">
                                     <span>{{ order.vendor_name or '-' }}</span>
@@ -1469,7 +1483,7 @@ async function editRowNativeTotal(td) {
     const pf = td.getAttribute('data-pf') || 'offer_price_rmb';
     const span = td.querySelector('span');
     const curVal = parseFloat(((span ? span.innerText : td.innerText) || '0').replace(/,/g, '')) || 0;
-    const input = prompt(`修改该行总报价（币种：${orderCurrencyLabel}，数量：${qty}）\n新单价 = 新总报价 ÷ ${qty}，将写入字段 ${pf} 并自动回算其它币种：`, curVal.toFixed(2));
+    const input = prompt(`修改该行总报价（币种：${orderCurrencyLabel}，数量：${qty}）\n新单价 = 新总报价 ÷ ${qty}，将写入字段 ${pf}（仅更新该币种，不再按 RMB 重算其它外币）：`, curVal.toFixed(2));
     if (input === null) return;
     const newRowTotal = parseFloat(String(input).replace(/,/g, '').trim());
     if (isNaN(newRowTotal) || newRowTotal < 0) { alert('请输入有效的非负金额'); return; }
@@ -1715,7 +1729,7 @@ async function makeEditableRmb(td, offerId, field, currentValue) {
                 const result = await response.json();
                 if (result.success) {
                     td.innerHTML = `<span style="color:#059669;">${newValue.toFixed(4)}</span>`;
-                    if (result.prices) applyReturnedPrices(td.closest('tr'), result.prices);
+                    if (result.prices) applyReturnedPrices(td.closest('tr'), result.prices, field);
                     recalcDetailDOM();
                     syncServerRecalc();
                     setTimeout(() => { const sp = td.querySelector('span'); if (sp) sp.style.color = ''; }, 1200);
@@ -1738,19 +1752,20 @@ async function makeEditableRmb(td, offerId, field, currentValue) {
     };
 }
 
-function applyReturnedPrices(tr, prices) {
+function applyReturnedPrices(tr, prices, editedField) {
     if (!tr || !prices) return;
     const map = [
-        ['offer_price_rmb', 'rmb', 4],
-        ['price_kwr', 'kwr', 3],
-        ['price_usd', 'usd', 3],
-        ['price_jpy', 'jpy', 3],
+        ['offer_price_rmb', 'rmb'],
+        ['price_kwr', 'kwr'],
+        ['price_usd', 'usd'],
+        ['price_jpy', 'jpy'],
     ];
-    map.forEach(([f, attr, dec]) => {
+    map.forEach(([f, attr]) => {
+        if (f === editedField) return;
         if (prices[f] === undefined || prices[f] === null) return;
         const td = tr.querySelector(`td[data-c="${attr}"]`);
         if (td && !td.querySelector('input')) {
-            const v = Number(prices[f]).toFixed(dec);
+            const v = String(Number(prices[f]));
             td.innerHTML = `<span class="om-text-primary">${v}</span>`;
         }
     });
@@ -1778,9 +1793,9 @@ async function makeEditablePrice(td, offerId, field, currency, currentValue, cur
                 const response = await fetch('/api/offer/update', { method: 'POST', body: formData });
                 const result = await response.json();
                 if (result.success) {
-                    td.innerHTML = `<span class="om-text-primary" style="color:#059669;">${newValue.toFixed(3)}</span>`;
+                    td.innerHTML = `<span class="om-text-primary" style="color:#059669;">${newValue}</span>`;
                     if (result.prices) {
-                        applyReturnedPrices(td.closest('tr'), result.prices);
+                        applyReturnedPrices(td.closest('tr'), result.prices, field);
                     }
                     recalcDetailDOM();
                     syncServerRecalc();
