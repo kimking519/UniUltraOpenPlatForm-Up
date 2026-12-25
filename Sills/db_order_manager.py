@@ -50,8 +50,10 @@ def generate_customer_order_no(order_date=None, conn=None):
         return _next_no(own_conn)
 
 
-def get_manager_list(page=1, page_size=10, search_kw="", cli_id="", start_date="", end_date="", is_paid="", is_finished="", has_ledger=""):
-    """分页查询客户订单列表"""
+def get_manager_list(page=1, page_size=10, search_kw="", cli_id="", start_date="", end_date="", is_paid="", is_finished="", has_ledger="", ledger_gap_ids=None):
+    """分页查询客户订单列表；ledger_gap_ids 不为 None 时仅保留这些 manager_id（空列表返回 0 条）"""
+    if ledger_gap_ids is not None and not ledger_gap_ids:
+        return [], 0
     offset = (page - 1) * page_size
     query = """
     FROM uni_order_manager m
@@ -60,9 +62,24 @@ def get_manager_list(page=1, page_size=10, search_kw="", cli_id="", start_date="
         m.transaction_code = t.transaction_no
         OR (m.transaction_code IS NOT NULL AND m.transaction_code != '' AND LTRIM(m.transaction_code, '0') = LTRIM(t.transaction_no, '0'))
     )
-    WHERE (m.customer_order_no LIKE ? OR c.cli_name LIKE ?)
+    WHERE (m.customer_order_no LIKE ? OR c.cli_name LIKE ?
+        OR EXISTS (
+            SELECT 1 FROM uni_order_manager_rel r2
+            JOIN uni_order uo ON uo.order_id = r2.order_id
+            JOIN uni_offer o ON o.offer_id = uo.offer_id
+            WHERE r2.manager_id = m.manager_id
+              AND (o.inquiry_mpn LIKE ? OR o.quoted_mpn LIKE ? OR uo.inquiry_mpn LIKE ?)
+        )
+        OR EXISTS (
+            SELECT 1 FROM uni_order_manager_rel r3
+            JOIN uni_order uo3 ON uo3.order_id = r3.order_id
+            JOIN uni_buy bu ON bu.order_id = uo3.order_id
+            WHERE r3.manager_id = m.manager_id AND bu.buy_mpn LIKE ?
+        )
+    )
     """
-    params = [f"%{search_kw}%", f"%{search_kw}%"]
+    search_kw = (search_kw or "").strip()
+    params = [f"%{search_kw}%"] * 6
 
     if cli_id:
         query += " AND m.cli_id = ?"
@@ -83,6 +100,10 @@ def get_manager_list(page=1, page_size=10, search_kw="", cli_id="", start_date="
         query += " AND NOT EXISTS (SELECT 1 FROM uni_bank_ledger l WHERE l.manager_id = m.manager_id)"
     elif has_ledger == '1':
         query += " AND EXISTS (SELECT 1 FROM uni_bank_ledger l WHERE l.manager_id = m.manager_id)"
+    if ledger_gap_ids is not None:
+        ph_g = ",".join(["?"] * len(ledger_gap_ids))
+        query += f" AND m.manager_id IN ({ph_g})"
+        params.extend(list(ledger_gap_ids))
 
     count_sql = "SELECT COUNT(*) " + query
     data_sql = """SELECT m.*, c.cli_name,
@@ -113,6 +134,102 @@ def get_manager_list(page=1, page_size=10, search_kw="", cli_id="", start_date="
 
         _apply_live_totals_to_items(conn, results)
     return results, total
+
+
+def compute_quote_ledger_gaps(manager_ids: list = None, min_order_date: str = "2026-01-01") -> dict:
+    """总报价与外贸收款（货款台账分摊）差额核对，口径与全局体检 manager_ledger_gap 完全一致。
+    返回 {manager_id: {is_gap, mode, ccy, exp_val, paid_val, gap_val, tol_val, orig_txt, total_rmb, paid_rmb}}"""
+    from Sills.db_bank_ledger import convert_currency, convert_currency_to_rmb, resolve_cur_key
+    from Sills.base import get_exchange_rates
+    kv, uv, jv = get_exchange_rates()
+    def _f(v):
+        try: return float(v or 0)
+        except Exception: return 0.0
+
+    sql = """
+        SELECT m.manager_id, m.customer_order_no, m.order_date, m.total_price_rmb,
+               m.total_price_kwr, m.total_price_usd, m.total_price_jpy
+        FROM uni_order_manager m
+        WHERE COALESCE(m.total_price_rmb, 0) > 0
+    """
+    params = []
+    if min_order_date:
+        sql += " AND m.order_date >= ?"
+        params.append(min_order_date)
+    if manager_ids is not None:
+        mids = [str(x) for x in manager_ids if x]
+        if not mids:
+            return {}
+        sql += " AND m.manager_id IN (" + ",".join(["?"] * len(mids)) + ")"
+        params.extend(mids)
+
+    lsql = """
+        SELECT l.manager_id, l.allocation_amount, bt.currency
+        FROM uni_bank_ledger l
+        JOIN uni_bank_transaction bt ON l.transaction_id = bt.transaction_id
+        WHERE COALESCE(l.biz_type, 'payment') = 'payment'
+    """
+    lparams = []
+    if manager_ids is not None:
+        lsql += " AND l.manager_id IN (" + ",".join(["?"] * len(mids)) + ")"
+        lparams.extend(mids)
+
+    paid_rmb_map, orig_by_cur = {}, {}
+    with get_db_connection() as conn:
+        mrows = [dict(r) for r in conn.execute(sql, params).fetchall()]
+        lrows = [dict(r) for r in conn.execute(lsql, lparams).fetchall()]
+
+    for d in lrows:
+        mid = str(d.get("manager_id") or "")
+        ccy_raw = str(d.get("currency") or "CNY").strip().upper() or "CNY"
+        amt = _f(d.get("allocation_amount"))
+        paid_rmb_map[mid] = paid_rmb_map.get(mid, 0.0) + convert_currency_to_rmb(amt, ccy_raw, kv, uv, jv)
+        nc = resolve_cur_key(ccy_raw)
+        orig_by_cur.setdefault(mid, {})
+        orig_by_cur[mid][nc] = orig_by_cur[mid].get(nc, 0.0) + amt
+
+    native_field_map = {"RMB": "total_price_rmb", "KRW": "total_price_kwr", "USD": "total_price_usd", "JPY": "total_price_jpy"}
+    out = {}
+    for d in mrows:
+        mid = str(d.get("manager_id") or "")
+        total = _f(d.get("total_price_rmb"))
+        paid_rmb = round(paid_rmb_map.get(mid, 0.0), 2)
+        cur_map = orig_by_cur.get(mid, {})
+        orig_txt = " / ".join(f"{c} {a:,.2f}" for c, a in sorted(cur_map.items())) if cur_map else "无货款分摊"
+        info = {'is_gap': False, 'mode': 'rmb', 'ccy': 'RMB', 'exp_val': round(total, 2), 'paid_val': paid_rmb,
+                'gap_val': round(total - paid_rmb, 2), 'tol_val': max(10.0, round(total * 0.005, 2)),
+                'orig_txt': orig_txt, 'total_rmb': total, 'paid_rmb': paid_rmb}
+
+        if len(cur_map) == 1:
+            ccy = next(iter(cur_map))
+            paid_orig = round(cur_map[ccy], 2)
+            exp_orig = round(_f(d.get(native_field_map.get(ccy, 'total_price_rmb'))), 2)
+            if exp_orig > 0:
+                gap_orig = round(exp_orig - paid_orig, 2)
+                tol_orig = round(max(_f(convert_currency(10.0, "RMB", ccy, kv, uv, jv)), round(exp_orig * 0.005, 2)), 2)
+                info.update({'mode': 'native', 'ccy': ccy, 'exp_val': exp_orig, 'paid_val': paid_orig,
+                             'gap_val': gap_orig, 'tol_val': tol_orig, 'is_gap': gap_orig > tol_orig})
+                out[mid] = info
+                continue
+
+        gap_rmb = round(total - paid_rmb, 2)
+        info.update({'gap_val': gap_rmb, 'tol_val': max(10.0, round(total * 0.005, 2)), 'is_gap': gap_rmb > info['tol_val']})
+        out[mid] = info
+    return out
+
+
+def build_ledger_gap_tooltip(info: dict) -> str:
+    if not info:
+        return ''
+    u = info.get('ccy') or 'RMB'
+    return (
+        f"报价流水差额异常（口径同全局体检「管理器台账差额」）：\n"
+        f"总报价（{u}）：{info.get('exp_val', 0):,.2f}\n"
+        f"外贸收款/货款台账已分摊（{u}）：{info.get('paid_val', 0):,.2f}\n"
+        f"未对账差额（{u}）：{info.get('gap_val', 0):,.2f}（允许容差 {info.get('tol_val', 0):,.2f}）\n"
+        f"原币分摊明细：{info.get('orig_txt') or '-'}\n"
+        f"说明：单一币种货款直接按原币比对不经汇率折算；多币种/缺原币总价退回 RMB 折算比对（总价RMB {info.get('total_rmb', 0):,.2f} vs 收款折RMB {info.get('paid_rmb', 0):,.2f}）；已排除退款/退货邮费流水。双击总报价可修改。"
+    )
 
 
 def get_manager_by_id(manager_id):
@@ -211,7 +328,7 @@ def update_order_native_total(manager_id: str, new_total: float, currency: str =
             big["nu"] = adj_u
 
     for it in items:
-        ok, msg = update_offer(str(it["offer_id"]), {pf: it["nu"]})
+        ok, msg = update_offer(str(it["offer_id"]), {pf: it["nu"]}, manual=True)
         if not ok:
             return False, f"更新报价 {it['offer_id']} 单价失败：{msg}"
     try:
@@ -241,7 +358,7 @@ def update_single_offer_native_total(offer_id: str, new_row_total: float, curren
         qty = 1
     unit_price = round(rt / qty, 4)
     from Sills.db_offer import update_offer
-    ok, msg = update_offer(offer_id, {pf: unit_price})
+    ok, msg = update_offer(offer_id, {pf: unit_price}, manual=True)
     if not ok:
         return False, msg
     # 同时重算所有关联该报价的客户订单汇总（update_offer 已处理，这里确保无遗漏）
@@ -1196,7 +1313,7 @@ def get_manager_orders_for_purchase(manager_id):
     """获取客户订单中可用于转采购的销售订单（排除已转采购的）"""
     with get_db_connection() as conn:
         rows = conn.execute("""
-            SELECT o.offer_id, o.quoted_mpn as inquiry_mpn, o.quoted_brand as buy_brand, o.offer_price_rmb as price_rmb, o.price_usd,
+            SELECT o.offer_id, o.inquiry_mpn as inquiry_mpn, o.quoted_mpn as quoted_mpn, COALESCE(NULLIF(o.quoted_brand, ''), o.inquiry_brand) as buy_brand, o.offer_price_rmb as price_rmb, o.price_usd,
                    o.cost_price_rmb, q.cli_id, c.cli_name, ord.order_id,
                    o.quoted_qty, o.date_code, o.delivery_date,
                    v.vendor_id, v.vendor_name, m.customer_order_no,
@@ -1223,7 +1340,7 @@ def get_all_manager_orders_for_purchase(manager_ids):
     with get_db_connection() as conn:
         placeholders = ','.join(['?'] * len(manager_ids))
         rows = conn.execute(f"""
-            SELECT o.offer_id, o.quoted_mpn as inquiry_mpn, o.quoted_brand as buy_brand, o.offer_price_rmb as price_rmb, o.price_usd,
+            SELECT o.offer_id, o.inquiry_mpn as inquiry_mpn, o.quoted_mpn as quoted_mpn, COALESCE(NULLIF(o.quoted_brand, ''), o.inquiry_brand) as buy_brand, o.offer_price_rmb as price_rmb, o.price_usd,
                    o.cost_price_rmb, COALESCE(o.cli_id, q.cli_id) as cli_id, c.cli_name, ord.order_id,
                    o.quoted_qty, o.date_code, o.delivery_date,
                    v.vendor_id, v.vendor_name, r.manager_id, m.customer_order_no,
