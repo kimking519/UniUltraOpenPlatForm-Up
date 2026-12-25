@@ -20,17 +20,17 @@ async def buy_page(
     request: Request, current_user: dict = Depends(login_required),
     page: int = 1, page_size: int = 20, search: str = "",
     order_id: str = "", start_date: str = "", end_date: str = "",
-    cli_id: str = "", is_shipped: str = ""
+    cli_id: str = "", is_shipped: str = "", vendor_id: str = ""
 ):
     """采购列表页面"""
     results, total = get_buy_list(
         page=page, page_size=page_size, search_kw=search,
         order_id=order_id, start_date=start_date, end_date=end_date,
-        cli_id=cli_id, is_shipped=is_shipped
+        cli_id=cli_id, is_shipped=is_shipped, vendor_id=vendor_id
     )
     total_pages = (total + page_size - 1) // page_size
     with get_db_connection() as conn:
-        vendors = conn.execute("SELECT vendor_id, vendor_name, address FROM uni_vendor").fetchall()
+        vendors = conn.execute("SELECT vendor_id, vendor_name, address FROM uni_vendor ORDER BY vendor_name, vendor_id").fetchall()
         orders = conn.execute("SELECT order_id, order_no FROM uni_order").fetchall()
         clis = conn.execute("SELECT cli_id, cli_name FROM uni_cli ORDER BY cli_name").fetchall()
         vendor_addresses = {str(v['vendor_id']): (v['address'] or "") for v in vendors}
@@ -53,7 +53,8 @@ async def buy_page(
         "order_list": orders,
         "cli_list": clis,
         "is_shipped": is_shipped,
-        "vendor_addresses": vendor_addresses
+        "vendor_addresses": vendor_addresses,
+        "filter_vendor_id": vendor_id
     })
 
 

@@ -3,7 +3,8 @@ import uuid
 from datetime import datetime
 from Sills.base import get_db_connection, get_exchange_rates
 
-def get_buy_list(page=1, page_size=10, search_kw="", order_id="", start_date="", end_date="", cli_id="", is_shipped=""):
+def get_buy_list(page=1, page_size=10, search_kw="", order_id="", start_date="", end_date="", cli_id="", is_shipped="", vendor_id=""):
+    search_kw = (search_kw or "").strip()
     offset = (page - 1) * page_size
 
     base_query = """
@@ -14,18 +15,18 @@ def get_buy_list(page=1, page_size=10, search_kw="", order_id="", start_date="",
     LEFT JOIN uni_offer off ON ord.offer_id = off.offer_id
     LEFT JOIN uni_order_manager_rel rel ON rel.order_id = b.order_id
     LEFT JOIN uni_order_manager m ON rel.manager_id = m.manager_id
-    WHERE (b.buy_id LIKE ? OR b.buy_mpn LIKE ? OR v.vendor_name LIKE ?)
+    WHERE (b.buy_id LIKE ? OR b.buy_mpn LIKE ? OR v.vendor_name LIKE ? OR COALESCE(m.customer_order_no, '') LIKE ? OR COALESCE(ord.order_no, '') LIKE ? OR b.order_id LIKE ?)
     """
-    params = [f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%"]
+    params = [f"%{search_kw}%"] * 6
 
     if order_id:
         base_query += " AND b.order_id = ?"
         params.append(order_id)
     if start_date:
-        base_query += " AND b.buy_date >= ?"
+        base_query += " AND ord.order_date >= ?"
         params.append(start_date)
     if end_date:
-        base_query += " AND b.buy_date <= ?"
+        base_query += " AND ord.order_date <= ?"
         params.append(end_date)
     if cli_id:
         base_query += " AND ord.cli_id = ?"
@@ -33,12 +34,17 @@ def get_buy_list(page=1, page_size=10, search_kw="", order_id="", start_date="",
     if is_shipped in ('0', '1'):
         base_query += " AND b.is_shipped = ?"
         params.append(int(is_shipped))
+    if vendor_id == "__NONE__":
+        base_query += " AND (b.vendor_id IS NULL OR b.vendor_id = '')"
+    elif vendor_id:
+        base_query += " AND b.vendor_id = ?"
+        params.append(vendor_id)
 
     query = f"""
-    SELECT b.*, ord.order_no, v.vendor_name, v.address as vendor_address, c.cli_id, c.cli_name, c.margin_rate, off.offer_price_rmb,
+    SELECT b.*, ord.order_no, ord.order_date AS order_date, v.vendor_name, v.address as vendor_address, c.cli_id, c.cli_name, c.margin_rate, off.offer_price_rmb,
            off.offer_id AS offer_id, off.inquiry_qty, off.date_code, off.delivery_date, m.customer_order_no, m.manager_id
     {base_query}
-    ORDER BY b.created_at DESC
+    ORDER BY ord.order_date DESC, b.created_at DESC
     LIMIT ? OFFSET ?
     """
     
@@ -370,3 +376,72 @@ def delete_buy(buy_id):
             return True, "删除成功"
     except Exception as e:
         return False, str(e)
+
+
+def find_purchase_candidates_by_models(models: list, limit: int = 200) -> list:
+    """按型号关键词（模糊 LIKE）检索采购记录及关联销售订单/客户订单信息，供截图识别后人工核对关联。"""
+    tokens = []
+    seen = set()
+    for m in models or []:
+        t = str(m or "").strip().upper()
+        if not t or len(t) < 3:
+            continue
+        if t not in seen:
+            seen.add(t)
+            tokens.append(t)
+    if not tokens:
+        return []
+    tokens = tokens[:30]
+    like_clauses = " OR ".join(["UPPER(b.buy_mpn) LIKE ?"] * len(tokens))
+    params = [f"%{t}%" for t in tokens]
+
+    with get_db_connection() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT b.buy_id, b.buy_date, b.order_id, b.vendor_id, b.buy_mpn, b.buy_brand,
+                   b.buy_price_rmb, b.buy_qty, b.is_ordered, b.is_instock, b.is_shipped, b.remark,
+                   v.vendor_name,
+                   o.order_no, o.order_date AS so_date, o.cli_id,
+                   c.cli_name
+            FROM uni_buy b
+            LEFT JOIN uni_vendor v ON v.vendor_id = b.vendor_id
+            LEFT JOIN uni_order o ON o.order_id = b.order_id
+            LEFT JOIN uni_cli c ON c.cli_id = o.cli_id
+            WHERE ({like_clauses})
+            ORDER BY b.buy_date DESC, b.buy_id DESC
+            LIMIT ?
+            """,
+            params + [int(limit or 200)],
+        ).fetchall()
+        out = [dict(r) for r in rows]
+
+        order_ids = sorted({str(r.get("order_id")) for r in out if r.get("order_id")})
+        mgr_map: dict[str, list[str]] = {}
+        mgr_no_map: dict[str, list[str]] = {}
+        if order_ids:
+            ph = ", ".join(["?"] * len(order_ids))
+            rel_rows = conn.execute(
+                f"""
+                SELECT rel.order_id, m.manager_id, m.customer_order_no
+                FROM uni_order_manager_rel rel
+                JOIN uni_order_manager m ON m.manager_id = rel.manager_id
+                WHERE rel.order_id IN ({ph})
+                """,
+                order_ids,
+            ).fetchall()
+            for rr in rel_rows:
+                rd = dict(rr)
+                oid = str(rd.get("order_id") or "")
+                mid = str(rd.get("manager_id") or "")
+                cno = str(rd.get("customer_order_no") or "")
+                if mid and mid not in mgr_map.setdefault(oid, []):
+                    mgr_map[oid].append(mid)
+                if cno and cno not in mgr_no_map.setdefault(oid, []):
+                    mgr_no_map[oid].append(cno)
+        for r in out:
+            oid = str(r.get("order_id") or "")
+            r["manager_ids"] = mgr_map.get(oid, [])
+            r["customer_order_nos"] = mgr_no_map.get(oid, [])
+            r["customer_order_text"] = ", ".join(r["customer_order_nos"]) if r["customer_order_nos"] else (str(r.get("order_no") or "") or str(r.get("order_id") or "-"))
+            r["manager_id"] = r["manager_ids"][0] if r["manager_ids"] else ""
+        return out
