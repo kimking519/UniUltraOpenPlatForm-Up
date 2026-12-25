@@ -2,457 +2,7 @@
 
 {% block title %}{{ manager.customer_order_no }} - 客户订单详情{% endblock %}
 
-{% block content %}
-<div class="om-page-header">
-    <div>
-        <div class="om-breadcrumb">
-            <a href="/order_manager" class="om-breadcrumb-link">客户订单</a>
-            <svg class="om-breadcrumb-sep" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
-            <span class="om-breadcrumb-current">{{ manager.customer_order_no }}</span>
-        </div>
-        <div class="om-page-title-wrap">
-            <h1 class="om-page-title">{{ manager.customer_order_no }}</h1>
-            <p class="om-page-subtitle">{{ manager.cli_name }} {% if manager.cli_full_name %}({{ manager.cli_full_name }}){% endif %}</p>
-        </div>
-    </div>
-    <a href="/order_manager" class="om-btn om-btn-outline om-back-btn">
-        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-        </svg>
-        返回客户订单
-    </a>
-</div>
-
-<div class="om-detail-layout">
-    <!-- 左侧：基本信息 -->
-    <div class="om-detail-sidebar">
-        <!-- 订单信息卡片 -->
-        <div class="om-card">
-            <div class="om-card-header">
-                <h3 class="om-card-title">订单信息</h3>
-            </div>
-            <div class="om-card-body">
-                <div class="om-info-list">
-                    <div class="om-info-row">
-                        <span class="om-info-label">客户订单号</span>
-                        <span class="om-info-value om-font-mono">{{ manager.customer_order_no }}</span>
-                    </div>
-                    <div class="om-info-row">
-                        <span class="om-info-label">订单日期</span>
-                        <input type="date" id="order_date" value="{{ manager.order_date }}" onchange="updateField('order_date', this.value)" class="om-input-sm">
-                    </div>
-                    <div class="om-info-row">
-                        <span class="om-info-label">客户</span>
-                        <span class="om-info-value om-text-primary">{{ manager.cli_name }}</span>
-                    </div>
-                    <div class="om-info-row">
-                        <span class="om-info-label">付款状态</span>
-                        <select id="is_paid" onchange="updateField('is_paid', this.value)" class="om-select-sm">
-                            <option value="0" {% if manager.is_paid == 0 %}selected{% endif %}>未付款</option>
-                            <option value="1" {% if manager.is_paid == 1 %}selected{% endif %}>已付款</option>
-                        </select>
-                    </div>
-                    <div class="om-info-row">
-                        <span class="om-info-label">完结状态</span>
-                        <select id="is_finished" onchange="updateField('is_finished', this.value)" class="om-select-sm">
-                            <option value="0" {% if manager.is_finished == 0 %}selected{% endif %}>未完结</option>
-                            <option value="1" {% if manager.is_finished == 1 %}selected{% endif %}>已完结</option>
-                        </select>
-                    </div>
-                    <div class="om-info-row">
-                        <span class="om-info-label">已付金额</span>
-                        <div class="om-input-group">
-                            <input type="number" id="paid_amount" value="{{ manager.paid_amount }}" step="0.01" onchange="updateField('paid_amount', this.value)" class="om-input-sm">
-                            <span class="om-input-suffix">RMB</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- 快递信息卡片 -->
-        <div class="om-card">
-            <div class="om-card-header">
-                <h3 class="om-card-title">快递信息</h3>
-            </div>
-            <div class="om-card-body">
-                <div class="om-info-list">
-                    <div class="om-info-row">
-                        <span class="om-info-label">邮费</span>
-                        <div class="om-input-group">
-                            <input type="number" id="shipping_fee" value="{{ manager.shipping_fee }}" step="0.01" onchange="updateField('shipping_fee', this.value)" class="om-input-sm">
-                            <span class="om-input-suffix">RMB</span>
-                        </div>
-                    </div>
-                    <div class="om-info-row">
-                        <span class="om-info-label">快递编号</span>
-                        <input type="text" id="tracking_no" value="{{ manager.tracking_no or '' }}" onchange="updateField('tracking_no', this.value)" class="om-input-sm" placeholder="快递单号">
-                    </div>
-                    <div class="om-info-row om-info-row-full">
-                        <span class="om-info-label">查询链接</span>
-                        <div class="om-input-with-btn">
-                            <input type="text" id="query_link" value="{{ manager.query_link or '' }}" onchange="updateField('query_link', this.value)" class="om-input-sm" placeholder="物流查询链接">
-                            {% if manager.query_link %}
-                            <a href="{{ manager.query_link }}" target="_blank" class="om-btn om-btn-outline om-btn-xs">打开</a>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- 邮件信息卡片 -->
-        <div class="om-card">
-            <div class="om-card-header">
-                <h3 class="om-card-title">邮件信息</h3>
-            </div>
-            <div class="om-card-body">
-                <div class="om-info-list">
-                    <div class="om-info-row">
-                        <span class="om-info-label">邮件编号</span>
-                        <input type="text" id="mail_id" value="{{ manager.mail_id or '' }}" onchange="updateField('mail_id', this.value)" class="om-input-sm">
-                    </div>
-                    <div class="om-info-row om-info-row-full">
-                        <span class="om-info-label">邮件备注</span>
-                        <textarea id="mail_notes" rows="2" onchange="updateField('mail_notes', this.value)" class="om-textarea-sm">{{ manager.mail_notes or '' }}</textarea>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- 银行流水卡片 -->
-        <div class="om-card" id="bankLedgerCard">
-            <div class="om-card-header">
-                <h3 class="om-card-title">银行流水</h3>
-                <button type="button" class="om-btn om-btn-outline om-btn-xs" onclick="openAddLedgerModal()">
-                    <svg class="om-btn-icon-sm" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/></svg>
-                    添加
-                </button>
-            </div>
-            <div class="om-card-body">
-                <div class="om-bank-summary">
-                    <div class="om-info-row">
-                        <span class="om-info-label">已收款</span>
-                        <span class="om-info-value om-text-success" id="totalReceived">0.00</span>
-                        <span class="om-info-unit">RMB</span>
-                    </div>
-                    <div class="om-info-row">
-                        <span class="om-info-label">订单总额</span>
-                        <span class="om-info-value">{{ "%.2f"|format(manager.total_price_rmb) }}</span>
-                        <span class="om-info-unit">RMB</span>
-                    </div>
-                </div>
-                <div class="om-bank-ledger-list" id="bankLedgerList">
-                    <p class="om-empty-hint">暂无关联流水</p>
-                </div>
-            </div>
-        </div>
-
-        <!-- 附件区域 -->
-        <div class="om-card">
-            <div class="om-card-header">
-                <h3 class="om-card-title">附件</h3>
-            </div>
-            <div class="om-card-body">
-                <div class="om-attachment-upload">
-                    <input type="file" id="attachmentFile" name="file" style="display:none" onchange="uploadAttachment()">
-                    <select id="attachmentType" name="file_type" class="om-select-sm">
-                        <option value="PI">PI (形式发票)</option>
-                        <option value="CI">CI (商业发票)</option>
-                        <option value="快递截图">快递截图</option>
-                        <option value="其他">其他</option>
-                    </select>
-                    <button type="button" class="om-btn om-btn-outline om-btn-sm" onclick="document.getElementById('attachmentFile').click()">
-                        <svg class="om-btn-icon-sm" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
-                        上传
-                    </button>
-                </div>
-                <div class="om-attachment-list">
-                    {% for att in attachments %}
-                    <div class="om-attachment-item">
-                        <span class="om-att-type">{{ att.file_type }}</span>
-                        <span class="om-att-name">{{ att.file_name }}</span>
-                        <button class="om-btn om-btn-danger om-btn-xs" onclick="deleteAttachment({{ att.id }})">删除</button>
-                    </div>
-                    {% endfor %}
-                    {% if not attachments %}
-                    <p class="om-empty-hint">暂无附件</p>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-
-        <!-- 备注 -->
-        <div class="om-card">
-            <div class="om-card-header">
-                <h3 class="om-card-title">备注</h3>
-            </div>
-            <div class="om-card-body">
-                <textarea id="remark" rows="3" onchange="updateField('remark', this.value)" class="om-textarea" placeholder="添加备注...">{{ manager.remark or '' }}</textarea>
-            </div>
-        </div>
-    </div>
-
-    <!-- 右侧：销售订单明细 -->
-    <div class="om-detail-main">
-        <!-- 汇总卡片 -->
-        <div class="om-card om-card-summary">
-            <div class="om-card-header">
-                <h3 class="om-card-title">订单汇总</h3>
-            </div>
-            <div class="om-card-body">
-                <div class="om-summary-grid">
-                    <div class="om-summary-item">
-                        <span class="om-summary-label">型号数量</span>
-                        <span class="om-summary-value">{{ manager.model_count }}</span>
-                    </div>
-                    <div class="om-summary-item">
-                        <span class="om-summary-label">总数量</span>
-                        <span class="om-summary-value">{{ manager.total_qty }}</span>
-                    </div>
-                    <div class="om-summary-item {% if manager.purchase_complete %}om-summary-purchased{% endif %}">
-                        <span class="om-summary-label">采购进度</span>
-                        <span class="om-summary-value">{{ manager.purchase_progress }}</span>
-                    </div>
-                    <div class="om-summary-item">
-                        <span class="om-summary-label">总成本</span>
-                        <span class="om-summary-value">{{ "%.2f"|format(manager.total_cost_rmb) }}</span>
-                        <span class="om-summary-unit">RMB</span>
-                    </div>
-                    <div class="om-summary-item om-summary-highlight">
-                        <span class="om-summary-label">总价(RMB)</span>
-                        <span class="om-summary-value">{{ "%.2f"|format(manager.total_price_rmb) }}</span>
-                    </div>
-                    <div class="om-summary-item">
-                        <span class="om-summary-label">总价(KRW)</span>
-                        <span class="om-summary-value">{{ "%.0f"|format(manager.total_price_kwr) }}</span>
-                    </div>
-                    <div class="om-summary-item">
-                        <span class="om-summary-label">总价(USD)</span>
-                        <span class="om-summary-value">{{ "%.2f"|format(manager.total_price_usd) }}</span>
-                    </div>
-                    <div class="om-summary-item om-summary-profit {{ 'om-profit-positive' if manager.profit_rmb > 0 else 'om-profit-negative' }}">
-                        <span class="om-summary-label">利润(RMB)</span>
-                        <span class="om-summary-value">{{ "%.2f"|format(manager.profit_rmb) }}</span>
-                        <span class="om-summary-percent">{% if manager.total_price_rmb > 0 %}{{ "%.1f"|format(manager.profit_rmb / manager.total_price_rmb * 100) }}%{% endif %}</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- 报价订单明细 -->
-        <div class="om-card">
-            <div class="om-card-header">
-                <h3 class="om-card-title">报价订单明细 <span class="om-card-badge">{{ orders|length }}</span></h3>
-                <div style="display:flex; gap:8px;">
-                    <button class="om-btn om-btn-outline om-btn-sm" onclick="batchToPurchase()" {% if not orders %}disabled{% endif %}>
-                        <svg class="om-btn-icon-sm" viewBox="0 0 20 20" fill="currentColor"><path d="M3 3a1 1 0 000 2h11a1 1 0 100-2H3zM3 7a1 1 0 000 2h7a1 1 0 100-2H3zM3 11a1 1 0 100 2h4a1 1 0 100-2H3zM15 8a1 1 0 10-2 0v1h-1a1 1 0 100 2h1v1a1 1 0 102 0v-1h1a1 1 0 100-2h-1V8z"/></svg>
-                        批量转采购
-                    </button>
-                    <button class="om-btn om-btn-primary om-btn-sm" onclick="showAddOrderModal()">
-                        <svg class="om-btn-icon-sm" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/></svg>
-                        添加
-                    </button>
-                </div>
-            </div>
-            <div class="om-card-body om-card-body-table">
-                <div class="om-table-container">
-                    <table class="om-detail-table">
-                        <thead>
-                            <tr>
-                                <th class="resizable">日期</th>
-                                <th class="resizable">报价编号</th>
-                                <th class="resizable">需求编号</th>
-                                <th class="resizable">客户名称</th>
-                                <th class="resizable">供应商</th>
-                                <th class="resizable">询价型号</th>
-                                <th class="resizable">报价型号</th>
-                                <th class="resizable">报价品牌</th>
-                                <th class="resizable">数量</th>
-                                <th class="resizable">批号</th>
-                                <th class="resizable">交期</th>
-                                <th class="resizable">成本价</th>
-                                <th class="resizable">报价(RMB)</th>
-                                <th class="resizable">报价(KWR)</th>
-                                <th class="resizable">报价(USD)</th>
-                                <th class="resizable">报价(JPY)</th>
-                                <th class="resizable">利润</th>
-                                <th class="resizable">总价格</th>
-                                <th class="resizable">已转</th>
-                                <th class="om-col-action">操作</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for order in orders %}
-                            <tr data-offer-id="{{ order.offer_id }}">
-                                <td>{{ order.offer_date or '' }}</td>
-                                <td class="om-font-mono">{{ order.offer_id }}</td>
-                                <td class="om-font-mono">{{ order.quote_id or '-' }}</td>
-                                <td>{{ order.cli_name or '-' }}</td>
-                                <td ondblclick="makeEditableSelect(this, '{{ order.offer_id }}', 'vendor_id', '{{ order.vendor_id or '' }}')">
-                                    <span>{{ order.vendor_name or '-' }}</span>
-                                </td>
-                                <td class="om-copyable" ondblclick="makeEditable(this, '{{ order.offer_id }}', 'inquiry_mpn')">
-                                    <span>{{ order.inquiry_mpn or '-' }}</span>
-                                </td>
-                                <td class="om-copyable" ondblclick="makeEditable(this, '{{ order.offer_id }}', 'quoted_mpn')">
-                                    <span>{{ order.quoted_mpn or '-' }}</span>
-                                </td>
-                                <td ondblclick="makeEditable(this, '{{ order.offer_id }}', 'quoted_brand')">
-                                    <span>{{ order.quoted_brand or '-' }}</span>
-                                </td>
-                                <td ondblclick="makeEditable(this, '{{ order.offer_id }}', 'quoted_qty', 'number')">
-                                    <span>{{ order.quoted_qty or 1 }}</span>
-                                </td>
-                                <td ondblclick="makeEditable(this, '{{ order.offer_id }}', 'date_code')">
-                                    <span>{{ order.date_code or '-' }}</span>
-                                </td>
-                                <td ondblclick="makeEditable(this, '{{ order.offer_id }}', 'delivery_date')">
-                                    <span>{{ order.delivery_date or '-' }}</span>
-                                </td>
-                                <td class="om-num" ondblclick="makeEditable(this, '{{ order.offer_id }}', 'cost_price_rmb', 'number')">
-                                    <span>{{ "%.4f"|format(order.cost_price_rmb or 0) }}</span>
-                                </td>
-                                <td class="om-num" ondblclick="makeEditableRmb(this, '{{ order.offer_id }}', 'offer_price_rmb', {{ order.offer_price_rmb or 0 }})">
-                                    <span>{{ "%.4f"|format(order.offer_price_rmb or 0) }}</span>
-                                </td>
-                                <td class="om-num" ondblclick="makeEditablePrice(this, '{{ order.offer_id }}', 'price_kwr', 'KWR', {{ order.price_kwr or 0 }}, {{ order.offer_price_rmb or 0 }})">
-                                    <span class="om-text-primary">{{ "%.3f"|format(order.price_kwr or 0) }}</span>
-                                </td>
-                                <td class="om-num" ondblclick="makeEditablePrice(this, '{{ order.offer_id }}', 'price_usd', 'USD', {{ order.price_usd or 0 }}, {{ order.offer_price_rmb or 0 }})">
-                                    <span class="om-text-primary">{{ "%.3f"|format(order.price_usd or 0) }}</span>
-                                </td>
-                                <td class="om-num" ondblclick="makeEditablePrice(this, '{{ order.offer_id }}', 'price_jpy', 'JPY', {{ order.price_jpy or 0 }}, {{ order.offer_price_rmb or 0 }})">
-                                    <span class="om-text-primary">{{ "%.3f"|format(order.price_jpy or 0) }}</span>
-                                </td>
-                                <td class="om-num"><span class="om-text-success om-font-medium">{{ "%.4f"|format(order.profit or 0) }}</span></td>
-                                <td class="om-num"><span class="om-text-primary om-font-semibold">{% set price_val = (order.price_kwr or 0) if (order.price_kwr or 0) != 0 else ((order.price_usd or 0) if (order.price_usd or 0) != 0 else (order.price_jpy or 0)) %}{{ "%.2f"|format(price_val * (order.quoted_qty or 1)) }}</span></td>
-                                <td ondblclick="makeTransferredEditable(this, '{{ order.offer_id }}', '{{ order.is_transferred or '未转' }}')">
-                                    <span class="om-badge {% if order.is_transferred == '已转' %}om-badge-success{% else %}om-badge-warning{% endif %}">{{ order.is_transferred or '未转' }}</span>
-                                </td>
-                                <td class="om-sticky-action">
-                                    <button class="om-btn om-btn-outline om-btn-xs" onclick="removeOrder('{{ order.offer_id }}')">移除</button>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                            {% if not orders %}
-                            <tr>
-                                <td colspan="18" class="om-empty-state om-empty-state-sm">
-                                    <p>暂无关联的报价订单</p>
-                                    <button class="om-btn om-btn-primary om-btn-sm" onclick="showAddOrderModal()">添加报价订单</button>
-                                </td>
-                            </tr>
-                            {% endif %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- 添加报价订单模态框 -->
-<div id="addOrderModal" class="om-modal">
-    <div class="om-modal-content om-modal-lg">
-        <div class="om-modal-header">
-            <h2 class="om-modal-title">添加报价订单</h2>
-            <button class="om-modal-close" onclick="closeAddOrderModal()">&times;</button>
-        </div>
-        <div class="om-modal-body">
-            <div class="om-search-box">
-                <svg class="om-search-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
-                <input type="text" id="orderSearch" placeholder="搜索报价编号或型号..." oninput="filterOrders()" class="om-search-input">
-            </div>
-            <div class="om-modal-table-wrap">
-                <table class="om-modal-table">
-                    <thead>
-                        <tr>
-                            <th class="om-col-checkbox"><input type="checkbox" id="selectAllOrders" onchange="toggleSelectAllOrders()" class="om-checkbox"></th>
-                            <th>报价编号</th>
-                            <th>型号</th>
-                            <th>客户</th>
-                            <th>日期</th>
-                            <th class="om-col-money">单价(RMB)</th>
-                        </tr>
-                    </thead>
-                    <tbody id="availableOrders">
-                        {% for order in available_orders %}
-                        <tr class="om-modal-row" data-offer-id="{{ order.offer_id }}" data-search="{{ order.offer_id }} {{ order.quoted_mpn }} {{ order.inquiry_mpn }} {{ order.cli_name }}">
-                            <td><input type="checkbox" class="order-checkbox om-checkbox" value="{{ order.offer_id }}"></td>
-                            <td class="om-font-mono">{{ order.offer_id }}</td>
-                            <td>{{ order.quoted_mpn or order.inquiry_mpn or '-' }}</td>
-                            <td>{{ order.cli_name }}</td>
-                            <td class="om-text-muted">{{ order.offer_date }}</td>
-                            <td class="om-num">{{ "%.2f"|format(order.offer_price_rmb or 0) }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        <div class="om-modal-footer">
-            <button class="om-btn om-btn-primary" onclick="addSelectedOrders()">添加选中</button>
-            <button class="om-btn om-btn-outline" onclick="closeAddOrderModal()">取消</button>
-        </div>
-    </div>
-</div>
-
-<!-- 批量转采购选择模态框 -->
-<div id="purchaseModal" class="om-modal">
-    <div class="om-modal-content om-modal-lg">
-        <div class="om-modal-header">
-            <h2 class="om-modal-title">选择要转采购的型号</h2>
-            <button class="om-modal-close" onclick="closePurchaseModal()">&times;</button>
-        </div>
-        <div class="om-modal-body">
-            <div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                    <input type="checkbox" id="selectAllPurchase" checked onchange="toggleSelectAllPurchase()" class="om-checkbox">
-                    <span>全选</span>
-                </label>
-                <span id="purchaseSelectedCount" style="color: var(--om-primary); font-weight: 500;">已选 0 项</span>
-            </div>
-            <div class="om-modal-table-wrap">
-                <table class="om-modal-table">
-                    <thead>
-                        <tr>
-                            <th style="width: 40px;"><input type="checkbox" checked onchange="toggleSelectAllPurchase()" class="om-checkbox"></th>
-                            <th>报价编号</th>
-                            <th>型号</th>
-                            <th>品牌</th>
-                            <th>数量</th>
-                            <th>成本价</th>
-                            <th>供应商</th>
-                        </tr>
-                    </thead>
-                    <tbody id="purchaseOrderList">
-                        {% for order in unpurchased_orders %}
-                        <tr class="om-modal-row" data-offer-id="{{ order.offer_id }}">
-                            <td><input type="checkbox" class="purchase-checkbox om-checkbox" value="{{ order.offer_id }}" data-mpn="{{ order.quoted_mpn or order.inquiry_mpn }}" checked onchange="updatePurchaseCount()"></td>
-                            <td class="om-font-mono">{{ order.offer_id }}</td>
-                            <td>{{ order.quoted_mpn or order.inquiry_mpn or '-' }}</td>
-                            <td>{{ order.buy_brand or '-' }}</td>
-                            <td>{{ order.quoted_qty or 1 }}</td>
-                            <td class="om-num">{{ "%.4f"|format(order.cost_price_rmb or 0) }}</td>
-                            <td>{{ order.vendor_name or '-' }}</td>
-                        </tr>
-                        {% endfor %}
-                        {% if not unpurchased_orders %}
-                        <tr>
-                            <td colspan="7" style="text-align: center; padding: 20px; color: var(--om-gray-500);">暂无可转采购的报价订单</td>
-                        </tr>
-                        {% endif %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        <div class="om-modal-footer">
-            <button class="om-btn om-btn-primary" onclick="confirmBatchToPurchase()">确认转采购</button>
-            <button class="om-btn om-btn-outline" onclick="closePurchaseModal()">取消</button>
-        </div>
-    </div>
-</div>
-
+{% block extra_css %}
 <style>
 /* ============ 基础变量 ============ */
 :root {
@@ -845,6 +395,16 @@
 }
 .om-bank-info { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .om-bank-no { font-size: 13px; font-weight: 500; color: var(--om-gray-700); }
+.om-bank-link { color: #2563EB !important; text-decoration: none; word-break: break-all; }
+.om-bank-link:hover { text-decoration: underline; color: #1D4ED8 !important; }
+.om-copy-btn {
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    width: 22px; height: 22px; padding: 0; border-radius: 5px; cursor: pointer;
+    border: 1px solid rgba(148,163,184,0.35); background: #fff; color: #64748B;
+    transition: all 0.15s ease;
+}
+.om-copy-btn:hover { color: #2563EB; border-color: rgba(37,99,235,0.45); background: #EFF6FF; }
+.om-copy-btn.copied { color: #059669; border-color: rgba(16,185,129,0.5); background: #ECFDF5; }
 .om-bank-time { font-size: 11px; color: var(--om-gray-400); }
 .om-bank-amount { font-size: 14px; font-weight: 600; color: var(--om-success); font-family: 'Inter', monospace; }
 .om-bank-payer { font-size: 12px; color: var(--om-gray-500); max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
@@ -1066,10 +626,869 @@
     border-radius: 4px;
     box-sizing: border-box;
 }
+
+/* ============ 精炼财务工作台视觉升级（.om-cockpit 作用域） ============ */
+.om-cockpit { --ck-accent: #2563EB; --ck-teal: #0D9488; --ck-ink: #0F172A; --ck-sub: #64748B; --ck-line: #E2E8F0; --ck-surface: #FFFFFF; color: var(--ck-ink); }
+.om-cockpit .num, .om-cockpit .om-summary-value, .om-cockpit .om-meta-v { font-variant-numeric: tabular-nums; }
+
+/* 页头 Hero */
+.om-cockpit .om-page-header {
+    background: linear-gradient(120deg, #FFFFFF 0%, #F4F7FF 65%, #ECFDF5 100%);
+    border: 1px solid var(--ck-line);
+    border-left: 4px solid var(--ck-accent);
+    border-radius: 14px;
+    padding: 18px 22px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 18px -8px rgba(15, 23, 42, 0.12);
+}
+.om-cockpit .om-breadcrumb { margin-bottom: 8px; font-size: 12.5px; }
+.om-cockpit .om-page-title { display: flex; align-items: center; gap: 10px; font-size: 25px; font-weight: 800; letter-spacing: -0.3px; font-family: 'Bahnschrift', 'DIN Alternate', 'Cascadia Mono', ui-monospace, Consolas, sans-serif; }
+.om-copy-id-btn {
+    font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    border: 1px solid #C7D2FE; background: #EEF2FF; color: #3730A3; cursor: pointer;
+}
+.om-cockpit .om-copy-id-btn:hover { transform: none !important; background: #E0E7FF !important; }
+.om-title-meta-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.om-cockpit .om-page-subtitle { margin: 0; font-size: 13.5px; color: #475569; font-weight: 500; margin-right: 4px; }
+.om-client-full { color: #64748B; font-weight: 400; font-size: 12.5px; }
+.om-status-pill { font-size: 11.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid transparent; }
+.om-status-pill.paid { background: #CCFBF1; color: #0F766E; border-color: #99F6E4; }
+.om-status-pill.unpaid { background: #FEF3C7; color: #B45309; border-color: #FDE68A; }
+.om-status-pill.finished { background: #E0E7FF; color: #3730A3; border-color: #C7D2FE; }
+.om-status-pill.ongoing { background: #F1F5F9; color: #475569; border-color: #E2E8F0; }
+.om-header-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.om-edit-hint { font-size: 11.5px; color: #64748B; background: rgba(255,255,255,0.8); border: 1px dashed #CBD5E1; padding: 5px 10px; border-radius: 8px; }
+.om-cockpit .om-back-btn { background: #FFFFFF !important; color: #1E293B !important; border: 1px solid #CBD5E1 !important; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+.om-cockpit .om-back-btn:hover { transform: none !important; border-color: #6366F1 !important; color: #2563EB !important; }
+
+/* 左右分栏：修复 min-width:auto 撑破裁剪问题 */
+.om-cockpit .om-detail-layout {
+    display: grid;
+    grid-template-columns: 336px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+.om-cockpit .om-detail-sidebar, .om-cockpit .om-detail-main, .om-cockpit .om-card { min-width: 0; max-width: 100%; }
+.om-cockpit .om-detail-sidebar { gap: 14px; }
+.om-cockpit .om-detail-main { gap: 18px; }
+
+/* 卡片质感 */
+.om-cockpit .om-card {
+    border-radius: 13px;
+    border: 1px solid var(--ck-line);
+    box-shadow: 0 2px 6px -2px rgba(15, 23, 42, 0.05), 0 8px 24px -16px rgba(15, 23, 42, 0.12);
+    background: var(--ck-surface);
+    overflow: hidden;
+}
+.om-cockpit .om-card-header {
+    padding: 12px 16px;
+    background: #F8FAFC;
+    border-bottom: 1px solid var(--ck-line);
+}
+.om-cockpit .om-card-title { font-size: 13.5px; font-weight: 700; color: #1E293B; letter-spacing: 0.2px; }
+.om-cockpit .om-card-title::before {
+    content: ''; display: inline-block; width: 3px; height: 14px; border-radius: 2px; background: var(--ck-accent); margin-right: 2px;
+}
+.om-cockpit .om-card-body { padding: 15px 16px; }
+.om-cockpit .om-card-body-table { padding: 0; }
+.om-sub-tag { font-size: 11px; font-weight: 500; color: #64748B; background: #F1F5F9; padding: 2px 8px; border-radius: 999px; margin-left: 4px; }
+.om-sum-date { font-size: 12px; color: #64748B; font-variant-numeric: tabular-nums; }
+
+/* 侧栏表单对齐 */
+.om-cockpit .om-info-list { gap: 11px; }
+.om-cockpit .om-info-label { font-size: 12.5px; color: #64748B; }
+.om-cockpit .om-info-value { font-size: 13.5px; }
+.om-cockpit .om-input-sm, .om-cockpit .om-select-sm {
+    border: 1px solid #CBD5E1; border-radius: 7px; background: #FFFFFF; color: #0F172A;
+    font-size: 13px; padding: 6px 10px; transition: border-color .15s, box-shadow .15s;
+}
+.om-cockpit .om-input-sm:focus, .om-cockpit .om-select-sm:focus, .om-cockpit .om-textarea:focus {
+    outline: none; border-color: #2563EB; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+.om-cockpit .om-input-suffix { min-width: 34px; text-align: right; font-weight: 600; color: #64748B; font-size: 11.5px; }
+.om-cockpit .om-textarea { border-radius: 8px; border-color: #CBD5E1; font-size: 13px; }
+
+/* 银行流水卡紧凑清晰 */
+.om-cockpit .om-bank-summary { gap: 8px; padding-bottom: 11px; margin-bottom: 11px; }
+.om-cockpit .om-bank-item { flex-wrap: nowrap; align-items: center; padding: 9px 10px; border-radius: 8px; gap: 8px; background: #F8FAFC; }
+.om-cockpit .om-bank-info { min-width: 0; }
+.om-cockpit .om-bank-no { font-size: 11.5px; word-break: break-all; line-height: 1.3; font-family: ui-monospace, Consolas, monospace; color: #334155; }
+.om-cockpit .om-bank-amount { flex-shrink: 0; font-size: 12.5px; text-align: right; font-family: ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.om-cockpit .om-bank-payer { display: none; }
+.om-cockpit .om-bank-item button { flex-shrink: 0; white-space: nowrap; }
+.om-cockpit .om-btn-danger { background: #FEF2F2 !important; color: #DC2626 !important; border: 1px solid #FECACA !important; }
+.om-cockpit .om-btn-danger:hover { background: #DC2626 !important; color: #FFFFFF !important; transform: none !important; }
+
+/* 4 张核心 KPI 大卡 + 次级指标带 */
+.om-cockpit .om-card-summary { background: linear-gradient(135deg, #FFFFFF 0%, #F7FAFF 100%); }
+.om-cockpit .om-kpi-hero {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px;
+}
+.om-cockpit .om-kpi-hero .om-summary-item {
+    text-align: left; padding: 15px 16px 13px 16px; border-radius: 11px;
+    border: 1px solid #E2E8F0; background: #FFFFFF;
+    display: flex; flex-direction: column; gap: 7px; position: relative; overflow: hidden;
+    transition: box-shadow .18s ease, transform .18s ease;
+}
+.om-cockpit .om-kpi-hero .om-summary-item::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: #94A3B8; }
+.om-cockpit .om-kpi-hero .om-summary-highlight { background: linear-gradient(160deg, #EFF6FF 0%, #FFFFFF 90%); border-color: #BFDBFE; }
+.om-cockpit .om-kpi-hero .om-summary-highlight::before { background: #2563EB; }
+.om-cockpit .om-kpi-hero .om-summary-profit.om-profit-positive { background: linear-gradient(160deg, #ECFDF5 0%, #FFFFFF 90%); border-color: #99F6E4; }
+.om-cockpit .om-kpi-hero .om-summary-profit.om-profit-positive::before { background: #0D9488; }
+.om-cockpit .om-kpi-hero .om-summary-profit.om-profit-negative { background: linear-gradient(160deg, #FEF2F2 0%, #FFFFFF 90%); border-color: #FECACA; }
+.om-cockpit .om-kpi-hero .om-summary-profit.om-profit-negative::before { background: #EF4444; }
+.om-cockpit .om-kpi-hero .om-summary-pay { background: linear-gradient(160deg, #F0FDFA 0%, #FFFFFF 90%); border-color: #CCFBF1; }
+.om-cockpit .om-kpi-hero .om-summary-pay::before { background: #14B8A6; }
+
+.om-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.om-cockpit .om-summary-label { margin: 0; font-size: 12px; font-weight: 600; color: #475569; text-transform: none; letter-spacing: 0.2px; }
+.om-kpi-tag { font-size: 10.5px; padding: 2px 7px; border-radius: 999px; background: #F1F5F9; color: #64748B; font-weight: 600; white-space: nowrap; }
+.om-kpi-tag.primary { background: #DBEAFE; color: #1D4ED8; }
+.om-kpi-tag.ok { background: #CCFBF1; color: #0F766E; }
+.om-margin-badge { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(13,148,136,0.12); color: #0F766E; font-variant-numeric: tabular-nums; }
+.om-profit-negative .om-margin-badge { background: rgba(239,68,68,0.12); color: #DC2626; }
+.om-cockpit .om-kpi-hero .om-summary-value {
+    font-family: 'Bahnschrift', 'DIN Alternate', 'Cascadia Mono', ui-monospace, Consolas, sans-serif;
+    font-size: 27px; font-weight: 700; letter-spacing: -0.4px; line-height: 1.15; color: #0F172A;
+    word-break: break-all;
+}
+.om-cockpit .om-kpi-hero .om-summary-highlight .om-summary-value { color: #1D4ED8; }
+.om-cockpit .om-kpi-hero .om-profit-positive .om-summary-value { color: #0F766E; }
+.om-cockpit .om-kpi-hero .om-profit-negative .om-summary-value { color: #DC2626; }
+.om-cockpit .om-kpi-hero .om-summary-pay .om-summary-value { color: #0F766E; }
+.om-kpi-foot { font-size: 11px; color: #64748B; min-height: 16px; }
+.om-pay-progress { height: 6px; border-radius: 99px; background: #E2E8F0; overflow: hidden; }
+.om-pay-bar { height: 100%; background: #2563EB; border-radius: 99px; transition: width .4s ease; }
+.om-pay-foot-link { cursor: pointer; color: #0D9488; font-weight: 600; }
+.om-pay-foot-link:hover { text-decoration: underline; }
+
+.om-meta-strip {
+    margin-top: 14px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 10px 0;
+}
+.om-meta-cell { display: flex; flex-direction: column; align-items: center; gap: 3px; border-right: 1px solid #E2E8F0; padding: 2px 8px; }
+.om-meta-cell:last-child { border-right: none; }
+.om-meta-k { font-size: 11px; color: #64748B; }
+.om-meta-v { font-family: 'Bahnschrift', 'DIN Alternate', ui-monospace, Consolas, sans-serif; font-size: 16px; font-weight: 700; color: #1E293B; }
+.om-meta-v small { font-size: 10px; color: #94A3B8; font-weight: 500; }
+.om-meta-cell.is-done .om-meta-v { color: #0D9488; }
+
+/* 明细表：内部横向滚动不撑破页面，表头与操作列固定，底部合计 */
+.om-cockpit .om-table-container { width: 100%; max-width: 100%; overflow-x: auto; overflow-y: auto; max-height: 65vh; scrollbar-width: thin; }
+.om-cockpit .om-detail-table { min-width: 1240px; font-size: 12.5px; border-collapse: separate; border-spacing: 0; }
+.om-cockpit .om-detail-table th {
+    background: #F1F5F9; color: #334155; font-weight: 700; font-size: 11.5px;
+    padding: 10px 10px; border-bottom: 2px solid #CBD5E1; border-right: 1px solid #E2E8F0;
+    position: sticky; top: 0; z-index: 10; white-space: nowrap;
+}
+.om-cockpit .om-detail-table th.om-col-action { z-index: 13; background: #F1F5F9; box-shadow: -4px 0 8px rgba(15,23,42,0.06); }
+.om-cockpit .om-detail-table td { padding: 9px 10px; border-right: 1px solid #F1F5F9; border-bottom: 1px solid #EEF2F6; vertical-align: middle; }
+.om-cockpit .om-detail-table td.om-num { font-variant-numeric: tabular-nums; font-family: 'Bahnschrift', 'DIN Alternate', ui-monospace, Consolas, sans-serif; font-size: 12.5px; }
+.om-cockpit .om-detail-table td.om-sticky-action { z-index: 5; background: #FFFFFF; box-shadow: -4px 0 8px rgba(15,23,42,0.05); text-align: center; }
+.om-cockpit .om-detail-table tbody tr:nth-child(even) td.om-sticky-action { background: #F8FAFC; }
+.om-cockpit .om-detail-table tbody tr:hover td { background: #EFF6FF; }
+.om-cockpit .om-detail-table tbody tr:hover td.om-sticky-action { background: #DBEAFE; }
+.om-cockpit .om-detail-table tfoot td {
+    position: sticky; bottom: 0; z-index: 9; background: #F8FAFC; font-weight: 700; color: #1E293B;
+    border-top: 2px solid #CBD5E1; border-bottom: none; padding: 11px 10px; font-size: 13px;
+}
+.om-cockpit .om-detail-table tfoot td.om-num { font-size: 13.5px; }
+.om-cockpit .om-detail-table tfoot .om-tfoot-label { text-align: right; padding-right: 18px; color: #475569; font-size: 12px; }
+
+/* 弹窗按钮兼容 */
+.om-cockpit .om-btn-primary { background: #2563EB !important; color: #FFFFFF !important; border-color: #2563EB !important; }
+.om-cockpit .om-btn-primary:hover { background: #1D4ED8 !important; transform: translateY(-1px) !important; }
+
+/* 深色模式适配 */
+html[data-theme="dark"] .om-cockpit { --ck-ink: #F1F5F9; --ck-sub: #94A3B8; --ck-line: #334155; --ck-surface: #1E293B; color: #F1F5F9; }
+html[data-theme="dark"] .om-cockpit .om-page-header { background: linear-gradient(120deg, #1E293B 0%, #1E293B 100%); border-color: #334155; }
+html[data-theme="dark"] .om-cockpit .om-page-title, html[data-theme="dark"] .om-cockpit .om-card-title { color: #F8FAFC; }
+html[data-theme="dark"] .om-cockpit .om-page-subtitle { color: #CBD5E1; }
+html[data-theme="dark"] .om-edit-hint { background: #0F172A; color: #94A3B8; border-color: #334155; }
+html[data-theme="dark"] .om-cockpit .om-card-header { background: #0F172A; border-color: #334155; }
+html[data-theme="dark"] .om-cockpit .om-card-summary { background: #1E293B; }
+html[data-theme="dark"] .om-cockpit .om-sub-tag, html[data-theme="dark"] .om-meta-strip, html[data-theme="dark"] .om-kpi-tag { background: #0F172A; color: #94A3B8; }
+html[data-theme="dark"] .om-cockpit .om-kpi-hero .om-summary-item { background: #0F172A; border-color: #334155; }
+html[data-theme="dark"] .om-cockpit .om-kpi-hero .om-summary-highlight { background: rgba(37,99,235,0.14); border-color: #1D4ED8; }
+html[data-theme="dark"] .om-cockpit .om-kpi-hero .om-profit-positive { background: rgba(13,148,136,0.14); border-color: #0D9488; }
+html[data-theme="dark"] .om-cockpit .om-kpi-hero .om-profit-negative { background: rgba(239,68,68,0.14); border-color: #B91C1C; }
+html[data-theme="dark"] .om-cockpit .om-kpi-hero .om-summary-pay { background: rgba(20,184,166,0.12); border-color: #0F766E; }
+html[data-theme="dark"] .om-cockpit .om-summary-value { color: #F8FAFC !important; }
+html[data-theme="dark"] .om-cockpit .om-summary-label, html[data-theme="dark"] .om-kpi-foot, html[data-theme="dark"] .om-meta-k { color: #94A3B8; }
+html[data-theme="dark"] .om-cockpit .om-meta-cell { border-color: #334155; }
+html[data-theme="dark"] .om-cockpit .om-meta-v { color: #E2E8F0; }
+html[data-theme="dark"] .om-cockpit .om-pay-progress { background: #1E293B; }
+html[data-theme="dark"] .om-cockpit .om-input-sm, html[data-theme="dark"] .om-cockpit .om-select-sm, html[data-theme="dark"] .om-cockpit .om-textarea { background: #0F172A; color: #F1F5F9; border-color: #475569; }
+html[data-theme="dark"] .om-cockpit .om-info-label { color: #94A3B8; }
+html[data-theme="dark"] .om-cockpit .om-info-value { color: #E2E8F0; }
+html[data-theme="dark"] .om-cockpit .om-bank-item { background: #0F172A; border-color: #334155; }
+html[data-theme="dark"] .om-cockpit .om-bank-no { color: #E2E8F0; }
+html[data-theme="dark"] .om-cockpit .om-detail-table th { background: #0F172A; color: #E2E8F0; border-color: #334155; }
+html[data-theme="dark"] .om-cockpit .om-detail-table th.om-col-action { background: #0F172A; }
+html[data-theme="dark"] .om-cockpit .om-detail-table td { border-color: #334155; color: #E2E8F0; background: #1E293B; }
+html[data-theme="dark"] .om-cockpit .om-detail-table tbody tr:nth-child(even) td { background: #172033; }
+html[data-theme="dark"] .om-cockpit .om-detail-table td.om-sticky-action, html[data-theme="dark"] .om-cockpit .om-detail-table tbody tr:nth-child(even) td.om-sticky-action { background: #1E293B; }
+html[data-theme="dark"] .om-cockpit .om-detail-table tfoot td { background: #0F172A; color: #F8FAFC; border-color: #334155; }
+html[data-theme="dark"] .om-cockpit .om-back-btn { background: #1E293B !important; color: #E2E8F0 !important; border-color: #475569 !important; }
+
+/* 响应式 */
+@media (max-width: 1440px) {
+    .om-cockpit .om-detail-layout { grid-template-columns: 308px minmax(0, 1fr); }
+    .om-cockpit .om-kpi-hero .om-summary-value { font-size: 24px; }
+}
+@media (max-width: 1200px) {
+    .om-cockpit .om-detail-layout { grid-template-columns: 1fr; }
+    .om-cockpit .om-detail-main { order: 1; }
+    .om-cockpit .om-detail-sidebar { order: 2; }
+}
+@media (max-width: 900px) {
+    .om-cockpit .om-kpi-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .om-cockpit .om-meta-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 10px; }
+    .om-edit-hint { display: none; }
+}
+@media (max-width: 560px) {
+    .om-cockpit .om-kpi-hero { grid-template-columns: 1fr; }
+    .om-cockpit .om-meta-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+
+.om-cockpit .om-editable-kpi { cursor: pointer; }
+.om-cockpit .om-editable-kpi:hover { box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.28); }
+.om-cockpit .om-cell-editable:hover { outline: 1px dashed #3B82F6; outline-offset: -2px; }
+html[data-theme="dark"] .om-cockpit .om-margin-badge { background: rgba(20,184,166,0.28); color: #5EEAD4; }
+html[data-theme="dark"] .om-cockpit .om-profit-negative .om-margin-badge { background: rgba(239,68,68,0.28); color: #FCA5A5; }
+
+.om-recalc-btn {
+    display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; font-size: 12px; font-weight: 600;
+    border-radius: 7px; border: 1px solid #CBD5E1; background: #FFFFFF; color: #2563EB; cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+}
+.om-recalc-btn:hover:not(:disabled) { background: #EFF6FF !important; border-color: #2563EB !important; transform: none !important; }
+.om-recalc-btn:disabled { opacity: 0.65; cursor: wait; }
+.om-recalc-btn.done { background: #CCFBF1 !important; border-color: #0D9488 !important; color: #0F766E !important; }
+html[data-theme="dark"] .om-recalc-btn { background: #1E293B; border-color: #475569; color: #60A5FA; }
+html[data-theme="dark"] .om-recalc-btn.done { background: rgba(13,148,136,0.25) !important; color: #5EEAD4 !important; }
+
+.om-ret-mode { font-size: 11px; color: #64748b; width: 100%; text-align: right; margin-top: -4px; }
+.om-ret-mode.auto { color: #0d9488; font-weight: 600; }
+#refund_amount[readonly], #return_shipping_fee[readonly] { background: #f1f5f9; color: #0f766e; font-weight: 600; }
+.om-net-price-bar { margin-top: 6px; padding: 7px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 7px; font-size: 12px; font-weight: 600; color: #334155; }
+.om-ret-sub-title { font-size: 11.5px; font-weight: 600; color: #475569; margin-bottom: 5px; }
+.om-ret-cnt { display: inline-block; background: #e0e7ff; color: #3730a3; font-size: 10.5px; border-radius: 99px; padding: 0 6px; margin-left: 4px; }
+.om-ret-sub-block .om-bank-item { padding: 7px 9px; }
+html[data-theme="dark"] #refund_amount[readonly], html[data-theme="dark"] #return_shipping_fee[readonly] { background: #0f172a; color: #5eead4; }
+html[data-theme="dark"] .om-net-price-bar { background: #0f172a; border-color: #334155; color: #e2e8f0; }
+html[data-theme="dark"] .om-ret-mode { color: #94a3b8; }
+html[data-theme="dark"] .om-ret-mode.auto { color: #5eead4; }
+html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
+.om-cockpit .om-kpi-top .om-summary-label { white-space: nowrap; }
 </style>
+{% endblock %}
+
+{% block content %}
+<div class="om-cockpit">
+{% set _raw_cur = (order_currency if order_currency is defined and order_currency else (manager.transaction_currency or 'RMB'))|upper %}
+{% set _oc = 'RMB' if _raw_cur in ('CNY', 'RMB') else _raw_cur %}
+{% set _cur_pf = 'price_usd' if _oc == 'USD' else ('price_kwr' if _oc == 'KRW' else ('price_jpy' if _oc == 'JPY' else 'offer_price_rmb')) %}
+{% set _ns_row = namespace(vals={}, sum=0.0, rmb=0.0, cost=0.0) %}
+{% for _o in orders %}
+    {% set _rv = (((_o[_cur_pf] if _cur_pf in _o else 0) or 0) * (_o.quoted_qty or 1)) | round(2) %}
+    {% set _rv = (_o._native_total if (_o._native_total is defined and _o._native_total is not none) else _rv) %}
+    {% set _ = _ns_row.vals.update({_o.offer_id: _rv}) %}
+    {% set _ns_row.sum = _ns_row.sum + _rv %}
+    {% set _ns_row.rmb = _ns_row.rmb + ((_o.total_price if _o.total_price is not none else (_o.offer_price_rmb or 0) * (_o.quoted_qty or 1)) | round(2)) %}
+    {% set _ns_row.cost = _ns_row.cost + ((_o.cost_price_rmb or 0) * (_o.quoted_qty or 1)) | round(2) %}
+{% endfor %}
+{% set _orders_total_native = (_ns_row.sum | round(2)) %}
+{% set _orders_total_rmb = (_ns_row.rmb | round(2)) %}
+{% set _ship_fee = (manager.shipping_fee or 0) | round(2) %}
+{% set _return_ship = (manager.return_shipping_fee or 0) | round(2) %}
+{% set _refund_amt = (manager.refund_amount or 0) | round(2) %}
+{% set _items_cost = (_ns_row.cost | round(2)) %}
+{% set _refund_rate = (refund_to_rmb_rate if (refund_to_rmb_rate is defined and refund_to_rmb_rate) else 1) %}
+{% set _refund_rmb_val = (_refund_amt * _refund_rate) | round(2) %}
+{% set _orders_net_rmb = ((_orders_total_rmb - _refund_rmb_val) | round(2)) %}
+{% set _orders_total_cost = ((_items_cost + _ship_fee + _return_ship) | round(2)) %}
+{% set _orders_profit = ((_orders_net_rmb - _orders_total_cost) | round(2)) %}
+{% set _margin_base = _orders_net_rmb if _orders_net_rmb > 0 else _orders_total_rmb %}
+<div class="om-page-header">
+    <div>
+        <div class="om-breadcrumb">
+            <a href="/order_manager" class="om-breadcrumb-link">客户订单</a>
+            <svg width="16" height="16" class="om-breadcrumb-sep" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
+            <span class="om-breadcrumb-current">{{ manager.customer_order_no }}</span>
+        </div>
+        <div class="om-page-title-wrap">
+            <h1 class="om-page-title">{{ manager.customer_order_no }}
+                <button type="button" class="om-copy-id-btn" title="复制客户订单号" onclick="navigator.clipboard && navigator.clipboard.writeText('{{ manager.customer_order_no }}').then(() => { const b = document.getElementById('omCopyIdBtn'); b.textContent = '已复制'; setTimeout(() => b.textContent = '复制单号', 1500); });" id="omCopyIdBtn">复制单号</button>
+            </h1>
+            <div class="om-title-meta-row">
+                <p class="om-page-subtitle">{{ manager.cli_name }} {% if manager.cli_full_name %}<span class="om-client-full">({{ manager.cli_full_name }})</span>{% endif %}</p>
+                <span class="om-status-pill {{ 'paid' if manager.is_paid == 1 else 'unpaid' }}">{{ '已付款' if manager.is_paid == 1 else '未付款' }}</span>
+                <span class="om-status-pill {{ 'finished' if manager.is_finished == 1 else 'ongoing' }}">{{ '已完结' if manager.is_finished == 1 else '进行中' }}</span>
+            </div>
+        </div>
+    </div>
+    <div class="om-header-right">
+        <span class="om-edit-hint">提示：侧栏修改自动保存 · 明细字段双击可改</span>
+        <a href="/order_manager" class="om-btn om-btn-outline om-back-btn">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+        </svg>
+        返回客户订单
+    </a>
+    </div>
+</div>
+
+<div class="om-detail-layout">
+    <!-- 左侧：基本信息 -->
+    <div class="om-detail-sidebar">
+        <!-- 订单信息卡片 -->
+        <div class="om-card">
+            <div class="om-card-header">
+                <h3 class="om-card-title">订单信息</h3>
+            </div>
+            <div class="om-card-body">
+                <div class="om-info-list">
+                    <div class="om-info-row">
+                        <span class="om-info-label">客户订单号</span>
+                        <span class="om-info-value om-font-mono">{{ manager.customer_order_no }}</span>
+                    </div>
+                    <div class="om-info-row">
+                        <span class="om-info-label">订单日期</span>
+                        <input type="date" id="order_date" value="{{ manager.order_date }}" onchange="updateField('order_date', this.value)" class="om-input-sm">
+                    </div>
+                    <div class="om-info-row">
+                        <span class="om-info-label">客户</span>
+                        <span class="om-info-value om-text-primary">{{ manager.cli_name }}</span>
+                    </div>
+                    <div class="om-info-row">
+                        <span class="om-info-label">付款状态</span>
+                        <select id="is_paid" onchange="updateField('is_paid', this.value)" class="om-select-sm">
+                            <option value="0" {% if manager.is_paid == 0 %}selected{% endif %}>未付款</option>
+                            <option value="1" {% if manager.is_paid == 1 %}selected{% endif %}>已付款</option>
+                        </select>
+                    </div>
+                    <div class="om-info-row">
+                        <span class="om-info-label">完结状态</span>
+                        <select id="is_finished" onchange="updateField('is_finished', this.value)" class="om-select-sm">
+                            <option value="0" {% if manager.is_finished == 0 %}selected{% endif %}>未完结</option>
+                            <option value="1" {% if manager.is_finished == 1 %}selected{% endif %}>已完结</option>
+                        </select>
+                    </div>
+                    <div class="om-info-row">
+                        <span class="om-info-label">已付金额</span>
+                        <div class="om-input-group">
+                            <input type="number" id="paid_amount" value="{{ manager.paid_amount }}" step="0.01" onchange="updateField('paid_amount', this.value)" class="om-input-sm">
+                            <span class="om-input-suffix" id="paidCurrencySuffix">{{ paid_currency if paid_currency is defined else 'RMB' }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 银行流水卡片 -->
+        <div class="om-card" id="bankLedgerCard">
+            <div class="om-card-header">
+                <h3 class="om-card-title">银行流水</h3>
+                <button type="button" class="om-btn om-btn-outline om-btn-xs" onclick="openAddLedgerModal()">
+                    <svg width="16" height="16" class="om-btn-icon-sm" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/></svg>
+                    添加
+                </button>
+            </div>
+            <div class="om-card-body">
+                <div class="om-bank-summary">
+                    <div class="om-info-row" style="flex-wrap:wrap;">
+                        <span class="om-info-label">已收款</span>
+                        <span class="om-info-value om-text-success" id="totalReceived">0.00</span>
+                        <span class="om-info-unit" id="totalReceivedUnit">{{ _oc }}</span>
+                    </div>
+                    <div id="totalReceivedOrigNote" style="font-size:0.74rem;color:#64748b;margin-top:-2px;margin-bottom:4px;">流水原币口径</div>
+                    <div class="om-info-row">
+                        <span class="om-info-label">订单总额</span>
+                        <span class="om-info-value" id="bankOrderTotalRmb">{{ "{:,.2f}".format(_orders_total_native) }}</span>
+                        <span class="om-info-unit" id="bankOrderUnit">{{ _oc }}</span>
+                    </div>
+                </div>
+                <div class="om-bank-ledger-list" id="bankLedgerList">
+                    <p class="om-empty-hint">暂无关联流水</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 退货邮费与退款卡片 -->
+        <div class="om-card om-return-card" id="returnRefundCard">
+            <div class="om-card-header">
+                <h3 class="om-card-title">退货邮费与退款</h3>
+                <span class="om-card-badge">流水对账</span>
+            </div>
+            <div class="om-card-body">
+                <div class="om-info-list" style="gap:10px;">
+                    <div class="om-info-row" style="flex-wrap:wrap;">
+                        <span class="om-info-label">退货邮费</span>
+                        <div class="om-input-group">
+                            <input type="number" id="return_shipping_fee" value="{{ (manager.return_shipping_fee or 0) }}" step="0.01" min="0" oninput="recalcDetailDOM()" onchange="updateField('return_shipping_fee', this.value)" class="om-input-sm">
+                            <span class="om-input-suffix">RMB</span>
+                        </div>
+                        <div class="om-ret-mode" id="returnShipModeHint">手工登记</div>
+                    </div>
+                    <div class="om-info-row" style="flex-wrap:wrap;">
+                        <span class="om-info-label">退款金额</span>
+                        <div class="om-input-group">
+                            <input type="number" id="refund_amount" value="{{ (manager.refund_amount or 0) }}" step="0.01" min="0" oninput="recalcDetailDOM()" onchange="updateField('refund_amount', this.value)" class="om-input-sm" title="退款金额（币种与订单币种一致：{{ _oc }}）">
+                            <span class="om-input-suffix" id="refundUnitSuffix">{{ _oc }}</span>
+                        </div>
+                        <div class="om-ret-mode" id="refundModeHint">手工登记</div>
+                    </div>
+                    <div class="om-net-price-bar" id="netAfterRefundTxt">扣退款后净报价(RMB)：¥{{ "{:,.2f}".format(_orders_net_rmb) }}</div>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;">
+                    <button type="button" class="om-btn om-btn-outline om-btn-xs" onclick="openAddLedgerModal('refund')">+ 关联退款流水</button>
+                    <button type="button" class="om-btn om-btn-outline om-btn-xs" onclick="openAddLedgerModal('return_ship')">+ 关联退邮流水</button>
+                </div>
+                <div class="om-ret-sub-block">
+                    <div class="om-ret-sub-title">退款流水关联 <span id="refundListCnt" class="om-ret-cnt">0</span></div>
+                    <div id="refundLedgerList" class="om-bank-ledger-list"><p class="om-empty-hint">暂无关联退款流水</p></div>
+                </div>
+                <div class="om-ret-sub-block" style="margin-top:8px;">
+                    <div class="om-ret-sub-title">退货邮费流水关联 <span id="returnShipListCnt" class="om-ret-cnt">0</span></div>
+                    <div id="returnShipLedgerList" class="om-bank-ledger-list"><p class="om-empty-hint">暂无关联退邮流水</p></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 快递信息卡片 -->
+        <div class="om-card">
+            <div class="om-card-header">
+                <h3 class="om-card-title">快递信息</h3>
+            </div>
+            <div class="om-card-body">
+                <div class="om-info-list">
+                    <div class="om-info-row">
+                        <span class="om-info-label">邮费</span>
+                        <div class="om-input-group">
+                            <input type="number" id="shipping_fee" value="{{ manager.shipping_fee or 0 }}" step="0.01" oninput="recalcDetailDOM()" onchange="updateField('shipping_fee', this.value)" class="om-input-sm" title="邮费计入订单成本，修改时订单汇总实时变化">
+                            <span class="om-input-suffix">RMB</span>
+                        </div>
+                    </div>
+                    <div class="om-info-row">
+                        <span class="om-info-label">快递编号</span>
+                        <input type="text" id="tracking_no" value="{{ manager.tracking_no or '' }}" onchange="updateField('tracking_no', this.value)" class="om-input-sm" placeholder="快递单号">
+                    </div>
+                    <div class="om-info-row om-info-row-full">
+                        <span class="om-info-label">查询链接</span>
+                        <div class="om-input-with-btn">
+                            <input type="text" id="query_link" value="{{ manager.query_link or '' }}" onchange="updateField('query_link', this.value)" class="om-input-sm" placeholder="物流查询链接">
+                            {% if manager.query_link %}
+                            <a href="{{ manager.query_link }}" target="_blank" class="om-btn om-btn-outline om-btn-xs">打开</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 邮件信息卡片 -->
+        <div class="om-card">
+            <div class="om-card-header">
+                <h3 class="om-card-title">邮件信息</h3>
+            </div>
+            <div class="om-card-body">
+                <div class="om-info-list">
+                    <div class="om-info-row">
+                        <span class="om-info-label">邮件编号</span>
+                        <input type="text" id="mail_id" value="{{ manager.mail_id or '' }}" onchange="updateField('mail_id', this.value)" class="om-input-sm">
+                    </div>
+                    <div class="om-info-row om-info-row-full">
+                        <span class="om-info-label">邮件备注</span>
+                        <textarea id="mail_notes" rows="2" onchange="updateField('mail_notes', this.value)" class="om-textarea-sm">{{ manager.mail_notes or '' }}</textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 附件区域 -->
+        <div class="om-card">
+            <div class="om-card-header">
+                <h3 class="om-card-title">附件</h3>
+            </div>
+            <div class="om-card-body">
+                <div class="om-attachment-upload">
+                    <input type="file" id="attachmentFile" name="file" style="display:none" onchange="uploadAttachment()">
+                    <select id="attachmentType" name="file_type" class="om-select-sm">
+                        <option value="PI">PI (形式发票)</option>
+                        <option value="CI">CI (商业发票)</option>
+                        <option value="快递截图">快递截图</option>
+                        <option value="其他">其他</option>
+                    </select>
+                    <button type="button" class="om-btn om-btn-outline om-btn-sm" onclick="document.getElementById('attachmentFile').click()">
+                        <svg width="16" height="16" class="om-btn-icon-sm" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
+                        上传
+                    </button>
+                </div>
+                <div class="om-attachment-list">
+                    {% for att in attachments %}
+                    <div class="om-attachment-item">
+                        <span class="om-att-type">{{ att.file_type }}</span>
+                        <span class="om-att-name">{{ att.file_name }}</span>
+                        <button class="om-btn om-btn-danger om-btn-xs" onclick="deleteAttachment({{ att.id }})">删除</button>
+                    </div>
+                    {% endfor %}
+                    {% if not attachments %}
+                    <p class="om-empty-hint">暂无附件</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 备注 -->
+        <div class="om-card">
+            <div class="om-card-header">
+                <h3 class="om-card-title">备注</h3>
+            </div>
+            <div class="om-card-body">
+                <textarea id="remark" rows="3" onchange="updateField('remark', this.value)" class="om-textarea" placeholder="添加备注...">{{ manager.remark or '' }}</textarea>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧：销售订单明细 -->
+    <div class="om-detail-main">
+        <!-- 汇总卡片 -->
+        <div class="om-card om-card-summary">
+            <div class="om-card-header">
+                <h3 class="om-card-title">订单汇总 <span class="om-sub-tag">总报价按订单币种 · 成本利润 RMB</span></h3>
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <span class="om-sum-date">订单日期 {{ manager.order_date }}</span>
+                    <button type="button" class="om-recalc-btn" id="recalcSummaryBtn" onclick="recalcSummaryManual()" title="按当前明细立即重算订单汇总并同步数据库缓存">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+                        <span>重算</span>
+                    </button>
+                </div>
+            </div>
+            <div class="om-card-body">
+                <div class="om-summary-grid om-kpi-hero">
+                    <div class="om-summary-item om-summary-highlight om-editable-kpi" title="双击修改总报价（按比例分摊到各行对应币种单价）" ondblclick="editSummaryTotalPrice()">
+                        <div class="om-kpi-top"><span class="om-summary-label">总报价</span><span class="om-kpi-tag primary">{{ _oc }} · 可改</span></div>
+                        <span class="om-summary-value" id="summaryNativeTotal">{{ "{:,.2f}".format(_orders_total_native) }}</span>
+                        <div class="om-kpi-foot">币种 {{ _oc }} · 双击修改总额</div>
+                    </div>
+                    <div class="om-summary-item">
+                        <div class="om-kpi-top"><span class="om-summary-label">总成本 (RMB)</span><span class="om-kpi-tag">成本合计</span></div>
+                        <span class="om-summary-value" id="sumCostRmb">{{ "{:,.2f}".format(_orders_total_cost) }}</span>
+                        <div class="om-kpi-foot" id="sumCostFoot">明细 ¥{{ "{:,.2f}".format(_items_cost) }} + 邮费 ¥{{ "{:,.2f}".format(_ship_fee) }}{% if _return_ship > 0 %} + 退邮 ¥{{ "{:,.2f}".format(_return_ship) }}{% endif %}</div>
+                    </div>
+                    <div class="om-summary-item om-summary-profit {{ 'om-profit-positive' if _orders_profit >= 0 else 'om-profit-negative' }}" id="sumProfitCard">
+                        <div class="om-kpi-top">
+                            <span class="om-summary-label">利润 (RMB)</span>
+                            <span class="om-margin-badge" id="sumMarginBadge">{% if _margin_base > 0 %}{{ "{:.1f}%".format(_orders_profit / _margin_base * 100) }}{% else %}-{% endif %}</span>
+                        </div>
+                        <span class="om-summary-value" id="sumProfitRmb">{{ "{:,.2f}".format(_orders_profit) }}</span>
+                        <div class="om-kpi-foot" id="sumProfitFoot">{% if _refund_amt > 0 %}已扣退款≈¥{{ "{:,.2f}".format(_refund_rmb_val) }} · {% endif %}{{ '盈利订单' if _orders_profit >= 0 else '亏损预警 · 请核对成本/售价' }}</div>
+                    </div>
+                    <div class="om-summary-item om-summary-pay">
+                        <div class="om-kpi-top"><span class="om-summary-label">已收款 (RMB)</span><span class="om-kpi-tag ok" id="sumPayPct">读取中</span></div>
+                        <span class="om-summary-value" id="sumReceivedRmb">--</span>
+                        <div class="om-pay-progress"><div class="om-pay-bar" id="sumPayBar" style="width:0%;"></div></div>
+                        <div class="om-kpi-foot om-pay-foot-link" onclick="document.getElementById('bankLedgerCard').scrollIntoView({behavior:'smooth', block:'center'})">收款流水详情 ↓</div>
+                    </div>
+                </div>
+                <div class="om-meta-strip">
+                    <div class="om-meta-cell"><span class="om-meta-k">总价 (RMB)</span><span class="om-meta-v" id="rmbTotalMeta">{{ "{:,.2f}".format(_orders_total_rmb) }}</span></div>
+                    <div class="om-meta-cell"><span class="om-meta-k">总数量</span><span class="om-meta-v" id="metaTotalQty">{{ manager.total_qty }} <small>pcs</small></span></div>
+                    <div class="om-meta-cell {% if manager.purchase_complete %}is-done{% endif %}"><span class="om-meta-k">采购进度</span><span class="om-meta-v">{{ manager.purchase_progress }}</span></div>
+                    <div class="om-meta-cell"><span class="om-meta-k">总价 KRW</span><span class="om-meta-v" id="metaTotalKrw">{{ "{:,.0f}".format(manager.total_price_kwr or 0) }}</span></div>
+                    <div class="om-meta-cell"><span class="om-meta-k">总价 USD</span><span class="om-meta-v" id="metaTotalUsd">{{ "{:,.2f}".format(manager.total_price_usd or 0) }}</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 报价订单明细 -->
+        <div class="om-card">
+            <div class="om-card-header">
+                <h3 class="om-card-title">报价订单明细 <span class="om-card-badge">{{ orders|length }}</span> <span style="font-size:11px;color:#64748B;font-weight:400;margin-left:6px;">双击总价格可改 · 左右滑动看全列 ↔</span></h3>
+                <div style="display:flex; gap:8px;">
+                    <button class="om-btn om-btn-outline om-btn-sm" onclick="batchToPurchase()" {% if not orders %}disabled{% endif %}>
+                        <svg width="16" height="16" class="om-btn-icon-sm" viewBox="0 0 20 20" fill="currentColor"><path d="M3 3a1 1 0 000 2h11a1 1 0 100-2H3zM3 7a1 1 0 000 2h7a1 1 0 100-2H3zM3 11a1 1 0 100 2h4a1 1 0 100-2H3zM15 8a1 1 0 10-2 0v1h-1a1 1 0 100 2h1v1a1 1 0 102 0v-1h1a1 1 0 100-2h-1V8z"/></svg>
+                        批量转采购
+                    </button>
+                    <button class="om-btn om-btn-primary om-btn-sm" onclick="showAddOrderModal()">
+                        <svg width="16" height="16" class="om-btn-icon-sm" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/></svg>
+                        添加
+                    </button>
+                </div>
+            </div>
+            <div class="om-card-body om-card-body-table">
+                <div class="om-table-container">
+                    <table class="om-detail-table">
+                        <thead>
+                            <tr>
+                                <th class="resizable">日期</th>
+                                <th class="resizable">报价编号</th>
+                                <th class="resizable">需求编号</th>
+                                <th class="resizable">客户名称</th>
+                                <th class="resizable">供应商</th>
+                                <th class="resizable">询价型号</th>
+                                <th class="resizable">报价型号</th>
+                                <th class="resizable">报价品牌</th>
+                                <th class="resizable">数量</th>
+                                <th class="resizable">批号</th>
+                                <th class="resizable">交期</th>
+                                <th class="resizable">成本价(RMB)</th>
+                                <th class="resizable">报价(RMB)</th>
+                                <th class="resizable">报价(KRW)</th>
+                                <th class="resizable">报价(USD)</th>
+                                <th class="resizable">报价(JPY)</th>
+                                <th class="resizable">利润(RMB)</th>
+                                <th class="resizable">总价格</th>
+                                <th class="resizable">已转</th>
+                                <th class="om-col-action">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in orders %}
+                            <tr data-offer-id="{{ order.offer_id }}">
+                                <td>{{ order.offer_date or '' }}</td>
+                                <td class="om-font-mono">{{ order.offer_id }}</td>
+                                <td class="om-font-mono">{{ order.quote_id or '-' }}</td>
+                                <td>{{ order.cli_name or '-' }}</td>
+                                <td ondblclick="makeEditableSelect(this, '{{ order.offer_id }}', 'vendor_id', '{{ order.vendor_id or '' }}')">
+                                    <span>{{ order.vendor_name or '-' }}</span>
+                                </td>
+                                <td class="om-copyable" ondblclick="makeEditable(this, '{{ order.offer_id }}', 'inquiry_mpn')">
+                                    <span>{{ order.inquiry_mpn or '-' }}</span>
+                                </td>
+                                <td class="om-copyable" ondblclick="makeEditable(this, '{{ order.offer_id }}', 'quoted_mpn')">
+                                    <span>{{ order.quoted_mpn or '-' }}</span>
+                                </td>
+                                <td ondblclick="makeEditable(this, '{{ order.offer_id }}', 'quoted_brand')">
+                                    <span>{{ order.quoted_brand or '-' }}</span>
+                                </td>
+                                <td data-c="qty" ondblclick="makeEditable(this, '{{ order.offer_id }}', 'quoted_qty', 'number')">
+                                    <span>{{ order.quoted_qty or 1 }}</span>
+                                </td>
+                                <td ondblclick="makeEditable(this, '{{ order.offer_id }}', 'date_code')">
+                                    <span>{{ order.date_code or '-' }}</span>
+                                </td>
+                                <td ondblclick="makeEditable(this, '{{ order.offer_id }}', 'delivery_date')">
+                                    <span>{{ order.delivery_date or '-' }}</span>
+                                </td>
+                                <td class="om-num" data-c="cost" ondblclick="makeEditable(this, '{{ order.offer_id }}', 'cost_price_rmb', 'number')">
+                                    <span>{{ "%.4f"|format(order.cost_price_rmb or 0) }}</span>
+                                </td>
+                                <td class="om-num" data-c="rmb" ondblclick="makeEditableRmb(this, '{{ order.offer_id }}', 'offer_price_rmb', {{ order.offer_price_rmb or 0 }})">
+                                    <span>{{ "%.4f"|format(order.offer_price_rmb or 0) }}</span>
+                                </td>
+                                <td class="om-num" data-c="kwr" ondblclick="makeEditablePrice(this, '{{ order.offer_id }}', 'price_kwr', 'KWR', {{ order.price_kwr or 0 }}, {{ order.offer_price_rmb or 0 }})">
+                                    <span class="om-text-primary">{{ "%.3f"|format(order.price_kwr or 0) }}</span>
+                                </td>
+                                <td class="om-num" data-c="usd" ondblclick="makeEditablePrice(this, '{{ order.offer_id }}', 'price_usd', 'USD', {{ order.price_usd or 0 }}, {{ order.offer_price_rmb or 0 }})">
+                                    <span class="om-text-primary">{{ "%.3f"|format(order.price_usd or 0) }}</span>
+                                </td>
+                                <td class="om-num" data-c="jpy" ondblclick="makeEditablePrice(this, '{{ order.offer_id }}', 'price_jpy', 'JPY', {{ order.price_jpy or 0 }}, {{ order.offer_price_rmb or 0 }})">
+                                    <span class="om-text-primary">{{ "%.3f"|format(order.price_jpy or 0) }}</span>
+                                </td>
+                                <td class="om-num" data-c="profit"><span class="om-text-success om-font-medium">{{ "%.2f"|format(order.profit or 0) }}</span></td>
+                                <td class="om-num js-row-total-native om-cell-editable" data-c="native" data-offer-id="{{ order.offer_id }}" data-qty="{{ (order.quoted_qty or 1)|int }}" data-pf="{{ _cur_pf }}" ondblclick="editRowNativeTotal(this)" style="cursor:pointer;" title="币种 {{ _oc }} · 双击修改该行总报价"><span class="om-text-primary om-font-semibold">{{ "{:,.2f}".format(_ns_row.vals.get(order.offer_id, 0)) }}</span></td>
+                                <td ondblclick="makeTransferredEditable(this, '{{ order.offer_id }}', '{{ order.is_transferred or '未转' }}')">
+                                    <span class="om-badge {% if order.is_transferred == '已转' %}om-badge-success{% else %}om-badge-warning{% endif %}">{{ order.is_transferred or '未转' }}</span>
+                                </td>
+                                <td class="om-sticky-action">
+                                    <button class="om-btn om-btn-outline om-btn-xs" onclick="removeOrder('{{ order.offer_id }}')">移除</button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            {% if not orders %}
+                            <tr>
+                                <td colspan="20" class="om-empty-state om-empty-state-sm">
+                                    <p>暂无关联的报价订单</p>
+                                    <button class="om-btn om-btn-primary om-btn-sm" onclick="showAddOrderModal()">添加报价订单</button>
+                                </td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                        {% if orders %}
+                        <tfoot>
+                            <tr>
+                                <td colspan="8" class="om-tfoot-label">合计（{{ orders|length }} 个型号行）</td>
+                                <td class="om-num" id="footTotalQty">{{ manager.total_qty }}</td>
+                                <td colspan="7"></td>
+                                <td class="om-num" id="footTotalProfit">{{ "{:,.2f}".format(_orders_profit) }}</td>
+                                <td class="om-num" id="footTotalNative">{{ "{:,.2f}".format(_orders_total_native) }}</td>
+                                <td colspan="2"></td>
+                            </tr>
+                        </tfoot>
+                        {% endif %}
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+
+<!-- 添加报价订单模态框 -->
+<div id="addOrderModal" class="om-modal" style="display: none;">
+    <div class="om-modal-content om-modal-lg">
+        <div class="om-modal-header">
+            <h2 class="om-modal-title">添加报价订单</h2>
+            <button class="om-modal-close" onclick="closeAddOrderModal()">&times;</button>
+        </div>
+        <div class="om-modal-body">
+            <div class="om-search-box">
+                <svg width="18" height="18" class="om-search-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
+                <input type="text" id="orderSearch" placeholder="搜索报价编号或型号..." oninput="filterOrders()" class="om-search-input">
+            </div>
+            <div class="om-modal-table-wrap">
+                <table class="om-modal-table">
+                    <thead>
+                        <tr>
+                            <th class="om-col-checkbox"><input type="checkbox" id="selectAllOrders" onchange="toggleSelectAllOrders()" class="om-checkbox"></th>
+                            <th>报价编号</th>
+                            <th>型号</th>
+                            <th>客户</th>
+                            <th>日期</th>
+                            <th class="om-col-money">单价(RMB)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="availableOrders">
+                        {% for order in available_orders %}
+                        <tr class="om-modal-row" data-offer-id="{{ order.offer_id }}" data-search="{{ order.offer_id }} {{ order.quoted_mpn }} {{ order.inquiry_mpn }} {{ order.cli_name }}">
+                            <td><input type="checkbox" class="order-checkbox om-checkbox" value="{{ order.offer_id }}"></td>
+                            <td class="om-font-mono">{{ order.offer_id }}</td>
+                            <td>{{ order.quoted_mpn or order.inquiry_mpn or '-' }}</td>
+                            <td>{{ order.cli_name }}</td>
+                            <td class="om-text-muted">{{ order.offer_date }}</td>
+                            <td class="om-num">{{ "%.2f"|format(order.offer_price_rmb or 0) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="om-modal-footer">
+            <button class="om-btn om-btn-primary" onclick="addSelectedOrders()">添加选中</button>
+            <button class="om-btn om-btn-outline" onclick="closeAddOrderModal()">取消</button>
+        </div>
+    </div>
+</div>
+
+<!-- 批量转采购选择模态框 -->
+<div id="purchaseModal" class="om-modal" style="display: none;">
+    <div class="om-modal-content om-modal-lg">
+        <div class="om-modal-header">
+            <h2 class="om-modal-title">选择要转采购的型号</h2>
+            <button class="om-modal-close" onclick="closePurchaseModal()">&times;</button>
+        </div>
+        <div class="om-modal-body">
+            <div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                    <input type="checkbox" id="selectAllPurchase" checked onchange="toggleSelectAllPurchase()" class="om-checkbox">
+                    <span>全选</span>
+                </label>
+                <span id="purchaseSelectedCount" style="color: var(--om-primary); font-weight: 500;">已选 0 项</span>
+            </div>
+            <div class="om-modal-table-wrap">
+                <table class="om-modal-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 40px;"><input type="checkbox" checked onchange="toggleSelectAllPurchase()" class="om-checkbox"></th>
+                            <th>报价编号</th>
+                            <th>型号</th>
+                            <th>品牌</th>
+                            <th>数量</th>
+                            <th>成本价</th>
+                            <th>供应商</th>
+                        </tr>
+                    </thead>
+                    <tbody id="purchaseOrderList">
+                        {% for order in unpurchased_orders %}
+                        <tr class="om-modal-row" data-offer-id="{{ order.offer_id }}">
+                            <td><input type="checkbox" class="purchase-checkbox om-checkbox" value="{{ order.offer_id }}" data-mpn="{{ order.quoted_mpn or order.inquiry_mpn }}" checked onchange="updatePurchaseCount()"></td>
+                            <td class="om-font-mono">{{ order.offer_id }}</td>
+                            <td>{{ order.quoted_mpn or order.inquiry_mpn or '-' }}</td>
+                            <td>{{ order.buy_brand or '-' }}</td>
+                            <td>{{ order.quoted_qty or 1 }}</td>
+                            <td class="om-num">{{ "%.4f"|format(order.cost_price_rmb or 0) }}</td>
+                            <td>{{ order.vendor_name or '-' }}</td>
+                        </tr>
+                        {% endfor %}
+                        {% if not unpurchased_orders %}
+                        <tr>
+                            <td colspan="7" style="text-align: center; padding: 20px; color: var(--om-gray-500);">暂无可转采购的报价订单</td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="om-modal-footer">
+            <button class="om-btn om-btn-primary" onclick="confirmBatchToPurchase()">确认转采购</button>
+            <button class="om-btn om-btn-outline" onclick="closePurchaseModal()">取消</button>
+        </div>
+    </div>
+</div>
+
+
 
 <script>
 const managerId = '{{ manager.manager_id }}';
+const orderCurrencyLabel = {{ _oc | tojson }};
+const REFUND_TO_RMB_RATE = {{ _refund_rate | default(1) }};
+
+async function editSummaryTotalPrice() {
+    const el = document.getElementById('summaryNativeTotal');
+    if (!el) return;
+    const curVal = parseFloat((el.innerText || '0').replace(/,/g, '')) || 0;
+    const input = prompt(`修改总报价（当前币种：${orderCurrencyLabel}，币种与明细「总价格」一致）\n保存后按比例分摊到各行「${orderCurrencyLabel}」报价单价并自动回算 RMB：`, curVal.toFixed(2));
+    if (input === null) return;
+    const newTotal = parseFloat(String(input).replace(/,/g, '').trim());
+    if (isNaN(newTotal) || newTotal <= 0) { alert('请输入大于 0 的有效金额'); return; }
+    try {
+        const resp = await fetch('/api/order_manager/update_total_price', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ manager_id: managerId, new_total: newTotal, currency: orderCurrencyLabel })
+        });
+        const d = await resp.json();
+        if (d && d.success) {
+            location.reload();
+        } else {
+            alert('总报价保存失败：' + ((d && d.message) || '未知错误'));
+        }
+    } catch (e) {
+        alert('总报价保存请求异常：' + (e.message || e));
+    }
+}
+
+async function editRowNativeTotal(td) {
+    if (!td) return;
+    const offerId = td.getAttribute('data-offer-id') || '';
+    const qty = parseInt(td.getAttribute('data-qty') || '1', 10) || 1;
+    const pf = td.getAttribute('data-pf') || 'offer_price_rmb';
+    const span = td.querySelector('span');
+    const curVal = parseFloat(((span ? span.innerText : td.innerText) || '0').replace(/,/g, '')) || 0;
+    const input = prompt(`修改该行总报价（币种：${orderCurrencyLabel}，数量：${qty}）\n新单价 = 新总报价 ÷ ${qty}，将写入字段 ${pf} 并自动回算其它币种：`, curVal.toFixed(2));
+    if (input === null) return;
+    const newRowTotal = parseFloat(String(input).replace(/,/g, '').trim());
+    if (isNaN(newRowTotal) || newRowTotal < 0) { alert('请输入有效的非负金额'); return; }
+    try {
+        const resp = await fetch('/api/order_manager/update_total_price', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ offer_id: offerId, new_total: newRowTotal, currency: orderCurrencyLabel })
+        });
+        const d = await resp.json();
+        if (d && d.success) {
+            location.reload();
+        } else {
+            alert('保存失败：' + ((d && d.message) || '未知错误'));
+        }
+    } catch (e) {
+        alert('保存请求异常：' + (e.message || e));
+    }
+}
 
 // 供应商选项（从页面数据加载）
 let vendorOptions = '';
@@ -1085,9 +1504,148 @@ async function updateField(field, value) {
     const response = await fetch('/api/order_manager/update', { method: 'POST', body: formData });
     const result = await response.json();
     if (!result.success) { alert('更新失败: ' + result.message); }
+    else if (field === 'shipping_fee' || field === 'return_shipping_fee' || field === 'refund_amount') { recalcDetailDOM(); syncServerRecalc(); }
 }
 
-// ========== 双击编辑功能 ==========
+// ========== 双击编辑与实时汇总重算 ==========
+function recalcDetailDOM() {
+    const pfToAttr = { 'offer_price_rmb': 'rmb', 'price_kwr': 'kwr', 'price_usd': 'usd', 'price_jpy': 'jpy' };
+    let sumNative = 0, sumRmb = 0, sumCost = 0, sumKrw = 0, sumUsd = 0, sumQty = 0;
+    const rows = document.querySelectorAll('.om-detail-table tbody tr');
+    rows.forEach(tr => {
+        const qtyTd = tr.querySelector('td[data-c="qty"]');
+        if (!qtyTd) return;
+        const readNum = (sel) => {
+            const el = tr.querySelector(sel);
+            return el ? (parseFloat((el.innerText || '').replace(/,/g, '')) || 0) : 0;
+        };
+        const qty = readNum('td[data-c="qty"]') || 1;
+        const cost = readNum('td[data-c="cost"]');
+        const rmb = readNum('td[data-c="rmb"]');
+        const kwr = readNum('td[data-c="kwr"]');
+        const usd = readNum('td[data-c="usd"]');
+        const jpy = readNum('td[data-c="jpy"]');
+
+        const rowProfit = Math.round((rmb - cost) * qty * 100) / 100;
+        const profitTd = tr.querySelector('td[data-c="profit"]');
+        if (profitTd) profitTd.innerHTML = `<span class="${rowProfit >= 0 ? 'om-text-success' : 'om-text-danger'} om-font-medium">${rowProfit.toFixed(2)}</span>`;
+
+        const natTd = tr.querySelector('td[data-c="native"]');
+        let rowNative = rmb * qty;
+        if (natTd) {
+            const pf = natTd.getAttribute('data-pf') || 'offer_price_rmb';
+            const attr = pfToAttr[pf] || 'rmb';
+            const unit = readNum(`td[data-c="${attr}"]`);
+            rowNative = Math.round(unit * qty * 100) / 100;
+            natTd.setAttribute('data-qty', String(qty));
+            natTd.innerHTML = `<span class="om-text-primary om-font-semibold">${fmtComma(rowNative)}</span>`;
+        }
+
+        sumNative += rowNative;
+        sumRmb += Math.round(rmb * qty * 100) / 100;
+        sumCost += Math.round(cost * qty * 100) / 100;
+        sumKrw += kwr * qty;
+        sumUsd += usd * qty;
+        sumQty += qty;
+    });
+
+    const sumItemsCost = Math.round(sumCost * 100) / 100;
+    const numInput = (id) => { const el = document.getElementById(id); return el ? (parseFloat(String(el.value).replace(/,/g, '')) || 0) : 0; };
+    const shipFee = numInput('shipping_fee');
+    const returnShipFee = numInput('return_shipping_fee');
+    const refundAmt = numInput('refund_amount');
+    sumCost = Math.round((sumItemsCost + shipFee + returnShipFee) * 100) / 100;
+    sumNative = Math.round(sumNative * 100) / 100;
+    sumRmb = Math.round(sumRmb * 100) / 100;
+    const refundRmb = Math.round(refundAmt * (typeof REFUND_TO_RMB_RATE === 'number' ? REFUND_TO_RMB_RATE : 1) * 100) / 100;
+    const netRmb = Math.round(Math.max(0, sumRmb - refundRmb) * 100) / 100;
+    const profit = Math.round((netRmb - sumCost) * 100) / 100;
+
+    const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    setTxt('summaryNativeTotal', fmtComma(sumNative));
+    setTxt('sumCostRmb', fmtComma(sumCost));
+    let costParts = [`明细 ¥${fmtComma(sumItemsCost)}`, `邮费 ¥${fmtComma(shipFee)}`];
+    if (returnShipFee > 0) costParts.push(`退邮 ¥${fmtComma(returnShipFee)}`);
+    setTxt('sumCostFoot', costParts.join(' + '));
+    setTxt('sumProfitRmb', fmtComma(profit));
+    const marginBase = netRmb > 0 ? netRmb : sumRmb;
+    setTxt('sumMarginBadge', marginBase > 0 ? (profit / marginBase * 100).toFixed(1) + '%' : '-');
+    const baseStatus = profit >= 0 ? '盈利订单' : '亏损预警 · 请核对成本/售价';
+    setTxt('sumProfitFoot', refundAmt > 0 ? `已扣退款≈¥${fmtComma(refundRmb)} · ${baseStatus}` : baseStatus);
+    setTxt('netAfterRefundTxt', `扣退款后净报价(RMB)：¥${fmtComma(netRmb)}`);
+    const pCard = document.getElementById('sumProfitCard');
+    if (pCard) {
+        pCard.classList.toggle('om-profit-positive', profit >= 0);
+        pCard.classList.toggle('om-profit-negative', profit < 0);
+    }
+    setTxt('rmbTotalMeta', fmtComma(sumRmb));
+    const mQty = document.getElementById('metaTotalQty');
+    if (mQty) mQty.innerHTML = `${sumQty} <small>pcs</small>`;
+    setTxt('metaTotalKrw', Math.round(sumKrw).toLocaleString('zh-CN'));
+    setTxt('metaTotalUsd', sumUsd.toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2}));
+    setTxt('footTotalQty', String(sumQty));
+    setTxt('footTotalProfit', fmtComma(profit));
+    setTxt('footTotalNative', fmtComma(sumNative));
+    setTxt('bankOrderTotalRmb', fmtComma(sumNative));
+
+    // 同步已收款大数字与收款进度条（人民币已收 / 扣退款后净报价）
+    const recvRmb = window._lastRecvRmb || 0;
+    setTxt('sumReceivedRmb', fmtComma(recvRmb));
+    const payDenom = netRmb > 0 ? netRmb : sumRmb;
+    const payPct = payDenom > 0 ? Math.max(0, Math.min(100, recvRmb / payDenom * 100)) : 0;
+    const payBar = document.getElementById('sumPayBar');
+    if (payBar) { payBar.style.width = payPct.toFixed(1) + '%'; payBar.style.background = payPct >= 99.5 ? '#0D9488' : '#2563EB'; }
+    setTxt('sumPayPct', payDenom > 0 ? ((payPct >= 99.5 ? '已收齐 ' : '已收 ') + payPct.toFixed(1) + '%') : '无金额');
+}
+
+function fmtComma(n) {
+    return Number(n || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+async function syncServerRecalc() {
+    try {
+        await fetch('/api/order_manager/recalculate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ manager_id: managerId })
+        });
+    } catch (_) {}
+}
+
+async function recalcSummaryManual() {
+    const btn = document.getElementById('recalcSummaryBtn');
+    const span = btn ? btn.querySelector('span') : null;
+    if (btn && btn.disabled) return;
+    recalcDetailDOM();
+    if (btn) btn.disabled = true;
+    try {
+        const resp = await fetch('/api/order_manager/recalculate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ manager_id: managerId })
+        });
+        const d = await resp.json();
+        if (d && d.success && d.summary) {
+            // 先用服务端重算后的汇总校准一次（与服务端口径完全一致），再原地刷新
+            recalcDetailDOM();
+            if (span) span.textContent = '已重算 ✓';
+            if (btn) btn.classList.add('done');
+            setTimeout(() => {
+                if (span) span.textContent = '重算';
+                if (btn) btn.classList.remove('done');
+            }, 1800);
+        } else {
+            alert('重算失败：' + ((d && d.message) || '未知错误'));
+            if (span) span.textContent = '重算';
+        }
+    } catch (e) {
+        alert('重算请求异常：' + (e.message || e));
+        if (span) span.textContent = '重算';
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
 function makeEditable(td, offerId, field, inputType = 'text') {
     if (td.querySelector('input')) return;
     const isSpan = td.querySelector('span') !== null;
@@ -1097,19 +1655,30 @@ function makeEditable(td, offerId, field, inputType = 'text') {
     input.focus();
     input.select();
 
+    let finished = false;
     input.onblur = async () => {
+        if (finished) return;
+        finished = true;
         const newValue = input.value.trim();
         if (newValue !== originalValue) {
-            const formData = new FormData();
-            formData.append('offer_id', offerId);
-            formData.append('field', field);
-            formData.append('value', newValue);
-            const response = await fetch('/api/offer/update', { method: 'POST', body: formData });
-            const result = await response.json();
-            if (result.success) {
-                location.reload();
-            } else {
-                alert('更新失败: ' + result.message);
+            try {
+                const formData = new FormData();
+                formData.append('offer_id', offerId);
+                formData.append('field', field);
+                formData.append('value', newValue);
+                const response = await fetch('/api/offer/update', { method: 'POST', body: formData });
+                const result = await response.json();
+                if (result.success) {
+                    td.innerHTML = `<span style="color:#059669;">${newValue}</span>`;
+                    recalcDetailDOM();
+                    syncServerRecalc();
+                    setTimeout(() => { const sp = td.querySelector('span'); if (sp) sp.style.color = ''; }, 1200);
+                } else {
+                    alert('更新失败: ' + result.message);
+                    td.innerHTML = `<span>${originalValue}</span>`;
+                }
+            } catch (e) {
+                alert('更新请求失败: ' + (e.message || e));
                 td.innerHTML = `<span>${originalValue}</span>`;
             }
         } else {
@@ -1119,7 +1688,7 @@ function makeEditable(td, offerId, field, inputType = 'text') {
 
     input.onkeydown = (e) => {
         if (e.key === 'Enter') input.blur();
-        if (e.key === 'Escape') { td.innerHTML = `<span>${originalValue}</span>`; }
+        if (e.key === 'Escape') { finished = true; td.innerHTML = `<span>${originalValue}</span>`; }
     };
 }
 
@@ -1131,19 +1700,31 @@ async function makeEditableRmb(td, offerId, field, currentValue) {
     input.focus();
     input.select();
 
+    let finished = false;
     input.onblur = async () => {
+        if (finished) return;
+        finished = true;
         const newValue = parseFloat(input.value) || 0;
         if (newValue !== originalValue) {
-            const formData = new FormData();
-            formData.append('offer_id', offerId);
-            formData.append('field', field);
-            formData.append('value', newValue);
-            const response = await fetch('/api/offer/update', { method: 'POST', body: formData });
-            const result = await response.json();
-            if (result.success) {
-                location.reload();
-            } else {
-                alert('更新失败: ' + result.message);
+            try {
+                const formData = new FormData();
+                formData.append('offer_id', offerId);
+                formData.append('field', field);
+                formData.append('value', newValue);
+                const response = await fetch('/api/offer/update', { method: 'POST', body: formData });
+                const result = await response.json();
+                if (result.success) {
+                    td.innerHTML = `<span style="color:#059669;">${newValue.toFixed(4)}</span>`;
+                    if (result.prices) applyReturnedPrices(td.closest('tr'), result.prices);
+                    recalcDetailDOM();
+                    syncServerRecalc();
+                    setTimeout(() => { const sp = td.querySelector('span'); if (sp) sp.style.color = ''; }, 1200);
+                } else {
+                    alert('更新失败: ' + result.message);
+                    td.innerHTML = `<span>${originalValue.toFixed(4)}</span>`;
+                }
+            } catch (e) {
+                alert('更新请求失败: ' + (e.message || e));
                 td.innerHTML = `<span>${originalValue.toFixed(4)}</span>`;
             }
         } else {
@@ -1153,50 +1734,65 @@ async function makeEditableRmb(td, offerId, field, currentValue) {
 
     input.onkeydown = (e) => {
         if (e.key === 'Enter') input.blur();
-        if (e.key === 'Escape') { td.innerHTML = `<span>${originalValue.toFixed(4)}</span>`; }
+        if (e.key === 'Escape') { finished = true; td.innerHTML = `<span>${originalValue.toFixed(4)}</span>`; }
     };
+}
+
+function applyReturnedPrices(tr, prices) {
+    if (!tr || !prices) return;
+    const map = [
+        ['offer_price_rmb', 'rmb', 4],
+        ['price_kwr', 'kwr', 3],
+        ['price_usd', 'usd', 3],
+        ['price_jpy', 'jpy', 3],
+    ];
+    map.forEach(([f, attr, dec]) => {
+        if (prices[f] === undefined || prices[f] === null) return;
+        const td = tr.querySelector(`td[data-c="${attr}"]`);
+        if (td && !td.querySelector('input')) {
+            const v = Number(prices[f]).toFixed(dec);
+            td.innerHTML = `<span class="om-text-primary">${v}</span>`;
+        }
+    });
 }
 
 async function makeEditablePrice(td, offerId, field, currency, currentValue, currentRmb) {
     if (td.querySelector('input')) return;
-
-    // 获取最新汇率
-    let exchangeRate = currency === 'KWR' ? 180.0 : (currency === 'JPY' ? 20.0 : 7.0);
-    try {
-        const res = await fetch('/api/exchange/rates');
-        const rateData = await res.json();
-        if (rateData.success) {
-            exchangeRate = currency === 'KWR' ? rateData.krw : (currency === 'JPY' ? rateData.jpy : rateData.usd);
-        }
-    } catch (e) {
-        console.error('Failed to get exchange rate:', e);
-    }
-
     const originalValue = currentValue;
-    td.innerHTML = `<input type="number" step="0.01" value="${originalValue}" style="width: 100%; min-width: 60px; padding: 4px; box-sizing: border-box;">`;
+    td.innerHTML = `<input type="number" step="0.0001" value="${originalValue}" style="width: 100%; min-width: 60px; padding: 4px; box-sizing: border-box;">`;
     const input = td.querySelector('input');
     input.focus();
     input.select();
 
+    let finished = false;
     input.onblur = async () => {
+        if (finished) return;
+        finished = true;
         const newValue = parseFloat(input.value) || 0;
         if (newValue !== originalValue) {
-            // 计算新的RMB价格
-            const newRmb = newValue * exchangeRate;
-            const formData = new FormData();
-            formData.append('offer_id', offerId);
-            formData.append('field', field);
-            formData.append('value', newValue);
-            await fetch('/api/offer/update', { method: 'POST', body: formData });
-
-            // 同时更新RMB价格
-            const formData2 = new FormData();
-            formData2.append('offer_id', offerId);
-            formData2.append('field', 'offer_price_rmb');
-            formData2.append('value', newRmb);
-            await fetch('/api/offer/update', { method: 'POST', body: formData2 });
-
-            location.reload();
+            try {
+                const formData = new FormData();
+                formData.append('offer_id', offerId);
+                formData.append('field', field);
+                formData.append('value', newValue);
+                const response = await fetch('/api/offer/update', { method: 'POST', body: formData });
+                const result = await response.json();
+                if (result.success) {
+                    td.innerHTML = `<span class="om-text-primary" style="color:#059669;">${newValue.toFixed(3)}</span>`;
+                    if (result.prices) {
+                        applyReturnedPrices(td.closest('tr'), result.prices);
+                    }
+                    recalcDetailDOM();
+                    syncServerRecalc();
+                    setTimeout(() => { const sp = td.querySelector('span'); if (sp) sp.style.color = ''; }, 1200);
+                } else {
+                    alert('更新失败: ' + (result.message || '未知错误'));
+                    td.innerHTML = `<span class="om-text-primary">${originalValue.toFixed(3)}</span>`;
+                }
+            } catch (e) {
+                alert('更新请求失败: ' + (e.message || e));
+                td.innerHTML = `<span class="om-text-primary">${originalValue.toFixed(3)}</span>`;
+            }
         } else {
             td.innerHTML = `<span class="om-text-primary">${originalValue.toFixed(3)}</span>`;
         }
@@ -1204,7 +1800,7 @@ async function makeEditablePrice(td, offerId, field, currency, currentValue, cur
 
     input.onkeydown = (e) => {
         if (e.key === 'Enter') input.blur();
-        if (e.key === 'Escape') { td.innerHTML = `<span class="om-text-primary">${originalValue.toFixed(3)}</span>`; }
+        if (e.key === 'Escape') { finished = true; td.innerHTML = `<span class="om-text-primary">${originalValue.toFixed(3)}</span>`; }
     };
 }
 
@@ -1420,76 +2016,191 @@ async function confirmBatchToPurchase() {
     }
 }
 
-// ============ 银行流水关联功能 ============
+// ============ 银行流水与退货退款/退邮关联功能 ============
+function ledgerItemHtml(ledger) {
+    const cur = ledger.currency || 'CNY';
+    const isRmb = (cur === 'CNY' || cur === 'RMB');
+    const allocNum = Number(ledger.allocation_amount || 0);
+    const fullNum = Number(ledger.transaction_amount != null ? ledger.transaction_amount : allocNum);
+    const amt = fullNum.toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    const isPartial = Math.abs(allocNum - fullNum) > 0.01;
+    const allocTxt = allocNum.toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    const rmbTxt = isPartial
+        ? `<div style="font-size:0.7rem;color:#D97706;font-weight:500;" title="该笔银行流水同时分摊给了其他订单，本单分摊 ${allocTxt} ${escBankText(cur)}">本单分摊 ${allocTxt}</div>`
+        : (isRmb ? '' : `<div style="font-size:0.71rem;color:#64748b;font-weight:400;">≈ RMB ${Number(ledger.allocation_rmb || 0).toFixed(2)}</div>`);
+    const typeTag = ledger.transaction_type ? `<span style="font-size:0.68rem;color:#2563eb;margin-left:4px;">${escBankText(ledger.transaction_type)}</span>` : '';
+    const txNo = String(ledger.transaction_no || '').trim();
+    const txNoEsc = escBankText(txNo);
+    const noHtml = txNo
+        ? `<div style="display:flex;align-items:center;gap:5px;min-width:0;">
+               <a class="om-bank-no om-bank-link" href="/bank?keyword=${encodeURIComponent(txNo)}" target="_blank" rel="noopener" title="点击在新标签页打开银行流水并自动搜索此编号">${txNoEsc}</a>
+               <button type="button" class="om-copy-btn" data-copy-no="${escBankText(txNo).replace(/"/g, '&quot;')}" onclick="copyBankNo(event, this)" title="复制交易编号">
+                   <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+               </button>
+           </div>`
+        : '<span class="om-bank-no">--</span>';
+    return `
+        <div class="om-bank-item">
+            <div class="om-bank-info">
+                ${noHtml}
+                <span class="om-bank-time">${ledger.transaction_time ? escBankText(String(ledger.transaction_time).substring(0, 10)) : '--'}${typeTag}</span>
+            </div>
+            <div class="om-bank-amount">${escBankText(cur)} ${amt}${rmbTxt}</div>
+            <button class="om-btn om-btn-danger om-btn-xs" onclick="unlinkLedger('${ledger.ledger_id}')">解除</button>
+        </div>`;
+}
+
+function escBankText(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[ch]));
+}
+
+async function copyBankNo(ev, btn) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    const no = btn ? btn.getAttribute('data-copy-no') : '';
+    if (!no) return;
+    let ok = false;
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(no);
+            ok = true;
+        }
+    } catch (_) { ok = false; }
+    if (!ok) {
+        const ta = document.createElement('textarea');
+        ta.value = no;
+        ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;';
+        document.body.appendChild(ta);
+        ta.select();
+        try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+        document.body.removeChild(ta);
+    }
+    if (ok) {
+        if (btn) {
+            btn.classList.add('copied');
+            setTimeout(() => btn.classList.remove('copied'), 1200);
+        }
+        showOmToast('已复制流水编号：' + no);
+    } else {
+        showOmToast('复制失败，请手动选中复制', false);
+    }
+}
+
+function renderLedgerList(elId, items, emptyText) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    if (!items || items.length === 0) {
+        el.innerHTML = `<p class="om-empty-hint">${emptyText}</p>`;
+        return;
+    }
+    el.innerHTML = items.map(ledgerItemHtml).join('');
+}
+
+function showOmToast(msg, ok = true) {
+    const t = document.createElement('div');
+    t.textContent = msg;
+    t.style.cssText = `position:fixed;top:24px;right:24px;z-index:999999;padding:10px 16px;border-radius:9px;color:#fff;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(15,23,42,0.22);background:${ok ? '#0D9488' : '#DC2626'};transition:opacity .3s;`;
+    document.body.appendChild(t);
+    setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 350); }, 2200);
+}
+
 async function loadBankLedgers() {
     try {
         const response = await fetch(`/api/ledger/by_order/${managerId}`);
         const data = await response.json();
 
-        // 更新已收款金额
-        document.getElementById('totalReceived').textContent = data.total_received.toFixed(2);
-
-        // 渲染关联流水列表
-        const listEl = document.getElementById('bankLedgerList');
-        if (data.items.length === 0) {
-            listEl.innerHTML = '<p class="om-empty-hint">暂无关联流水</p>';
-            return;
+        const recvRmb = (typeof data.total_received_rmb === 'number') ? data.total_received_rmb : data.total_received;
+        window._lastRecvRmb = Number(recvRmb || 0);
+        const mainRcv = document.getElementById('totalReceived');
+        const unitRcv = document.getElementById('totalReceivedUnit');
+        const isMultiCur = (data.paid_currency === '多币种');
+        if (mainRcv) mainRcv.textContent = Number(isMultiCur ? recvRmb : (data.total_received || 0)).toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        if (unitRcv) unitRcv.textContent = isMultiCur ? 'RMB' : (data.paid_currency || 'RMB');
+        const origNote = document.getElementById('totalReceivedOrigNote');
+        if (origNote) {
+            origNote.textContent = isMultiCur ? '多币种货款已统一折算' : `≈ RMB ${Number(recvRmb || 0).toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}（按当前汇率折算）`;
         }
 
-        let html = '';
-        data.items.forEach(ledger => {
-            html += `
-                <div class="om-bank-item">
-                    <div class="om-bank-info">
-                        <span class="om-bank-no">${ledger.transaction_no || '--'}</span>
-                        <span class="om-bank-time">${ledger.transaction_time ? ledger.transaction_time.substring(0, 10) : '--'}</span>
-                    </div>
-                    <div class="om-bank-amount">${ledger.currency || 'CNY'} ${ledger.allocation_amount.toFixed(2)}</div>
-                    <div class="om-bank-payer">${ledger.payer_name || '--'}</div>
-                    <button class="om-btn om-btn-danger om-btn-xs" onclick="unlinkLedger('${ledger.ledger_id}')">解除</button>
-                </div>
-            `;
-        });
-        listEl.innerHTML = html;
+        // 货款流水列表只渲染 payment 类型（旧进程无 biz_type 时全部视为货款）
+        const payList = (data.items || []).filter(l => (l.biz_type || 'payment') === 'payment');
+        renderLedgerList('bankLedgerList', payList, '暂无关联流水');
+        renderLedgerList('refundLedgerList', data.refund_items || [], '暂无关联退款流水');
+        renderLedgerList('returnShipLedgerList', data.return_ship_items || [], '暂无关联退邮流水');
 
-        // 自动更新paid_amount字段
+        const rCnt = Number(data.refund_count || (data.refund_items || []).length || 0);
+        const sCnt = Number(data.return_ship_count || (data.return_ship_items || []).length || 0);
+        const rCntEl = document.getElementById('refundListCnt');
+        const sCntEl = document.getElementById('returnShipListCnt');
+        if (rCntEl) rCntEl.textContent = String(rCnt);
+        if (sCntEl) sCntEl.textContent = String(sCnt);
+
+        const refInput = document.getElementById('refund_amount');
+        const rsInput = document.getElementById('return_shipping_fee');
+        if (refInput && document.activeElement !== refInput && typeof data.refund_amount === 'number') refInput.value = data.refund_amount.toFixed(2);
+        if (rsInput && document.activeElement !== rsInput && typeof data.return_shipping_fee === 'number') rsInput.value = data.return_shipping_fee.toFixed(2);
+
+        if (refInput) refInput.readOnly = (rCnt > 0);
+        const refSuffix = document.getElementById('refundUnitSuffix');
+        if (refSuffix) refSuffix.textContent = orderCurrencyLabel;
+        if (rsInput) rsInput.readOnly = (sCnt > 0);
+        const rHint = document.getElementById('refundModeHint');
+        const sHint = document.getElementById('returnShipModeHint');
+        if (rHint) { rHint.textContent = rCnt > 0 ? `流水自动汇总(${rCnt}笔)` : '手工登记'; rHint.className = rCnt > 0 ? 'om-ret-mode auto' : 'om-ret-mode'; }
+        if (sHint) { sHint.textContent = sCnt > 0 ? `流水自动汇总(${sCnt}笔)` : '手工登记'; sHint.className = sCnt > 0 ? 'om-ret-mode auto' : 'om-ret-mode'; }
+
+        // 同步已付金额（货款原币合计）
         const paidInput = document.getElementById('paid_amount');
-        if (paidInput && parseFloat(paidInput.value) !== data.total_received) {
-            paidInput.value = data.total_received.toFixed(2);
+        const suffixEl = document.getElementById('paidCurrencySuffix');
+        if (suffixEl && data.paid_currency) suffixEl.textContent = data.paid_currency;
+        if (paidInput && data.paid_currency !== '多币种' && document.activeElement !== paidInput) {
+            paidInput.value = Number(data.total_received || 0).toFixed(2);
         }
+
+        recalcDetailDOM();
     } catch (error) {
         console.error('加载银行流水失败:', error);
     }
 }
 
-function openAddLedgerModal() {
+function openAddLedgerModal(presetBizType = 'payment') {
+    const bizNames = { payment: '货款收款', refund: '退货退款流水', return_ship: '退货邮费流水' };
+    const curTitle = bizNames[presetBizType] || '银行流水';
+    selectedTxId = null;
+    selectedTxCurrency = '';
     const modalHtml = `
         <div class="om-modal-overlay" id="addLedgerModal" style="display: flex;">
-            <div class="om-modal-content" style="width: 500px;">
+            <div class="om-modal-content" style="width: 540px;">
                 <div class="om-modal-header">
-                    <h3>添加银行流水关联</h3>
+                    <h3>关联${curTitle}</h3>
                     <button class="om-modal-close" onclick="closeAddLedgerModal()">&times;</button>
                 </div>
                 <div class="om-modal-body">
                     <div class="om-form-group">
-                        <label class="om-form-label">搜索流水</label>
-                        <input type="text" id="ledgerTxSearch" class="om-input" placeholder="输入流水号或付款方名称..." onkeyup="searchTransactions()">
+                        <label class="om-form-label">业务用途类型</label>
+                        <select id="ledgerBizType" class="om-input" onchange="onLedgerBizTypeChange()">
+                            <option value="payment" ${presetBizType === 'payment' ? 'selected' : ''}>货款收款（计入已收款）</option>
+                            <option value="refund" ${presetBizType === 'refund' ? 'selected' : ''}>退货退款流水（冲减退款，不计已收款）</option>
+                            <option value="return_ship" ${presetBizType === 'return_ship' ? 'selected' : ''}>退货邮费流水（计入退货邮费成本）</option>
+                        </select>
                     </div>
-                    <div class="om-ledger-tx-list" id="ledgerTxList">
-                        <p class="om-empty-hint">输入关键词搜索未匹配的流水</p>
+                    <div class="om-form-group">
+                        <label class="om-form-label">搜索银行流水</label>
+                        <input type="text" id="ledgerTxSearch" class="om-input" placeholder="输入流水号 / 付款方 / 收款方名称..." onkeyup="if(event.key==='Enter')searchTransactions();" oninput="searchTransactions()">
+                    </div>
+                    <div class="om-ledger-tx-list" id="ledgerTxList" style="max-height:230px;overflow-y:auto;">
+                        <p class="om-empty-hint">输入关键词自动搜索银行流水（不限已匹配状态，分配额不超过剩余可分配额）</p>
                     </div>
                     <div class="om-form-group" id="selectedTxInfo" style="display: none;">
                         <label class="om-form-label">选中流水</label>
-                        <div class="om-selected-tx" id="selectedTx"></div>
+                        <div class="om-selected-tx" id="selectedTx" style="padding:8px;background:#F8FAFC;border-radius:6px;font-size:12.5px;"></div>
                     </div>
                     <div class="om-form-group">
-                        <label class="om-form-label">分配金额</label>
-                        <input type="number" id="ledgerAmount" class="om-input" step="0.01" placeholder="分配金额">
+                        <label class="om-form-label">分配金额（原币，留空或默认取流水剩余可分配额）</label>
+                        <input type="number" id="ledgerAmount" class="om-input" step="0.01" placeholder="原币分配金额">
                     </div>
                 </div>
                 <div class="om-modal-footer">
                     <button class="om-btn om-btn-outline" onclick="closeAddLedgerModal()">取消</button>
-                    <button class="om-btn om-btn-primary" onclick="confirmAddLedger()">确认关联</button>
+                    <button class="om-btn om-btn-primary" onclick="confirmAddLedger()">确认关联并同步汇总</button>
                 </div>
             </div>
         </div>
@@ -1503,68 +2214,84 @@ function closeAddLedgerModal() {
 }
 
 let selectedTxId = null;
+let selectedTxCurrency = '';
+let _searchTxCache = [];
+let _searchTimer = null;
+
+function onLedgerBizTypeChange() {
+    searchTransactions();
+}
 
 async function searchTransactions() {
-    const keyword = document.getElementById('ledgerTxSearch').value;
+    if (_searchTimer) { clearTimeout(_searchTimer); _searchTimer = null; }
+    _searchTimer = setTimeout(_doSearchTransactions, 180);
+}
+
+async function _doSearchTransactions() {
+    const kwInput = document.getElementById('ledgerTxSearch');
+    if (!kwInput) return;
+    const keyword = (kwInput.value || '').trim();
     if (!keyword) {
-        document.getElementById('ledgerTxList').innerHTML = '<p class="om-empty-hint">输入关键词搜索未匹配的流水</p>';
+        document.getElementById('ledgerTxList').innerHTML = '<p class="om-empty-hint">输入流水号、付款方或收款方关键词搜索流水</p>';
         return;
     }
-
     try {
-        const response = await fetch(`/api/bank/list?payer_name=${encodeURIComponent(keyword)}&is_matched=0&page=1&page_size=10`);
+        const response = await fetch(`/api/bank/list?keyword=${encodeURIComponent(keyword)}&page=1&page_size=20`);
         const data = await response.json();
-
+        const items = data.items || [];
+        _searchTxCache = items;
         const listEl = document.getElementById('ledgerTxList');
-        if (data.items.length === 0) {
-            listEl.innerHTML = '<p class="om-empty-hint">未找到匹配的流水</p>';
+        if (items.length === 0) {
+            listEl.innerHTML = '<p class="om-empty-hint">未找到匹配的流水（退款支出流水可先在「银行流水 → 导入」导入后在此关联）</p>';
             return;
         }
-
-        let html = '';
-        data.items.forEach(tx => {
-            html += `
-                <div class="om-ledger-tx-item" onclick="selectTransaction('${tx.transaction_id}', ${tx.transaction_amount}, '${tx.payer_name || ''}', '${tx.transaction_time || ''}')">
-                    <div class="om-tx-info">
-                        <span class="om-tx-no">${tx.transaction_no || '--'}</span>
-                        <span class="om-tx-time">${tx.transaction_time ? tx.transaction_time.substring(0, 10) : '--'}</span>
+        const cur = (data && data.currency) || '';
+        listEl.innerHTML = items.map((tx, idx) => {
+            const ccy = tx.currency || 'CNY';
+            const party = tx.payer_name || tx.payee_name || '--';
+            const ttype = tx.transaction_type || '';
+            const matched = Number(tx.is_matched || 0) === 1 ? '<span style="color:#d97706;">[已匹配]</span> ' : '';
+            return `
+                <div class="om-ledger-tx-item" data-idx="${idx}" onclick="selectTransactionByIdx(${idx})" style="cursor:pointer;padding:8px;border-bottom:1px solid #E2E8F0;display:flex;justify-content:space-between;gap:8px;align-items:center;">
+                    <div style="min-width:0;">
+                        <div style="font-size:12px;font-weight:600;color:#334155;word-break:break-all;">${tx.transaction_no || '--'}</div>
+                        <div style="font-size:11px;color:#64748b;margin-top:2px;">${tx.transaction_time ? String(tx.transaction_time).substring(0, 10) : '--'} ｜ ${ttype} ｜ ${party}</div>
                     </div>
-                    <div class="om-tx-amount">CNY ${tx.transaction_amount.toFixed(2)}</div>
-                    <div class="om-tx-payer">${tx.payer_name || '--'}</div>
-                </div>
-            `;
-        });
-        listEl.innerHTML = html;
+                    <div style="text-align:right;flex-shrink:0;">
+                        <div style="font-weight:700;color:#0f172a;">${ccy} ${Number(tx.transaction_amount || 0).toFixed(2)}</div>
+                        <div style="font-size:10.5px;">${matched}</div>
+                    </div>
+                </div>`;
+        }).join('');
     } catch (error) {
         console.error('搜索流水失败:', error);
     }
 }
 
-function selectTransaction(txId, amount, payer, time) {
-    selectedTxId = txId;
-
+function selectTransactionByIdx(idx) {
+    const tx = _searchTxCache[idx];
+    if (!tx) return;
+    selectedTxId = tx.transaction_id;
+    selectedTxCurrency = tx.currency || 'CNY';
     document.getElementById('selectedTxInfo').style.display = 'block';
     document.getElementById('selectedTx').innerHTML = `
-        <div class="om-tx-selected-info">
-            <span>流水号: ${txId}</span>
-            <span>金额: ${amount.toFixed(2)}</span>
-            <span>付款方: ${payer}</span>
-        </div>
+        <div><b>流水号：</b>${tx.transaction_no || tx.transaction_id} ｜ <b>类型：</b>${tx.transaction_type || '-'}</div>
+        <div style="margin-top:4px;"><b>金额：</b>${selectedTxCurrency} ${Number(tx.transaction_amount || 0).toFixed(2)} ｜ <b>收/付方：</b>${tx.payer_name || tx.payee_name || '--'}</div>
     `;
-    document.getElementById('ledgerAmount').value = amount.toFixed(2);
+    document.getElementById('ledgerAmount').value = Number(tx.transaction_amount || 0).toFixed(2);
 }
 
 async function confirmAddLedger() {
     if (!selectedTxId) {
-        alert('请先选择要关联的流水');
+        alert('请先点击选择一条要关联的银行流水');
         return;
     }
-
     const amount = parseFloat(document.getElementById('ledgerAmount').value);
     if (!amount || amount <= 0) {
         alert('请输入有效的分配金额');
         return;
     }
+    const bizType = (document.getElementById('ledgerBizType') || {}).value || 'payment';
 
     try {
         const response = await fetch('/api/ledger/link', {
@@ -1573,15 +2300,16 @@ async function confirmAddLedger() {
             body: JSON.stringify({
                 transaction_id: selectedTxId,
                 manager_id: managerId,
-                allocation_amount: amount
+                allocation_amount: amount,
+                biz_type: bizType
             })
         });
         const result = await response.json();
 
         if (result.success) {
             closeAddLedgerModal();
-            loadBankLedgers();
-            alert('关联成功');
+            await loadBankLedgers();
+            showOmToast('流水关联成功，订单汇总已同步更新');
         } else {
             alert('关联失败: ' + result.message);
         }
@@ -1592,7 +2320,7 @@ async function confirmAddLedger() {
 }
 
 async function unlinkLedger(ledgerId) {
-    if (!confirm('确定解除该流水关联？')) return;
+    if (!confirm('确定解除该流水关联？解除后订单汇总与已收款将按剩余关联流水重新计算。')) return;
 
     try {
         const response = await fetch('/api/ledger/unlink', {
@@ -1603,7 +2331,8 @@ async function unlinkLedger(ledgerId) {
         const result = await response.json();
 
         if (result.success) {
-            loadBankLedgers();
+            await loadBankLedgers();
+            showOmToast('已解除关联，汇总已重新计算');
         } else {
             alert('解除失败: ' + result.message);
         }
