@@ -17,6 +17,7 @@ from typing import Any, Optional
 from Sills.db_agent_employee import (
     get_agent,
     get_agent_by_dept,
+    list_agents,
     record_agent_run_finish,
     record_agent_run_start,
 )
@@ -64,6 +65,16 @@ def dispatch_case_to_agent(
         return {"success": False, "message": f"未找到 AI 员工 {agent_id}"}
     if not int(agent.get("is_enabled") or 0):
         return {"success": False, "message": f"AI 员工「{agent['name']}」当前已停用，请先在员工管理中启用。"}
+
+    # 若派发对象是 AI CEO（0_ceo），自动进入 CEO 自主拆解与调度下属员工引擎
+    if (agent.get("dept_code") or "") == "0_ceo":
+        return ceo_orchestrate_mission(
+            case_id=case_id,
+            mission_instruction=instruction or "请统筹分析本跟单当前进展，分配对应岗位员工完成必要工作并给出验收方法。",
+            actor="chairman",
+            rework_task_id=rework_task_id,
+            reject_reason=reject_reason,
+        )
 
     stages = c.get("stages") or []
     cur_stage_obj = next((s for s in stages if s.get("id") == c.get("stage")), {"label": c.get("stage") or "当前阶段"})
@@ -179,6 +190,509 @@ def dispatch_case_to_agent(
         "mcps_used": mcps_used,
         "summary": short_summary,
         "latency_ms": res.get("latency_ms", 0),
+    }
+
+
+def approve_and_execute_case_task(
+    case_id: str,
+    task_id: str,
+    actor: str = "chairman",
+) -> dict[str, Any]:
+    """董事长批准一条待执行任务（pending_approval）后，正式唤醒对应岗位 Agent 按 MCP 白名单执行。"""
+    c = get_case_detail(case_id)
+    if not c:
+        return {"success": False, "message": f"未找到跟单 {case_id}"}
+    if c.get("status") == "pending_review":
+        return {"success": False, "message": "该跟单尚在待转区，请先点击「批准立项」进入正式跟单区，再批准执行任务。"}
+    if c.get("status") == "closed":
+        return {"success": False, "message": "该跟单已归档，无法执行任务"}
+
+    tasks = list(c.get("tasks") or [])
+    target = next((t for t in tasks if t.get("id") == task_id), None)
+    if not target:
+        return {"success": False, "message": f"未找到任务 {task_id}"}
+    if target.get("status") != "pending_approval":
+        return {"success": False, "message": f"该任务当前状态为 {target.get('status')}，无需重复批准执行"}
+
+    agent_id = target.get("agent_id") or ""
+    agent = get_agent(agent_id)
+    if not agent:
+        return {"success": False, "message": f"未找到指派的 AI 员工 {agent_id}"}
+    if not int(agent.get("is_enabled") or 0):
+        return {"success": False, "message": f"AI 员工「{agent['name']}」当前已停用，请先启用后再执行"}
+
+    # 若该待执行任务归属 AI CEO，走 CEO 自主拆解与调度引擎
+    if (agent.get("dept_code") or "") == "0_ceo":
+        return ceo_orchestrate_mission(
+            case_id=case_id,
+            mission_instruction=target.get("instruction") or "请统筹处理本跟单任务并给出验收方法。",
+            actor=actor,
+            existing_task_id=task_id,
+        )
+
+    stage_label = target.get("stage") or ("专项" if c.get("case_type") == "ops" else "售前")
+    instruction = target.get("instruction") or "请按本岗位职责处理并呈报验收。"
+
+    target["status"] = "executing"
+    target["approved_by"] = actor or "chairman"
+    target["approved_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    target["updated_at"] = target["approved_at"]
+    update_case_fields(case_id, {"tasks": tasks})
+
+    append_case_event(
+        case_id=case_id,
+        stage=stage_label,
+        actor_role="chairman",
+        agent_id=agent_id,
+        event_type="task_approved_run",
+        title=f"董事长批准执行【{agent['name']}】任务",
+        content=instruction,
+        payload={"task_id": task_id},
+    )
+
+    run_id = record_agent_run_start(agent_id, trigger_type="approved_dispatch", case_id=case_id)
+    sys_prompt = _build_employee_system_prompt(agent)
+    recent_events = (c.get("events") or [])[:8]
+    events_summary = "\n".join(f"- [{e.get('stage')}] {e.get('title')}: {(e.get('content') or '')[:160]}" for e in recent_events)
+    user_prompt = (
+        f"【跟单编号】{c['case_id']}（类型：{c['case_type']}，当前阶段：{stage_label}）\n"
+        f"【客户与订单】客户：{c.get('cli_name') or '未关联'} ({c.get('cli_id') or '-'}) ｜ 订单号：{c.get('order_no') or '未成交'}\n"
+        f"【关联报价编号】{', '.join(c.get('offer_ids') or []) or '暂无'}\n"
+        f"【需求标题】{c.get('title')}\n"
+        f"【原始需求/聊天内容】\n{(c.get('raw_requirement') or '')[:1800]}\n"
+        f"【近期时间轴】\n{events_summary or '无'}\n"
+        f"\n【董事长已批准执行的任务指令】\n{instruction}\n"
+        "\n请调用你被授权的 MCP 工具完成作业，最后用简洁专业中文汇报本次完成内容与下一步建议（等待董事长验收）。"
+    )
+
+    res = run_agent_via_mcp(agent, sys_prompt, user_prompt, max_rounds=6)
+    mcps_used = list(dict.fromkeys(x["tool"] for x in (res.get("mcp_calls") or [])))
+    summary_text = (res.get("content") or res.get("error") or "").strip()
+    short_summary = summary_text[:450]
+
+    record_agent_run_finish(
+        run_id=run_id,
+        agent_id=agent_id,
+        status="success" if res.get("success") else "error",
+        summary=short_summary,
+        llm_account_name=res.get("llm_account_name") or "",
+        llm_model=res.get("llm_model") or "",
+        cases_processed=1,
+        mcp_calls=res.get("mcp_calls") or [],
+        detail={"case_id": case_id, "task_id": task_id},
+        latency_ms=res.get("latency_ms") or 0,
+    )
+
+    refreshed = get_case_detail(case_id)
+    new_tasks = list((refreshed or {}).get("tasks") or [])
+    for t in new_tasks:
+        if t.get("id") == task_id:
+            if res.get("success"):
+                t["status"] = "pending_review"
+                t["summary"] = short_summary
+                t["detail"] = summary_text
+                t["mcps"] = mcps_used
+                t["last_error"] = ""
+            else:
+                # 失败时退回 pending_approval 并记录错误，方便董事长重试
+                t["status"] = "pending_approval"
+                t["last_error"] = res.get("error") or "执行失败"
+            t["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            break
+    update_case_fields(case_id, {"tasks": new_tasks})
+
+    if not res.get("success"):
+        append_case_event(
+            case_id=case_id,
+            stage=stage_label,
+            actor_role=agent.get("dept_code") or "agent",
+            agent_id=agent_id,
+            llm_model=res.get("llm_model") or "",
+            event_type="agent_error",
+            title=f"【{agent['name']}】执行失败（已退回待批准）",
+            content=res.get("error") or "未知错误",
+        )
+        return {"success": False, "message": res.get("error") or "执行失败", "case": get_case_detail(case_id)}
+
+    append_case_event(
+        case_id=case_id,
+        stage=stage_label,
+        actor_role=agent.get("dept_code") or "agent",
+        agent_id=agent_id,
+        llm_model=res.get("llm_model") or "",
+        event_type="task_submitted",
+        title=f"【{agent['name']}】完成作业 v{target.get('version', 1)}（待董事长验收）",
+        content=summary_text[:1500],
+        payload={"task_id": task_id, "mcps": mcps_used, "latency_ms": res.get("latency_ms", 0)},
+    )
+    return {
+        "success": True,
+        "case_id": case_id,
+        "task_id": task_id,
+        "agent_name": agent["name"],
+        "mcps_used": mcps_used,
+        "summary": short_summary,
+        "case": get_case_detail(case_id),
+    }
+
+
+def ceo_orchestrate_mission(
+    case_id: str,
+    mission_instruction: str,
+    actor: str = "chairman",
+    rework_task_id: str = "",
+    reject_reason: str = "",
+    existing_task_id: str = "",
+) -> dict[str, Any]:
+    """董事长正式分派任务给 AI CEO 后，由 CEO 自主拆解任务、调度下属 AI 员工完成作业、留痕并给出董事长验收方法。"""
+    c = get_case_detail(case_id)
+    if not c:
+        return {"success": False, "message": f"未找到跟单 {case_id}"}
+    if c.get("status") == "pending_review":
+        return {"success": False, "message": "该跟单尚在待转区，请先点击「批准立项」进入正式跟单区。"}
+    if c.get("status") == "closed":
+        return {"success": False, "message": "该跟单已归档，无法执行任务"}
+
+    ceo_agent = get_agent_by_dept("0_ceo")
+    if not ceo_agent:
+        return {"success": False, "message": "未找到 AI CEO（0_ceo）岗位配置，请在 AI 员工管理中检查。"}
+
+    stages = c.get("stages") or []
+    cur_stage_obj = next((s for s in stages if s.get("id") == c.get("stage")), {"label": c.get("stage") or "当前阶段"})
+    stage_label = cur_stage_obj.get("label") or ("专项" if c.get("case_type") == "ops" else "售前")
+    instruction = (mission_instruction or "").strip() or "请统筹处理本跟单当前待办事项并给出验收方法。"
+
+    all_agents = list_agents()
+    subordinates = [a for a in all_agents if (a.get("dept_code") or "") != "0_ceo"]
+    sub_map = {a["agent_id"]: a for a in subordinates}
+    roster_lines = []
+    for a in subordinates:
+        st_txt = "在岗" if int(a.get("is_enabled") or 0) else "已停用"
+        tools_txt = ", ".join(a.get("allowed_mcp_tools") or []) or "无已授权 MCP"
+        roster_lines.append(
+            f"- {a['agent_id']} | {a['name']}（{a.get('dept_code')}，{st_txt}）| 已授权 MCP: {tools_txt}"
+        )
+
+    run_id = record_agent_run_start(ceo_agent["agent_id"], trigger_type="ceo_orchestrate", case_id=case_id)
+    append_case_event(
+        case_id=case_id,
+        stage=stage_label,
+        actor_role="chairman",
+        agent_id=ceo_agent["agent_id"],
+        event_type="ceo_mission_start",
+        title="董事长正式分派任务给【AI CEO】",
+        content=instruction + (f"\n（打回整改要求：{reject_reason}）" if reject_reason else ""),
+    )
+
+    delegations: list[dict[str, Any]] = []
+    resource_requests: list[dict[str, Any]] = []
+
+    def _run_subordinate(agent_id: str, sub_instruction: str, reason: str = "") -> dict[str, Any]:
+        emp = sub_map.get(agent_id)
+        if not emp:
+            return {
+                "error": f"未找到员工 {agent_id}，请核对花名册；如果公司确实缺少该岗位，请调用 request_resource_from_chairman 向董事长申请增配人员。"
+            }
+        if not int(emp.get("is_enabled") or 0):
+            return {
+                "error": f"员工「{emp['name']}({agent_id})」当前已停用，请调用 request_resource_from_chairman 向董事长申请启用该岗位。"
+            }
+        sub_inst = (sub_instruction or "").strip() or instruction
+        append_case_event(
+            case_id=case_id,
+            stage=stage_label,
+            actor_role="0_ceo",
+            agent_id=agent_id,
+            event_type="ceo_delegate",
+            title=f"AI CEO 分派给【{emp['name']}】",
+            content=sub_inst + (f"\n（分工说明：{reason}）" if reason else ""),
+        )
+        emp_run_id = record_agent_run_start(agent_id, trigger_type="ceo_delegate", case_id=case_id)
+        emp_sys = _build_employee_system_prompt(emp)
+        latest_case = get_case_detail(case_id) or c
+        recent_ev = (latest_case.get("events") or [])[:8]
+        ev_txt = "\n".join(f"- [{e.get('stage')}] {e.get('title')}: {(e.get('content') or '')[:140]}" for e in recent_ev)
+        emp_user = (
+            f"【跟单编号】{latest_case['case_id']}（类型：{latest_case['case_type']}，阶段：{stage_label}）\n"
+            f"【客户与订单】客户：{latest_case.get('cli_name') or '未关联'} ({latest_case.get('cli_id') or '-'}) ｜ 订单号：{latest_case.get('order_no') or '未成交'}\n"
+            f"【关联报价编号】{', '.join(latest_case.get('offer_ids') or []) or '暂无'}\n"
+            f"【需求标题】{latest_case.get('title')}\n"
+            f"【原始需求】\n{(latest_case.get('raw_requirement') or '')[:1500]}\n"
+            f"【近期处理记录】\n{ev_txt or '无'}\n"
+            f"\n【AI CEO 给你分派的具体子任务】\n{sub_inst}\n"
+            "\n请调用你已授权的 MCP 工具完成作业；如因缺少某项 MCP 工具导致部分动作无法完成，请明确说明缺少哪个工具。最后用简洁中文汇报完成结果。"
+        )
+        emp_res = run_agent_via_mcp(emp, emp_sys, emp_user, max_rounds=6)
+        emp_mcps = list(dict.fromkeys(x["tool"] for x in (emp_res.get("mcp_calls") or [])))
+        emp_text = (emp_res.get("content") or emp_res.get("error") or "").strip()
+        record_agent_run_finish(
+            run_id=emp_run_id,
+            agent_id=agent_id,
+            status="success" if emp_res.get("success") else "error",
+            summary=emp_text[:450],
+            llm_account_name=emp_res.get("llm_account_name") or "",
+            llm_model=emp_res.get("llm_model") or "",
+            cases_processed=1,
+            mcp_calls=emp_res.get("mcp_calls") or [],
+            detail={"case_id": case_id, "delegated_by": "0_ceo"},
+            latency_ms=emp_res.get("latency_ms") or 0,
+        )
+        rec = {
+            "agent_id": agent_id,
+            "agent_name": emp["name"],
+            "dept_code": emp.get("dept_code") or "",
+            "instruction": sub_inst,
+            "reason": reason,
+            "success": bool(emp_res.get("success")),
+            "mcps": emp_mcps,
+            "summary": emp_text[:400],
+            "detail": emp_text[:2000],
+            "latency_ms": emp_res.get("latency_ms") or 0,
+            "ts": datetime.now().strftime("%H:%M:%S"),
+        }
+        delegations.append(rec)
+        append_case_event(
+            case_id=case_id,
+            stage=stage_label,
+            actor_role=emp.get("dept_code") or "agent",
+            agent_id=agent_id,
+            llm_model=emp_res.get("llm_model") or "",
+            event_type="ceo_sub_done" if emp_res.get("success") else "agent_error",
+            title=f"【{emp['name']}】{'完成 CEO 指派' if emp_res.get('success') else '执行异常'}",
+            content=emp_text[:1500],
+            payload={"mcps": emp_mcps, "latency_ms": emp_res.get("latency_ms", 0), "delegated_by": "0_ceo"},
+        )
+        return {
+            "success": bool(emp_res.get("success")),
+            "agent_id": agent_id,
+            "agent_name": emp["name"],
+            "mcps_used": emp_mcps,
+            "result": emp_text[:2200],
+        }
+
+    def _request_resource(request_type: str, target_role: str, missing_mcps: list[str], reason: str) -> dict[str, Any]:
+        req_obj = {
+            "request_type": request_type or "missing_mcp",
+            "target_role": str(target_role or "").strip(),
+            "missing_mcps": [str(x).strip() for x in (missing_mcps or []) if str(x).strip()],
+            "reason": str(reason or "").strip(),
+            "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        }
+        resource_requests.append(req_obj)
+        mcp_part = f"；需开通 MCP：{', '.join(req_obj['missing_mcps'])}" if req_obj["missing_mcps"] else ""
+        append_case_event(
+            case_id=case_id,
+            stage=stage_label,
+            actor_role="0_ceo",
+            agent_id=ceo_agent["agent_id"],
+            event_type="resource_request",
+            title=f"AI CEO 向董事长申请资源/权限（{req_obj['target_role'] or '团队配置'}）",
+            content=f"{req_obj['reason']}{mcp_part}",
+            payload=req_obj,
+        )
+        return {"success": True, "recorded": True, "message": "已登记资源/权限申请，将一并呈报董事长审批。"}
+
+    ceo_extra_tools = [
+        {
+            "type": "function",
+            "function": {
+                "name": "delegate_to_employee",
+                "description": "由 AI CEO 亲自指派一名在岗下属 AI 员工立刻执行子任务（严格按该员工 MCP 白名单作业），并实时返回其执行结果。严禁让董事长自己去分派。",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "agent_id": {"type": "string", "description": "下属员工 ID（来自花名册，如 AGT-2-SALES、AGT-4-BUY、AGT-5-FIN、AGT-6-TRACK）"},
+                        "instruction": {"type": "string", "description": "给该员工的清晰具体作业指令"},
+                        "reason": {"type": "string", "description": "简短分工说明（可选）"},
+                    },
+                    "required": ["agent_id", "instruction"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "request_resource_from_chairman",
+                "description": "当公司缺少对应岗位员工、员工已停用、或某员工缺少完成任务所需的 MCP 工具权限时，向董事长提交资源/权限申请。",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "request_type": {"type": "string", "enum": ["missing_agent", "missing_mcp"], "description": "missing_agent=缺人/需启用岗位；missing_mcp=缺MCP工具权限"},
+                        "target_role": {"type": "string", "description": "涉及的岗位名称或需新增的角色名"},
+                        "missing_mcps": {"type": "array", "items": {"type": "string"}, "description": "缺少的 MCP 工具名称列表（如有）"},
+                        "reason": {"type": "string", "description": "为什么需要该人员或权限，以及开通后能完成什么"},
+                    },
+                    "required": ["request_type", "target_role", "reason"],
+                },
+            },
+        },
+    ]
+
+    def _ceo_extra_exec(t_name: str, t_args: dict[str, Any]) -> dict[str, Any]:
+        if t_name == "delegate_to_employee":
+            return _run_subordinate(
+                agent_id=str(t_args.get("agent_id") or "").strip(),
+                sub_instruction=str(t_args.get("instruction") or "").strip(),
+                reason=str(t_args.get("reason") or "").strip(),
+            )
+        if t_name == "request_resource_from_chairman":
+            return _request_resource(
+                request_type=str(t_args.get("request_type") or "missing_mcp"),
+                target_role=str(t_args.get("target_role") or ""),
+                missing_mcps=t_args.get("missing_mcps") or [],
+                reason=str(t_args.get("reason") or ""),
+            )
+        return {"error": f"未知编排工具 {t_name}"}
+
+    ceo_sys_prompt = (
+        _build_employee_system_prompt(ceo_agent)
+        + "\n\n【AI CEO 统筹执行铁律（必须严格遵守）】\n"
+        "1. 董事长只向你（AI CEO）下达任务，绝不会亲自去给具体部门角色派活。\n"
+        "2. 收到任务后，你必须自己拆解步骤，调用 `delegate_to_employee` 亲自安排合适的下属 AI 员工依次完成（可调度 1~4 名角色协作）。**绝对禁止在回复中说“请董事长分派给 XXX 处理”**！\n"
+        "3. 如果发现某个环节缺人（无对应岗位或已停用）或下属缺少完成任务所需的 MCP 工具，请调用 `request_resource_from_chairman` 明确向董事长提出人员或 MCP 授权要求，同时把现有条件能完成的部分先做完。\n"
+        "4. 所有下属执行完毕后，请输出简洁明了的中文最终汇报，必须包含以下三块结构：\n"
+        "   - **一、执行结果摘要**（一句话说清核心结果与关键数据/单号）\n"
+        "   - **二、分工处理记录**（简述安排了哪些角色、各自做了什么）\n"
+        "   - **三、董事长验收方法**（给出 2~4 条具体、可核对的验收检查项，方便董事长一眼核对后点击「验收通过」或「打回重做」；如有资源/MCP申请一并说明）\n"
+    )
+    recent_events = (c.get("events") or [])[:8]
+    events_summary = "\n".join(f"- [{e.get('stage')}] {e.get('title')}: {(e.get('content') or '')[:140]}" for e in recent_events)
+    ceo_user_prompt = (
+        f"【跟单编号】{c['case_id']}（类型：{c['case_type']}，当前阶段：{stage_label}）\n"
+        f"【客户与订单】客户：{c.get('cli_name') or '未关联'} ({c.get('cli_id') or '-'}) ｜ 订单号：{c.get('order_no') or '未成交'}\n"
+        f"【关联报价编号】{', '.join(c.get('offer_ids') or []) or '暂无'}\n"
+        f"【跟单标题】{c.get('title')}\n"
+        f"【原始需求/上下文】\n{(c.get('raw_requirement') or '')[:1800]}\n"
+        f"【近期时间轴】\n{events_summary or '无'}\n"
+        f"\n【公司当前下属 AI 员工花名册与已授权 MCP】\n" + ("\n".join(roster_lines) or "暂无下属员工") + "\n"
+        f"\n【董事长正式下达给你的任务】\n{instruction}\n"
+        + (f"\n【董事长打回整改要求】\n{reject_reason}\n" if reject_reason else "")
+        + "\n请立刻自行拆解并调度下属员工完成上述任务，最后按要求格式汇报并给出「董事长验收方法」。"
+    )
+
+    ceo_res = run_agent_via_mcp(
+        ceo_agent,
+        ceo_sys_prompt,
+        ceo_user_prompt,
+        max_rounds=8,
+        extra_tools=ceo_extra_tools,
+        extra_executor=_ceo_extra_exec,
+    )
+    ceo_mcps = list(dict.fromkeys(
+        [x["tool"] for x in (ceo_res.get("mcp_calls") or []) if x.get("tool") not in ("delegate_to_employee", "request_resource_from_chairman")]
+        + [m for d in delegations for m in (d.get("mcps") or [])]
+    ))
+    summary_text = (ceo_res.get("content") or ceo_res.get("error") or "").strip()
+    short_summary = summary_text[:450]
+
+    record_agent_run_finish(
+        run_id=run_id,
+        agent_id=ceo_agent["agent_id"],
+        status="success" if ceo_res.get("success") else "error",
+        summary=short_summary,
+        llm_account_name=ceo_res.get("llm_account_name") or "",
+        llm_model=ceo_res.get("llm_model") or "",
+        cases_processed=1,
+        mcp_calls=ceo_res.get("mcp_calls") or [],
+        detail={"case_id": case_id, "delegations_count": len(delegations), "resource_requests": resource_requests},
+        latency_ms=ceo_res.get("latency_ms") or 0,
+    )
+
+    if not ceo_res.get("success"):
+        append_case_event(
+            case_id=case_id,
+            stage=stage_label,
+            actor_role="0_ceo",
+            agent_id=ceo_agent["agent_id"],
+            llm_model=ceo_res.get("llm_model") or "",
+            event_type="agent_error",
+            title="【AI CEO】统筹执行异常",
+            content=ceo_res.get("error") or "未知错误",
+        )
+        return {
+            "success": False,
+            "message": ceo_res.get("error") or "AI CEO 执行失败",
+            "delegations": delegations,
+            "resource_requests": resource_requests,
+            "case": get_case_detail(case_id),
+        }
+
+    target_tid = existing_task_id or rework_task_id
+    saved_task_id = target_tid
+    if target_tid:
+        refreshed = get_case_detail(case_id)
+        tasks = list((refreshed or {}).get("tasks") or [])
+        found = False
+        for t in tasks:
+            if t.get("id") == target_tid:
+                t["status"] = "pending_review"
+                t["agent_id"] = ceo_agent["agent_id"]
+                t["agent_name"] = ceo_agent["name"]
+                t["summary"] = short_summary
+                t["detail"] = summary_text
+                t["mcps"] = ceo_mcps
+                t["delegations"] = delegations
+                t["resource_requests"] = resource_requests
+                t["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                found = True
+                break
+        if found:
+            update_case_fields(case_id, {"tasks": tasks})
+        else:
+            target_tid = ""
+    if not target_tid:
+        task_obj = add_case_task(
+            case_id=case_id,
+            stage_label=stage_label,
+            agent_id=ceo_agent["agent_id"],
+            agent_name=ceo_agent["name"],
+            summary=short_summary,
+            mcps_used=ceo_mcps,
+            instruction=instruction,
+            status="pending_review",
+            detail_text=summary_text,
+        )
+        saved_task_id = (task_obj or {}).get("id") or ""
+        if saved_task_id:
+            refreshed = get_case_detail(case_id)
+            tasks = list((refreshed or {}).get("tasks") or [])
+            for t in tasks:
+                if t.get("id") == saved_task_id:
+                    t["delegations"] = delegations
+                    t["resource_requests"] = resource_requests
+                    break
+            update_case_fields(case_id, {"tasks": tasks})
+
+    roles_used = "、".join(dict.fromkeys(d["agent_name"] for d in delegations)) or "AI CEO 亲自统筹"
+    append_case_event(
+        case_id=case_id,
+        stage=stage_label,
+        actor_role="0_ceo",
+        agent_id=ceo_agent["agent_id"],
+        llm_model=ceo_res.get("llm_model") or "",
+        event_type="task_submitted",
+        title=f"【AI CEO】统筹完成（调度：{roles_used} · 待董事长验收）",
+        content=summary_text[:1800],
+        payload={
+            "task_id": saved_task_id,
+            "mcps": ceo_mcps,
+            "delegations": delegations,
+            "resource_requests": resource_requests,
+            "latency_ms": ceo_res.get("latency_ms", 0),
+        },
+    )
+    return {
+        "success": True,
+        "case_id": case_id,
+        "task_id": saved_task_id,
+        "agent_name": ceo_agent["name"],
+        "mcps_used": ceo_mcps,
+        "delegations": delegations,
+        "resource_requests": resource_requests,
+        "summary": short_summary,
+        "detail": summary_text,
+        "latency_ms": ceo_res.get("latency_ms", 0),
+        "case": get_case_detail(case_id),
     }
 
 

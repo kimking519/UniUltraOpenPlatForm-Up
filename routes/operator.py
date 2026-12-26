@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 
 from Sills.ai_operator import (
     create_operator_session,
@@ -27,13 +27,9 @@ def create_operator_router(templates, login_required) -> APIRouter:
 
     @router.get("/operator", response_class=HTMLResponse)
     async def operator_page(request: Request, current_user: dict = Depends(login_required)):
-        """类 Gemini 风格的 AI 系统操作员页面。"""
+        """原独立 AI 操作员已整合至全生命周期跟单中心「CEO 指挥会话」，自动重定向兼容旧入口。"""
         _require_admin(current_user)
-        return templates.TemplateResponse(request, "operator.html", {
-            "request": request,
-            "current_user": current_user,
-            "active_page": "operator",
-        })
+        return RedirectResponse(url="/case-center?tab=ceo", status_code=302)
 
     @router.get("/api/operator/status")
     async def api_operator_status(current_user: dict = Depends(login_required)):

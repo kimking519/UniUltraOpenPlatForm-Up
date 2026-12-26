@@ -1,16 +1,11 @@
-/* UniUltra 全生命周期跟单中心 · 四合一统一工作台（无 Emoji，字体比例对齐报价订单） */
+/* UniUltra 全生命周期跟单中心 · 统一工作台（无 Emoji，3 阶段精简 + CEO 指挥会话 + 审批后执行） */
 const ORDER_FUNNEL_STAGES = [
-  { id: 'inquiry', label: '1. 询价' },
-  { id: 'order', label: '2. 下单' },
-  { id: 'payment', label: '3. 收款' },
-  { id: 'purchase', label: '4. 采购' },
-  { id: 'warehouse', label: '5. 入库' },
-  { id: 'shipping', label: '6. 发货' },
-  { id: 'rma', label: '7. 退款退货' },
-  { id: 'accepted', label: '8. 验收通过' },
+  { id: 'presale', label: '1. 售前' },
+  { id: 'shipping', label: '2. 发货' },
+  { id: 'aftersale', label: '3. 售后' },
 ];
 
-let activeMainTab = 'order'; // order | ops | agents | charter
+let activeMainTab = 'work'; // ceo | work | pending | archived | agents | charter
 let activeStageFilter = '';
 let casesList = [];
 let selectedCaseId = '';
@@ -42,26 +37,35 @@ function notify(msg, type = 'success') {
   else alert(msg);
 }
 
-/* ==================== 顶部四 Tab 切换 ==================== */
+/* ==================== 右侧 5 业务 Tab 切换 ==================== */
 function switchMainTab(tab) {
+  if (tab === 'ceo') {
+    document.getElementById('ceoChatInput')?.focus();
+    tab = 'work';
+  }
+  if (tab === 'order' || tab === 'ops') {
+    const typeSel = document.getElementById('ccWorkTypeFilter');
+    if (typeSel) typeSel.value = tab === 'ops' ? 'ops' : 'order_all';
+    tab = 'work';
+  }
   activeMainTab = tab;
   activeStageFilter = '';
-  ['pending', 'order', 'ops', 'archived', 'agents', 'charter'].forEach(k => {
+  ['work', 'pending', 'archived', 'agents', 'charter'].forEach(k => {
     const btn = document.getElementById('tab-' + k);
     if (btn) btn.classList.toggle('active', k === tab);
   });
 
-  const isCaseView = tab === 'pending' || tab === 'order' || tab === 'ops' || tab === 'archived';
+  const isCaseView = tab === 'work' || tab === 'pending' || tab === 'archived';
   document.getElementById('ccCaseToolbar').style.display = isCaseView ? 'flex' : 'none';
-  document.getElementById('orderStageFunnel').style.display = tab === 'order' ? 'grid' : 'none';
+  document.getElementById('orderStageFunnel').style.display = tab === 'work' ? 'grid' : 'none';
   document.getElementById('ccCaseWorkspace').style.display = isCaseView ? 'grid' : 'none';
   document.getElementById('ccAgentsWorkspace').style.display = tab === 'agents' ? 'flex' : 'none';
   document.getElementById('ccCharterWorkspace').style.display = tab === 'charter' ? 'flex' : 'none';
 
+  const typeSel = document.getElementById('ccWorkTypeFilter');
+  if (typeSel) typeSel.style.display = tab === 'work' ? '' : 'none';
   const statusSel = document.getElementById('ccStatusFilter');
-  if (statusSel) {
-    statusSel.style.display = (tab === 'archived' || tab === 'pending') ? 'none' : '';
-  }
+  if (statusSel) statusSel.style.display = (tab === 'archived' || tab === 'pending') ? 'none' : '';
 
   if (isCaseView) {
     selectedCaseId = '';
@@ -82,10 +86,11 @@ async function loadCases() {
   const isArchivedTab = activeMainTab === 'archived';
   const isPendingTab = activeMainTab === 'pending';
   const status = isPendingTab ? 'pending_review' : (isArchivedTab ? 'closed' : (document.getElementById('ccStatusFilter')?.value || ''));
-  const ctype = (isArchivedTab || isPendingTab) ? '' : (activeMainTab === 'ops' ? 'ops' : 'order_all');
+  const workType = document.getElementById('ccWorkTypeFilter')?.value || '';
+  const ctype = (isArchivedTab || isPendingTab) ? '' : (activeStageFilter ? 'order_all' : workType);
   const params = new URLSearchParams({ status, search: q });
   if (ctype) params.set('case_type', ctype);
-  if (activeStageFilter && activeMainTab === 'order') params.set('stage', activeStageFilter);
+  if (activeStageFilter && activeMainTab === 'work') params.set('stage', activeStageFilter);
 
   const res = await fetch('/api/case/list?' + params.toString());
   const data = await res.json();
@@ -99,10 +104,12 @@ async function loadCases() {
   if (pendTabBtn) {
     pendTabBtn.style.borderColor = (stats.staging_pending || 0) > 0 && activeMainTab !== 'pending' ? 'rgba(245,158,11,0.6)' : '';
   }
-  document.getElementById('cnt-order').textContent = stats.order_active ?? 0;
-  document.getElementById('cnt-ops').textContent = stats.ops_active ?? 0;
+  const cntWork = document.getElementById('cnt-work');
+  if (cntWork) cntWork.textContent = stats.active_total ?? ((stats.order_active || 0) + (stats.ops_active || 0));
   const archEl = document.getElementById('cnt-archived');
   if (archEl) archEl.textContent = stats.archived_total ?? 0;
+  const kpiApprove = document.getElementById('kpi-approve');
+  if (kpiApprove) kpiApprove.textContent = stats.pending_approval_tasks ?? 0;
   document.getElementById('kpi-pending').textContent = stats.pending_review ?? 0;
   document.getElementById('kpi-warn').textContent = stats.finance_warn ?? 0;
   document.getElementById('kpi-ready').textContent = stats.ready_to_close ?? 0;
@@ -123,7 +130,7 @@ async function loadCases() {
     document.getElementById('ccDetailPanel').innerHTML = `
       <div class="cc-empty">
         <div style="font-weight:700;font-size:0.95rem;color:var(--text-main);">当前视图暂无跟单记录</div>
-        <div style="font-size:0.8rem;margin-top:0.35rem;">点击右上角 <strong>「+ 录 Case」</strong> 粘贴社媒需求/交办专项，或点击 <strong>「巡查新邮件」</strong> 自动发现。</div>
+        <div style="font-size:0.8rem;margin-top:0.35rem;">可在 <strong>「CEO 指挥会话」</strong> 直接下达指令，或点击右上角 <strong>「+ 录 Case」</strong> / <strong>「巡查新邮件」</strong>。</div>
       </div>`;
   }
 }
@@ -171,15 +178,16 @@ function renderCaseList() {
   }
   el.innerHTML = casesList.map((c, idx) => {
     const stages = c.stages || [];
-    const stLbl = (stages.find(s => s.id === c.stage) || {}).label || c.stage;
     const isOrder = c.case_type !== 'ops';
+    const stLbl = isOrder ? ((stages.find(s => s.id === c.stage) || {}).label || '售前') : '专项';
     const finBadge = (isOrder && c.finance_status === 'warn') ? '<span class="cc-tag warn">财务红灯</span>' : '';
-    const trkBadge = '';
+    const appBadge = (c.pending_approval_count || 0) > 0 ? `<span class="cc-tag primary">${c.pending_approval_count} 待批准执行</span>` : '';
     const revBadge = c.pending_review_count > 0 ? `<span class="cc-tag amber"><span class="cc-dot pulse"></span>${c.pending_review_count} 待验收</span>` : '';
     return `
       <div class="cc-case-card ${c.case_id === selectedCaseId ? 'selected' : ''}" style="animation-delay:${Math.min(idx * 35, 240)}ms" onclick="selectCase('${esc(c.case_id)}')">
         <div class="cc-case-top">
           <div style="display:flex;align-items:center;gap:0.4rem;min-width:0;">
+            <span class="cc-tag ${isOrder ? 'primary' : 'muted'}">${isOrder ? '订单' : '专项'}</span>
             <span class="cc-channel">${esc(c.source_channel || '手动')}</span>
             <strong class="cc-case-client">${esc(c.cli_name || c.case_id)}</strong>
           </div>
@@ -187,10 +195,10 @@ function renderCaseList() {
         </div>
         <div class="cc-case-title">${esc(c.title)}</div>
         <div class="cc-case-foot">
-          <div style="display:flex;flex-wrap:wrap;gap:0.3rem;">${revBadge}${finBadge}${trkBadge}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:0.3rem;">${appBadge}${revBadge}${finBadge}</div>
           <span class="cc-mono-id">${esc(c.case_id)}</span>
         </div>
-        ${activeMainTab === 'archived' ? `<div style="margin-top:0.45rem;text-align:right;"><button type="button" class="cc-btn sm" onclick="event.stopPropagation();openRestoreModal('${esc(c.case_id)}')">↩ 恢复归档</button></div>` : ''}
+        ${activeMainTab === 'archived' ? `<div style="margin-top:0.45rem;text-align:right;"><button type="button" class="cc-btn sm" onclick="event.stopPropagation();openRestoreModal('${esc(c.case_id)}')">恢复归档</button></div>` : ''}
       </div>`;
   }).join('');
 }
@@ -202,6 +210,7 @@ async function selectCase(caseId) {
   const data = await res.json();
   if (!data.success || !data.case) return;
   selectedCaseObj = data.case;
+  if (typeof window.ceoSyncSelectedCase === 'function') window.ceoSyncSelectedCase(data.case);
   renderDetail(data.case);
 }
 
@@ -231,12 +240,14 @@ async function deletePendingCase(caseId) {
 function renderDetail(c) {
   const panel = document.getElementById('ccDetailPanel');
   const stages = c.stages || [];
-  const curIdx = stages.findIndex(s => s.id === c.stage);
-  const curStageLbl = (stages[curIdx] || stages[0] || { label: c.stage }).label;
-  const tasks = c.tasks || [];
-  const pendingTasks = tasks.filter(t => t.status === 'pending_review');
-  const allAccepted = tasks.length > 0 && tasks.every(t => t.status === 'accepted');
   const isOrder = c.case_type !== 'ops';
+  const curIdx = stages.findIndex(s => s.id === c.stage);
+  const curStageLbl = isOrder ? ((stages[curIdx] || stages[0] || { label: '售前' }).label) : '专项';
+  const tasks = c.tasks || [];
+  const pendingApprovalTasks = tasks.filter(t => t.status === 'pending_approval');
+  const pendingTasks = tasks.filter(t => t.status === 'pending_review');
+  const activeTasks = tasks.filter(t => t.status !== 'cancelled');
+  const allAccepted = activeTasks.length > 0 && activeTasks.every(t => t.status === 'accepted');
   const canClose = c.status !== 'closed' && c.status !== 'pending_review';
 
   const enabledAgents = (overviewData.agents || []).filter(a => a.is_enabled);
@@ -281,20 +292,19 @@ function renderDetail(c) {
         <div style="font-size:0.82rem;line-height:1.5;white-space:pre-wrap;">${esc(closedEvent.content || '')}</div>
       </div>` : ''}
 
-      <!-- 阶段进度条（单单支持董事长手动加减节点 + 点击切换） -->
+      <!-- 订单 3 阶段进度条（售前 / 发货 / 售后；专项事务无阶段） -->
+      ${isOrder ? `
       <div class="cc-section">
         <div class="cc-section-head">
-          <span>阶段节点（点击切换当前阶段 · 点 × 移除 · 点 + 新增节点）</span>
-          <button class="cc-btn sm" onclick="addStagePrompt('${esc(c.case_id)}')">+ 加节点</button>
+          <span>订单阶段（点击手动切换 · 也可在 CEO 会话中指令修改）</span>
         </div>
         <div class="cc-stage-rail">
           ${stages.map((st, idx) => `
             <div class="cc-stage-chip ${idx < curIdx ? 'done' : (idx === curIdx ? 'current' : '')}">
               <button type="button" onclick="setCaseStage('${esc(c.case_id)}', '${esc(st.id)}')">${idx + 1}. ${esc(st.label)}</button>
-              ${stages.length > 2 ? `<button type="button" class="rm" title="移除节点" onclick="removeCaseStage('${esc(c.case_id)}', '${esc(st.id)}')">×</button>` : ''}
             </div>`).join('')}
         </div>
-      </div>
+      </div>` : ''}
 
       <!-- 关联报价编号 -->
       ${isOrder ? `
@@ -320,6 +330,28 @@ function renderDetail(c) {
         <div style="font-size:0.82rem;line-height:1.5;">${esc(c.finance_report || '尚未触发财务核算，可派发给「5. 财务」运行标准核验。')}</div>
       </div>` : ''}
 
+      <!-- 待董事长批准执行的任务（CEO 分配，批准后才唤醒对应 Agent） -->
+      ${pendingApprovalTasks.map(t => `
+      <div class="cc-approve-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.4rem;">
+          <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+            <span class="cc-tag primary">待董事长批准执行</span>
+            <strong style="font-size:0.86rem;">${esc(t.agent_name)}</strong>
+            <span class="cc-tag muted">归属：${esc(t.stage || curStageLbl)}</span>
+          </div>
+          <span class="cc-mono-id">${esc(t.id)}</span>
+        </div>
+        <div style="font-size:0.84rem;color:var(--text-main);line-height:1.55;margin-bottom:0.5rem;">
+          <div><strong>执行指令：</strong>${esc(t.instruction || t.summary)}</div>
+          ${t.propose_reason ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:3px;">CEO 安排理由：${esc(t.propose_reason)}</div>` : ''}
+          ${t.last_error ? `<div style="font-size:0.78rem;color:var(--cc-warn);margin-top:3px;">上次执行异常：${esc(t.last_error)}</div>` : ''}
+        </div>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+          <button class="cc-btn success" onclick="approveRunTask('${esc(c.case_id)}', '${esc(t.id)}', this)">批准执行</button>
+          <button class="cc-btn danger" onclick="cancelProposedTask('${esc(c.case_id)}', '${esc(t.id)}')">驳回取消</button>
+        </div>
+      </div>`).join('')}
+
       <!-- 待董事长验收 / 打回重做 -->
       ${pendingTasks.map(t => `
       <div class="cc-review-card">
@@ -332,6 +364,24 @@ function renderDetail(c) {
           <span class="cc-mono-id">MCP: ${esc((t.mcps || []).join(', ') || '无')}</span>
         </div>
         <div class="cc-review-body">${esc(t.detail || t.summary)}</div>
+        ${(t.delegations && t.delegations.length) ? `
+        <div class="ceo-delegation-list" style="margin-bottom:0.5rem;">
+          <div class="ceo-delegation-title">AI CEO 角色分工处理记录（${t.delegations.length} 个角色）</div>
+          ${t.delegations.map((dl, i) => `
+            <div class="ceo-delegation-item">
+              <div class="ceo-delegation-head">
+                <span class="cc-tag primary">${i + 1}. ${esc(dl.agent_name || dl.agent_id)}</span>
+                <span class="cc-tag ${dl.success ? 'ok' : 'warn'}">${dl.success ? '已完成' : '异常'}</span>
+                <span class="cc-mono-id">MCP: ${esc((dl.mcps || []).join(', ') || '无')}</span>
+              </div>
+              <div class="ceo-delegation-body">${esc((dl.summary || dl.detail || '').slice(0, 260))}</div>
+            </div>`).join('')}
+        </div>` : ''}
+        ${(t.resource_requests && t.resource_requests.length) ? `
+        <div class="ceo-res-req" style="margin-bottom:0.5rem;">
+          <div class="ceo-res-req-title">AI CEO 资源 / MCP 申请</div>
+          ${t.resource_requests.map(rq => `<div>· <strong>${esc(rq.target_role || '团队')}</strong>：${esc(rq.reason || '')}${rq.missing_mcps && rq.missing_mcps.length ? `（缺 MCP：${esc(rq.missing_mcps.join(', '))}）` : ''}</div>`).join('')}
+        </div>` : ''}
         <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">
           <input id="rej_${esc(t.id)}" class="cc-input" style="flex:1;min-width:200px;" placeholder="如不满意，填写打回重做要求..." />
           <button class="cc-btn danger" onclick="rejectTask('${esc(c.case_id)}', '${esc(t.id)}')">打回重做 (v${(t.version || 1) + 1})</button>
@@ -341,31 +391,42 @@ function renderDetail(c) {
 
       <!-- 任务清单 -->
       <div class="cc-section">
-        <div class="cc-section-head"><span>本单任务记录（共 ${tasks.length} 项 · 标注完成阶段与验收状态）</span></div>
+        <div class="cc-section-head"><span>本单任务记录（共 ${tasks.length} 项）</span></div>
         <div style="display:flex;flex-direction:column;gap:0.4rem;">
-          ${tasks.length ? tasks.map(t => `
+          ${tasks.length ? tasks.map(t => {
+            const stMap = {
+              pending_approval: ['primary', '待批准执行'],
+              executing: ['amber', '执行中'],
+              pending_review: ['amber', '待验收'],
+              reworking: ['amber', '返工中'],
+              accepted: ['ok', '已验收通过'],
+              cancelled: ['muted', '已取消'],
+            };
+            const [cls, txt] = stMap[t.status] || ['muted', t.status];
+            return `
             <div class="cc-task-row">
               <div style="flex:1;min-width:200px;">
-                <span class="cc-tag primary">[${esc(t.stage)}]</span>
+                <span class="cc-tag primary">[${esc(t.stage || curStageLbl)}]</span>
                 <strong style="margin:0 5px;">${esc(t.agent_name)}</strong>
-                <span style="color:var(--text-muted);">v${t.version || 1} · ${esc((t.summary || '').slice(0, 120))}</span>
+                <span style="color:var(--text-muted);">v${t.version || 1} · ${esc((t.summary || t.instruction || '').slice(0, 120))}</span>
               </div>
-              <span class="cc-tag ${t.status === 'accepted' ? 'ok' : 'amber'}">${t.status === 'accepted' ? '已验收通过' : '待验收'}</span>
-            </div>`).join('') : '<div class="cc-inset" style="font-size:0.8rem;color:var(--text-muted);">暂未派发任务，可在下方持续派发多个任务给对应 AI 员工。</div>'}
+              <span class="cc-tag ${cls}">${txt}</span>
+            </div>`;
+          }).join('') : '<div class="cc-inset" style="font-size:0.8rem;color:var(--text-muted);">暂未派发任务，可在「CEO 指挥会话」让 CEO 分配，或在下方直接派发。</div>'}
         </div>
       </div>
 
       ${c.status !== 'pending_review' ? `
-      <!-- 董事长派发区 -->
+      <!-- 董事长任务下达区（统一交由 AI CEO 拆解并调度下属角色） -->
       <div class="cc-dispatch-card">
         <div class="cc-section-head" style="margin-bottom:0.45rem;">
-          <strong style="color:var(--text-main);">董事长派发任务（自动记录归属当前阶段：【${esc(curStageLbl)}】）</strong>
-          <span style="font-size:0.75rem;color:var(--text-muted);">严格仅通过该员工已勾选的 MCP 工具执行</span>
+          <strong style="color:var(--text-main);">正式分派任务给 AI CEO（归属阶段：【${esc(curStageLbl)}】）</strong>
+          <span style="font-size:0.75rem;color:var(--text-muted);">CEO 自行拆解分工并调度下属角色完成，最后呈报处理记录与验收方法</span>
         </div>
-        <div class="cc-dispatch-grid">
-          <select id="dispatchAgentSel" class="cc-input">${agentOptions}</select>
-          <input id="dispatchNoteInput" class="cc-input" placeholder="输入董事长批示（如：查三平台国内现货 / 核算毛利并提交财务确认 / 跑8项体检）" />
-          <button id="dispatchRunBtn" class="cc-btn primary" onclick="dispatchTask('${esc(c.case_id)}')">派发</button>
+        <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">
+          <input id="dispatchNoteInput" class="cc-input" style="flex:1;min-width:240px;" placeholder="输入要交给 AI CEO 统筹的任务（如：核查现货并出报价 / 核对流水与毛利 / 准备出货单据）" />
+          <button id="dispatchRunBtn" class="cc-btn primary" onclick="dispatchTask('${esc(c.case_id)}')">分派给 AI CEO</button>
+          <button class="cc-btn" onclick="if(window.ceoSetActiveCase){window.ceoSetActiveCase(selectedCaseObj);document.getElementById('ceoChatInput')?.focus();}">在左侧 CEO 对话框聊这单</button>
         </div>
       </div>
 
@@ -460,10 +521,12 @@ async function submitIntake() {
 }
 
 async function setCaseStage(caseId, stageId) {
-  const res = await fetch(`/api/case/${encodeURIComponent(caseId)}/update`, {
+  const res = await fetch(`/api/case/${encodeURIComponent(caseId)}/stage`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stage: stageId })
   });
-  if ((await res.json()).success) await loadCases();
+  const d = await res.json();
+  if (d.success) { notify(d.message || '阶段已更新'); await loadCases(); }
+  else notify(d.message || '阶段更新失败', 'error');
 }
 
 async function addStagePrompt(caseId) {
@@ -837,22 +900,23 @@ async function editOrderNo(caseId) {
 
 async function dispatchTask(caseId) {
   const btn = document.getElementById('dispatchRunBtn');
-  const agentId = document.getElementById('dispatchAgentSel').value;
-  const instruction = document.getElementById('dispatchNoteInput').value.trim();
-  if (!agentId) return;
+  const inp = document.getElementById('dispatchNoteInput');
+  const instruction = (inp && inp.value || '').trim();
+  if (!instruction) { notify('请输入要交给 AI CEO 统筹的任务内容', 'error'); if (inp) inp.focus(); return; }
   btn.disabled = true;
-  btn.textContent = '执行中...';
+  btn.textContent = 'AI CEO 统筹执行中...';
   try {
-    const res = await fetch(`/api/case/${encodeURIComponent(caseId)}/dispatch`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agent_id: agentId, instruction })
+    const res = await fetch(`/api/case/${encodeURIComponent(caseId)}/ceo-execute`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ instruction })
     });
     const d = await res.json();
-    if (!d.success) notify(d.message || '派发执行失败', 'error');
-    else notify('AI 员工已通过 MCP 完成作业，请验收');
+    if (!d.success) notify(d.message || 'AI CEO 执行失败', 'error');
+    else notify('AI CEO 已自行拆解并调度下属完成，请按验收方法核对');
+    if (inp && d.success) inp.value = '';
     await loadCases();
   } finally {
     btn.disabled = false;
-    btn.textContent = '派发';
+    btn.textContent = '分派给 AI CEO';
   }
 }
 
@@ -1328,7 +1392,35 @@ async function deleteCap(capId) {
   await loadOverview();
 }
 
+async function approveRunTask(caseId, taskId, btnEl) {
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = '已批准，Agent 执行中...'; }
+  try {
+    const res = await fetch(`/api/case/${encodeURIComponent(caseId)}/task/approve-run`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task_id: taskId })
+    });
+    const d = await res.json();
+    if (!d.success) notify(d.message || '执行失败', 'error');
+    else notify(`${d.agent_name || 'AI 员工'} 已完成作业，请验收`);
+    await loadCases();
+  } catch (e) {
+    notify('执行异常: ' + e.message, 'error');
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = '批准执行'; }
+  }
+}
+
+async function cancelProposedTask(caseId, taskId) {
+  const reason = prompt('输入驳回取消原因（可选）：', '');
+  if (reason === null) return;
+  const res = await fetch(`/api/case/${encodeURIComponent(caseId)}/task/cancel`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task_id: taskId, reason })
+  });
+  const d = await res.json();
+  notify(d.message || (d.success ? '已驳回取消' : '操作失败'), d.success ? 'success' : 'error');
+  await loadCases();
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
+  if (typeof window.initCeoChat === 'function') window.initCeoChat();
   await loadOverview();
   const params = new URLSearchParams(window.location.search);
   const openCaseId = (params.get('open_case') || params.get('case_id') || '').trim();
@@ -1337,7 +1429,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const r = await fetch(`/api/case/${encodeURIComponent(openCaseId)}`);
       const d = await r.json();
       if (d.success && d.case) {
-        const tab = d.case.status === 'pending_review' ? 'pending' : (d.case.case_type === 'ops' ? 'ops' : 'order');
+        const tab = d.case.status === 'pending_review' ? 'pending' : (d.case.status === 'closed' ? 'archived' : 'work');
         const searchInput = document.getElementById('ccSearch');
         if (searchInput) searchInput.value = openCaseId;
         switchMainTab(tab);
@@ -1348,9 +1440,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch (_) {}
   }
   const urlTab = params.get('tab');
-  if (urlTab && ['pending', 'order', 'ops', 'archived', 'agents', 'charter'].includes(urlTab)) {
+  if (urlTab && ['ceo', 'work', 'order', 'ops', 'pending', 'archived', 'agents', 'charter'].includes(urlTab)) {
     switchMainTab(urlTab);
   } else {
-    await loadCases();
+    switchMainTab('work');
   }
 });

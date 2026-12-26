@@ -16,11 +16,26 @@
   --cc-danger: #e11d48;
   --cc-warn-soft: rgba(225, 29, 72, 0.12);
 }
+/* 自适应满屏工作台：消除外层滚动条，左右栏严格贴合剩余可视高度 */
+.main-content > .container {
+  padding: 0.7rem 1rem 0.75rem !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  box-sizing: border-box !important;
+}
 .cc-shell {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 0.65rem;
   font-size: 0.85rem;
+  overflow: hidden;
 }
 [data-theme="dark"] .cc-shell, [data-theme="dark"] .cc-modal-mask {
   --cc-ink: #f8fafc;
@@ -43,15 +58,16 @@
 .cc-hero {
   position: relative;
   overflow: hidden;
+  flex: 0 0 auto;
   background: var(--card-bg, #fff);
   border: 1px solid var(--border, #e2e8f0);
-  border-radius: 12px;
-  padding: 1rem 1.2rem;
+  border-radius: 10px;
+  padding: 0.48rem 0.9rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.9rem;
+  gap: 0.6rem;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 .cc-hero::before {
@@ -254,85 +270,504 @@
 .cc-mcp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.35rem; }
 .cc-mcp-opt { display: flex; align-items: center; gap: 0.45rem; font-size: 0.8rem; padding: 0.28rem 0.42rem; border-radius: 6px; cursor: pointer; }
 .cc-mcp-opt:hover { background: var(--card-bg); }
+
+/* 左右分栏主结构：纯 Flex 自适应满屏高度，零外层滚动条、零遮挡 */
+.cc-split-layout { flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 0; width: 100%; overflow: hidden; }
+.cc-ceo-pane {
+  width: 30%; min-width: 300px; max-width: 80vw; flex: 0 0 auto;
+  height: 100%; min-height: 0;
+  background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
+  display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--shadow);
+}
+.cc-split-resizer {
+  width: 12px; flex: 0 0 12px; align-self: stretch; cursor: col-resize;
+  position: relative; display: flex; align-items: center; justify-content: center;
+}
+.cc-split-resizer::after {
+  content: ''; width: 3px; height: 48px; border-radius: 999px;
+  background: rgba(148, 163, 184, 0.35); transition: background 0.15s, height 0.15s;
+}
+.cc-split-resizer:hover::after, .cc-split-resizer.dragging::after { background: #4f46e5; height: 84px; }
+.cc-ceo-expand-tab {
+  display: none;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 100%;
+  margin-right: 0.6rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text-main);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0.75rem 0;
+  gap: 0.65rem;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.cc-ceo-expand-tab:hover {
+  border-color: #4f46e5;
+  background: rgba(79, 70, 229, 0.06);
+  color: #4f46e5;
+}
+[data-theme="dark"] .cc-ceo-expand-tab:hover {
+  border-color: #818cf8;
+  background: rgba(99, 102, 241, 0.16);
+  color: #a5b4fc;
+}
+.cc-ceo-expand-label {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.cc-split-layout.ceo-collapsed .cc-ceo-pane,
+.cc-split-layout.ceo-collapsed .cc-split-resizer {
+  display: none !important;
+}
+.cc-split-layout.ceo-collapsed .cc-ceo-expand-tab {
+  display: flex;
+}
+.cc-work-pane { flex: 1; min-width: 0; min-height: 0; height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 0.7rem; padding-right: 4px; }
+
+.ceo-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.45rem;
+  padding: 0.58rem 0.85rem; border-bottom: 1px solid var(--border);
+  background: var(--card-bg); position: relative;
+}
+.ceo-head-title { display: flex; align-items: center; gap: 0.45rem; font-size: 0.92rem; font-weight: 700; color: var(--text-main); }
+.ceo-spark { width: 18px; height: 18px; color: #4f46e5; flex-shrink: 0; }
+[data-theme="dark"] .ceo-spark { color: #818cf8; }
+.ceo-mcp-dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; display: inline-block; box-shadow: 0 0 0 3px rgba(16,185,129,0.18); }
+.ceo-head-actions { display: flex; align-items: center; gap: 0.35rem; position: relative; }
+.ceo-sess-dd {
+  display: none; position: absolute; top: calc(100% + 6px); right: 0; width: 270px; max-height: 340px;
+  overflow-y: auto; background: #ffffff; border: 1px solid #e2e8f0;
+  border-radius: 12px; padding: 0.45rem; box-shadow: 0 16px 36px rgba(15, 23, 42, 0.16); z-index: 80;
+}
+[data-theme="dark"] .ceo-sess-dd { background: #1e293b; border-color: #334155; box-shadow: 0 16px 36px rgba(0, 0, 0, 0.48); }
+.ceo-sess-dd.open { display: block; }
+.ceo-sess-grp { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); padding: 0.35rem 0.5rem 0.2rem; letter-spacing: 0.03em; }
+.ceo-sess-item { display: flex; align-items: center; justify-content: space-between; gap: 0.35rem; padding: 0.42rem 0.55rem; border-radius: 8px; cursor: pointer; font-size: 0.8rem; color: var(--text-main); border: 1px solid transparent; }
+.ceo-sess-item:hover { background: rgba(148,163,184,0.14); }
+.ceo-sess-item.active { background: rgba(79,70,229,0.10); border-color: rgba(79,70,229,0.28); color: #4f46e5; font-weight: 600; }
+[data-theme="dark"] .ceo-sess-item.active { background: rgba(99,102,241,0.22); color: #a5b4fc; }
+.ceo-sess-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ceo-sess-meta { font-size: 0.68rem; color: var(--text-muted); flex-shrink: 0; }
+.ceo-sess-del { border: none; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 0.9rem; padding: 0 4px; opacity: 0.45; }
+.ceo-sess-del:hover { opacity: 1; color: #dc2626; }
+
+/* Gemini 消息流 */
+.ceo-messages { flex: 1; overflow-y: auto; padding: 1rem 0.95rem 1.15rem; display: flex; flex-direction: column; gap: 1rem; scroll-behavior: smooth; }
+.ceo-msg { display: flex; flex-direction: column; }
+.ceo-msg.user { align-items: flex-end; }
+.ceo-user-wrap { max-width: 88%; display: flex; flex-direction: column; align-items: flex-end; gap: 0.2rem; }
+.ceo-bubble.user {
+  background: #eff3f8; color: #0f172a; padding: 0.62rem 0.92rem;
+  border-radius: 18px 18px 4px 18px; font-size: 0.84rem; line-height: 1.58; word-break: break-word;
+}
+[data-theme="dark"] .ceo-bubble.user { background: #283548; color: #f1f5f9; }
+.ceo-user-acts { display: flex; gap: 0.35rem; opacity: 0; transition: opacity 0.14s ease; }
+.ceo-msg.user:hover .ceo-user-acts { opacity: 1; }
+.ceo-mini-act {
+  border: none; background: transparent; color: var(--text-muted); font-size: 0.72rem;
+  padding: 2px 6px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;
+}
+.ceo-mini-act:hover { background: rgba(148,163,184,0.16); color: var(--text-main); }
+
+/* Gemini 无框 AI 回复流 */
+.ceo-ai-row { display: flex; align-items: flex-start; gap: 0.6rem; width: 100%; }
+.ceo-ai-avatar {
+  width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0; margin-top: 1px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, rgba(79,70,229,0.14), rgba(14,165,233,0.14)); color: #4f46e5;
+}
+[data-theme="dark"] .ceo-ai-avatar { background: linear-gradient(135deg, rgba(99,102,241,0.28), rgba(56,189,248,0.22)); color: #a5b4fc; }
+.ceo-ai-avatar.spinning svg { animation: ceoSpin 1.8s linear infinite; }
+@keyframes ceoSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.ceo-ai-body { flex: 1; min-width: 0; font-size: 0.84rem; line-height: 1.65; color: var(--text-main); word-break: break-word; }
+.ceo-thinking-bar {
+  display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.76rem; color: #4f46e5;
+  background: rgba(79,70,229,0.08); border: 1px solid rgba(79,70,229,0.2); border-radius: 999px;
+  padding: 0.22rem 0.65rem; margin-bottom: 0.45rem;
+}
+[data-theme="dark"] .ceo-thinking-bar { color: #a5b4fc; background: rgba(99,102,241,0.16); border-color: rgba(129,140,248,0.28); }
+.ceo-thinking-bar.done { color: var(--text-muted); background: transparent; border-color: var(--border); }
+.ceo-thinking-timer { font-variant-numeric: tabular-nums; font-weight: 600; }
+.ceo-tools-box { margin-bottom: 0.5rem; font-size: 0.75rem; color: var(--text-muted); background: var(--bg-main); border: 1px solid var(--border); border-radius: 9px; padding: 0.35rem 0.6rem; }
+.ceo-tools-box summary { cursor: pointer; font-weight: 600; outline: none; }
+.ceo-tools-list { margin-top: 0.35rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.ceo-tool-row { display: flex; align-items: baseline; gap: 0.4rem; flex-wrap: wrap; }
+.ceo-ai-foot { display: flex; align-items: center; gap: 0.3rem; margin-top: 0.45rem; padding-top: 0.25rem; }
+
+/* Markdown 排版 */
+.ceo-h { margin: 0.5rem 0 0.25rem; font-size: 0.88rem; font-weight: 700; color: var(--text-main); }
+.ceo-li { padding-left: 0.35rem; margin: 0.1rem 0; }
+.ceo-code-wrap { position: relative; margin: 0.45rem 0; }
+.ceo-code-copy {
+  position: absolute; top: 6px; right: 6px; border: 1px solid rgba(255,255,255,0.16);
+  background: rgba(15,23,42,0.75); color: #cbd5e1; font-size: 0.7rem; padding: 2px 7px;
+  border-radius: 5px; cursor: pointer;
+}
+.ceo-code-copy:hover { background: #334155; color: #ffffff; }
+.ceo-pre { background: #0f172a; color: #e2e8f0; padding: 0.65rem 0.75rem; border-radius: 9px; overflow-x: auto; font-size: 0.76rem; margin: 0; }
+.ceo-code { background: rgba(148,163,184,0.18); padding: 1px 5px; border-radius: 4px; font-size: 0.79rem; }
+.ceo-table-wrap { overflow-x: auto; margin: 0.45rem 0; border-radius: 8px; border: 1px solid var(--border); }
+.ceo-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; }
+.ceo-table th, .ceo-table td { border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); padding: 0.3rem 0.48rem; text-align: left; }
+.ceo-table th:last-child, .ceo-table td:last-child { border-right: none; }
+.ceo-table tr:last-child td { border-bottom: none; }
+.ceo-table th { background: rgba(148,163,184,0.12); font-weight: 700; }
+.ceo-link {
+  color: #4f46e5; text-decoration: underline; text-underline-offset: 2px;
+  cursor: pointer; font-weight: 500; word-break: break-all;
+}
+.ceo-link:hover { color: #3730a3; }
+[data-theme="dark"] .ceo-link { color: #818cf8; }
+[data-theme="dark"] .ceo-link:hover { color: #a5b4fc; }
+.ceo-link-local {
+  display: inline-block; padding: 0 4px; border-radius: 4px;
+  background: rgba(79,70,229,0.08); text-decoration: none;
+  border-bottom: 1px dashed rgba(79,70,229,0.5);
+}
+.ceo-link-local:hover { background: rgba(79,70,229,0.16); }
+[data-theme="dark"] .ceo-link-local { background: rgba(129,140,248,0.14); border-bottom-color: rgba(129,140,248,0.55); }
+[data-theme="dark"] .ceo-link-local:hover { background: rgba(129,140,248,0.24); }
+
+/* 内联审批卡片 */
+.ceo-cards-wrap { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.6rem; }
+.ceo-approve-card, .cc-approve-card { background: rgba(79, 70, 229, 0.05); border: 1px solid rgba(79, 70, 229, 0.26); border-left: 3.5px solid #4f46e5; border-radius: 11px; padding: 0.68rem 0.85rem; }
+[data-theme="dark"] .ceo-approve-card, [data-theme="dark"] .cc-approve-card { background: rgba(99, 102, 241, 0.12); border-color: rgba(129, 140, 248, 0.32); }
+.ceo-approve-head { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.3rem; font-size: 0.8rem; }
+.ceo-approve-body { font-size: 0.8rem; color: var(--text-main); line-height: 1.52; margin-bottom: 0.45rem; }
+.ceo-approve-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.ceo-approve-res { margin-top: 0.45rem; padding: 0.55rem 0.7rem; background: var(--card-bg); border: 1px solid var(--border); border-radius: 9px; font-size: 0.78rem; color: var(--text-main); }
+.ceo-delegation-list { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.5rem 0.6rem; border-radius: 8px; background: rgba(79,70,229,0.04); border: 1px solid rgba(79,70,229,0.16); }
+[data-theme="dark"] .ceo-delegation-list { background: rgba(99,102,241,0.1); border-color: rgba(129,140,248,0.22); }
+.ceo-delegation-title { font-size: 0.74rem; font-weight: 700; color: #4f46e5; }
+[data-theme="dark"] .ceo-delegation-title { color: #a5b4fc; }
+.ceo-delegation-item { padding: 0.4rem 0.5rem; border-radius: 6px; background: var(--card-bg); border: 1px solid var(--border); }
+.ceo-delegation-head { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.25rem; }
+.ceo-delegation-body { font-size: 0.76rem; color: var(--text-main); line-height: 1.48; white-space: pre-wrap; word-break: break-word; }
+.ceo-res-req { margin-top: 0.45rem; padding: 0.5rem 0.65rem; border-radius: 8px; background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.34); font-size: 0.76rem; color: var(--text-main); }
+.ceo-res-req-title { font-weight: 700; color: #b45309; }
+[data-theme="dark"] .ceo-res-req-title { color: #fbbf24; }
+
+/* Gemini 欢迎页 */
+.ceo-welcome { padding: 1.2rem 0.35rem 0.5rem; display: flex; flex-direction: column; gap: 0.85rem; margin: auto 0; }
+.ceo-welcome-hi {
+  font-size: 1.45rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25;
+  background: linear-gradient(135deg, #4f46e5 0%, #0284c7 55%, #059669 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+[data-theme="dark"] .ceo-welcome-hi {
+  background: linear-gradient(135deg, #818cf8 0%, #38bdf8 55%, #34d399 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.ceo-welcome-sub { font-size: 0.8rem; color: var(--text-muted); line-height: 1.58; }
+.ceo-quick-pills { display: flex; flex-direction: column; gap: 0.42rem; }
+.ceo-quick-pill {
+  text-align: left; padding: 0.55rem 0.78rem; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--bg-main); cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.ceo-quick-pill:hover { border-color: #4f46e5; background: rgba(79,70,229,0.06); }
+.ceo-quick-pill strong { display: block; font-size: 0.8rem; color: var(--text-main); margin-bottom: 2px; }
+.ceo-quick-pill span { display: block; font-size: 0.74rem; color: var(--text-muted); line-height: 1.4; }
+
+/* 待发送消息队列 (Queued Messages) */
+.ceo-queue-wrap { display: none; flex-direction: column; gap: 0.3rem; margin-bottom: 0.45rem; }
+.ceo-queue-head { display: flex; align-items: center; justify-content: space-between; font-size: 0.72rem; font-weight: 700; color: #4f46e5; padding: 0 0.2rem; }
+[data-theme="dark"] .ceo-queue-head { color: #a5b4fc; }
+.ceo-queue-item {
+  display: flex; align-items: center; gap: 0.4rem; padding: 0.34rem 0.6rem;
+  border-radius: 10px; background: rgba(79,70,229,0.06); border: 1px dashed rgba(79,70,229,0.34);
+  font-size: 0.78rem; color: var(--text-main);
+}
+[data-theme="dark"] .ceo-queue-item { background: rgba(99,102,241,0.14); border-color: rgba(129,140,248,0.38); }
+.ceo-queue-idx { font-size: 0.68rem; font-weight: 700; color: #4f46e5; flex-shrink: 0; }
+[data-theme="dark"] .ceo-queue-idx { color: #a5b4fc; }
+.ceo-queue-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ceo-queue-btn { border: none; background: transparent; color: var(--text-muted); font-size: 0.72rem; cursor: pointer; padding: 1px 5px; border-radius: 5px; flex-shrink: 0; }
+.ceo-queue-btn:hover { background: rgba(148,163,184,0.18); color: var(--text-main); }
+.ceo-queue-btn.del:hover { color: #dc2626; }
+.ceo-capsule-right { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
+.ceo-queue-pill-btn {
+  height: 30px; padding: 0 0.68rem; border-radius: 999px; border: 1px solid rgba(79,70,229,0.35);
+  background: rgba(79,70,229,0.10); color: #4f46e5; font-size: 0.75rem; font-weight: 600;
+  cursor: pointer; display: none; align-items: center; gap: 0.25rem;
+}
+.ceo-queue-pill-btn:hover { background: rgba(79,70,229,0.18); }
+.ceo-queue-pill-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+[data-theme="dark"] .ceo-queue-pill-btn { color: #c7d2fe; background: rgba(99,102,241,0.2); }
+
+/* Antigravity 风格一体化底部输入卡片 */
+.ceo-composer-wrap {
+  padding: 0.85rem 1.15rem 1.25rem;
+  background: var(--card-bg);
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+.ceo-ctx-bar { display: none; align-items: center; gap: 0.35rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
+.ceo-ctx-chip {
+  display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.74rem;
+  padding: 0.2rem 0.55rem; border-radius: 999px; cursor: pointer;
+  background: rgba(79,70,229,0.09); color: #4f46e5; border: 1px solid rgba(79,70,229,0.28);
+}
+[data-theme="dark"] .ceo-ctx-chip { background: rgba(99,102,241,0.2); color: #c7d2fe; border-color: rgba(129,140,248,0.35); }
+.ceo-ctx-chip.off { background: var(--bg-main); color: var(--text-muted); border-color: var(--border); opacity: 0.75; }
+.ceo-capsule {
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  border-radius: 16px;
+  background: var(--bg-main);
+  padding: 0.85rem 1rem 0.65rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+[data-theme="dark"] .ceo-capsule {
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(148, 163, 184, 0.24);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.22);
+}
+.ceo-capsule:focus-within {
+  border-color: rgba(79, 70, 229, 0.65);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.10), 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+[data-theme="dark"] .ceo-capsule:focus-within {
+  border-color: rgba(129, 140, 248, 0.7);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18);
+}
+.ceo-capsule textarea,
+.ceo-capsule textarea:focus,
+.ceo-capsule textarea:hover {
+  width: 100% !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: var(--text-main);
+  font-size: 0.88rem;
+  line-height: 1.6;
+  resize: none;
+  outline: none !important;
+  min-height: 46px;
+  max-height: 180px;
+  font-family: inherit;
+  padding: 0.1rem 0.2rem 0.25rem 0.2rem !important;
+  margin: 0 !important;
+}
+.ceo-capsule textarea::placeholder { color: var(--text-muted); opacity: 0.72; }
+.ceo-capsule-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+.ceo-capsule-left { display: flex; align-items: center; gap: 0.4rem; min-width: 0; flex: 1; flex-wrap: wrap; }
+.ceo-pill-sel {
+  height: 28px !important;
+  padding: 0 0.6rem !important;
+  border-radius: 8px !important;
+  border: 1px solid transparent !important;
+  background: rgba(148, 163, 184, 0.12) !important;
+  color: var(--text-main);
+  font-size: 0.75rem;
+  font-weight: 500;
+  outline: none !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  max-width: 230px;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+.ceo-pill-sel:hover { background: rgba(148, 163, 184, 0.20) !important; border-color: rgba(148, 163, 184, 0.35) !important; }
+[data-theme="dark"] .ceo-pill-sel { background: rgba(148, 163, 184, 0.14) !important; }
+[data-theme="dark"] .ceo-pill-sel:hover { background: rgba(148, 163, 184, 0.24) !important; }
+.ceo-send-circle {
+  width: 32px; height: 32px; border-radius: 50%; border: none; flex-shrink: 0;
+  background: #4f46e5; color: #ffffff; display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: background-color 0.15s ease, transform 0.12s ease;
+}
+.ceo-send-circle:hover { background: #4338ca; transform: scale(1.04); }
+.ceo-send-circle:disabled { background: #cbd5e1; color: #64748b; cursor: not-allowed; transform: none; }
+[data-theme="dark"] .ceo-send-circle:disabled { background: #334155; color: #64748b; }
+.ceo-send-circle.stop { background: #dc2626; }
+.ceo-send-circle.stop:hover { background: #b91c1c; }
+
+@media (max-width: 1120px) {
+  .main-content > .container { overflow-y: auto !important; height: auto !important; }
+  .cc-shell, .cc-split-layout { overflow: visible; height: auto; }
+  .cc-split-layout { flex-direction: column; gap: 0.85rem; }
+  .cc-ceo-pane { width: 100% !important; max-width: 100%; height: 500px; }
+  .cc-work-pane { height: auto; overflow: visible; padding-right: 0; }
+  .cc-split-resizer { display: none; }
+}
 </style>
 
 <div class="cc-shell">
-  <!-- 顶部指挥台标题区 -->
+  <!-- 顶部指挥台标题区（单行紧凑：标题 + 4 项指标 + 操作按钮） -->
   <div class="cc-hero">
-    <div>
-      <div class="cc-hero-title">
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:0.65rem;">
+      <div class="cc-hero-title" style="font-size:1.18rem;">
         <span>全生命周期跟单中心</span>
-        <span class="cc-tag primary">董事长唯一决策 · AI 仅走 MCP 执行</span>
       </div>
-      <div class="cc-hero-sub">围绕订单运行 · 社媒/邮件随时立项 · 关闭或归档仅需董事长同意（无需财务/跟单审核）</div>
-      <div class="cc-kpi-strip">
+      <div class="cc-kpi-strip" style="margin-top:0;">
+        <span class="cc-kpi-chip">待批准执行 <strong id="kpi-approve" style="color:#4f46e5;">0</strong></span>
         <span class="cc-kpi-chip">待验收任务 <strong id="kpi-pending" style="color:var(--cc-amber);">0</strong></span>
         <span class="cc-kpi-chip">财务红灯(&lt;5%) <strong id="kpi-warn" style="color:var(--cc-warn);">0</strong></span>
         <span class="cc-kpi-chip">任务齐可关单 <strong id="kpi-ready" style="color:var(--cc-ok);">0</strong></span>
       </div>
     </div>
-    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">
-      <button class="cc-btn primary" onclick="openIntakeModal(activeMainTab === 'ops' ? 'ops' : 'order')">+ 录 Case（社媒 / BOM / 专项）</button>
+    <div style="display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;">
+      <button class="cc-btn primary" onclick="openIntakeModal('order')">+ 录 Case（订单 / 专项）</button>
       <button class="cc-btn" id="patrolMailBtn" onclick="triggerMailPatrol()">巡查新邮件</button>
-      <a class="cc-btn" href="/#health-check" target="_blank" rel="noopener" style="text-decoration:none;" title="全局体检已移至总控制台「我的待办」上方">全局体检（去总控制台）↗</a>
+      <a class="cc-btn" href="/#health-check" target="_blank" rel="noopener" style="text-decoration:none;" title="全局体检位于总控制台「我的待办」上方">全局体检（去总控制台）↗</a>
     </div>
   </div>
 
-  <!-- 统一 4 合 1 导航栏 -->
-  <div class="cc-nav-bar">
-    <div class="cc-tabs">
-      <button id="tab-pending" class="cc-tab" onclick="switchMainTab('pending')" title="非手动创建的 Case 一律先进入待转区，需你同意后才进入正式跟单">待转区（<span id="cnt-pending" style="color:#D97706;font-weight:800;">0</span>）</button>
-      <button id="tab-order" class="cc-tab active" onclick="switchMainTab('order')">订单跟单（<span id="cnt-order">0</span>）</button>
-      <button id="tab-ops" class="cc-tab" onclick="switchMainTab('ops')">专项事务与报表（<span id="cnt-ops">0</span>）</button>
-      <button id="tab-archived" class="cc-tab" onclick="switchMainTab('archived')">已归档（<span id="cnt-archived">0</span>）</button>
-      <button id="tab-agents" class="cc-tab" onclick="switchMainTab('agents')">AI 员工管理（<span id="cnt-agents">0</span>）</button>
-      <button id="tab-charter" class="cc-tab" onclick="switchMainTab('charter')">公司业务宪章（<span id="cnt-charter">0</span>）</button>
-    </div>
-    <div id="ccCaseToolbar" style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-      <input id="ccSearch" class="cc-input" style="width:230px;" placeholder="搜单号 / 客户 / 型号 / 报价编号..." onkeydown="if(event.key==='Enter')loadCases()" />
-      <select id="ccStatusFilter" class="cc-input" style="width:118px;" onchange="loadCases()">
-        <option value="active">仅看活跃</option>
-        <option value="">全部状态</option>
-        <option value="closed">已关闭归档</option>
-      </select>
-      <button class="cc-btn" onclick="loadCases()">搜索</button>
-    </div>
-  </div>
+  <!-- 左右双栏常驻主工作区：左侧 CEO 指挥会话 + 右侧业务看板 -->
+  <div id="ccSplitLayout" class="cc-split-layout">
+    <!-- 左侧收起后的贴边展开条 -->
+    <button type="button" id="ccCeoExpandTab" class="cc-ceo-expand-tab" onclick="toggleCeoPaneCollapse(false)" title="展开 AI CEO 对话窗口" aria-label="展开 AI CEO 对话窗口">
+      <svg class="ceo-spark" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/>
+      </svg>
+      <span class="cc-ceo-expand-label">AI CEO</span>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-top:auto;">
+        <path d="M13 17l5-5-5-5M6 17l5-5-5-5"/>
+      </svg>
+    </button>
 
-  <!-- TAB 1 专属：8 阶段漏斗栏 -->
-  <div id="orderStageFunnel" class="cc-funnel"></div>
-
-  <!-- TAB 1 & TAB 2 共用：主从跟单工作台 -->
-  <div id="ccCaseWorkspace" class="cc-grid">
-    <div id="ccCaseList" class="cc-list"></div>
-    <div id="ccDetailPanel" class="cc-panel" style="min-height:440px;"></div>
-  </div>
-
-  <!-- TAB 3：AI 员工管理 -->
-  <div id="ccAgentsWorkspace" style="display:none;flex-direction:column;gap:0.8rem;">
-    <div class="cc-panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.65rem;">
-      <div>
-        <strong style="font-size:1rem;">0~7 八大岗位 AI 员工（专属 LLM · Timer 定时 · 手动勾选 MCP 边界）</strong>
-        <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">未勾选的 MCP 工具代码级严禁调用；关闭订单 / 真发邮件 / 删除数据永不入池。</div>
+    <!-- 左侧常驻：Gemini 风格 AI CEO 指挥会话 -->
+    <aside id="ccCeoPane" class="cc-ceo-pane" aria-label="AI CEO 指挥会话">
+      <div class="ceo-head">
+        <div class="ceo-head-title">
+          <svg class="ceo-spark" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/>
+          </svg>
+          <span>AI CEO</span>
+          <span id="ceoMcpDot" class="ceo-mcp-dot" title="MCP 编排就绪"></span>
+        </div>
+        <div class="ceo-head-actions">
+          <button type="button" class="cc-btn sm" onclick="toggleCeoSessDropdown(event)">历史 ▾</button>
+          <button type="button" class="cc-btn sm primary" onclick="ceoNewSession()">+ 新对话</button>
+          <button type="button" class="cc-btn sm" onclick="toggleCeoPaneCollapse(true)" title="收起并贴靠左侧" aria-label="收起 AI CEO 对话窗口" style="padding:0.26rem 0.45rem;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>
+            </svg>
+          </button>
+          <div id="ceoSessDropdown" class="ceo-sess-dd">
+            <div style="font-size:0.74rem;font-weight:700;color:var(--text-muted);padding:0.25rem 0.5rem 0.35rem;border-bottom:1px solid var(--border);margin-bottom:0.25rem;">历史指挥会话</div>
+            <div id="ceoSessionList"></div>
+          </div>
+        </div>
       </div>
-      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
-        <button id="schedToggleBtn" class="cc-btn" onclick="toggleScheduler()">暂停全局定时</button>
-        <button class="cc-btn primary" onclick="openAgentModal('')">+ 新建自定义 AI 员工</button>
-      </div>
-    </div>
-    <div id="agViewAgents" class="cc-agent-grid"></div>
-  </div>
 
-  <!-- TAB 4：公司业务宪章与动态边界 -->
-  <div id="ccCharterWorkspace" style="display:none;flex-direction:column;gap:0.8rem;">
-    <div class="cc-panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.65rem;">
-      <div>
-        <strong style="font-size:1rem;">公司业务宪章与 0~7 岗位动态能力边界</strong>
-        <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">随时动态增删改各岗位职责并实时热注入对应 AI 员工；标记为「待建设(gap)」自动归入 7.系统开发 需求池。</div>
+      <div id="ceoChatMessages" class="ceo-messages"></div>
+
+      <!-- Gemini 一体化圆角输入胶囊 -->
+      <div class="ceo-composer-wrap">
+        <div id="ceoQueueWrap" class="ceo-queue-wrap"></div>
+        <div id="ceoCtxBar" class="ceo-ctx-bar">
+          <button type="button" id="ceoCtxChip" class="ceo-ctx-chip" onclick="ceoToggleCtxCase()" title="点击开启或关闭附带当前选中跟单上下文"></button>
+        </div>
+        <div class="ceo-capsule">
+          <textarea id="ceoChatInput" rows="1" placeholder="问 AI CEO 任何业务问题（Enter 发送或入队，Ctrl+Enter 换行）..."></textarea>
+          <div class="ceo-capsule-foot">
+            <div class="ceo-capsule-left">
+              <select id="ceoEngineSel" class="ceo-pill-sel" title="选择对话模型引擎"></select>
+              <select id="ceoModeSel" class="ceo-pill-sel" style="max-width:96px;" title="编排权限模式">
+                <option value="safe">标准编排</option>
+                <option value="readonly">只读查询</option>
+              </select>
+            </div>
+            <div class="ceo-capsule-right">
+              <button id="ceoQueueAddBtn" type="button" class="ceo-queue-pill-btn" onclick="ceoSendMessage()" title="AI 正在回复，点击加入待发送队列 (Enter)">+ 加入队列</button>
+              <button id="ceoSendBtn" type="button" class="ceo-send-circle" onclick="ceoSendMessage()" title="发送 (Enter)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 19V5M5 12l7-7 7 7"/>
+                </svg>
+              </button>
+              <button id="ceoStopBtn" type="button" class="ceo-send-circle stop" style="display:none;" onclick="ceoStopStream()" title="停止生成">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
-      <button class="cc-btn primary" onclick="openCapModal('')">+ 动态新增能力</button>
+    </aside>
+
+    <!-- 可拖动宽度分割条 -->
+    <div id="ccSplitResizer" class="cc-split-resizer" title="左右拖动调整 CEO 会话区宽度"></div>
+
+    <!-- 右侧主工作台：5 大业务标签页 -->
+    <div class="cc-work-pane">
+      <div class="cc-nav-bar">
+        <div class="cc-tabs">
+          <button id="tab-work" class="cc-tab active" onclick="switchMainTab('work')">跟单与事务（<span id="cnt-work">0</span>）</button>
+          <button id="tab-pending" class="cc-tab" onclick="switchMainTab('pending')" title="AI/CEO 创建的 Case 一律先进入待转区，须董事长批准立项">待转区（<span id="cnt-pending" style="color:#D97706;font-weight:800;">0</span>）</button>
+          <button id="tab-archived" class="cc-tab" onclick="switchMainTab('archived')">已归档（<span id="cnt-archived">0</span>）</button>
+          <button id="tab-agents" class="cc-tab" onclick="switchMainTab('agents')">AI 员工管理（<span id="cnt-agents">0</span>）</button>
+          <button id="tab-charter" class="cc-tab" onclick="switchMainTab('charter')">公司业务宪章（<span id="cnt-charter">0</span>）</button>
+        </div>
+        <div id="ccCaseToolbar" style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+          <select id="ccWorkTypeFilter" class="cc-input" style="width:104px;" onchange="loadCases()">
+            <option value="">全部类型</option>
+            <option value="order_all">仅订单跟单</option>
+            <option value="ops">仅专项事务</option>
+          </select>
+          <input id="ccSearch" class="cc-input" style="width:180px;" placeholder="搜单号 / 客户 / 型号..." onkeydown="if(event.key==='Enter')loadCases()" />
+          <select id="ccStatusFilter" class="cc-input" style="width:104px;" onchange="loadCases()">
+            <option value="active">仅看活跃</option>
+            <option value="">全部状态</option>
+            <option value="closed">已关闭归档</option>
+          </select>
+          <button class="cc-btn" onclick="loadCases()">搜索</button>
+        </div>
+      </div>
+
+      <!-- 订单 3 阶段漏斗栏（售前 / 发货 / 售后） -->
+      <div id="orderStageFunnel" class="cc-funnel" style="grid-template-columns:repeat(3, minmax(0, 1fr));"></div>
+
+      <!-- 主从跟单工作台 -->
+      <div id="ccCaseWorkspace" class="cc-grid">
+        <div id="ccCaseList" class="cc-list"></div>
+        <div id="ccDetailPanel" class="cc-panel" style="min-height:440px;"></div>
+      </div>
+
+      <!-- AI 员工管理 -->
+      <div id="ccAgentsWorkspace" style="display:none;flex-direction:column;gap:0.8rem;">
+        <div class="cc-panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.65rem;">
+          <div>
+            <strong style="font-size:1rem;">0~7 八大岗位 AI 员工（专属 LLM · Timer 定时 · 手动勾选 MCP 边界）</strong>
+            <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">未勾选的 MCP 工具代码级严禁调用；关闭订单 / 真发邮件 / 删除数据永不入池。</div>
+          </div>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+            <button id="schedToggleBtn" class="cc-btn" onclick="toggleScheduler()">暂停全局定时</button>
+            <button class="cc-btn primary" onclick="openAgentModal('')">+ 新建自定义 AI 员工</button>
+          </div>
+        </div>
+        <div id="agViewAgents" class="cc-agent-grid"></div>
+      </div>
+
+      <!-- 公司业务宪章与动态边界 -->
+      <div id="ccCharterWorkspace" style="display:none;flex-direction:column;gap:0.8rem;">
+        <div class="cc-panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.65rem;">
+          <div>
+            <strong style="font-size:1rem;">公司业务宪章与 0~7 岗位动态能力边界</strong>
+            <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">随时动态增删改各岗位职责并实时热注入对应 AI 员工；标记为「待建设(gap)」自动归入 7.系统开发 需求池。</div>
+          </div>
+          <button class="cc-btn primary" onclick="openCapModal('')">+ 动态新增能力</button>
+        </div>
+        <div id="charterContainer" style="display:flex;flex-direction:column;gap:0.7rem;"></div>
+      </div>
     </div>
-    <div id="charterContainer" style="display:flex;flex-direction:column;gap:0.7rem;"></div>
   </div>
 </div>
 
@@ -654,5 +1089,6 @@
   </div>
 </div>
 
-<script src="/static/js/case_center.js?v=20261225e"></script>
+<script src="/static/js/case_ceo_chat.js?v=20261226k"></script>
+<script src="/static/js/case_center.js?v=20261226k"></script>
 {% endblock %}

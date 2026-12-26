@@ -391,6 +391,8 @@ app.include_router(create_agent_manager_router(templates, login_required))
 app.include_router(create_health_check_router(login_required))
 from routes.vendor_ext import create_vendor_ext_router
 app.include_router(create_vendor_ext_router(login_required))
+from routes.requirement_ai import create_requirement_ai_router
+app.include_router(create_requirement_ai_router(login_required))
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request, current_user: dict = Depends(get_current_user)):

@@ -161,6 +161,8 @@ def run_agent_via_mcp(
     system_prompt: str,
     user_prompt: str,
     max_rounds: int = 6,
+    extra_tools: Optional[list[dict[str, Any]]] = None,
+    extra_executor: Any = None,
 ) -> dict[str, Any]:
     """按员工专属 LLM 与董事长勾选的 MCP 工具白名单执行任务。
 
@@ -188,7 +190,7 @@ def run_agent_via_mcp(
     base_url = str(acc.get("base_url") or meta_def.get("default_base_url") or "").strip().rstrip("/")
     model = str(acc.get("model") or meta_def.get("default_model") or "").strip()
 
-    # 若员工绑定的是无 API Key 的 AGY CLI 模式，走 call_active_ai_agent 兜底（提示词明确边界）
+    # 若员工绑定的是无 API Key 的 AGY CLI 模式，走 call_active_ai_agent（允许调用白名单 MCP 工具）
     if provider == "agy" and not api_key:
         ok, txt, meta = call_active_ai_agent(
             system_prompt=system_prompt + f"\n当前被授权的 MCP 工具白名单：{', '.join(allowed_tools) or '无'}",
@@ -196,6 +198,7 @@ def run_agent_via_mcp(
             max_tokens=3000,
             timeout=150,
             account_id=account_id,
+            allow_tools=True,
         )
         return {
             "success": ok,
@@ -220,6 +223,13 @@ def run_agent_via_mcp(
 
     endpoint = base_url if base_url.endswith("/chat/completions") else f"{base_url}/chat/completions"
     tools_schema = _build_openai_tools_for_whitelist(allowed_tools)
+    extra_tool_names: set[str] = set()
+    if extra_tools:
+        for et in extra_tools:
+            fn_name = ((et.get("function") or {}).get("name") or "").strip()
+            if fn_name:
+                extra_tool_names.add(fn_name)
+                tools_schema.append(et)
     reasoning_flag = is_reasoning_model(provider, model)
     eff_max_tokens = 4096 if reasoning_flag else 2400
     eff_timeout = 95 if reasoning_flag else 60
@@ -317,7 +327,10 @@ def run_agent_via_mcp(
             except Exception:
                 t_args = {}
             tc_t0 = time.time()
-            tool_res = invoke_mcp_tool_strict(t_name, t_args, allowed_tools)
+            if t_name in extra_tool_names and callable(extra_executor):
+                tool_res = extra_executor(t_name, t_args)
+            else:
+                tool_res = invoke_mcp_tool_strict(t_name, t_args, allowed_tools)
             tc_ms = int((time.time() - tc_t0) * 1000)
             mcp_calls_log.append({
                 "tool": t_name,

@@ -283,7 +283,7 @@ def register_sales_tools(mcp: MCPServer, role: str = "readonly") -> None:
                 items: 报价明细数组（必填），每项必填 inquiry_mpn、inquiry_brand、inquiry_qty；
                     可选 quoted_mpn、quoted_brand、quoted_qty、cost_price_rmb、margin_rate、
                     offer_price_rmb、price_kwr、price_usd、price_jpy、target_price_rmb、
-                    date_code、delivery_date、platform、vendor_id、status、remark、quote_id、offer_date。
+                    date_code（默认 '3년내'）、delivery_date（默认 '1~3day'）、platform、vendor_id、status、remark、quote_id、offer_date。
                 emp_id: 录入员工号（可选，默认当前 AI 岗位工号）。
                 status: 默认报价状态（默认 '询价中'；单条 item 内的 status 优先）。
             """
@@ -316,6 +316,10 @@ def register_sales_tools(mcp: MCPServer, role: str = "readonly") -> None:
                 payload["cli_id"] = cid
                 if not payload.get("status"):
                     payload["status"] = status or "询价中"
+                if not str(payload.get("date_code") or "").strip():
+                    payload["date_code"] = "3년내"
+                if not str(payload.get("delivery_date") or "").strip():
+                    payload["delivery_date"] = "1~3day"
 
                 ok, msg = call_sills(add_offer, payload, actor)
                 if not ok:

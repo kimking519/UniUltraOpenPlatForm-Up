@@ -15,12 +15,13 @@ import threading
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 
-from Sills.case_agents import dispatch_case_to_agent, run_mail_patrol_scan
-from Sills.db_agent_employee import list_agents
+from Sills.case_agents import approve_and_execute_case_task, ceo_orchestrate_mission, dispatch_case_to_agent, run_mail_patrol_scan
+from Sills.db_agent_employee import get_agent, get_agent_by_dept, list_agents
 from Sills.db_case import (
     accept_case_task,
     append_case_event,
     approve_pending_case,
+    cancel_case_task,
     close_case_strict,
     create_case,
     delete_case,
@@ -28,10 +29,12 @@ from Sills.db_case import (
     get_case_detail,
     get_case_stats,
     list_cases,
+    propose_case_task,
     reject_case_task,
     restore_case,
     sanitize_offer_ids,
     update_case_fields,
+    update_case_stage_by_actor,
 )
 from Sills.db_offer import extract_mpn_candidates, get_offers_by_ids, search_offers_for_link
 from mcp_server.tools_case import _standard_tracker_audit_logic
@@ -202,14 +205,38 @@ def create_case_center_router(templates, login_required) -> APIRouter:
 
     @router.post("/api/case/{case_id}/dispatch")
     async def api_case_dispatch(case_id: str, request: Request, current_user: dict = Depends(login_required)):
-        """董事长派发任务给指定 AI 员工（严格通过 MCP 网关执行，返回结果待验收）。"""
+        """董事长下达任务（默认直达 AI CEO，由 CEO 自行拆解并调度下属角色完成，返回处理记录与验收方法）。"""
         data = await request.json()
         agent_id = str(data.get("agent_id") or "").strip()
         instruction = str(data.get("instruction") or "").strip()
-        if not agent_id:
-            return {"success": False, "message": "请选择要派发的 AI 员工"}
+        if not agent_id or agent_id in ("0_ceo", "ceo", "auto"):
+            ceo_ag = get_agent_by_dept("0_ceo")
+            if not ceo_ag:
+                return {"success": False, "message": "未找到 AI CEO（0_ceo）岗位配置"}
+            res = ceo_orchestrate_mission(
+                case_id=case_id,
+                mission_instruction=instruction,
+                actor=current_user.get("emp_name") or "chairman",
+            )
+            return {**res, "case": get_case_detail(case_id)}
         res = dispatch_case_to_agent(case_id=case_id, agent_id=agent_id, instruction=instruction)
         return {**res, "case": get_case_detail(case_id)}
+
+    @router.post("/api/case/{case_id}/ceo-execute")
+    async def api_case_ceo_execute(case_id: str, request: Request, current_user: dict = Depends(login_required)):
+        """董事长确认正式分派后，由 AI CEO 自主拆解任务、分配下属角色执行、记录处理过程并给出验收方法。"""
+        if str(current_user.get("rule") or "") not in ("3", "0"):
+            return {"success": False, "message": "仅管理员（董事长）可正式分派任务给 AI CEO"}
+        data = await request.json()
+        instruction = str(data.get("instruction") or "").strip()
+        task_id = str(data.get("task_id") or "").strip()
+        res = ceo_orchestrate_mission(
+            case_id=case_id,
+            mission_instruction=instruction,
+            actor=current_user.get("emp_name") or "chairman",
+            existing_task_id=task_id,
+        )
+        return {**res, "case": get_case_detail(case_id), "stats": get_case_stats()}
 
     @router.post("/api/case/{case_id}/task/accept")
     async def api_case_task_accept(case_id: str, request: Request, current_user: dict = Depends(login_required)):
@@ -304,6 +331,68 @@ def create_case_center_router(templates, login_required) -> APIRouter:
         if str(current_user.get("rule") or "") not in ("3", "0"):
             return {"success": False, "message": "仅管理员（董事长）可审批待转区记录"}
         ok, msg = approve_pending_case(case_id, actor=current_user.get("emp_name") or "chairman")
+        return {"success": ok, "message": msg, "case": get_case_detail(case_id), "stats": get_case_stats()}
+
+    @router.post("/api/case/{case_id}/task/propose")
+    async def api_case_task_propose(case_id: str, request: Request, current_user: dict = Depends(login_required)):
+        """生成一条待董事长批准执行的任务提案（pending_approval）。"""
+        data = await request.json()
+        agent_id = str(data.get("agent_id") or "").strip()
+        instruction = str(data.get("instruction") or "").strip()
+        reason = str(data.get("reason") or "").strip()
+        ag = get_agent(agent_id)
+        if not ag:
+            return {"success": False, "message": f"未找到 AI 员工 {agent_id}"}
+        ok, msg, task = propose_case_task(
+            case_id=case_id,
+            agent_id=ag["agent_id"],
+            agent_name=ag["name"],
+            instruction=instruction or "请按本岗位职责处理并呈报验收。",
+            proposed_by=str(data.get("proposed_by") or "ceo"),
+            reason=reason,
+        )
+        return {"success": ok, "message": msg, "task": task, "case": get_case_detail(case_id), "stats": get_case_stats()}
+
+    @router.post("/api/case/{case_id}/task/approve-run")
+    async def api_case_task_approve_run(case_id: str, request: Request, current_user: dict = Depends(login_required)):
+        """董事长批准执行某条待审批任务（仅管理员可调用），批准后立即唤醒对应岗位 Agent 执行。"""
+        if str(current_user.get("rule") or "") not in ("3", "0"):
+            return {"success": False, "message": "仅董事长（管理员）可批准执行 AI 任务"}
+        data = await request.json()
+        task_id = str(data.get("task_id") or "").strip()
+        if not task_id:
+            return {"success": False, "message": "缺少 task_id"}
+        res = approve_and_execute_case_task(
+            case_id=case_id,
+            task_id=task_id,
+            actor=str(current_user.get("emp_name") or "chairman"),
+        )
+        res["stats"] = get_case_stats()
+        return res
+
+    @router.post("/api/case/{case_id}/task/cancel")
+    async def api_case_task_cancel(case_id: str, request: Request, current_user: dict = Depends(login_required)):
+        """董事长驳回取消待审批任务（仅管理员可调用）。"""
+        if str(current_user.get("rule") or "") not in ("3", "0"):
+            return {"success": False, "message": "仅董事长（管理员）可驳回待执行任务"}
+        data = await request.json()
+        task_id = str(data.get("task_id") or "").strip()
+        reason = str(data.get("reason") or "").strip()
+        ok, msg = cancel_case_task(
+            case_id=case_id,
+            task_id=task_id,
+            reason=reason,
+            actor=str(current_user.get("emp_name") or "chairman"),
+        )
+        return {"success": ok, "message": msg, "case": get_case_detail(case_id), "stats": get_case_stats()}
+
+    @router.post("/api/case/{case_id}/stage")
+    async def api_case_stage(case_id: str, request: Request, current_user: dict = Depends(login_required)):
+        """快捷切换订单阶段（售前/发货/售后；专项无阶段自动拦截）。"""
+        data = await request.json()
+        stage = str(data.get("stage") or "").strip()
+        reason = str(data.get("reason") or "").strip()
+        ok, msg, updated = update_case_stage_by_actor(case_id=case_id, new_stage=stage, actor_role="chairman", reason=reason)
         return {"success": ok, "message": msg, "case": get_case_detail(case_id), "stats": get_case_stats()}
 
     @router.post("/api/case/{case_id}/delete")
@@ -535,5 +624,63 @@ def create_case_center_router(templates, login_required) -> APIRouter:
             "case": get_case_detail(case_obj["case_id"]),
             "invalid_offer_ids": invalid,
         }
+
+    @router.post("/api/local/open-path")
+    async def api_local_open_path(request: Request, current_user: dict = Depends(login_required)):
+        """一键打开本机文件或文件夹（仅允许本机回环访问，供 AI CEO 回复中的 file:/// 本地链接调用）。"""
+        import os
+        import re
+        import shutil
+        import subprocess
+        from urllib.parse import unquote
+
+        client_host = (request.client.host if request.client else "") or ""
+        if client_host not in ("127.0.0.1", "::1", "localhost"):
+            return {"success": False, "message": "安全限制：仅支持在部署本机一键打开本地路径"}
+
+        data = await request.json()
+        raw_path = str(data.get("path") or "").strip()
+        if not raw_path:
+            return {"success": False, "message": "路径不能为空"}
+
+        # 解析行号锚点（如 #L123 或 #L123-L145）
+        line_no = None
+        m_line = re.search(r"#L(\d+)(?:-L?\d+)?$", raw_path, re.IGNORECASE)
+        if m_line:
+            line_no = int(m_line.group(1))
+            raw_path = raw_path[:m_line.start()]
+        elif "#" in raw_path:
+            raw_path = raw_path.split("#", 1)[0]
+
+        # 去掉 file:/// 前缀并 URL 解码
+        if raw_path.lower().startswith("file:///"):
+            fs_path = unquote(raw_path[8:])
+        elif raw_path.lower().startswith("file://"):
+            fs_path = unquote(raw_path[7:])
+        else:
+            fs_path = unquote(raw_path)
+
+        fs_path = os.path.normpath(fs_path)
+        if not os.path.exists(fs_path):
+            return {"success": False, "message": f"本地路径不存在：{fs_path}"}
+
+        try:
+            # 带行号的代码文件优先尝试用 VS Code 精准定位到行
+            if line_no and os.path.isfile(fs_path):
+                code_bin = shutil.which("code") or shutil.which("code.cmd")
+                if code_bin:
+                    subprocess.Popen(
+                        [code_bin, "--goto", f"{fs_path}:{line_no}"],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+                    return {"success": True, "message": f"已在编辑器打开 {os.path.basename(fs_path)}:{line_no}"}
+            if hasattr(os, "startfile"):
+                os.startfile(fs_path)
+            else:
+                subprocess.Popen(["xdg-open", fs_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return {"success": True, "message": f"已打开：{os.path.basename(fs_path) or fs_path}"}
+        except Exception as e:
+            return {"success": False, "message": f"打开失败：{e}"}
 
     return router

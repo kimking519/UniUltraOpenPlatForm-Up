@@ -156,89 +156,377 @@
         color: var(--primary);
     }
 
-    .dashboard-shortcuts {
+    /* 中韩双时区时钟 + 本日/本月韩日节假日提醒条 */
+    .dash-world-bar {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.55rem;
+        gap: 0.65rem 1rem;
+        padding: 0.65rem 1rem;
+        margin-bottom: 1rem;
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+        font-size: 0.84rem;
     }
 
-    .dashboard-shortcut {
+    .dash-clocks {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        flex-wrap: wrap;
+    }
+
+    .dash-clock-pill {
         display: inline-flex;
         align-items: center;
         gap: 0.45rem;
-        height: 36px;
-        padding: 0 0.9rem;
-        background: var(--card-bg);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
+        padding: 0.3rem 0.68rem;
+        border-radius: 8px;
+        background: var(--bg-main);
         border: 1px solid var(--border);
-        border-radius: 10px;
-        color: var(--text-main);
-        text-decoration: none;
-        font-size: 0.88rem;
-        font-weight: 600;
         white-space: nowrap;
-        transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
     }
 
-    .dashboard-shortcut:hover {
-        border-color: var(--primary);
-        color: var(--primary);
-        background: rgba(99, 102, 241, 0.08);
-        box-shadow: 0 2px 8px rgba(99, 102, 241, 0.14);
+    .dash-clock-tag {
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 1px 6px;
+        border-radius: 5px;
+        background: rgba(79, 70, 229, 0.12);
+        color: #4f46e5;
     }
 
-    .dashboard-shortcut svg {
-        width: 17px;
-        height: 17px;
-        color: var(--primary);
+    [data-theme="dark"] .dash-clock-tag {
+        background: rgba(99, 102, 241, 0.24);
+        color: #a5b4fc;
+    }
+
+    .dash-clock-tag.kr {
+        background: rgba(14, 165, 233, 0.13);
+        color: #0284c7;
+    }
+
+    [data-theme="dark"] .dash-clock-tag.kr {
+        background: rgba(56, 189, 248, 0.2);
+        color: #7dd3fc;
+    }
+
+    .dash-clock-val {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+        font-size: 0.88rem;
+        color: var(--text-main);
+    }
+
+    .dash-clock-date {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+    }
+
+    .dash-bar-sep {
+        width: 1px;
+        height: 22px;
+        background: var(--border);
         flex-shrink: 0;
     }
 
-    @media (max-width: 768px) {
-        .dashboard-date {
-            margin-left: 0;
-        }
+    .dash-today-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.28rem 0.7rem;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .dash-today-badge.ok {
+        background: rgba(16, 185, 129, 0.12);
+        color: #059669;
+        border: 1px solid rgba(16, 185, 129, 0.26);
+    }
+
+    [data-theme="dark"] .dash-today-badge.ok {
+        color: #34d399;
+    }
+
+    .dash-today-badge.weekend {
+        background: rgba(100, 116, 139, 0.14);
+        color: var(--text-muted);
+        border: 1px solid var(--border);
+    }
+
+    .dash-today-badge.holiday {
+        background: rgba(239, 68, 68, 0.13);
+        color: #dc2626;
+        border: 1px solid rgba(239, 68, 68, 0.32);
+    }
+
+    [data-theme="dark"] .dash-today-badge.holiday {
+        color: #fca5a5;
+    }
+
+    .dash-holidays-wrap {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        flex-wrap: wrap;
+        flex: 1;
+        min-width: 240px;
+    }
+
+    .dash-holidays-lbl {
+        font-size: 0.76rem;
+        font-weight: 700;
+        color: var(--text-muted);
+        white-space: nowrap;
+    }
+
+    .dash-hol-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.2rem 0.55rem;
+        border-radius: 7px;
+        font-size: 0.76rem;
+        border: 1px solid var(--border);
+        background: var(--bg-main);
+        color: var(--text-main);
+        white-space: nowrap;
+    }
+
+    .dash-hol-chip.past {
+        opacity: 0.52;
+    }
+
+    .dash-hol-chip.soon {
+        background: rgba(245, 158, 11, 0.12);
+        border-color: rgba(245, 158, 11, 0.38);
+        color: #b45309;
+        font-weight: 600;
+    }
+
+    [data-theme="dark"] .dash-hol-chip.soon {
+        color: #fcd34d;
+    }
+
+    .dash-hol-chip.today {
+        background: rgba(239, 68, 68, 0.14);
+        border-color: rgba(239, 68, 68, 0.42);
+        color: #dc2626;
+        font-weight: 700;
+    }
+
+    [data-theme="dark"] .dash-hol-chip.today {
+        color: #fca5a5;
+    }
+
+    .dash-hol-cc {
+        font-size: 0.68rem;
+        font-weight: 700;
+        padding: 0 4px;
+        border-radius: 4px;
+        background: rgba(79, 70, 229, 0.12);
+        color: #4f46e5;
+    }
+
+    .dash-hol-cc.jp {
+        background: rgba(225, 29, 72, 0.12);
+        color: #e11d48;
+    }
+
+    [data-theme="dark"] .dash-hol-cc {
+        color: #a5b4fc;
+    }
+
+    [data-theme="dark"] .dash-hol-cc.jp {
+        color: #fda4af;
+    }
+
+    @media (max-width: 900px) {
+        .dash-bar-sep { display: none; }
     }
 
 </style>
 
-<div class="dashboard-header">
-    <h1>总控制台</h1>
-    <div class="dashboard-shortcuts" aria-label="快捷入口">
-        <a href="/offer" class="dashboard-shortcut">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
-            </svg>
-            <span>报价订单</span>
-        </a>
-        <a href="/cli" class="dashboard-shortcut">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
-            </svg>
-            <span>客户表</span>
-        </a>
-        <a href="/mail" class="dashboard-shortcut">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-            </svg>
-            <span>邮件中心</span>
-        </a>
-        <a href="/email_task" class="dashboard-shortcut">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/>
-            </svg>
-            <span>开发信任务管理</span>
-        </a>
+<div class="dash-world-bar" aria-label="中韩实时时间与韩日节假日提醒">
+    <div class="dash-clocks">
+        <div class="dash-clock-pill" title="中国标准时间 (Asia/Shanghai, UTC+8)">
+            <span class="dash-clock-tag">中国 UTC+8</span>
+            <span id="dashCnDate" class="dash-clock-date">--</span>
+            <span id="dashCnTime" class="dash-clock-val">--:--:--</span>
+        </div>
+        <div class="dash-clock-pill" title="韩国/日本标准时间 (Asia/Seoul, UTC+9)">
+            <span class="dash-clock-tag kr">韩/日 UTC+9</span>
+            <span id="dashKrDate" class="dash-clock-date"></span>
+            <span id="dashKrTime" class="dash-clock-val">--:--:--</span>
+        </div>
     </div>
-    <div class="dashboard-date">
-        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-        </svg>
-        <span>{{ today_date if today_date else "今日" }}</span>
+
+    <span class="dash-bar-sep" aria-hidden="true"></span>
+
+    <div id="dashTodayHoliday" class="dash-today-badge ok">检测中...</div>
+
+    <span class="dash-bar-sep" aria-hidden="true"></span>
+
+    <div class="dash-holidays-wrap">
+        <span id="dashMonthHolLabel" class="dash-holidays-lbl">本月韩/日节假日：</span>
+        <div id="dashMonthHolidays" style="display:flex;align-items:center;gap:0.38rem;flex-wrap:wrap;"></div>
     </div>
 </div>
+
+<script>
+(function () {
+    // 2025-2028 韩国法定公休日 (KR) 与日本法定祝日 (JP) 离线日历
+    const KR_JP_HOLIDAYS = {
+        2025: [
+            ['01-01', 'KR', '元旦'], ['01-28', 'KR', '春节连休'], ['01-29', 'KR', '春节'], ['01-30', 'KR', '春节连休'],
+            ['03-01', 'KR', '三一节'], ['03-03', 'KR', '三一节替休'], ['05-05', 'KR', '儿童节/佛诞日'], ['05-06', 'KR', '替休'],
+            ['06-06', 'KR', '显忠日'], ['08-15', 'KR', '光复节'], ['10-03', 'KR', '开天节'],
+            ['10-05', 'KR', '中秋连休'], ['10-06', 'KR', '中秋节'], ['10-07', 'KR', '中秋连休'], ['10-08', 'KR', '中秋替休'],
+            ['10-09', 'KR', '韩文节'], ['12-25', 'KR', '圣诞节'],
+            ['01-01', 'JP', '元日'], ['01-13', 'JP', '成人之日'], ['02-11', 'JP', '建国纪念日'],
+            ['02-23', 'JP', '天皇诞生日'], ['02-24', 'JP', '振替休日'], ['03-20', 'JP', '春分之日'],
+            ['04-29', 'JP', '昭和之日'], ['05-03', 'JP', '宪法纪念日'], ['05-04', 'JP', '绿之日'], ['05-05', 'JP', '儿童之日'], ['05-06', 'JP', '振替休日'],
+            ['07-21', 'JP', '海之日'], ['08-11', 'JP', '山之日'], ['09-15', 'JP', '敬老之日'], ['09-23', 'JP', '秋分之日'],
+            ['10-13', 'JP', '体育之日'], ['11-03', 'JP', '文化之日'], ['11-23', 'JP', '勤劳感谢日'], ['11-24', 'JP', '振替休日']
+        ],
+        2026: [
+            ['01-01', 'KR', '元旦'], ['02-16', 'KR', '春节连休'], ['02-17', 'KR', '春节'], ['02-18', 'KR', '春节连休'],
+            ['03-01', 'KR', '三一节'], ['03-02', 'KR', '三一节替休'], ['05-05', 'KR', '儿童节'], ['05-24', 'KR', '佛诞日'], ['05-25', 'KR', '佛诞日替休'],
+            ['06-06', 'KR', '显忠日'], ['08-15', 'KR', '光复节'], ['08-17', 'KR', '光复节替休'],
+            ['09-24', 'KR', '中秋连休'], ['09-25', 'KR', '中秋节'], ['09-26', 'KR', '中秋连休'],
+            ['10-03', 'KR', '开天节'], ['10-05', 'KR', '开天节替休'], ['10-09', 'KR', '韩文节'], ['12-25', 'KR', '圣诞节'],
+            ['01-01', 'JP', '元日'], ['01-12', 'JP', '成人之日'], ['02-11', 'JP', '建国纪念日'],
+            ['02-23', 'JP', '天皇诞生日'], ['03-20', 'JP', '春分之日'], ['04-29', 'JP', '昭和之日'],
+            ['05-03', 'JP', '宪法纪念日'], ['05-04', 'JP', '绿之日'], ['05-05', 'JP', '儿童之日'], ['05-06', 'JP', '振替休日'],
+            ['07-20', 'JP', '海之日'], ['08-11', 'JP', '山之日'], ['09-21', 'JP', '敬老之日'], ['09-22', 'JP', '国民休日'], ['09-23', 'JP', '秋分之日'],
+            ['10-12', 'JP', '体育之日'], ['11-03', 'JP', '文化之日'], ['11-23', 'JP', '勤劳感谢日']
+        ],
+        2027: [
+            ['01-01', 'KR', '元旦'], ['02-06', 'KR', '春节连休'], ['02-07', 'KR', '春节'], ['02-08', 'KR', '春节连休'], ['02-09', 'KR', '春节替休'],
+            ['03-01', 'KR', '三一节'], ['05-05', 'KR', '儿童节'], ['05-13', 'KR', '佛诞日'],
+            ['06-06', 'KR', '显忠日'], ['08-15', 'KR', '光复节'], ['08-16', 'KR', '光复节替休'],
+            ['09-14', 'KR', '中秋连休'], ['09-15', 'KR', '中秋节'], ['09-16', 'KR', '中秋连休'],
+            ['10-03', 'KR', '开天节'], ['10-04', 'KR', '开天节替休'], ['10-09', 'KR', '韩文节'], ['10-11', 'KR', '韩文节替休'], ['12-25', 'KR', '圣诞节'], ['12-27', 'KR', '圣诞替休'],
+            ['01-01', 'JP', '元日'], ['01-11', 'JP', '成人之日'], ['02-11', 'JP', '建国纪念日'],
+            ['02-23', 'JP', '天皇诞生日'], ['03-21', 'JP', '春分之日'], ['03-22', 'JP', '振替休日'], ['04-29', 'JP', '昭和之日'],
+            ['05-03', 'JP', '宪法纪念日'], ['05-04', 'JP', '绿之日'], ['05-05', 'JP', '儿童之日'],
+            ['07-19', 'JP', '海之日'], ['08-11', 'JP', '山之日'], ['09-20', 'JP', '敬老之日'], ['09-23', 'JP', '秋分之日'],
+            ['10-11', 'JP', '体育之日'], ['11-03', 'JP', '文化之日'], ['11-23', 'JP', '勤劳感谢日']
+        ],
+        2028: [
+            ['01-01', 'KR', '元旦'], ['01-26', 'KR', '春节连休'], ['01-27', 'KR', '春节'], ['01-28', 'KR', '春节连休'],
+            ['03-01', 'KR', '三一节'], ['05-02', 'KR', '佛诞日'], ['05-05', 'KR', '儿童节'],
+            ['06-06', 'KR', '显忠日'], ['08-15', 'KR', '光复节'],
+            ['10-02', 'KR', '中秋连休'], ['10-03', 'KR', '中秋/开天节'], ['10-04', 'KR', '中秋连休'], ['10-05', 'KR', '中秋替休'],
+            ['10-09', 'KR', '韩文节'], ['12-25', 'KR', '圣诞节'],
+            ['01-01', 'JP', '元日'], ['01-10', 'JP', '成人之日'], ['02-11', 'JP', '建国纪念日'],
+            ['02-23', 'JP', '天皇诞生日'], ['03-20', 'JP', '春分之日'], ['04-29', 'JP', '昭和之日'],
+            ['05-03', 'JP', '宪法纪念日'], ['05-04', 'JP', '绿之日'], ['05-05', 'JP', '儿童之日'],
+            ['07-17', 'JP', '海之日'], ['08-11', 'JP', '山之日'], ['09-18', 'JP', '敬老之日'], ['09-22', 'JP', '秋分之日'],
+            ['10-09', 'JP', '体育之日'], ['11-03', 'JP', '文化之日'], ['11-23', 'JP', '勤劳感谢日']
+        ]
+    };
+
+    const WEEK_CN = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+    function getTzParts(date, timeZone) {
+        const fmt = new Intl.DateTimeFormat('en-CA', {
+            timeZone,
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit',
+            hour12: false, weekday: 'short'
+        });
+        const map = {};
+        fmt.formatToParts(date).forEach(p => { map[p.type] = p.value; });
+        const wdMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+        const h = map.hour === '24' ? '00' : map.hour;
+        return {
+            year: parseInt(map.year, 10),
+            month: map.month,
+            day: map.day,
+            ymd: `${map.year}-${map.month}-${map.day}`,
+            md: `${map.month}-${map.day}`,
+            hms: `${h}:${map.minute}:${map.second}`,
+            wd: wdMap[map.weekday] ?? 0
+        };
+    }
+
+    let lastRenderedDay = '';
+
+    function renderHolidays(kr) {
+        const list = (KR_JP_HOLIDAYS[kr.year] || []).filter(item => item[0].startsWith(kr.month + '-'));
+        list.sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+
+        const todayMatches = list.filter(item => item[0] === kr.md);
+        const todayEl = document.getElementById('dashTodayHoliday');
+        if (todayEl) {
+            if (todayMatches.length) {
+                todayEl.className = 'dash-today-badge holiday';
+                todayEl.textContent = '今日休假：' + todayMatches.map(x => `[${x[1] === 'KR' ? '韩' : '日'}] ${x[2]}`).join(' / ');
+            } else if (kr.wd === 0 || kr.wd === 6) {
+                todayEl.className = 'dash-today-badge weekend';
+                todayEl.textContent = `今日${WEEK_CN[kr.wd]}（韩/日休市）`;
+            } else {
+                todayEl.className = 'dash-today-badge ok';
+                todayEl.textContent = '今日韩/日正常办公';
+            }
+        }
+
+        const lblEl = document.getElementById('dashMonthHolLabel');
+        if (lblEl) lblEl.textContent = `${parseInt(kr.month, 10)}月韩/日节假日：`;
+
+        const box = document.getElementById('dashMonthHolidays');
+        if (!box) return;
+        if (!list.length) {
+            box.innerHTML = '<span style="font-size:0.78rem;color:var(--text-muted);">本月韩/日无法定假日</span>';
+            return;
+        }
+        const todayDayNum = parseInt(kr.day, 10);
+        box.innerHTML = list.map(([md, cc, name]) => {
+            const dNum = parseInt(md.slice(3), 10);
+            const diff = dNum - todayDayNum;
+            let cls = 'dash-hol-chip';
+            let suffix = '';
+            if (diff === 0) { cls += ' today'; suffix = ' · 今天'; }
+            else if (diff > 0 && diff <= 7) { cls += ' soon'; suffix = ` · ${diff}天后`; }
+            else if (diff < 0) { cls += ' past'; }
+            const ccCls = cc === 'JP' ? 'dash-hol-cc jp' : 'dash-hol-cc';
+            const ccTxt = cc === 'JP' ? '日' : '韩';
+            return `<span class="${cls}" title="${kr.year}-${md} ${ccTxt}国法定假日：${name}"><span class="${ccCls}">${ccTxt}</span><span>${md.replace('-', '/')} ${name}${suffix}</span></span>`;
+        }).join('');
+    }
+
+    function tickWorldClocks() {
+        const now = new Date();
+        const cn = getTzParts(now, 'Asia/Shanghai');
+        const kr = getTzParts(now, 'Asia/Seoul');
+
+        const cnDateEl = document.getElementById('dashCnDate');
+        const cnTimeEl = document.getElementById('dashCnTime');
+        const krDateEl = document.getElementById('dashKrDate');
+        const krTimeEl = document.getElementById('dashKrTime');
+
+        if (cnDateEl) cnDateEl.textContent = `${cn.ymd} ${WEEK_CN[cn.wd]}`;
+        if (cnTimeEl) cnTimeEl.textContent = cn.hms;
+        if (krDateEl) krDateEl.textContent = kr.ymd !== cn.ymd ? `${kr.md} ${WEEK_CN[kr.wd]}` : '';
+        if (krTimeEl) krTimeEl.textContent = kr.hms;
+
+        if (lastRenderedDay !== kr.ymd) {
+            lastRenderedDay = kr.ymd;
+            renderHolidays(kr);
+        }
+    }
+
+    tickWorldClocks();
+    setInterval(tickWorldClocks, 1000);
+})();
+</script>
 
 {% include "partials/health_check_panel.html" %}
 

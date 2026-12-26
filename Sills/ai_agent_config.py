@@ -601,6 +601,61 @@ def resolve_model_temperature(provider: str, model: str, requested: float = 0.2)
     return requested
 
 
+def _format_agy_cli_error(err: str, returncode: int) -> tuple[str, bool]:
+    """根据 agy CLI stderr 分类返回友好提示，并标记是否为网络/代理导致的连接失败。"""
+    detail = (err or "").strip()
+    low = detail.lower()
+    net_markers = (
+        "eof",
+        "eligibility check failed",
+        "googleapis.com",
+        "connection refused",
+        "connection reset",
+        "timed out",
+        "timeout",
+        "no such host",
+        "dial tcp",
+        "tls",
+        "proxy",
+        "network is unreachable",
+    )
+    is_net = any(k in low for k in net_markers)
+    short_detail = detail[:180] if detail else f"返回码 {returncode}"
+    if is_net:
+        return (
+            f"AGY CLI 无法连接 Google 服务（{short_detail}）。"
+            "请检查本机代理/VPN（开启 TUN 或系统代理），或在下拉框中切换为 Kimi / DeepSeek 等国内模型。",
+            True,
+        )
+    if "not logged in" in low or "login" in low or "unauthenticated" in low or "unauthorized" in low:
+        return (
+            f"AGY CLI 登录状态已失效（{short_detail}）。请先在终端重新登录 agy，或切换为其他已启用模型。",
+            False,
+        )
+    return (
+        f"AGY CLI 调用失败（{short_detail}）。请检查 agy 状态，或切换为 Kimi / DeepSeek / 通义千问 / Gemini API。",
+        False,
+    )
+
+
+def _pick_fallback_agent(exclude_provider: str) -> Optional[dict[str, Any]]:
+    """当优先通道（如 AGY）因网络/代理不可用时，挑选一个其他已启用账号作为自动兜底。"""
+    store = _load_raw_store()
+    ex = (exclude_provider or "").strip().lower()
+    candidates = [
+        a for a in store.get("accounts") or []
+        if a.get("enabled", True) and str(a.get("provider") or "").strip().lower() != ex
+    ]
+    if not candidates:
+        return None
+    default_id = store.get("default_id") or ""
+    default_acc = next((a for a in candidates if a.get("id") == default_id), None)
+    if default_acc:
+        return default_acc
+    candidates.sort(key=lambda a: int(a.get("priority") or 10))
+    return candidates[0]
+
+
 def call_active_ai_agent(
     system_prompt: str,
     user_prompt: str,
@@ -609,6 +664,7 @@ def call_active_ai_agent(
     timeout: int = 60,
     prefer_provider: str = "",
     account_id: str = "",
+    allow_tools: bool = False,
 ) -> tuple[bool, str, dict[str, Any]]:
     """调用 /settings 中启用的 AI Agent 生成文本回复（支持按 account_id 指定或通过 prefer_provider 优先指定通道）。
 
@@ -620,9 +676,10 @@ def call_active_ai_agent(
     import urllib.error
     import urllib.request
 
-    acc = get_active_ai_agent(prefer_provider=prefer_provider, account_id=account_id)
+    explicit_account_id = (account_id or "").strip()
+    acc = get_active_ai_agent(prefer_provider=prefer_provider, account_id=explicit_account_id)
     if not acc:
-        if (account_id or "").strip():
+        if explicit_account_id:
             return False, "所选 AI 模型账号已停用或不存在，请重新选择模型或在「系统设置」中启用。", {}
         return False, "当前没有启用的 AI Agent，请先到「系统设置 → AI Agent / 模型多账号设置」启用一个账号。", {}
 
@@ -640,17 +697,60 @@ def call_active_ai_agent(
     }
     t0 = time.time()
 
+    def _try_fallback(reason_msg: str) -> Optional[tuple[bool, str, dict[str, Any]]]:
+        """仅在未显式锁定账号（默认优先模式）时自动回退到其他已启用模型。"""
+        if explicit_account_id or not prefer_provider:
+            return None
+        fb = _pick_fallback_agent(exclude_provider=provider)
+        if not fb or not fb.get("id"):
+            return None
+        ok_fb, text_fb, meta_fb = call_active_ai_agent(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            timeout=timeout,
+            prefer_provider="",
+            account_id=str(fb["id"]),
+            allow_tools=allow_tools,
+        )
+        if ok_fb:
+            meta_fb["fallback_from"] = acc_name
+            meta_fb["fallback_reason"] = reason_msg
+            return True, text_fb, meta_fb
+        return None
+
     # 1. AGY CLI 模式（未填 API Key）
     if provider == "agy" and not api_key:
         agy_bin = shutil.which("agy")
         if not agy_bin:
-            return False, "当前启用的是 AGY CLI 模式，但本机未找到 agy 命令。请先安装登录或切换为 API Key 账号。", call_meta
-        prompt_text = f"{system_prompt}\n\n{user_prompt}"
-        # AGY CLI 每次冷启动语言服务与插件约需 35~45 秒，超时下限提升至 150 秒并关闭无关技能展开
+            msg = "当前启用的是 AGY CLI 模式，但本机未找到 agy 命令。请先安装登录或切换为 API Key 账号。"
+            fb_res = _try_fallback(msg)
+            if fb_res is not None:
+                return fb_res
+            return False, msg, call_meta
+        if allow_tools:
+            prompt_text = f"{system_prompt}\n\n{user_prompt}"
+        else:
+            prompt_text = (
+                "【执行约束】请仅根据下方提供的邮件/文本上下文直接输出最终结果，"
+                "不要调用任何 MCP 工具、文件读写或终端命令。\n\n"
+                f"{system_prompt}\n\n{user_prompt}"
+            )
+        # AGY CLI 每次冷启动语言服务与插件约需 35~45 秒，超时下限提升至 150 秒；
+        # 附加 --dangerously-skip-permissions 防止无头模式下触发 mcp 权限自动拒绝导致无输出
         cli_timeout = max(int(timeout or 45), 150)
         try:
             proc = subprocess.run(
-                [agy_bin, "-p", prompt_text, "--effort", "low", "--disable-slash-commands"],
+                [
+                    agy_bin,
+                    "-p",
+                    prompt_text,
+                    "--effort",
+                    "low",
+                    "--disable-slash-commands",
+                    "--dangerously-skip-permissions",
+                ],
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
@@ -663,13 +763,19 @@ def call_active_ai_agent(
             err = (proc.stderr or "").strip()
             if proc.returncode == 0 and out:
                 return True, out, call_meta
-            return False, (
-                f"AGY CLI 当前版本不支持无头 `-p` 调用（{err[:160] or f'返回码 {proc.returncode}'}）。"
-                "请在「系统设置」中为该账号填入 API Key，或切换启用 Kimi / DeepSeek / 通义千问 / Gemini API。"
-            ), call_meta
+            err_msg, is_net = _format_agy_cli_error(err, proc.returncode)
+            if is_net:
+                fb_res = _try_fallback(err_msg)
+                if fb_res is not None:
+                    return fb_res
+            return False, err_msg, call_meta
         except Exception as e:
             call_meta["latency_ms"] = int((time.time() - t0) * 1000)
-            return False, f"调用 AGY CLI 失败：{e}", call_meta
+            err_msg = f"调用 AGY CLI 失败：{e}"
+            fb_res = _try_fallback(err_msg)
+            if fb_res is not None:
+                return fb_res
+            return False, err_msg, call_meta
 
     # 2. API Key 模式（OpenAI 兼容 chat/completions）
     if not api_key:

@@ -39,11 +39,15 @@ READONLY_TOOL_NAMES = {
     "case_list",
     "case_detail",
     "case_stats",
+    "agent_list",
 }
 
 WRITE_TOOL_NAMES = {
     "mail_draft_create",
     "todo_create",
+    "case_propose_create",
+    "case_propose_task",
+    "case_update_stage",
 }
 
 
@@ -184,6 +188,14 @@ def get_openai_tools_schema(mode: str = "safe") -> list[dict[str, Any]]:
         {
             "type": "function",
             "function": {
+                "name": "agent_list",
+                "description": "查看 0~7 岗位所有在岗 AI 员工名单（含 agent_id、岗位、职责与已授权 MCP 工具），分配任务前可先查此表",
+                "parameters": {"type": "object", "properties": {}},
+            },
+        },
+        {
+            "type": "function",
+            "function": {
                 "name": "case_stats",
                 "description": "获取全生命周期跟单中心各阶段与状态统计数量",
                 "parameters": {"type": "object", "properties": {}},
@@ -257,6 +269,64 @@ def get_openai_tools_schema(mode: str = "safe") -> list[dict[str, Any]]:
                             },
                         },
                         "required": ["title"],
+                    },
+                },
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "case_propose_create",
+                    "description": "由 AI CEO 创建一条新订单跟单（order，含售前/发货/售后3阶段）或专项事务（ops，无阶段）；强制进入待转区，须董事长批准立项后才进入正式流程",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "title": {"type": "string", "description": "跟单/专项标题"},
+                            "case_type": {"type": "string", "description": "order（订单跟单）或 ops（专项事务）"},
+                            "cli_name": {"type": "string", "description": "客户名称（可选）"},
+                            "cli_id": {"type": "string", "description": "客户编号（可选）"},
+                            "order_no": {"type": "string", "description": "客户订单号（可选）"},
+                            "source_channel": {"type": "string", "description": "来源渠道，如 微信/邮件/CEO对话"},
+                            "raw_requirement": {"type": "string", "description": "需求原文或专项说明"},
+                            "offer_ids": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": "关联报价编号列表（可选）",
+                            },
+                        },
+                        "required": ["title"],
+                    },
+                },
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "case_propose_task",
+                    "description": "当对话涉及需要落地执行的业务任务时调用：在界面弹出「是否正式分派给 AI CEO 执行？」询问框。董事长点击「是」后，由 AI CEO 自行拆解并调度下属角色完成，最后给出处理记录与验收方法。",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "case_id": {"type": "string", "description": "关联跟单编号 CASE-... 或 OPS-..."},
+                            "instruction": {"type": "string", "description": "清晰的任务目标与要求"},
+                            "reason": {"type": "string", "description": "预计拆解思路或将调度的岗位说明（可选）"},
+                            "agent_id": {"type": "string", "description": "可选，默认由 AI CEO（0_ceo）统一统筹调度下属完成"},
+                        },
+                        "required": ["case_id", "instruction"],
+                    },
+                },
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "case_update_stage",
+                    "description": "修改订单类跟单的阶段（仅支持 presale=售前 / shipping=发货 / aftersale=售后；专项事务无阶段不可改）",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "case_id": {"type": "string", "description": "订单跟单编号 CASE-..."},
+                            "stage": {"type": "string", "description": "目标阶段：presale（售前）、shipping（发货）或 aftersale（售后）"},
+                            "reason": {"type": "string", "description": "变更原因说明（可选）"},
+                        },
+                        "required": ["case_id", "stage"],
                     },
                 },
             },
@@ -418,6 +488,22 @@ def execute_erp_tool(name: str, arguments: dict[str, Any], mode: str = "safe") -
             res = get_todo_tree(view=str(args.get("view") or "active"), keyword=str(args.get("keyword") or ""))
             return json.dumps(_json_safe(res), ensure_ascii=False)
 
+        if name == "agent_list":
+            from Sills.db_agent_employee import list_agents
+            agents = list_agents(enabled_only=True)
+            brief = [
+                {
+                    "agent_id": a["agent_id"],
+                    "name": a["name"],
+                    "dept_code": a.get("dept_code"),
+                    "role_type": a.get("role_type"),
+                    "description": a.get("description") or "",
+                    "allowed_mcp_tools": a.get("allowed_mcp_tools") or [],
+                }
+                for a in agents
+            ]
+            return json.dumps(_json_safe({"total": len(brief), "agents": brief}), ensure_ascii=False)
+
         if name == "case_stats":
             from Sills.db_case import get_case_stats
             return json.dumps(_json_safe(get_case_stats()), ensure_ascii=False)
@@ -460,6 +546,85 @@ def execute_erp_tool(name: str, arguments: dict[str, Any], mode: str = "safe") -
                 steps=args.get("steps") if isinstance(args.get("steps"), list) else [],
             )
             return json.dumps(_json_safe({"success": ok, "message": msg, "task": task}), ensure_ascii=False)
+
+        if name == "case_propose_create":
+            from Sills.db_case import create_case, sanitize_offer_ids
+            ctype = str(args.get("case_type") or "order").strip().lower()
+            if ctype not in ("order", "rma", "ops"):
+                ctype = "order"
+            valid_offers, _ = sanitize_offer_ids(args.get("offer_ids") or [])
+            c = create_case(
+                title=str(args.get("title") or "").strip() or "CEO 新建跟单",
+                case_type=ctype,
+                source_channel=str(args.get("source_channel") or "CEO对话").strip(),
+                cli_id=str(args.get("cli_id") or "").strip(),
+                cli_name=str(args.get("cli_name") or "").strip(),
+                order_no=str(args.get("order_no") or "").strip(),
+                raw_requirement=str(args.get("raw_requirement") or "").strip(),
+                offer_ids=valid_offers,
+                created_by="ceo",
+                manual_create=False,
+            )
+            return json.dumps(_json_safe({
+                "success": True,
+                "message": f"已创建到待转区（{c['case_id']}），须董事长批准立项后进入正式流程",
+                "approval_card": {
+                    "kind": "pending_case",
+                    "case_id": c["case_id"],
+                    "case_type": c["case_type"],
+                    "title": c["title"],
+                    "cli_name": c.get("cli_name") or "",
+                },
+                "case": {"case_id": c["case_id"], "status": c["status"], "stage": c["stage"], "title": c["title"]},
+            }), ensure_ascii=False)
+
+        if name == "case_propose_task":
+            from Sills.db_agent_employee import get_agent_by_dept
+            from Sills.db_case import propose_case_task
+            case_id = str(args.get("case_id") or "").strip()
+            instruction = str(args.get("instruction") or "").strip()
+            reason = str(args.get("reason") or "").strip()
+            # 董事长只分派给 AI CEO，由 CEO 自行拆解并调度下属角色完成
+            ceo_ag = get_agent_by_dept("0_ceo")
+            if not ceo_ag:
+                return json.dumps({"success": False, "error": "未找到 AI CEO（0_ceo）岗位配置"}, ensure_ascii=False)
+            ok, msg, task = propose_case_task(
+                case_id=case_id,
+                agent_id=ceo_ag["agent_id"],
+                agent_name=ceo_ag["name"],
+                instruction=instruction,
+                proposed_by="ceo",
+                reason=reason,
+            )
+            return json.dumps(_json_safe({
+                "success": ok,
+                "message": "已弹出正式分派询问框，等待董事长点击「是，正式分派」后由 AI CEO 自行拆解并调度下属完成。" if ok else msg,
+                "approval_card": {
+                    "kind": "pending_task",
+                    "case_id": case_id,
+                    "task_id": (task or {}).get("id", ""),
+                    "agent_id": ceo_ag["agent_id"],
+                    "agent_name": ceo_ag["name"],
+                    "instruction": instruction,
+                    "reason": reason,
+                } if ok else None,
+                "task": task,
+            }), ensure_ascii=False)
+
+        if name == "case_update_stage":
+            from Sills.db_case import update_case_stage_by_actor
+            ok, msg, updated = update_case_stage_by_actor(
+                case_id=str(args.get("case_id") or "").strip(),
+                new_stage=str(args.get("stage") or "").strip(),
+                actor_role="ceo",
+                reason=str(args.get("reason") or "").strip(),
+            )
+            return json.dumps(_json_safe({
+                "success": ok,
+                "message": msg,
+                "case_id": (updated or {}).get("case_id", ""),
+                "stage": (updated or {}).get("stage", ""),
+            }), ensure_ascii=False)
 
         return json.dumps({"error": f"未知工具: {name}"}, ensure_ascii=False)
     except Exception as e:

@@ -390,7 +390,59 @@ def register_case_tools(mcp: MCPServer, role: str = "readonly") -> None:
                 event_type="tracker_confirm",
                 title="6.跟单员通过 MCP 提交标准验收确认",
                 content=note or "跟单标准体检全部通过，满足关单条件。",
-                stage="验收通过",
+                stage="售后",
                 actor_role="6_tracker",
             )
             return {"success": True, "case_id": case_id, "tracker_confirmed": 1}
+
+    @mcp.tool()
+    def agent_list() -> dict[str, Any]:
+        """查看 0~7 岗位所有在岗 AI 员工名单（含 agent_id、岗位与已授权 MCP 工具）。"""
+        from Sills.db_agent_employee import list_agents
+        agents = call_sills(list_agents, enabled_only=True)
+        return {
+            "total": len(agents),
+            "agents": [
+                {
+                    "agent_id": a["agent_id"],
+                    "name": a["name"],
+                    "dept_code": a.get("dept_code"),
+                    "description": a.get("description") or "",
+                    "allowed_mcp_tools": a.get("allowed_mcp_tools") or [],
+                }
+                for a in agents
+            ],
+        }
+
+    if role in ("ceo", "chairman", "full"):
+        @mcp.tool()
+        def case_propose_task(case_id: str, instruction: str, reason: str = "", agent_id: str = "") -> dict[str, Any]:
+            """对话中涉及落地执行任务时调用：弹出「是否正式分派给 AI CEO 执行」询问框，董事长点击是后由 CEO 自行拆解并调度下属完成。"""
+            from Sills.db_agent_employee import get_agent_by_dept
+            from Sills.db_case import propose_case_task
+            ceo_ag = call_sills(get_agent_by_dept, "0_ceo")
+            if not ceo_ag:
+                return {"success": False, "message": "未找到 AI CEO（0_ceo）岗位配置"}
+            ok, msg, task = call_sills(
+                propose_case_task,
+                case_id=case_id,
+                agent_id=ceo_ag["agent_id"],
+                agent_name=ceo_ag["name"],
+                instruction=instruction,
+                proposed_by="ceo",
+                reason=reason,
+            )
+            return {"success": ok, "message": msg, "case_id": case_id, "task": task}
+
+        @mcp.tool()
+        def case_update_stage(case_id: str, stage: str, reason: str = "") -> dict[str, Any]:
+            """修改订单类跟单的阶段（presale=售前 / shipping=发货 / aftersale=售后；专项事务无阶段不可改）。"""
+            from Sills.db_case import update_case_stage_by_actor
+            ok, msg, updated = call_sills(
+                update_case_stage_by_actor,
+                case_id=case_id,
+                new_stage=stage,
+                actor_role="ceo",
+                reason=reason,
+            )
+            return {"success": ok, "message": msg, "case_id": (updated or {}).get("case_id", ""), "stage": (updated or {}).get("stage", "")}

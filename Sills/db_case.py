@@ -20,22 +20,41 @@ from typing import Any, Optional
 from Sills.base import get_db_connection
 
 DEFAULT_ORDER_STAGES: list[dict[str, str]] = [
-    {"id": "inquiry", "label": "询价"},
-    {"id": "order", "label": "下单"},
-    {"id": "payment", "label": "收款"},
-    {"id": "purchase", "label": "采购"},
-    {"id": "warehouse", "label": "入库"},
+    {"id": "presale", "label": "售前"},
     {"id": "shipping", "label": "发货"},
-    {"id": "rma", "label": "退款退货"},
-    {"id": "accepted", "label": "验收通过"},
+    {"id": "aftersale", "label": "售后"},
 ]
 
-DEFAULT_OPS_STAGES: list[dict[str, str]] = [
-    {"id": "init", "label": "立项"},
-    {"id": "collect", "label": "资料收集"},
-    {"id": "review", "label": "复核整理"},
-    {"id": "done", "label": "验收归档"},
-]
+# 专项事务无阶段
+DEFAULT_OPS_STAGES: list[dict[str, str]] = []
+
+LEGACY_STAGE_MAP: dict[str, str] = {
+    "inquiry": "presale",
+    "order": "presale",
+    "payment": "presale",
+    "purchase": "presale",
+    "warehouse": "presale",
+    "presale": "presale",
+    "售前": "presale",
+    "shipping": "shipping",
+    "发货": "shipping",
+    "rma": "aftersale",
+    "accepted": "aftersale",
+    "aftersale": "aftersale",
+    "售后": "aftersale",
+}
+
+ORDER_STAGE_LABELS: dict[str, str] = {s["id"]: s["label"] for s in DEFAULT_ORDER_STAGES}
+
+
+def normalize_order_stage(raw_stage: str) -> str:
+    """将旧 8 阶段或中文阶段名规范化为售前/发货/售后三阶段 ID。"""
+    key = str(raw_stage or "").strip().lower()
+    if key in LEGACY_STAGE_MAP:
+        return LEGACY_STAGE_MAP[key]
+    if str(raw_stage or "").strip() in LEGACY_STAGE_MAP:
+        return LEGACY_STAGE_MAP[str(raw_stage).strip()]
+    return "presale"
 
 
 def _fmt_dt(val: Any) -> str:
@@ -127,6 +146,42 @@ def ensure_case_tables() -> None:
             cur.execute("CREATE INDEX IF NOT EXISTS idx_case_mail ON uni_case(source_mail_id)")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_case_event_case ON uni_case_event(case_id, event_id DESC)")
         conn.commit()
+    migrate_case_stages_to_3()
+
+
+def migrate_case_stages_to_3() -> int:
+    """幂等迁移：将存量旧 8 阶段订单归并为售前/发货/售后 3 阶段，将 ops 专项阶段清空。"""
+    order_stages_str = json.dumps(DEFAULT_ORDER_STAGES, ensure_ascii=False)
+    updated_cnt = 0
+    try:
+        with get_db_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT case_id, case_type, stage, stages_json FROM uni_case")
+                rows = _fetch_dicts(cur)
+                for r in rows:
+                    cid = r["case_id"]
+                    ctype = r.get("case_type") or "order"
+                    if ctype == "ops":
+                        if (r.get("stage") or "") != "" or (r.get("stages_json") or "[]") != "[]":
+                            cur.execute(
+                                "UPDATE uni_case SET stage = '', stages_json = '[]' WHERE case_id = %s",
+                                (cid,),
+                            )
+                            updated_cnt += 1
+                    else:
+                        new_stage = normalize_order_stage(r.get("stage") or "")
+                        parsed_stages = _parse_json(r.get("stages_json"), [])
+                        stage_ids = [s.get("id") for s in parsed_stages if isinstance(s, dict)]
+                        if stage_ids != ["presale", "shipping", "aftersale"] or (r.get("stage") or "") != new_stage:
+                            cur.execute(
+                                "UPDATE uni_case SET stage = %s, stages_json = %s WHERE case_id = %s",
+                                (new_stage, order_stages_str, cid),
+                            )
+                            updated_cnt += 1
+            conn.commit()
+    except Exception as e:
+        print(f"[db_case] 阶段迁移跳过或异常: {e}")
+    return updated_cnt
 
 
 def _fetch_one_dict(cur) -> Optional[dict[str, Any]]:
@@ -151,9 +206,13 @@ def _fetch_dicts(cur) -> list[dict[str, Any]]:
 def _case_row_to_dict(row: dict[str, Any]) -> dict[str, Any]:
     d = dict(row)
     ctype = d.get("case_type") or "order"
-    default_stages = DEFAULT_OPS_STAGES if ctype == "ops" else DEFAULT_ORDER_STAGES
     d["items"] = _parse_json(d.get("items_json"), [])
-    d["stages"] = _parse_json(d.get("stages_json"), default_stages) or default_stages
+    if ctype == "ops":
+        d["stages"] = []
+        d["stage"] = ""
+    else:
+        d["stages"] = [dict(s) for s in DEFAULT_ORDER_STAGES]
+        d["stage"] = normalize_order_stage(d.get("stage") or "")
     d["tasks"] = _parse_json(d.get("tasks_json"), [])
     d["offer_ids"] = _parse_json(d.get("offer_ids_json"), [])
     d["order_ids"] = _parse_json(d.get("order_ids_json"), [])
@@ -170,8 +229,10 @@ def _case_row_to_dict(row: dict[str, Any]) -> dict[str, Any]:
     else:
         d["auto_close_after"] = ""
     tasks = d["tasks"]
-    d["pending_review_count"] = sum(1 for t in tasks if t.get("status") == "pending_review")
-    d["all_tasks_accepted"] = (len(tasks) == 0) or all(t.get("status") == "accepted" for t in tasks)
+    active_tasks = [t for t in tasks if t.get("status") != "cancelled"]
+    d["pending_approval_count"] = sum(1 for t in active_tasks if t.get("status") == "pending_approval")
+    d["pending_review_count"] = sum(1 for t in active_tasks if t.get("status") == "pending_review")
+    d["all_tasks_accepted"] = (len(active_tasks) == 0) or all(t.get("status") == "accepted" for t in active_tasks)
     return d
 
 
@@ -245,8 +306,12 @@ def create_case(
     （status='pending_review'），须经董事长在页面点击「同意进入」后转为 active。
     """
     ctype = case_type if case_type in ("order", "rma", "ops") else "order"
-    stages = [dict(s) for s in (DEFAULT_OPS_STAGES if ctype == "ops" else DEFAULT_ORDER_STAGES)]
-    init_stage = stage or stages[0]["id"]
+    if ctype == "ops":
+        stages = []
+        init_stage = ""
+    else:
+        stages = [dict(s) for s in DEFAULT_ORDER_STAGES]
+        init_stage = normalize_order_stage(stage) if stage else "presale"
     case_id = _gen_case_id(ctype)
     init_status = "active" if manual_create else "pending_review"
     with get_db_connection() as conn:
@@ -405,6 +470,7 @@ def get_case_stats() -> dict[str, Any]:
     for c in order_cases:
         if c["status"] == "active":
             stage_counts[c["stage"]] = stage_counts.get(c["stage"], 0) + 1
+    pending_approval_tasks = sum(c["pending_approval_count"] for c in cases if c["status"] == "active")
     pending_review = sum(c["pending_review_count"] for c in cases if c["status"] == "active")
     finance_warn = sum(1 for c in order_cases if c["status"] == "active" and c["finance_status"] == "warn")
     ready_to_close = sum(
@@ -416,17 +482,21 @@ def get_case_stats() -> dict[str, Any]:
             cur.execute("SELECT COUNT(*) AS cnt FROM uni_case WHERE status = 'pending_review'")
             staging_row = _fetch_one_dict(cur)
     staging_pending = int((staging_row or {}).get("cnt") or 0)
+    order_active = sum(1 for c in order_cases if c["status"] == "active")
+    ops_active = sum(1 for c in ops_cases if c["status"] == "active")
     return {
         "order_total": len(order_cases),
-        "order_active": sum(1 for c in order_cases if c["status"] == "active"),
+        "order_active": order_active,
         "ops_total": len(ops_cases),
-        "ops_active": sum(1 for c in ops_cases if c["status"] == "active"),
+        "ops_active": ops_active,
+        "active_total": order_active + ops_active,
         "archived_total": sum(1 for c in cases if c["status"] == "closed"),
         "staging_pending": staging_pending,
+        "pending_approval_tasks": pending_approval_tasks,
         "pending_review": pending_review,
         "finance_warn": finance_warn,
         "ready_to_close": ready_to_close,
-        "badge_total": pending_review + finance_warn + ready_to_close + staging_pending,
+        "badge_total": pending_approval_tasks + pending_review + finance_warn + staging_pending,
         "stage_counts": stage_counts,
     }
 
@@ -544,6 +614,118 @@ def add_case_task(
     return task
 
 
+def propose_case_task(
+    case_id: str,
+    agent_id: str,
+    agent_name: str,
+    instruction: str,
+    proposed_by: str = "ceo",
+    reason: str = "",
+) -> tuple[bool, str, Optional[dict[str, Any]]]:
+    """生成一条「待董事长批准执行 (pending_approval)」的任务提案，不直接唤醒 Agent。"""
+    c = get_case_detail(case_id)
+    if not c:
+        return False, f"未找到跟单 {case_id}", None
+    if c.get("status") == "closed":
+        return False, "该跟单已归档，无法新增任务", None
+    stages = c.get("stages") or []
+    stage_label = ""
+    if c.get("case_type") != "ops":
+        stage_label = next((s["label"] for s in stages if s["id"] == c.get("stage")), ORDER_STAGE_LABELS.get(c.get("stage") or "", "售前"))
+    else:
+        stage_label = "专项"
+    tasks = list(c.get("tasks") or [])
+    task_id = f"T{datetime.now().strftime('%H%M%S')}{random.randint(10, 99)}"
+    task = {
+        "id": task_id,
+        "stage": stage_label,
+        "agent_id": agent_id,
+        "agent_name": agent_name,
+        "version": 1,
+        "status": "pending_approval",
+        "proposed_by": proposed_by or "ceo",
+        "propose_reason": reason or "",
+        "instruction": (instruction or "").strip(),
+        "mcps": [],
+        "summary": (instruction or "").strip()[:240],
+        "detail": "",
+        "reject_history": [],
+        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    tasks.append(task)
+    update_case_fields(case_id, {"tasks": tasks})
+    append_case_event(
+        case_id=case_id,
+        stage=stage_label,
+        actor_role=proposed_by or "ceo",
+        agent_id=agent_id,
+        event_type="task_proposed",
+        title=f"AI CEO 建议派发给【{agent_name}】（待董事长批准执行）",
+        content=f"任务指令：{task['instruction']}" + (f"\n安排理由：{reason}" if reason else ""),
+        payload={"task_id": task_id, "agent_id": agent_id},
+    )
+    return True, "已生成待审批任务（待董事长批准后执行）", task
+
+
+def cancel_case_task(case_id: str, task_id: str, reason: str = "", actor: str = "chairman") -> tuple[bool, str]:
+    """董事长驳回取消待批准任务（不执行）。"""
+    c = get_case_detail(case_id)
+    if not c:
+        return False, "跟单不存在"
+    tasks = list(c.get("tasks") or [])
+    target = next((t for t in tasks if t.get("id") == task_id), None)
+    if not target:
+        return False, "任务不存在"
+    if target.get("status") not in ("pending_approval", "pending_review"):
+        return False, f"当前任务状态（{target.get('status')}）不可取消"
+    target["status"] = "cancelled"
+    target["cancel_reason"] = (reason or "").strip()
+    target["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    update_case_fields(case_id, {"tasks": tasks})
+    append_case_event(
+        case_id=case_id,
+        stage=target.get("stage") or "",
+        actor_role=actor or "chairman",
+        agent_id=target.get("agent_id") or "",
+        event_type="task_cancelled",
+        title=f"董事长驳回取消【{target.get('agent_name')}】待执行任务",
+        content=reason or "董事长决定暂不执行此任务。",
+    )
+    return True, "已驳回并取消该待执行任务"
+
+
+def update_case_stage_by_actor(
+    case_id: str,
+    new_stage: str,
+    actor_role: str = "chairman",
+    reason: str = "",
+) -> tuple[bool, str, Optional[dict[str, Any]]]:
+    """修改订单类 Case 的阶段（售前/发货/售后）；专项事务无阶段自动拦截。"""
+    c = get_case_detail(case_id)
+    if not c:
+        return False, f"跟单 {case_id} 不存在", None
+    if c.get("case_type") == "ops":
+        return False, "专项事务没有阶段，无需切换阶段", c
+    if c.get("status") == "closed":
+        return False, "该单已归档，请先恢复后再修改阶段", c
+    norm = normalize_order_stage(new_stage)
+    old_stage = c.get("stage") or "presale"
+    old_lbl = ORDER_STAGE_LABELS.get(old_stage, old_stage)
+    new_lbl = ORDER_STAGE_LABELS.get(norm, norm)
+    updated = update_case_fields(case_id, {"stage": norm})
+    actor_cn = "AI CEO" if actor_role == "ceo" else "董事长"
+    append_case_event(
+        case_id=case_id,
+        stage=new_lbl,
+        actor_role=actor_role or "chairman",
+        event_type="stage_change",
+        title=f"{actor_cn}切换阶段：{old_lbl} → {new_lbl}",
+        content=reason or "",
+    )
+    return True, f"已将 {case_id} 阶段更新为「{new_lbl}」", updated
+
+
 def accept_case_task(case_id: str, task_id: str, note: str = "") -> tuple[bool, str]:
     """董事长验收通过指定任务。"""
     c = get_case_detail(case_id)
@@ -617,10 +799,10 @@ def close_case_strict(case_id: str, note: str = "", force: bool = True, actor: s
         return False, "原因/备注不能为空，请说明关闭或归档原因"
 
     tasks = c.get("tasks") or []
-    unaccepted_cnt = sum(1 for t in tasks if t.get("status") != "accepted")
+    unaccepted_cnt = sum(1 for t in tasks if t.get("status") not in ("accepted", "cancelled"))
     stages = c.get("stages") or []
-    final_stage = stages[-1]["id"] if stages else ("done" if c.get("case_type") == "ops" else "accepted")
-    final_label = stages[-1]["label"] if stages else "已关闭归档"
+    final_stage = stages[-1]["id"] if stages else ""
+    final_label = stages[-1]["label"] if stages else "专项归档"
 
     is_close = str(action or "archive").lower() == "close"
     update_case_fields(case_id, {"status": "closed", "stage": final_stage})

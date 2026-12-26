@@ -8,9 +8,9 @@
     <script>
         (function() {
             // Apply saved theme immediately before CSS loads
-            var savedTheme = localStorage.getItem('theme');
+            var savedTheme = localStorage.getItem('theme') || 'system';
             var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-            if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+            if (savedTheme === 'dark' || (savedTheme === 'system' && prefersDark)) {
                 document.documentElement.setAttribute('data-theme', 'dark');
             }
         })();
@@ -1084,14 +1084,6 @@
                     </svg>
                 </button>
                 <div class="topbar-dropdown">
-                    {% if current_user and current_user.rule == '3' %}
-                    <a href="/operator" data-nav-link data-popout="1" class="topbar-dd-item {% if active_page == 'operator' %}active{% endif %}">
-                        <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                        </svg>
-                        <span>AI 操作员</span>
-                    </a>
-                    {% endif %}
                     <a href="/daily" data-nav-link data-popout="1" class="topbar-dd-item {% if active_page == 'daily' %}active{% endif %}">
                         <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
@@ -1110,14 +1102,33 @@
 
         <!-- 右侧紧凑工具区 -->
         <div class="topbar-right">
-            <button type="button" class="topbar-icon-btn" onclick="toggleTheme()" title="切换深色/浅色模式">
-                <svg class="theme-toggle-icon sun-icon" width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
-                </svg>
-                <svg class="theme-toggle-icon moon-icon" width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="display: none;">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
-                </svg>
-            </button>
+            <div class="topbar-user" id="topbarThemeWrap">
+                <button type="button" class="topbar-icon-btn" id="topbarThemeBtn" onclick="toggleTopbarDropdown(this, event)" title="外观主题：白天 / 夜晚 / 跟随系统">
+                    <svg class="theme-toggle-icon sun-icon" width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                    </svg>
+                    <svg class="theme-toggle-icon moon-icon" width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="display: none;">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                    </svg>
+                    <svg class="theme-toggle-icon sys-icon" width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="display: none;">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                    </svg>
+                </button>
+                <div class="topbar-dropdown" style="min-width: 152px;">
+                    <button type="button" class="topbar-dd-item theme-opt-btn" data-theme-opt="light" onclick="setThemeMode('light')" style="width:100%;border:none;background:transparent;cursor:pointer;text-align:left;">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                        <span>白天模式</span>
+                    </button>
+                    <button type="button" class="topbar-dd-item theme-opt-btn" data-theme-opt="dark" onclick="setThemeMode('dark')" style="width:100%;border:none;background:transparent;cursor:pointer;text-align:left;">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                        <span>夜晚模式</span>
+                    </button>
+                    <button type="button" class="topbar-dd-item theme-opt-btn" data-theme-opt="system" onclick="setThemeMode('system')" style="width:100%;border:none;background:transparent;cursor:pointer;text-align:left;">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                        <span>跟随系统</span>
+                    </button>
+                </div>
+            </div>
 
             <div class="topbar-user">
                 <button type="button" class="topbar-user-btn" onclick="toggleTopbarDropdown(this, event)">
@@ -1172,9 +1183,6 @@
         </div>
         <div class="topbar-mobile-sec">系统工具</div>
         <div class="topbar-mobile-grid">
-            {% if current_user and current_user.rule == '3' %}
-            <a href="/operator" data-nav-link class="topbar-dd-item {% if active_page == 'operator' %}active{% endif %}"><span>AI 操作员</span></a>
-            {% endif %}
             <a href="/daily" data-nav-link class="topbar-dd-item {% if active_page == 'daily' %}active{% endif %}"><span>动态参数</span></a>
             <a href="/datacenter" data-nav-link class="topbar-dd-item {% if active_page == 'datacenter' %}active{% endif %}"><span>数据中心</span></a>
         </div>
@@ -1255,34 +1263,61 @@
         });
     </script>
 
-    <!-- Theme Toggle Script -->
+    <!-- Theme Toggle Script (白天 / 夜晚 / 跟随系统) -->
     <script>
-        (function() {
-            // Theme was already set in head, just update icons
-            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-            updateThemeIcons(isDark);
-        })();
+        function getThemeMode() {
+            const v = localStorage.getItem('theme');
+            return (v === 'light' || v === 'dark' || v === 'system') ? v : 'system';
+        }
+
+        function applyThemeMode(mode) {
+            const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            const useDark = mode === 'dark' || (mode === 'system' && prefersDark);
+            if (useDark) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            } else {
+                document.documentElement.removeAttribute('data-theme');
+            }
+            updateThemeIcons(mode);
+        }
+
+        function setThemeMode(mode) {
+            const next = (mode === 'light' || mode === 'dark' || mode === 'system') ? mode : 'system';
+            localStorage.setItem('theme', next);
+            applyThemeMode(next);
+            document.getElementById('topbarThemeWrap')?.classList.remove('open');
+        }
 
         function toggleTheme() {
-            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            const order = ['light', 'dark', 'system'];
+            const cur = getThemeMode();
+            setThemeMode(order[(order.indexOf(cur) + 1) % order.length]);
+        }
 
-            if (isDark) {
-                document.documentElement.removeAttribute('data-theme');
-                localStorage.setItem('theme', 'light');
-                updateThemeIcons(false);
-            } else {
-                document.documentElement.setAttribute('data-theme', 'dark');
-                localStorage.setItem('theme', 'dark');
-                updateThemeIcons(true);
+        function updateThemeIcons(mode) {
+            const m = (mode === 'light' || mode === 'dark' || mode === 'system') ? mode : getThemeMode();
+            document.querySelectorAll('.sun-icon').forEach(el => el.style.display = m === 'light' ? 'block' : 'none');
+            document.querySelectorAll('.moon-icon').forEach(el => el.style.display = m === 'dark' ? 'block' : 'none');
+            document.querySelectorAll('.sys-icon').forEach(el => el.style.display = m === 'system' ? 'block' : 'none');
+            document.querySelectorAll('.theme-opt-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.themeOpt === m);
+            });
+            const labelMap = { light: '白天模式', dark: '夜晚模式', system: '跟随系统' };
+            const trig = document.getElementById('topbarThemeBtn');
+            if (trig) trig.title = `当前主题：${labelMap[m] || '跟随系统'}（点击切换）`;
+        }
+
+        (function initThemeSync() {
+            applyThemeMode(getThemeMode());
+            if (window.matchMedia) {
+                const mq = window.matchMedia('(prefers-color-scheme: dark)');
+                const onChange = () => {
+                    if (getThemeMode() === 'system') applyThemeMode('system');
+                };
+                if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onChange);
+                else if (typeof mq.addListener === 'function') mq.addListener(onChange);
             }
-        }
-
-        function updateThemeIcons(isDark) {
-            const sunIcons = document.querySelectorAll('.sun-icon');
-            const moonIcons = document.querySelectorAll('.moon-icon');
-            sunIcons.forEach(icon => icon.style.display = isDark ? 'block' : 'none');
-            moonIcons.forEach(icon => icon.style.display = isDark ? 'none' : 'block');
-        }
+        })();
     </script>
 
     <!-- 表格列宽调整功能 -->
