@@ -13,18 +13,6 @@
             if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
                 document.documentElement.setAttribute('data-theme', 'dark');
             }
-
-            // Apply saved sidebar width & collapsed state immediately before body parses
-            var savedSidebarWidth = localStorage.getItem('sidebarWidth');
-            if (savedSidebarWidth) {
-                var style = document.createElement('style');
-                style.id = 'sidebar-width-init';
-                style.textContent = '.sidebar { width: ' + savedSidebarWidth + 'px !important; }';
-                document.head.appendChild(style);
-                if (parseInt(savedSidebarWidth, 10) <= 150) {
-                    document.documentElement.setAttribute('data-sidebar-collapsed', '1');
-                }
-            }
         })();
     </script>
     <title>UniUltra 开放平台</title>
@@ -37,426 +25,496 @@
     </style>
     <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}?v=2.0">
     <style>
-        /* Sidebar Enhancements */
-        .sidebar {
-            background: linear-gradient(180deg, rgba(15, 23, 42, 0.98) 0%, rgba(30, 41, 59, 0.98) 100%);
-            position: relative;
-            min-width: 60px !important;
-            max-width: 400px !important;
-            flex: 0 0 auto !important;
-            width: 260px;
+        /* ==================== 48px 紧致顶部导航栏 (随亮/暗主题切换) ==================== */
+        body {
+            flex-direction: column !important;
+            height: 100vh;
+            overflow: hidden;
         }
 
-        /* Sidebar Header */
-        .sidebar-header {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            padding: 1rem 1.25rem;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-        }
-
-        .sidebar-mobile-toggle {
-            display: none;
-            background: transparent;
-            border: none;
-            color: rgba(241, 245, 249, 0.7);
-            padding: 0.5rem;
-            cursor: pointer;
-            border-radius: 6px;
-            transition: all 0.2s;
-        }
-
-        .sidebar-mobile-toggle:hover {
-            background: rgba(255, 255, 255, 0.1);
-            color: #fff;
-        }
-
-        .sidebar-mobile-toggle svg {
-            width: 20px;
-            height: 20px;
-        }
-
-        .sidebar-header .sidebar-logo {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-        }
-
-        /* Main Content - no navbar */
         .main-content {
+            flex: 1 !important;
+            min-height: 0 !important;
+            width: 100% !important;
             padding-top: 0 !important;
         }
 
         .main-content .container {
-            padding-top: 1.5rem;
+            padding-top: 1.25rem;
         }
 
-        /* 侧边栏拖动条 */
-        .sidebar-resizer {
-            position: absolute;
-            right: 0;
-            top: 0;
-            bottom: 0;
-            width: 6px;
-            cursor: col-resize;
-            background: transparent;
-            z-index: 10;
-            transition: background 0.2s;
-        }
-
-        .sidebar-resizer:hover,
-        .sidebar-resizer.dragging {
-            background: var(--primary, #6366F1);
-        }
-
-        .sidebar-resizer::after {
-            content: '';
-            position: absolute;
-            right: -2px;
-            top: 50%;
-            transform: translateY(-50%);
-            width: 4px;
-            height: 40px;
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 2px;
-            opacity: 0;
-            transition: opacity 0.2s;
-        }
-
-        .sidebar-resizer:hover::after {
-            opacity: 1;
-        }
-
-        /* 侧边栏收缩模式 - 只显示图标（同时支持首帧 data-sidebar-collapsed 防抖动） */
-        .sidebar.collapsed .logo-text,
-        .sidebar.collapsed .menu-item span,
-        .sidebar.collapsed .menu-section,
-        .sidebar.collapsed .submenu,
-        html[data-sidebar-collapsed="1"] .sidebar .logo-text,
-        html[data-sidebar-collapsed="1"] .sidebar .menu-item span,
-        html[data-sidebar-collapsed="1"] .sidebar .menu-section,
-        html[data-sidebar-collapsed="1"] .sidebar .submenu {
-            display: none;
-        }
-
-        .sidebar.collapsed .menu-item,
-        html[data-sidebar-collapsed="1"] .sidebar .menu-item {
-            justify-content: center;
-            padding: 0.75rem;
-        }
-
-        .sidebar.collapsed .menu-item .menu-icon,
-        html[data-sidebar-collapsed="1"] .sidebar .menu-item .menu-icon {
-            opacity: 1;
-        }
-
-        .sidebar.collapsed .sidebar-logo,
-        html[data-sidebar-collapsed="1"] .sidebar .sidebar-logo {
-            justify-content: center;
-            padding: 1.5rem 0.5rem;
-        }
-
-        .sidebar.collapsed .menu-group .group-title,
-        html[data-sidebar-collapsed="1"] .sidebar .menu-group .group-title {
-            justify-content: center;
-        }
-
-        .sidebar.collapsed .chevron-icon,
-        html[data-sidebar-collapsed="1"] .sidebar .chevron-icon {
-            display: none;
-        }
-
-        .sidebar-logo {
+        .topbar {
+            height: 48px;
+            flex: 0 0 48px;
+            width: 100%;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
             display: flex;
             align-items: center;
-            gap: 0.75rem;
-            padding: 1.5rem 1.5rem;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 0 0.85rem;
+            gap: 0.45rem;
+            position: relative;
+            z-index: 1200;
+            box-sizing: border-box;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
         }
 
-        .logo-icon {
-            width: 40px;
-            height: 40px;
-            border-radius: 12px;
+        [data-theme="dark"] .topbar {
+            background: #0f172a;
+            border-bottom-color: #1e293b;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+        }
+
+        .topbar-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            text-decoration: none;
+            padding-right: 0.65rem;
+            margin-right: 0.2rem;
+            border-right: 1px solid #e2e8f0;
+            flex-shrink: 0;
+        }
+
+        [data-theme="dark"] .topbar-brand {
+            border-right-color: #1e293b;
+        }
+
+        .topbar-logo-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 7px;
             display: flex;
             align-items: center;
             justify-content: center;
             overflow: hidden;
-            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+            box-shadow: 0 2px 6px rgba(99, 102, 241, 0.22);
+            flex-shrink: 0;
         }
 
-        .logo-icon img {
+        .topbar-logo-icon img {
             width: 100%;
             height: 100%;
             object-fit: contain;
         }
 
-        .logo-text {
-            font-size: 1.25rem;
+        .topbar-logo-text {
+            font-size: 1.02rem;
             font-weight: 700;
-            background: linear-gradient(135deg, #6366F1 0%, #10B981 100%);
+            letter-spacing: -0.01em;
+            background: linear-gradient(135deg, #4f46e5 0%, #059669 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            white-space: nowrap;
+        }
+
+        [data-theme="dark"] .topbar-logo-text {
+            background: linear-gradient(135deg, #818cf8 0%, #34d399 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
         }
 
-        .menu-item {
+        .topbar-nav {
             display: flex;
             align-items: center;
-            gap: 0.75rem;
-            padding: 0.75rem 1.5rem;
-            color: rgba(241, 245, 249, 0.7);
-            text-decoration: none;
-            transition: all 0.2s ease;
+            gap: 0.18rem;
+            flex: 1;
+            min-width: 0;
+            height: 100%;
+        }
+
+        .topbar-link,
+        .topbar-group-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.36rem;
+            height: 32px;
+            padding: 0 0.58rem;
+            border-radius: 7px;
+            font-size: 0.84rem;
             font-weight: 500;
-            font-size: 1.15rem;
-            position: relative;
-            margin: 0.125rem 0.75rem;
-            border-radius: 8px;
-        }
-
-        .menu-item .menu-icon {
-            width: 26px;
-            height: 26px;
-            opacity: 0.7;
-            transition: opacity 0.2s ease;
-        }
-
-        .menu-item:hover {
-            color: #F1F5F9;
-            background: rgba(99, 102, 241, 0.1);
-        }
-
-        .menu-item:hover .menu-icon {
-            opacity: 1;
-        }
-
-        .menu-item.active {
-            color: #F1F5F9;
-            background: rgba(99, 102, 241, 0.15);
-        }
-
-        .menu-item.active .menu-icon {
-            opacity: 1;
-            color: var(--primary-light);
-        }
-
-        /* Active indicator */
-        .menu-item.active::before {
-            content: '';
-            position: absolute;
-            left: 0;
-            top: 50%;
-            transform: translateY(-50%);
-            width: 3px;
-            height: 60%;
-            background: linear-gradient(180deg, #6366F1 0%, #8B5CF6 100%);
-            border-radius: 0 2px 2px 0;
-        }
-
-        .menu-section {
-            padding: 1rem 1.5rem 0.5rem;
-            font-size: 0.9rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.1em;
-            color: rgba(241, 245, 249, 0.4);
-        }
-
-        /* Sidebar Footer */
-        .sidebar-footer {
-            margin-top: auto;
-            padding: 1rem;
-            border-top: 1px solid rgba(255,255,255,0.08);
-            display: flex;
-            flex-direction: column;
-            gap: 0.5rem;
-        }
-
-        .sidebar-footer-item {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            padding: 0.6rem 0.75rem;
-            border-radius: 8px;
-            font-size: 0.85rem;
-            color: rgba(241, 245, 249, 0.7);
+            color: #475569;
+            text-decoration: none;
             background: transparent;
             border: none;
             cursor: pointer;
-            transition: all 0.2s;
-            width: 100%;
-            text-align: left;
-        }
-
-        .sidebar-footer-item:hover {
-            background: rgba(255, 255, 255, 0.08);
-            color: #fff;
-        }
-
-        .sidebar-footer-item svg {
-            flex-shrink: 0;
-        }
-
-        /* Sidebar User Dropdown */
-        .sidebar-user-dropdown {
-            position: relative;
-        }
-
-        .sidebar-user-profile {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            padding: 0.6rem 0.75rem;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
-
-        .sidebar-user-profile:hover {
-            background: rgba(255, 255, 255, 0.08);
-        }
-
-        .sidebar-user-avatar {
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, var(--primary, #6366F1) 0%, #8B5CF6 100%);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-weight: 600;
-            font-size: 0.9rem;
-            flex-shrink: 0;
-        }
-
-        .sidebar-user-info {
-            flex: 1;
-            min-width: 0;
-        }
-
-        .sidebar-user-name {
-            display: block;
-            font-size: 0.875rem;
-            font-weight: 500;
-            color: #fff;
             white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            position: relative;
+            transition: background-color 0.15s ease, color 0.15s ease;
+            flex-shrink: 0;
         }
 
-        .sidebar-user-role {
-            display: block;
-            font-size: 0.75rem;
-            color: rgba(241, 245, 249, 0.5);
+        [data-theme="dark"] .topbar-link,
+        [data-theme="dark"] .topbar-group-btn {
+            color: #cbd5e1;
         }
 
-        .sidebar-user-dropdown .chevron-icon {
-            color: rgba(241, 245, 249, 0.5);
-            transition: transform 0.2s;
+        .topbar-link:hover,
+        .topbar-group-btn:hover {
+            background: #f1f5f9;
+            color: #0f172a;
         }
 
-        .sidebar-user-dropdown:hover .chevron-icon {
-            color: #fff;
+        [data-theme="dark"] .topbar-link:hover,
+        [data-theme="dark"] .topbar-group-btn:hover {
+            background: rgba(148, 163, 184, 0.12);
+            color: #f8fafc;
         }
 
-        .sidebar-dropdown-menu {
+        .topbar-link.active,
+        .topbar-group.active > .topbar-group-btn {
+            background: rgba(79, 70, 229, 0.10);
+            color: #4f46e5;
+            font-weight: 600;
+        }
+
+        [data-theme="dark"] .topbar-link.active,
+        [data-theme="dark"] .topbar-group.active > .topbar-group-btn {
+            background: rgba(99, 102, 241, 0.22);
+            color: #a5b4fc;
+        }
+
+        .topbar-link.active::after,
+        .topbar-group.active > .topbar-group-btn::after {
+            content: '';
             position: absolute;
-            bottom: 100%;
+            left: 0.55rem;
+            right: 0.55rem;
+            bottom: -8px;
+            height: 2px;
+            border-radius: 2px 2px 0 0;
+            background: #4f46e5;
+        }
+
+        [data-theme="dark"] .topbar-link.active::after,
+        [data-theme="dark"] .topbar-group.active > .topbar-group-btn::after {
+            background: #818cf8;
+        }
+
+        .topbar-icon {
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+            opacity: 0.78;
+        }
+
+        .topbar-link.active .topbar-icon,
+        .topbar-group.active > .topbar-group-btn .topbar-icon,
+        .topbar-link:hover .topbar-icon,
+        .topbar-group-btn:hover .topbar-icon {
+            opacity: 1;
+        }
+
+        .topbar-badge {
+            display: none;
+            background: #ef4444;
+            color: #ffffff;
+            font-size: 0.68rem;
+            font-weight: 700;
+            padding: 0.05rem 0.38rem;
+            border-radius: 999px;
+            min-width: 1.1rem;
+            line-height: 1.3;
+            text-align: center;
+        }
+
+        .topbar-chevron {
+            width: 14px;
+            height: 14px;
+            opacity: 0.65;
+            transition: transform 0.15s ease;
+        }
+
+        .topbar-group.open .topbar-chevron,
+        .topbar-group:hover .topbar-chevron,
+        .topbar-user.open .topbar-chevron,
+        .topbar-user:hover .topbar-chevron {
+            transform: rotate(180deg);
+        }
+
+        /* 下拉分组 & 用户菜单 */
+        .topbar-group,
+        .topbar-user {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            height: 100%;
+        }
+
+        .topbar-dropdown {
+            position: absolute;
+            top: calc(100% - 2px);
             left: 0;
-            right: 0;
-            margin-bottom: 0.5rem;
-            background: rgba(30, 41, 59, 0.98);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 8px;
-            padding: 0.5rem;
+            min-width: 168px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 0.35rem;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.05);
             opacity: 0;
             visibility: hidden;
-            transform: translateY(10px);
-            transition: all 0.2s;
-            z-index: 100;
+            transform: translateY(4px);
+            transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s ease;
+            z-index: 1500;
         }
 
-        .sidebar-user-dropdown:hover .sidebar-dropdown-menu {
+        [data-theme="dark"] .topbar-dropdown {
+            background: #1e293b;
+            border-color: #334155;
+            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+        }
+
+        .topbar-user .topbar-dropdown {
+            left: auto;
+            right: 0;
+            min-width: 196px;
+        }
+
+        .topbar-group:hover .topbar-dropdown,
+        .topbar-group.open .topbar-dropdown,
+        .topbar-user:hover .topbar-dropdown,
+        .topbar-user.open .topbar-dropdown {
             opacity: 1;
             visibility: visible;
             transform: translateY(0);
         }
 
-        .sidebar-dropdown-item {
+        .topbar-dd-item {
             display: flex;
             align-items: center;
-            gap: 0.75rem;
-            padding: 0.6rem 0.75rem;
-            border-radius: 6px;
-            font-size: 0.85rem;
-            color: rgba(241, 245, 249, 0.8);
+            gap: 0.55rem;
+            padding: 0.46rem 0.65rem;
+            border-radius: 7px;
+            font-size: 0.84rem;
+            font-weight: 500;
+            color: #334155;
             text-decoration: none;
-            transition: all 0.2s;
+            white-space: nowrap;
+            transition: background-color 0.14s ease, color 0.14s ease;
+            position: relative;
         }
 
-        .sidebar-dropdown-item:hover {
-            background: rgba(255, 255, 255, 0.1);
-            color: #fff;
+        [data-theme="dark"] .topbar-dd-item {
+            color: #e2e8f0;
         }
 
-        .sidebar-dropdown-item.logout {
+        .topbar-dd-item:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
+        [data-theme="dark"] .topbar-dd-item:hover {
+            background: rgba(148, 163, 184, 0.14);
+            color: #ffffff;
+        }
+
+        .topbar-dd-item.active {
+            background: rgba(79, 70, 229, 0.10);
+            color: #4f46e5;
+            font-weight: 600;
+        }
+
+        [data-theme="dark"] .topbar-dd-item.active {
+            background: rgba(99, 102, 241, 0.24);
+            color: #a5b4fc;
+        }
+
+        .topbar-dd-item.logout {
+            color: #dc2626;
+        }
+
+        [data-theme="dark"] .topbar-dd-item.logout {
             color: #f87171;
         }
 
-        .sidebar-dropdown-item.logout:hover {
-            background: rgba(248, 113, 113, 0.1);
+        .topbar-dd-item.logout:hover {
+            background: rgba(239, 68, 68, 0.08);
         }
 
-        .sidebar-dropdown-divider {
+        .topbar-dd-meta {
+            padding: 0.45rem 0.65rem 0.4rem;
+            font-size: 0.74rem;
+            color: #64748b;
+            line-height: 1.45;
+        }
+
+        [data-theme="dark"] .topbar-dd-meta {
+            color: #94a3b8;
+        }
+
+        .topbar-dd-divider {
             border: none;
-            border-top: 1px solid rgba(255, 255, 255, 0.08);
-            margin: 0.5rem 0;
+            border-top: 1px solid #e2e8f0;
+            margin: 0.3rem 0;
         }
 
-        .sidebar-version {
+        [data-theme="dark"] .topbar-dd-divider {
+            border-top-color: #334155;
+        }
+
+        /* 右侧工具区 */
+        .topbar-right {
             display: flex;
             align-items: center;
-            gap: 0.5rem;
-            padding: 0.5rem 0.75rem;
-            font-size: 0.75rem;
-            color: rgba(241, 245, 249, 0.4);
+            gap: 0.35rem;
+            margin-left: auto;
+            flex-shrink: 0;
+            height: 100%;
         }
 
-        /* Collapsed sidebar footer */
-        .sidebar.collapsed .sidebar-footer-item span,
-        .sidebar.collapsed .sidebar-user-info,
-        .sidebar.collapsed .sidebar-user-dropdown .chevron-icon,
-        .sidebar.collapsed .sidebar-version span,
-        html[data-sidebar-collapsed="1"] .sidebar .sidebar-footer-item span,
-        html[data-sidebar-collapsed="1"] .sidebar .sidebar-user-info,
-        html[data-sidebar-collapsed="1"] .sidebar .sidebar-user-dropdown .chevron-icon,
-        html[data-sidebar-collapsed="1"] .sidebar .sidebar-version span {
+        .topbar-icon-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 7px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #475569;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        [data-theme="dark"] .topbar-icon-btn {
+            color: #cbd5e1;
+        }
+
+        .topbar-icon-btn:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
+        [data-theme="dark"] .topbar-icon-btn:hover {
+            background: rgba(148, 163, 184, 0.14);
+            color: #ffffff;
+        }
+
+        .topbar-user-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.42rem;
+            height: 32px;
+            padding: 0 0.45rem 0 0.25rem;
+            border-radius: 999px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #1e293b;
+            font-size: 0.82rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        [data-theme="dark"] .topbar-user-btn {
+            background: #1e293b;
+            border-color: #334155;
+            color: #f1f5f9;
+        }
+
+        .topbar-user-btn:hover {
+            border-color: #cbd5e1;
+            background: #f1f5f9;
+        }
+
+        [data-theme="dark"] .topbar-user-btn:hover {
+            border-color: #475569;
+            background: #273449;
+        }
+
+        .topbar-user-avatar {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #4f46e5 0%, #8b5cf6 100%);
+            color: #ffffff;
+            font-size: 0.76rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .topbar-user-name {
+            max-width: 88px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* 窄屏汉堡按钮与抽屉 */
+        .topbar-mobile-btn {
             display: none;
-        }
-
-        .sidebar.collapsed .sidebar-footer-item,
-        html[data-sidebar-collapsed="1"] .sidebar .sidebar-footer-item {
+            width: 32px;
+            height: 32px;
+            border-radius: 7px;
+            border: 1px solid #e2e8f0;
+            background: transparent;
+            color: #334155;
+            align-items: center;
             justify-content: center;
-            padding: 0.6rem;
+            cursor: pointer;
+            flex-shrink: 0;
         }
 
-        .sidebar.collapsed .sidebar-user-profile,
-        html[data-sidebar-collapsed="1"] .sidebar .sidebar-user-profile {
-            justify-content: center;
-            padding: 0.6rem;
+        [data-theme="dark"] .topbar-mobile-btn {
+            border-color: #334155;
+            color: #e2e8f0;
         }
 
-        .sidebar.collapsed .sidebar-dropdown-menu,
-        html[data-sidebar-collapsed="1"] .sidebar .sidebar-dropdown-menu {
-            left: 100%;
-            bottom: 0;
-            right: auto;
-            width: 150px;
-            margin-bottom: 0;
-            margin-left: 0.5rem;
+        .topbar-mobile-drawer {
+            display: none;
+            position: fixed;
+            top: 48px;
+            left: 0;
+            right: 0;
+            max-height: calc(100vh - 48px);
+            overflow-y: auto;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+            padding: 0.65rem 0.9rem 0.9rem;
+            z-index: 1400;
+        }
+
+        [data-theme="dark"] .topbar-mobile-drawer {
+            background: #0f172a;
+            border-bottom-color: #1e293b;
+        }
+
+        .topbar-mobile-drawer.open {
+            display: block;
+        }
+
+        .topbar-mobile-sec {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #94a3b8;
+            margin: 0.55rem 0 0.3rem;
+            padding-left: 0.35rem;
+        }
+
+        .topbar-mobile-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+            gap: 0.35rem;
+        }
+
+        @media (max-width: 1120px) {
+            .topbar-nav {
+                display: none;
+            }
+            .topbar-mobile-btn {
+                display: inline-flex;
+            }
+            .topbar-brand {
+                border-right: none;
+                padding-right: 0;
+            }
         }
 
         /* Navbar Enhancements */
@@ -657,14 +715,6 @@
         }
 
         @media (max-width: 768px) {
-            .sidebar-mobile-toggle {
-                display: flex;
-            }
-
-            .sidebar-header {
-                padding: 0.75rem 1rem;
-            }
-
             .search-box {
                 display: none;
             }
@@ -848,221 +898,247 @@
             color: #ffffff;
         }
 
-        /* ==================== 左侧菜单「新窗口打开」按钮 (↗) ==================== */
-        .sidebar-menu .menu-item {
-            position: relative;
-        }
-
+        /* ==================== 顶部菜单「新窗口打开」按钮 (↗) ==================== */
         .menu-popout-btn {
             margin-left: auto;
-            width: 22px;
-            height: 22px;
+            width: 20px;
+            height: 20px;
             padding: 0;
             border: none;
-            border-radius: 6px;
+            border-radius: 5px;
             background: transparent;
-            color: #94A3B8;
+            color: #94a3b8;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
             opacity: 0;
             flex-shrink: 0;
-            transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+            transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
         }
 
-        .sidebar-menu .menu-item:hover .menu-popout-btn {
+        .topbar-dd-item:hover .menu-popout-btn,
+        .topbar-link:hover .menu-popout-btn {
             opacity: 1;
         }
 
         .menu-popout-btn:hover {
-            background: rgba(99, 102, 241, 0.25);
-            color: #ffffff;
-            transform: scale(1.12);
+            background: rgba(79, 70, 229, 0.14);
+            color: #4f46e5;
         }
 
-        .sidebar.collapsed .menu-popout-btn {
-            display: none !important;
+        [data-theme="dark"] .menu-popout-btn:hover {
+            background: rgba(129, 140, 248, 0.22);
+            color: #c7d2fe;
         }
     </style>
     {% block extra_css %}{% endblock %}
 </head>
 
 <body>
-    <div class="sidebar">
-        <!-- 拖动条 -->
-        <div class="sidebar-resizer" id="sidebarResizer"></div>
-        <!-- Mobile Toggle & Logo -->
-        <div class="sidebar-header">
-            <button class="sidebar-mobile-toggle" onclick="toggleSidebar()">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-                </svg>
-            </button>
-            <a href="/" class="sidebar-logo" style="text-decoration: none; cursor: pointer;">
-                <div class="logo-icon">
-                    <img src="{{ url_for('static', path='/images/unicorn_icon.png') }}" alt="Unicorn Logo">
-                </div>
-                <span class="logo-text">UniUltra</span>
-            </a>
-        </div>
+    <header class="topbar">
+        <button type="button" class="topbar-mobile-btn" onclick="toggleMobileNav()" title="展开导航菜单">
+            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+        </button>
 
-        <nav class="sidebar-menu">
-            <div class="menu-section">主菜单</div>
+        <a href="/" class="topbar-brand">
+            <div class="topbar-logo-icon">
+                <img src="{{ url_for('static', path='/images/unicorn_icon.png') }}" alt="Unicorn Logo">
+            </div>
+            <span class="topbar-logo-text">UniUltra</span>
+        </a>
 
-            <a href="/" class="menu-item {% if active_page == 'dashboard' %}active{% endif %}">
-                <svg class="menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <nav class="topbar-nav" aria-label="主导航">
+            <a href="/" data-nav-link class="topbar-link {% if active_page == 'dashboard' %}active{% endif %}">
+                <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
                 </svg>
                 <span>总控制台</span>
             </a>
 
-            <a href="/case-center" class="menu-item {% if active_page == 'case_center' or active_page == 'agents' %}active{% endif %}">
-                <svg class="menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <a href="/case-center" data-nav-link class="topbar-link {% if active_page == 'case_center' or active_page == 'agents' %}active{% endif %}">
+                <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg>
                 <span>全生命周期跟单</span>
-                <span id="sidebar-approval-badge" style="display:none; margin-left:auto; background:#EF4444; color:#fff; font-size:0.7rem; font-weight:700; padding:0.1rem 0.45rem; border-radius:999px; min-width:1.2rem; text-align:center;">0</span>
+                <span id="sidebar-approval-badge" class="topbar-badge">0</span>
             </a>
 
-            {% if current_user and current_user.rule == '3' %}
-            <a href="/operator" class="menu-item {% if active_page == 'operator' %}active{% endif %}">
-                <svg class="menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                </svg>
-                <span>AI 操作员</span>
-            </a>
-            {% endif %}
-
-            <a href="/offer" class="menu-item {% if active_page == 'offer' %}active{% endif %}">
-                <svg class="menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <a href="/offer" data-nav-link class="topbar-link {% if active_page == 'offer' %}active{% endif %}">
+                <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
                 </svg>
                 <span>报价订单</span>
             </a>
 
-            <a href="/order_manager" class="menu-item {% if active_page == 'order_manager' %}active{% endif %}">
-                <svg class="menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <a href="/order_manager" data-nav-link class="topbar-link {% if active_page == 'order_manager' %}active{% endif %}">
+                <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
                 </svg>
                 <span>客户订单</span>
             </a>
 
-            <a href="/buy" class="menu-item {% if active_page == 'buy' %}active{% endif %}">
-                <svg class="menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <a href="/buy" data-nav-link class="topbar-link {% if active_page == 'buy' %}active{% endif %}">
+                <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
                 </svg>
                 <span>采购管理</span>
             </a>
 
-            <a href="/mail" class="menu-item {% if active_page == 'mail' %}active{% endif %}">
-                <svg class="menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <a href="/mail" data-nav-link data-popout="1" class="topbar-link {% if active_page == 'mail' %}active{% endif %}">
+                <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
                 </svg>
-                <span>邮件发送</span>
+                <span>邮件中心</span>
             </a>
 
-            <a href="/cli" class="menu-item {% if active_page == 'cli' %}active{% endif %}">
-                <svg class="menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
-                </svg>
-                <span>客户表</span>
-            </a>
-
-            <a href="/bank" class="menu-item {% if active_page == 'bank' %}active{% endif %}">
-                <svg class="menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <a href="/bank" data-nav-link class="topbar-link {% if active_page == 'bank' %}active{% endif %}">
+                <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4a2 2 0 012-2h12a2 2 0 012 2v16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 0v16h12V4H6zm2 2h8v2H8V6zm8 4H8v2h8v-2zm-8 4h4v2H8v-2z"/>
                 </svg>
                 <span>银行流水</span>
             </a>
 
-            <a href="/emp" class="menu-item {% if active_page == 'emp' %}active{% endif %}">
-                <svg class="menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
-                </svg>
-                <span>员工管理</span>
-            </a>
-
-            <a href="/vendor" class="menu-item {% if active_page == 'vendor' %}active{% endif %}">
-                <svg class="menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
-                </svg>
-                <span>供应商表</span>
-            </a>
-
-            <a href="/daily" class="menu-item {% if active_page == 'daily' %}active{% endif %}">
-                <svg class="menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
-                </svg>
-                <span>动态参数</span>
-            </a>
-
-            <a href="/datacenter" class="menu-item {% if active_page == 'datacenter' %}active{% endif %}">
-                <svg class="menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7c0-2.21-3.582-4-8-4S4 4.79 4 7zm0 10c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4m0 10V7m-16 0v10"/>
-                </svg>
-                <span>数据中心</span>
-            </a>
-        </nav>
-
-        <!-- Sidebar Footer -->
-        <div class="sidebar-footer">
-            <!-- Theme Toggle -->
-            <button class="sidebar-footer-item" onclick="toggleTheme()" title="切换深色/浅色模式">
-                <svg class="theme-toggle-icon sun-icon" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
-                </svg>
-                <svg class="theme-toggle-icon moon-icon" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="display: none;">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
-                </svg>
-                <span>主题切换</span>
-            </button>
-
-            <!-- System Environment -->
-            <div class="sidebar-footer-item" style="cursor: default;">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-                </svg>
-                <span id="system-env">检测中...</span>
-            </div>
-
-            <!-- User Dropdown -->
-            <div class="sidebar-user-dropdown">
-                <div class="sidebar-user-profile">
-                    <div class="sidebar-user-avatar">{{ current_user.emp_name[0] if current_user and current_user.emp_name else 'A' }}</div>
-                    <div class="sidebar-user-info">
-                        <span class="sidebar-user-name">{{ current_user.emp_name if current_user else '管理员' }}</span>
-                        <span class="sidebar-user-role">{{ '管理员' if current_user.rule == '3' else '员工' }}</span>
-                    </div>
-                    <svg class="chevron-icon" width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+            <!-- 下拉分组 1：基础档案 -->
+            <div class="topbar-group {% if active_page in ['cli', 'vendor', 'emp'] %}active{% endif %}">
+                <button type="button" class="topbar-group-btn" onclick="toggleTopbarDropdown(this, event)">
+                    <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    <span>基础档案</span>
+                    <svg class="topbar-chevron" viewBox="0 0 20 20" fill="currentColor">
                         <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"/>
                     </svg>
+                </button>
+                <div class="topbar-dropdown">
+                    <a href="/cli" data-nav-link data-popout="1" class="topbar-dd-item {% if active_page == 'cli' %}active{% endif %}">
+                        <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                        <span>客户表</span>
+                    </a>
+                    <a href="/vendor" data-nav-link data-popout="1" class="topbar-dd-item {% if active_page == 'vendor' %}active{% endif %}">
+                        <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                        </svg>
+                        <span>供应商表</span>
+                    </a>
+                    <a href="/emp" data-nav-link data-popout="1" class="topbar-dd-item {% if active_page == 'emp' %}active{% endif %}">
+                        <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
+                        </svg>
+                        <span>员工管理</span>
+                    </a>
                 </div>
-                <div class="sidebar-dropdown-menu">
-                    <a href="/settings" class="sidebar-dropdown-item">
-                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            </div>
+
+            <!-- 下拉分组 2：系统工具 -->
+            <div class="topbar-group {% if active_page in ['operator', 'daily', 'datacenter'] %}active{% endif %}">
+                <button type="button" class="topbar-group-btn" onclick="toggleTopbarDropdown(this, event)">
+                    <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                    </svg>
+                    <span>系统工具</span>
+                    <svg class="topbar-chevron" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"/>
+                    </svg>
+                </button>
+                <div class="topbar-dropdown">
+                    {% if current_user and current_user.rule == '3' %}
+                    <a href="/operator" data-nav-link data-popout="1" class="topbar-dd-item {% if active_page == 'operator' %}active{% endif %}">
+                        <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                        <span>AI 操作员</span>
+                    </a>
+                    {% endif %}
+                    <a href="/daily" data-nav-link data-popout="1" class="topbar-dd-item {% if active_page == 'daily' %}active{% endif %}">
+                        <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                        </svg>
+                        <span>动态参数</span>
+                    </a>
+                    <a href="/datacenter" data-nav-link data-popout="1" class="topbar-dd-item {% if active_page == 'datacenter' %}active{% endif %}">
+                        <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7c0-2.21-3.582-4-8-4S4 4.79 4 7zm0 10c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4m0 10V7m-16 0v10"/>
+                        </svg>
+                        <span>数据中心</span>
+                    </a>
+                </div>
+            </div>
+        </nav>
+
+        <!-- 右侧紧凑工具区 -->
+        <div class="topbar-right">
+            <button type="button" class="topbar-icon-btn" onclick="toggleTheme()" title="切换深色/浅色模式">
+                <svg class="theme-toggle-icon sun-icon" width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                </svg>
+                <svg class="theme-toggle-icon moon-icon" width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="display: none;">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                </svg>
+            </button>
+
+            <div class="topbar-user">
+                <button type="button" class="topbar-user-btn" onclick="toggleTopbarDropdown(this, event)">
+                    <span class="topbar-user-avatar">{{ current_user.emp_name[0] if current_user and current_user.emp_name else 'A' }}</span>
+                    <span class="topbar-user-name">{{ current_user.emp_name if current_user else '管理员' }}</span>
+                    <svg class="topbar-chevron" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"/>
+                    </svg>
+                </button>
+                <div class="topbar-dropdown">
+                    <div class="topbar-dd-meta">
+                        <div><strong>{{ current_user.emp_name if current_user else '管理员' }}</strong> · {{ '管理员' if current_user and current_user.rule == '3' else '员工' }}</div>
+                        <div>环境：<span id="system-env">检测中...</span> · v1.0.0</div>
+                    </div>
+                    <hr class="topbar-dd-divider">
+                    <a href="/settings" class="topbar-dd-item">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                         </svg>
-                        <span>设置</span>
+                        <span>系统设置</span>
                     </a>
-                    <hr class="sidebar-dropdown-divider">
-                    <a href="/logout" class="sidebar-dropdown-item logout">
-                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <hr class="topbar-dd-divider">
+                    <a href="/logout" class="topbar-dd-item logout">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
                         </svg>
                         <span>退出登录</span>
                     </a>
                 </div>
             </div>
+        </div>
+    </header>
 
-            <!-- Version Info -->
-            <div class="sidebar-version">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-                <span>v1.0.0</span>
-            </div>
+    <!-- 窄屏折叠抽屉菜单 -->
+    <div id="topbarMobileDrawer" class="topbar-mobile-drawer">
+        <div class="topbar-mobile-sec">高频业务</div>
+        <div class="topbar-mobile-grid">
+            <a href="/" data-nav-link class="topbar-dd-item {% if active_page == 'dashboard' %}active{% endif %}"><span>总控制台</span></a>
+            <a href="/case-center" data-nav-link class="topbar-dd-item {% if active_page == 'case_center' or active_page == 'agents' %}active{% endif %}"><span>全生命周期跟单</span></a>
+            <a href="/offer" data-nav-link class="topbar-dd-item {% if active_page == 'offer' %}active{% endif %}"><span>报价订单</span></a>
+            <a href="/order_manager" data-nav-link class="topbar-dd-item {% if active_page == 'order_manager' %}active{% endif %}"><span>客户订单</span></a>
+            <a href="/buy" data-nav-link class="topbar-dd-item {% if active_page == 'buy' %}active{% endif %}"><span>采购管理</span></a>
+            <a href="/mail" data-nav-link class="topbar-dd-item {% if active_page == 'mail' %}active{% endif %}"><span>邮件中心</span></a>
+            <a href="/bank" data-nav-link class="topbar-dd-item {% if active_page == 'bank' %}active{% endif %}"><span>银行流水</span></a>
+        </div>
+        <div class="topbar-mobile-sec">基础档案</div>
+        <div class="topbar-mobile-grid">
+            <a href="/cli" data-nav-link class="topbar-dd-item {% if active_page == 'cli' %}active{% endif %}"><span>客户表</span></a>
+            <a href="/vendor" data-nav-link class="topbar-dd-item {% if active_page == 'vendor' %}active{% endif %}"><span>供应商表</span></a>
+            <a href="/emp" data-nav-link class="topbar-dd-item {% if active_page == 'emp' %}active{% endif %}"><span>员工管理</span></a>
+        </div>
+        <div class="topbar-mobile-sec">系统工具</div>
+        <div class="topbar-mobile-grid">
+            {% if current_user and current_user.rule == '3' %}
+            <a href="/operator" data-nav-link class="topbar-dd-item {% if active_page == 'operator' %}active{% endif %}"><span>AI 操作员</span></a>
+            {% endif %}
+            <a href="/daily" data-nav-link class="topbar-dd-item {% if active_page == 'daily' %}active{% endif %}"><span>动态参数</span></a>
+            <a href="/datacenter" data-nav-link class="topbar-dd-item {% if active_page == 'datacenter' %}active{% endif %}"><span>数据中心</span></a>
         </div>
     </div>
 
@@ -1115,89 +1191,30 @@
     </script>
 
     <script>
-        function toggleSubmenu(id, event) {
+        function toggleTopbarDropdown(btn, event) {
             event.preventDefault();
-            const submenu = document.getElementById(id);
-            const icon = event.currentTarget.querySelector('.chevron-icon');
-            if (submenu.classList.contains('open')) {
-                submenu.classList.remove('open');
-                if (icon) icon.classList.remove('rotated');
-            } else {
-                submenu.classList.add('open');
-                if (icon) icon.classList.add('rotated');
-            }
+            event.stopPropagation();
+            const host = btn.closest('.topbar-group, .topbar-user');
+            if (!host) return;
+            const willOpen = !host.classList.contains('open');
+            document.querySelectorAll('.topbar-group.open, .topbar-user.open').forEach(el => el.classList.remove('open'));
+            if (willOpen) host.classList.add('open');
         }
 
-        function toggleSidebar() {
-            const sidebar = document.querySelector('.sidebar');
-            sidebar.classList.toggle('open');
+        function toggleMobileNav() {
+            const drawer = document.getElementById('topbarMobileDrawer');
+            if (drawer) drawer.classList.toggle('open');
         }
 
-        // 侧边栏拖动调整宽度
-        (function() {
-            const sidebar = document.querySelector('.sidebar');
-            const resizer = document.getElementById('sidebarResizer');
-
-            if (!sidebar || !resizer) return;
-
-            // 更新侧边栏状态（图标模式/完整模式）
-            function updateSidebarState(width) {
-                if (width <= 150) {
-                    sidebar.classList.add('collapsed');
-                    document.documentElement.setAttribute('data-sidebar-collapsed', '1');
-                } else {
-                    sidebar.classList.remove('collapsed');
-                    document.documentElement.removeAttribute('data-sidebar-collapsed');
-                }
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.topbar-group, .topbar-user')) {
+                document.querySelectorAll('.topbar-group.open, .topbar-user.open').forEach(el => el.classList.remove('open'));
             }
-
-            // 从localStorage恢复宽度
-            const savedWidth = localStorage.getItem('sidebarWidth');
-            if (savedWidth) {
-                sidebar.style.width = savedWidth + 'px';
-                updateSidebarState(parseInt(savedWidth));
-                // Remove temporary inline style after JS applies width
-                var initStyle = document.getElementById('sidebar-width-init');
-                if (initStyle) {
-                    initStyle.remove();
-                }
+            if (!e.target.closest('.topbar-mobile-btn, #topbarMobileDrawer')) {
+                const drawer = document.getElementById('topbarMobileDrawer');
+                if (drawer) drawer.classList.remove('open');
             }
-
-            let isResizing = false;
-            let startX = 0;
-            let startWidth = 0;
-
-            resizer.addEventListener('mousedown', (e) => {
-                isResizing = true;
-                startX = e.clientX;
-                startWidth = sidebar.offsetWidth;
-                resizer.classList.add('dragging');
-                document.body.style.cursor = 'col-resize';
-                document.body.style.userSelect = 'none';
-                e.preventDefault();
-            });
-
-            document.addEventListener('mousemove', (e) => {
-                if (!isResizing) return;
-
-                const diff = e.clientX - startX;
-                const newWidth = Math.max(60, Math.min(400, startWidth + diff));
-                sidebar.style.width = newWidth + 'px';
-                updateSidebarState(newWidth);
-            });
-
-            document.addEventListener('mouseup', () => {
-                if (isResizing) {
-                    isResizing = false;
-                    resizer.classList.remove('dragging');
-                    document.body.style.cursor = '';
-                    document.body.style.userSelect = '';
-
-                    // 保存宽度到localStorage
-                    localStorage.setItem('sidebarWidth', sidebar.offsetWidth);
-                }
-            });
-        })();
+        });
     </script>
 
     <!-- Theme Toggle Script -->
@@ -1978,9 +1995,9 @@ body {
             }
         }
 
-        (function initSidebarMultiWindow() {
+        (function initTopbarMultiWindow() {
             document.addEventListener('DOMContentLoaded', () => {
-                document.querySelectorAll('.sidebar-menu a.menu-item[href]').forEach(link => {
+                document.querySelectorAll('.topbar a[data-nav-link], .topbar-mobile-drawer a[data-nav-link]').forEach(link => {
                     if (link.dataset.popoutBound) return;
                     link.dataset.popoutBound = '1';
 
@@ -2005,18 +2022,20 @@ body {
                         }
                     });
 
-                    // 菜单右侧增加悬停浮现的 ↗ 新窗口按钮
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.className = 'menu-popout-btn';
-                    btn.title = `在新窗口打开「${title || href}」（也可 Ctrl+点击 或 中键）`;
-                    btn.innerHTML = '<svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>';
-                    btn.addEventListener('click', (e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        openInNewWindow(href, title);
-                    });
-                    link.appendChild(btn);
+                    // 仅在带 data-popout="1" 的菜单项（下拉项与邮件中心）显示悬停 ↗ 新窗口按钮，保持一级导航紧凑
+                    if (link.dataset.popout === '1') {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'menu-popout-btn';
+                        btn.title = `在新窗口打开「${title || href}」（也可 Ctrl+点击 或 中键）`;
+                        btn.innerHTML = '<svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>';
+                        btn.addEventListener('click', (e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            openInNewWindow(href, title);
+                        });
+                        link.appendChild(btn);
+                    }
                 });
             });
         })();

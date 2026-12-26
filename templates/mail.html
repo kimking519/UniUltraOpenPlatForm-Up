@@ -71,7 +71,7 @@
 
     .mail-container {
         display: flex;
-        height: calc(100vh - 68px);
+        height: calc(100vh - 108px);
         width: 100%;
     }
 
@@ -10349,14 +10349,16 @@
         ccField.classList.toggle('hidden');
     }
 
-    // 对齐邮件中心区域（覆盖整个邮件中心，四周保留 16px 留白，不遮挡系统左侧主导航）
+    // 对齐邮件中心区域（覆盖整个邮件中心，四周保留 16px 留白，不遮挡系统顶部主导航）
     function syncComposePanelBounds() {
         const panel = document.getElementById('composePanel');
         if (!panel) return;
         const mainEl = document.querySelector('.main-content');
         const margin = 16;
-        const leftEdge = mainEl ? Math.max(0, Math.round(mainEl.getBoundingClientRect().left)) : 0;
-        panel.style.top = margin + 'px';
+        const rect = mainEl ? mainEl.getBoundingClientRect() : { left: 0, top: 0 };
+        const leftEdge = Math.max(0, Math.round(rect.left));
+        const topEdge = Math.max(0, Math.round(rect.top));
+        panel.style.top = (topEdge + margin) + 'px';
         panel.style.right = margin + 'px';
         panel.style.bottom = margin + 'px';
         panel.style.left = (leftEdge + margin) + 'px';
