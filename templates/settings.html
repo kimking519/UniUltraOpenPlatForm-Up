@@ -2,8 +2,8 @@
 
 {% block content %}
 <style>
-    .settings-page {
-        max-width: 800px;
+    .settings-shell {
+        max-width: 1180px;
         margin: 0 auto;
     }
 
@@ -11,106 +11,185 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        margin-bottom: 2rem;
+        margin-bottom: 1.15rem;
+        gap: 1rem;
     }
 
     .settings-header h1 {
-        font-size: 1.5rem;
+        font-size: 1.35rem;
         font-weight: 700;
         color: var(--text-main);
         display: flex;
         align-items: center;
-        gap: 0.75rem;
+        gap: 0.55rem;
+        margin: 0;
     }
 
     .settings-header h1 svg {
-        width: 28px;
-        height: 28px;
+        width: 24px;
+        height: 24px;
         color: var(--primary);
+    }
+
+    .settings-sub {
+        font-size: 0.82rem;
+        color: var(--text-muted);
+    }
+
+    .settings-layout {
+        display: grid;
+        grid-template-columns: 216px minmax(0, 1fr);
+        gap: 1.15rem;
+        align-items: start;
+    }
+
+    .settings-nav {
+        position: sticky;
+        top: 0;
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 0.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+        box-shadow: var(--shadow);
+    }
+
+    .settings-nav-btn {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        width: 100%;
+        padding: 0.62rem 0.78rem;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 0.86rem;
+        font-weight: 500;
+        text-align: left;
+        cursor: pointer;
+        transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .settings-nav-btn svg {
+        width: 17px;
+        height: 17px;
+        flex-shrink: 0;
+        opacity: 0.8;
+    }
+
+    .settings-nav-btn:hover {
+        background: rgba(99, 102, 241, 0.08);
+        color: var(--text-main);
+    }
+
+    .settings-nav-btn.active {
+        background: #4f46e5;
+        color: #ffffff;
+        font-weight: 600;
+        box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
+    }
+
+    .settings-nav-btn.active svg {
+        opacity: 1;
+    }
+
+    [data-theme="dark"] .settings-nav-btn.active {
+        background: #6366f1;
+    }
+
+    .settings-panel {
+        display: none;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .settings-panel.active {
+        display: flex;
     }
 
     .settings-card {
         background: var(--card-bg);
-        -webkit-backdrop-filter: var(--glass-blur);
-        backdrop-filter: var(--glass-blur);
-        border: var(--glass-border);
-        border-radius: var(--radius-xl);
+        border: 1px solid var(--border);
+        border-radius: 12px;
         box-shadow: var(--shadow);
-        overflow: hidden;
-    }
-
-    .settings-section {
-        padding: 1.5rem;
-        border-bottom: var(--border-light);
-    }
-
-    .settings-section:last-child {
-        border-bottom: none;
+        padding: 1.25rem 1.4rem;
     }
 
     .section-header {
         display: flex;
         align-items: center;
+        justify-content: space-between;
         gap: 0.75rem;
-        margin-bottom: 1rem;
+        margin-bottom: 0.75rem;
+        flex-wrap: wrap;
+    }
+
+    .section-header-left {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
     }
 
     .section-icon {
-        width: 40px;
-        height: 40px;
+        width: 36px;
+        height: 36px;
         background: var(--bg-glass);
-        border-radius: var(--radius);
+        border-radius: 9px;
         display: flex;
         align-items: center;
         justify-content: center;
+        flex-shrink: 0;
     }
 
     .section-icon.primary {
-        background: linear-gradient(135deg, rgba(99, 102, 241, 0.15) 0%, rgba(139, 92, 246, 0.15) 100%);
+        background: rgba(79, 70, 229, 0.12);
         color: var(--primary);
     }
 
     .section-icon.secondary {
-        background: linear-gradient(135deg, rgba(100, 116, 139, 0.15) 0%, rgba(148, 163, 184, 0.15) 100%);
+        background: rgba(100, 116, 139, 0.14);
         color: var(--secondary);
     }
 
     .section-icon svg {
-        width: 20px;
-        height: 20px;
+        width: 18px;
+        height: 18px;
     }
 
     .section-title {
         font-size: 1rem;
-        font-weight: 600;
+        font-weight: 700;
         color: var(--text-main);
     }
 
     .section-desc {
-        font-size: 0.875rem;
+        font-size: 0.84rem;
         color: var(--text-muted);
-        margin-bottom: 1rem;
+        margin: 0 0 1rem 0;
         line-height: 1.6;
     }
 
     .path-box {
-        background: var(--bg-glass);
-        border: var(--border-light);
-        border-radius: var(--radius);
-        padding: 1rem;
+        background: var(--bg-main);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 0.68rem 0.85rem;
         font-family: 'Fira Code', 'Consolas', monospace;
         font-size: 0.8rem;
-        color: var(--text-muted);
-        margin-bottom: 1rem;
+        color: var(--text-main);
+        margin-bottom: 0.9rem;
         word-break: break-all;
         display: flex;
         align-items: center;
-        gap: 0.75rem;
+        gap: 0.6rem;
     }
 
     .path-box svg {
-        width: 18px;
-        height: 18px;
+        width: 16px;
+        height: 16px;
         flex-shrink: 0;
         color: var(--primary);
     }
@@ -119,96 +198,166 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 0.5rem;
-        min-width: 160px;
-        padding: 0.75rem 1.5rem;
+        gap: 0.45rem;
+        padding: 0.5rem 1.05rem;
+        font-size: 0.84rem;
     }
 
     .backup-btn svg {
-        width: 18px;
-        height: 18px;
+        width: 16px;
+        height: 16px;
     }
 
-    #backup-status {
-        margin-top: 1rem;
-        padding: 1rem;
-        border-radius: var(--radius);
+    .st-status,
+    #backup-status,
+    #restore-status,
+    #default-rates-status {
+        margin-top: 0.85rem;
+        padding: 0.68rem 0.9rem;
+        border-radius: 8px;
         display: none;
-        font-size: 0.875rem;
-    }
-
-    #backup-status.success {
-        display: flex;
+        font-size: 0.84rem;
         align-items: center;
-        gap: 0.75rem;
-        background: rgba(16, 185, 129, 0.1);
-        color: var(--accent);
-        border: 1px solid rgba(16, 185, 129, 0.2);
+        gap: 0.6rem;
     }
 
-    #backup-status.success::before {
-        content: '';
-        width: 8px;
-        height: 8px;
-        background: var(--accent);
-        border-radius: 50%;
-    }
-
-    #backup-status.error {
+    .st-status.success,
+    #backup-status.success,
+    #restore-status.success,
+    #default-rates-status.success {
         display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        background: rgba(239, 68, 68, 0.1);
-        color: #EF4444;
-        border: 1px solid rgba(239, 68, 68, 0.2);
+        background: rgba(16, 185, 129, 0.12);
+        color: #059669;
+        border: 1px solid rgba(16, 185, 129, 0.25);
     }
 
-    #backup-status.error::before {
-        content: '';
-        width: 8px;
-        height: 8px;
-        background: #EF4444;
-        border-radius: 50%;
+    [data-theme="dark"] .st-status.success,
+    [data-theme="dark"] #backup-status.success,
+    [data-theme="dark"] #restore-status.success,
+    [data-theme="dark"] #default-rates-status.success {
+        color: #34d399;
     }
 
-    .about-info {
+    .st-status.error,
+    #backup-status.error,
+    #restore-status.error,
+    #default-rates-status.error {
+        display: flex;
+        background: rgba(239, 68, 68, 0.12);
+        color: #dc2626;
+        border: 1px solid rgba(239, 68, 68, 0.25);
+    }
+
+    [data-theme="dark"] .st-status.error,
+    [data-theme="dark"] #backup-status.error,
+    [data-theme="dark"] #restore-status.error,
+    [data-theme="dark"] #default-rates-status.error {
+        color: #f87171;
+    }
+
+    .rate-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.85rem;
+        margin-bottom: 1rem;
+    }
+
+    .rate-input-item {
         display: flex;
         flex-direction: column;
-        gap: 0.75rem;
+        gap: 0.35rem;
+        padding: 0.85rem 1rem;
+        background: var(--bg-main);
+        border-radius: 10px;
+        border: 1px solid var(--border);
     }
 
-    .about-row {
-        display: flex;
-        align-items: center;
+    .default-rate-input {
+        flex: 1;
+        padding: 0.45rem 0.65rem;
+        font-size: 0.9rem;
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        background: var(--card-bg);
+        color: var(--text-main);
+        outline: none;
+    }
+
+    .default-rate-input:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16);
+    }
+
+    .backup-split {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 1rem;
     }
 
+    .about-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+    }
+
+    .about-cell {
+        padding: 0.75rem 0.95rem;
+        background: var(--bg-main);
+        border: 1px solid var(--border);
+        border-radius: 9px;
+    }
+
     .about-label {
-        font-size: 0.875rem;
+        font-size: 0.76rem;
         color: var(--text-muted);
-        min-width: 100px;
+        margin-bottom: 0.25rem;
     }
 
     .about-value {
-        font-size: 0.875rem;
+        font-size: 0.88rem;
         color: var(--text-main);
-        font-weight: 500;
+        font-weight: 600;
     }
 
     .version-badge {
         display: inline-flex;
         align-items: center;
-        gap: 0.25rem;
-        padding: 0.25rem 0.75rem;
+        padding: 0.15rem 0.6rem;
         background: var(--primary-gradient);
-        color: white;
-        font-size: 0.75rem;
+        color: #ffffff;
+        font-size: 0.76rem;
         font-weight: 600;
-        border-radius: var(--radius-full);
+        border-radius: 999px;
+    }
+
+    #aiAgentModalCard {
+        background: var(--card-bg, #ffffff) !important;
+        border: 1px solid var(--border, #e2e8f0) !important;
+        color: var(--text-main);
+    }
+
+    @media (max-width: 900px) {
+        .settings-layout {
+            grid-template-columns: 1fr;
+        }
+        .settings-nav {
+            position: static;
+            flex-direction: row;
+            overflow-x: auto;
+        }
+        .settings-nav-btn {
+            width: auto;
+            white-space: nowrap;
+        }
+        .rate-grid,
+        .backup-split,
+        .about-grid {
+            grid-template-columns: 1fr;
+        }
     }
 </style>
 
-<div class="settings-page">
+<div class="settings-shell">
     <div class="settings-header">
         <h1>
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -217,254 +366,281 @@
             </svg>
             系统设置
         </h1>
+        <span class="settings-sub">AI 模型账号 · 汇率回退 · 数据备份恢复 · 界面偏好</span>
     </div>
 
-    <div class="settings-card">
-        <!-- Backup Section -->
-        <div class="settings-section">
-            <div class="section-header">
-                <div class="section-icon primary">
-                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
-                    </svg>
-                </div>
-                <div>
-                    <div class="section-title">数据备份</div>
-                </div>
-            </div>
-            <p class="section-desc">
-                点击下方按钮将备份所有数据库文件 (.db) 到系统预设目录。备份将按当前日期创建，如果当日备份已存在，则会覆盖。
-            </p>
-
-            <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem; color: var(--text-main);">
-                当前备份根目录
-            </div>
-            <div class="path-box">
+    <div class="settings-layout">
+        <!-- 左侧分类目录 -->
+        <aside class="settings-nav" aria-label="设置分类">
+            <button type="button" class="settings-nav-btn active" data-tab="ai" onclick="switchSettingsTab('ai')">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
                 </svg>
-                <span>{{ backup_path }}</span>
-            </div>
-
-            <button id="btn-backup" class="btn btn-primary backup-btn">
+                <span>AI 模型与账号</span>
+            </button>
+            <button type="button" class="settings-nav-btn" data-tab="rates" onclick="switchSettingsTab('rates')">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg>
-                <span id="btn-text">立即执行备份</span>
+                <span>默认原始汇率</span>
             </button>
-
-            <div id="backup-status"></div>
-
-            <!-- 自动备份提示 -->
-            <div style="margin-top: 1rem; padding: 0.75rem; background: rgba(99, 102, 241, 0.1); border-radius: var(--radius); font-size: 0.85rem; color: var(--text-muted);">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width: 16px; height: 16px; display: inline; vertical-align: middle; margin-right: 0.5rem;">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-                系统启动时已自动备份，之后每30分钟自动执行备份
-            </div>
-        </div>
-
-        <!-- Restore Section -->
-        <div class="settings-section">
-            <div class="section-header">
-                <div class="section-icon secondary">
-                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-                    </svg>
-                </div>
-                <div>
-                    <div class="section-title">数据恢复</div>
-                </div>
-            </div>
-            <p class="section-desc">
-                从备份目录恢复数据库文件。选择一个备份点进行恢复，恢复后会覆盖当前数据库。
-            </p>
-
-            <button id="btn-load-backups" class="btn btn-secondary backup-btn" style="margin-bottom: 1rem;">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width: 18px; height: 18px;">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                </svg>
-                加载备份列表
-            </button>
-
-            <div id="backup-list-container" style="display: none;">
-                <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.75rem; color: var(--text-main);">
-                    选择备份点
-                </div>
-                <div id="backup-list" style="max-height: 300px; overflow-y: auto;">
-                    <!-- 备份列表将动态加载 -->
-                </div>
-            </div>
-
-            <div id="restore-status"></div>
-        </div>
-
-        <!-- 默认原始汇率设置 Section -->
-        <div class="settings-section">
-            <div class="section-header">
-                <div class="section-icon primary">
-                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                </div>
-                <div>
-                    <div class="section-title">默认原始汇率设置</div>
-                </div>
-            </div>
-            <p class="section-desc">
-                当数据库查不到某币种实时汇率时使用的回退默认值（fallback）。每个币种可独立修改并保存，保存后立即清除汇率缓存生效。显示顺序与总控制台实时汇率一致：韩元 → 日元 → 美元 → 欧元。
-            </p>
-
-            <div id="default-rates-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.75rem; margin-bottom: 1rem;">
-                <!-- 韩元 KRW (currency_code=2): 1 RMB → 外币 -->
-                <div class="rate-input-item" style="display: flex; flex-direction: column; gap: 0.35rem; padding: 0.75rem 1rem; background: var(--bg-glass); border-radius: var(--radius); border: var(--border-light);">
-                    <label style="font-weight: 500; color: var(--text-main); font-size: 0.9rem;">韩元 (KRW)</label>
-                    <div style="font-size: 0.75rem; color: var(--text-muted);">1 RMB → 韩元</div>
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                        <input type="number" step="0.01" min="0" data-code="2" value="{{ default_rates.get(2, 180.0) }}" class="default-rate-input" style="flex: 1; padding: 0.4rem 0.6rem; font-size: 0.9rem; border: 1px solid #ddd; border-radius: 4px; background: var(--card-bg); color: var(--text-main);">
-                        <span style="font-size: 0.8rem; color: var(--text-muted);">KRW</span>
-                    </div>
-                </div>
-
-                <!-- 日元 JPY (currency_code=3): 1 RMB → 外币 -->
-                <div class="rate-input-item" style="display: flex; flex-direction: column; gap: 0.35rem; padding: 0.75rem 1rem; background: var(--bg-glass); border-radius: var(--radius); border: var(--border-light);">
-                    <label style="font-weight: 500; color: var(--text-main); font-size: 0.9rem;">日元 (JPY)</label>
-                    <div style="font-size: 0.75rem; color: var(--text-muted);">1 RMB → 日元</div>
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                        <input type="number" step="0.01" min="0" data-code="3" value="{{ default_rates.get(3, 20.0) }}" class="default-rate-input" style="flex: 1; padding: 0.4rem 0.6rem; font-size: 0.9rem; border: 1px solid #ddd; border-radius: 4px; background: var(--card-bg); color: var(--text-main);">
-                        <span style="font-size: 0.8rem; color: var(--text-muted);">JPY</span>
-                    </div>
-                </div>
-
-                <!-- 美元 USD (currency_code=1): 1 外币 → RMB -->
-                <div class="rate-input-item" style="display: flex; flex-direction: column; gap: 0.35rem; padding: 0.75rem 1rem; background: var(--bg-glass); border-radius: var(--radius); border: var(--border-light);">
-                    <label style="font-weight: 500; color: var(--text-main); font-size: 0.9rem;">美元 (USD)</label>
-                    <div style="font-size: 0.75rem; color: var(--text-muted);">1 美元 → RMB</div>
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                        <input type="number" step="0.01" min="0" data-code="1" value="{{ default_rates.get(1, 7.0) }}" class="default-rate-input" style="flex: 1; padding: 0.4rem 0.6rem; font-size: 0.9rem; border: 1px solid #ddd; border-radius: 4px; background: var(--card-bg); color: var(--text-main);">
-                        <span style="font-size: 0.8rem; color: var(--text-muted);">RMB</span>
-                    </div>
-                </div>
-
-                <!-- 欧元 EUR (currency_code=4): 1 外币 → RMB -->
-                <div class="rate-input-item" style="display: flex; flex-direction: column; gap: 0.35rem; padding: 0.75rem 1rem; background: var(--bg-glass); border-radius: var(--radius); border: var(--border-light);">
-                    <label style="font-weight: 500; color: var(--text-main); font-size: 0.9rem;">欧元 (EUR)</label>
-                    <div style="font-size: 0.75rem; color: var(--text-muted);">1 欧元 → RMB</div>
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                        <input type="number" step="0.01" min="0" data-code="4" value="{{ default_rates.get(4, 7.8) }}" class="default-rate-input" style="flex: 1; padding: 0.4rem 0.6rem; font-size: 0.9rem; border: 1px solid #ddd; border-radius: 4px; background: var(--card-bg); color: var(--text-main);">
-                        <span style="font-size: 0.8rem; color: var(--text-muted);">RMB</span>
-                    </div>
-                </div>
-            </div>
-
-            <button id="btn-save-default-rates" class="btn btn-primary backup-btn">
+            <button type="button" class="settings-nav-btn" data-tab="backup" onclick="switchSettingsTab('backup')">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
                 </svg>
-                <span id="default-rates-btn-text">保存全部默认汇率</span>
+                <span>数据备份与恢复</span>
             </button>
+            <button type="button" class="settings-nav-btn" data-tab="general" onclick="switchSettingsTab('general')">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                </svg>
+                <span>界面与关于系统</span>
+            </button>
+        </aside>
 
-            <div id="default-rates-status"></div>
-        </div>
-
-        <!-- AI Agent / 模型多账号设置 Section -->
-        <div class="settings-section" id="ai-agents-section">
-            <div class="section-header" style="justify-content: space-between; flex-wrap: wrap;">
-                <div style="display: flex; align-items: center; gap: 0.75rem;">
-                    <div class="section-icon primary">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-                        </svg>
+        <!-- 右侧内容面板 -->
+        <div style="min-width: 0;">
+            <!-- 分区 1：AI Agent / 模型多账号设置 -->
+            <section id="settings-panel-ai" class="settings-panel active">
+                <div class="settings-card" id="ai-agents-section">
+                    <div class="section-header">
+                        <div class="section-header-left">
+                            <div class="section-icon primary">
+                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                                </svg>
+                            </div>
+                            <div class="section-title">AI Agent / 模型多账号设置</div>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="openAiAgentModal()">+ 新增账号</button>
                     </div>
-                    <div>
-                        <div class="section-title">AI Agent / 模型多账号设置</div>
+                    <p class="section-desc">
+                        统一管理 <b>AGY (Gemini Pro)</b>、<b>Gemini API</b>、<b>Kimi (开放平台)</b>、<b>Kimi Code (会员)</b>、<b>DeepSeek</b>、<b>通义千问</b> 多账号配置（支持同时启用多个账号；邮件 AI 分析/回复默认优先使用 <b>AGY</b>，AI 操作员等页面可自由切换已启用模型）。密钥存放于本地 <code>config/ai_agents.json</code>（已忽略提交）。
+                    </p>
+
+                    <div id="ai-provider-tabs" style="display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 1rem;">
+                        <button type="button" class="btn btn-primary btn-sm ai-tab" data-provider="" onclick="selectAiProviderTab('', this)">全部</button>
+                        <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="agy" onclick="selectAiProviderTab('agy', this)">AGY</button>
+                        <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="gemini_api" onclick="selectAiProviderTab('gemini_api', this)">Gemini API</button>
+                        <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="kimi" onclick="selectAiProviderTab('kimi', this)">Kimi</button>
+                        <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="kimi_code" onclick="selectAiProviderTab('kimi_code', this)">Kimi Code</button>
+                        <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="deepseek" onclick="selectAiProviderTab('deepseek', this)">DeepSeek</button>
+                        <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="qwen" onclick="selectAiProviderTab('qwen', this)">通义千问</button>
+                    </div>
+
+                    <div id="ai-agents-list" style="display: flex; flex-direction: column; gap: 0.65rem;">
+                        <div style="padding: 1.25rem; text-align: center; color: var(--text-muted); font-size: 0.85rem;">加载中...</div>
+                    </div>
+                    <div id="ai-agents-status" style="margin-top: 0.75rem; font-size: 0.84rem; display: none;"></div>
+                </div>
+            </section>
+
+            <!-- 分区 2：默认原始汇率设置 -->
+            <section id="settings-panel-rates" class="settings-panel">
+                <div class="settings-card">
+                    <div class="section-header">
+                        <div class="section-header-left">
+                            <div class="section-icon primary">
+                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                </svg>
+                            </div>
+                            <div class="section-title">默认原始汇率设置</div>
+                        </div>
+                        <button id="btn-save-default-rates" class="btn btn-primary backup-btn">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                            </svg>
+                            <span id="default-rates-btn-text">保存全部默认汇率</span>
+                        </button>
+                    </div>
+                    <p class="section-desc">
+                        当数据库查不到某币种实时汇率时使用的回退默认值（fallback）。保存后立即清除汇率缓存生效，顺序与总控制台实时汇率一致：韩元 → 日元 → 美元 → 欧元。
+                    </p>
+
+                    <div id="default-rates-grid" class="rate-grid">
+                        <div class="rate-input-item">
+                            <label style="font-weight: 600; color: var(--text-main); font-size: 0.9rem;">韩元 (KRW)</label>
+                            <div style="font-size: 0.76rem; color: var(--text-muted);">1 RMB → 韩元</div>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <input type="number" step="0.01" min="0" data-code="2" value="{{ default_rates.get(2, 180.0) }}" class="default-rate-input">
+                                <span style="font-size: 0.8rem; color: var(--text-muted); min-width: 34px;">KRW</span>
+                            </div>
+                        </div>
+                        <div class="rate-input-item">
+                            <label style="font-weight: 600; color: var(--text-main); font-size: 0.9rem;">日元 (JPY)</label>
+                            <div style="font-size: 0.76rem; color: var(--text-muted);">1 RMB → 日元</div>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <input type="number" step="0.01" min="0" data-code="3" value="{{ default_rates.get(3, 20.0) }}" class="default-rate-input">
+                                <span style="font-size: 0.8rem; color: var(--text-muted); min-width: 34px;">JPY</span>
+                            </div>
+                        </div>
+                        <div class="rate-input-item">
+                            <label style="font-weight: 600; color: var(--text-main); font-size: 0.9rem;">美元 (USD)</label>
+                            <div style="font-size: 0.76rem; color: var(--text-muted);">1 美元 → RMB</div>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <input type="number" step="0.01" min="0" data-code="1" value="{{ default_rates.get(1, 7.0) }}" class="default-rate-input">
+                                <span style="font-size: 0.8rem; color: var(--text-muted); min-width: 34px;">RMB</span>
+                            </div>
+                        </div>
+                        <div class="rate-input-item">
+                            <label style="font-weight: 600; color: var(--text-main); font-size: 0.9rem;">欧元 (EUR)</label>
+                            <div style="font-size: 0.76rem; color: var(--text-muted);">1 欧元 → RMB</div>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <input type="number" step="0.01" min="0" data-code="4" value="{{ default_rates.get(4, 7.8) }}" class="default-rate-input">
+                                <span style="font-size: 0.8rem; color: var(--text-muted); min-width: 34px;">RMB</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="default-rates-status"></div>
+                </div>
+            </section>
+
+            <!-- 分区 3：数据备份与恢复 -->
+            <section id="settings-panel-backup" class="settings-panel">
+                <div class="backup-split">
+                    <div class="settings-card">
+                        <div class="section-header">
+                            <div class="section-header-left">
+                                <div class="section-icon primary">
+                                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
+                                    </svg>
+                                </div>
+                                <div class="section-title">数据备份</div>
+                            </div>
+                        </div>
+                        <p class="section-desc">
+                            备份所有数据库文件到预设目录（按日期创建，当日已存在则覆盖）。
+                        </p>
+                        <div style="font-size: 0.8rem; font-weight: 600; margin-bottom: 0.4rem; color: var(--text-muted);">当前备份根目录</div>
+                        <div class="path-box">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+                            </svg>
+                            <span>{{ backup_path }}</span>
+                        </div>
+                        <button id="btn-backup" class="btn btn-primary backup-btn">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                            </svg>
+                            <span id="btn-text">立即执行备份</span>
+                        </button>
+                        <div id="backup-status"></div>
+                        <div style="margin-top: 0.9rem; padding: 0.65rem 0.8rem; background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.16); border-radius: 8px; font-size: 0.8rem; color: var(--text-muted);">
+                            系统启动时已自动备份，之后每 30 分钟自动执行一次。
+                        </div>
+                    </div>
+
+                    <div class="settings-card">
+                        <div class="section-header">
+                            <div class="section-header-left">
+                                <div class="section-icon secondary">
+                                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                                    </svg>
+                                </div>
+                                <div class="section-title">数据恢复</div>
+                            </div>
+                            <button id="btn-load-backups" class="btn btn-secondary backup-btn">
+                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                                </svg>
+                                加载备份列表
+                            </button>
+                        </div>
+                        <p class="section-desc">
+                            从历史备份点恢复数据库，恢复操作会覆盖当前数据，请谨慎确认。
+                        </p>
+                        <div id="backup-list-container" style="display: none;">
+                            <div style="font-size: 0.8rem; font-weight: 600; margin-bottom: 0.55rem; color: var(--text-muted);">可用备份点</div>
+                            <div id="backup-list" style="max-height: 320px; overflow-y: auto;"></div>
+                        </div>
+                        <div id="restore-status"></div>
                     </div>
                 </div>
-                <button type="button" class="btn btn-primary btn-sm" onclick="openAiAgentModal()">+ 新增账号</button>
-            </div>
-            <p class="section-desc">
-                统一管理 <b>AGY (Gemini Pro)</b>、<b>Gemini API</b>、<b>Kimi (开放平台)</b>、<b>Kimi Code (会员)</b>、<b>DeepSeek</b>、<b>通义千问</b> 多账号配置（<b>支持同时启用多个账号</b>；邮件 AI 分析/回复默认优先使用 <b>AGY</b>，AI 操作员等页面可自由切换已启用模型）。
-                密钥独立存放于本地 <code>config/ai_agents.json</code>（已加入 .gitignore，不会上传 GitHub），不保存 Google 登录密码。
-            </p>
+            </section>
 
-            <!-- 提供商筛选标签 -->
-            <div id="ai-provider-tabs" style="display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 1rem;">
-                <button type="button" class="btn btn-primary btn-sm ai-tab" data-provider="" onclick="selectAiProviderTab('', this)">全部</button>
-                <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="agy" onclick="selectAiProviderTab('agy', this)">AGY</button>
-                <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="gemini_api" onclick="selectAiProviderTab('gemini_api', this)">Gemini API</button>
-                <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="kimi" onclick="selectAiProviderTab('kimi', this)">Kimi</button>
-                <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="kimi_code" onclick="selectAiProviderTab('kimi_code', this)">Kimi Code</button>
-                <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="deepseek" onclick="selectAiProviderTab('deepseek', this)">DeepSeek</button>
-                <button type="button" class="btn btn-ghost btn-sm ai-tab" data-provider="qwen" onclick="selectAiProviderTab('qwen', this)">通义千问</button>
-            </div>
+            <!-- 分区 4：界面设置与关于系统 -->
+            <section id="settings-panel-general" class="settings-panel">
+                <div class="settings-card">
+                    <div class="section-header">
+                        <div class="section-header-left">
+                            <div class="section-icon primary">
+                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                                </svg>
+                            </div>
+                            <div class="section-title">界面设置</div>
+                        </div>
+                    </div>
+                    <p class="section-desc">自定义界面外观参数，包括字体大小、行高、圆角等。</p>
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.8rem 1rem; background: var(--bg-main); border: 1px solid var(--border); border-radius: 10px;">
+                        <div>
+                            <div style="font-weight: 600; color: var(--text-main); font-size: 0.88rem;">显示设计调节面板</div>
+                            <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem;">在页面右侧显示设计参数调节工具</div>
+                        </div>
+                        <label class="switch" style="transform: scale(1.05);">
+                            <input type="checkbox" id="toggle-design-adjuster" onchange="toggleDesignAdjusterSetting(this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
 
-            <div id="ai-agents-list" style="display: flex; flex-direction: column; gap: 0.65rem;">
-                <div style="padding: 1.25rem; text-align: center; color: var(--text-muted); font-size: 0.875rem;">加载中...</div>
-            </div>
-            <div id="ai-agents-status" style="margin-top: 0.75rem; font-size: 0.85rem; display: none;"></div>
-        </div>
-
-        <!-- UI Settings Section -->
-        <div class="settings-section">
-            <div class="section-header">
-                <div class="section-icon primary">
-                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
-                    </svg>
+                <div class="settings-card">
+                    <div class="section-header">
+                        <div class="section-header-left">
+                            <div class="section-icon secondary">
+                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                </svg>
+                            </div>
+                            <div class="section-title">关于系统</div>
+                        </div>
+                    </div>
+                    <div class="about-grid">
+                        <div class="about-cell">
+                            <div class="about-label">平台名称</div>
+                            <div class="about-value">UniUltra 开放平台</div>
+                        </div>
+                        <div class="about-cell">
+                            <div class="about-label">当前版本</div>
+                            <div class="about-value"><span class="version-badge">v2.0</span></div>
+                        </div>
+                        <div class="about-cell">
+                            <div class="about-label">UI 主题</div>
+                            <div class="about-value">Light / Dark 双主题自适应</div>
+                        </div>
+                        <div class="about-cell">
+                            <div class="about-label">技术栈</div>
+                            <div class="about-value">Python + FastAPI + PostgreSQL + Jinja2</div>
+                        </div>
+                    </div>
                 </div>
-                <div>
-                    <div class="section-title">界面设置</div>
-                </div>
-            </div>
-            <p class="section-desc">
-                自定义界面外观参数，包括字体大小、行高、圆角等。
-            </p>
-
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem; background: var(--bg-glass); border-radius: var(--radius); margin-bottom: 1rem;">
-                <div>
-                    <div style="font-weight: 500; color: var(--text-main); font-size: 0.9rem;">显示设计调节面板</div>
-                    <div style="font-size: 0.75rem; color: var(--text-muted);">在页面右侧显示设计参数调节工具</div>
-                </div>
-                <label class="switch" style="transform: scale(1.1);">
-                    <input type="checkbox" id="toggle-design-adjuster" onchange="toggleDesignAdjusterSetting(this.checked)">
-                    <span class="slider"></span>
-                </label>
-            </div>
-        </div>
-
-        <!-- About Section -->
-        <div class="settings-section">
-            <div class="section-header">
-                <div class="section-icon secondary">
-                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                </div>
-                <div>
-                    <div class="section-title">关于系统</div>
-                </div>
-            </div>
-            <div class="about-info">
-                <div class="about-row">
-                    <span class="about-label">平台名称</span>
-                    <span class="about-value">UniUltra 开放平台</span>
-                </div>
-                <div class="about-row">
-                    <span class="about-label">当前版本</span>
-                    <span class="version-badge">v2.0</span>
-                </div>
-                <div class="about-row">
-                    <span class="about-label">UI 主题</span>
-                    <span class="about-value">Glassmorphism + Dark Mode</span>
-                </div>
-                <div class="about-row">
-                    <span class="about-label">技术栈</span>
-                    <span class="about-value">Python + FastAPI + Jinja2</span>
-                </div>
-            </div>
+            </section>
         </div>
     </div>
 </div>
+
+<script>
+    function switchSettingsTab(tab) {
+        document.querySelectorAll('.settings-nav-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.tab === tab);
+        });
+        document.querySelectorAll('.settings-panel').forEach(panel => {
+            panel.classList.toggle('active', panel.id === 'settings-panel-' + tab);
+        });
+        try { sessionStorage.setItem('uni_settings_tab', tab); } catch (_) {}
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        let saved = 'ai';
+        try { saved = sessionStorage.getItem('uni_settings_tab') || 'ai'; } catch (_) {}
+        if (!document.getElementById('settings-panel-' + saved)) saved = 'ai';
+        switchSettingsTab(saved);
+    });
+</script>
 
 <script>
     // 手动备份
