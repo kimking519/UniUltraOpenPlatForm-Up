@@ -219,6 +219,7 @@ class PriceEngine:
                 })
         except Exception as e:
             print(f"LCSC Error: {e}")
+            raise
         return results
 
     def check_ickey(self, part_number: str, manual_verify: bool = False, job_id: str = ""):
@@ -328,6 +329,7 @@ class PriceEngine:
                 })
         except Exception as e:
             print(f"ICKey Error: {e}")
+            raise
         return results
 
     def check_bomman(self, part_number: str, manual_verify: bool = False, job_id: str = ""):
@@ -465,6 +467,7 @@ class PriceEngine:
                 })
         except Exception as e:
             print(f"Bomman Error: {e}")
+            raise
         return results
 
     def _query_platform_result(self, mpn: str, key: str, manual_verify: bool = False, job_id: str = "") -> dict:
