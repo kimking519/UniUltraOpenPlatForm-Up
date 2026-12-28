@@ -8,9 +8,11 @@
     <script>
         (function() {
             // Apply saved theme immediately before CSS loads
+            // 'system' 按本机系统时间的昼夜自动切换：06:00-18:59 白天浅色，19:00-05:59 夜晚深色
             var savedTheme = localStorage.getItem('theme') || 'system';
-            var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-            if (savedTheme === 'dark' || (savedTheme === 'system' && prefersDark)) {
+            var hour = new Date().getHours();
+            var isNightNow = (hour < 6 || hour >= 19);
+            if (savedTheme === 'dark' || (savedTheme === 'system' && isNightNow)) {
                 document.documentElement.setAttribute('data-theme', 'dark');
             }
         })();
@@ -531,6 +533,130 @@
             gap: 0.35rem;
         }
 
+        /* 全局顶部实时汇率条（靠右对齐，翡翠绿行情胶囊，与左侧导航按钮清晰区分） */
+        .topbar-fx-bar {
+            margin-left: auto;
+            margin-right: 18px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            height: 32px;
+            padding: 0 5px 0 10px;
+            border-radius: 999px;
+            background: rgba(16, 185, 129, 0.07);
+            border: 1px solid rgba(16, 185, 129, 0.24);
+            flex-shrink: 0;
+        }
+        .topbar-fx-time {
+            font-size: 0.7rem;
+            color: #64748b;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+            border-left: 1px solid rgba(16, 185, 129, 0.22);
+            padding-left: 8px;
+        }
+        [data-theme="dark"] .topbar-fx-time {
+            color: #94a3b8;
+        }
+        @media (max-width: 1480px) {
+            .topbar-fx-bar {
+                margin-right: 10px;
+            }
+        }
+        [data-theme="dark"] .topbar-fx-bar {
+            background: rgba(16, 185, 129, 0.11);
+            border-color: rgba(52, 211, 153, 0.28);
+        }
+        .topbar-fx-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+            flex-shrink: 0;
+        }
+        .topbar-fx-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #047857;
+            white-space: nowrap;
+        }
+        [data-theme="dark"] .topbar-fx-label {
+            color: #34d399;
+        }
+        .topbar-fx-chips {
+            display: inline-flex;
+            align-items: center;
+            gap: 0;
+        }
+        .topbar-fx-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 0 8px;
+            border: none;
+            background: transparent;
+            border-radius: 0;
+            font-size: 0.74rem;
+            color: #475569;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+        .topbar-fx-chip:first-child {
+            padding-left: 2px;
+        }
+        .topbar-fx-chip + .topbar-fx-chip {
+            border-left: 1px solid rgba(16, 185, 129, 0.22);
+        }
+        .topbar-fx-chip strong {
+            color: #0f172a;
+            font-weight: 700;
+        }
+        [data-theme="dark"] .topbar-fx-chip {
+            color: #cbd5e1;
+        }
+        [data-theme="dark"] .topbar-fx-chip strong {
+            color: #f8fafc;
+        }
+        .topbar-fx-refresh {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            padding: 0;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: #059669;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background-color 0.14s ease, color 0.14s ease;
+        }
+        .topbar-fx-refresh:hover {
+            background: rgba(16, 185, 129, 0.16);
+            color: #047857;
+        }
+        [data-theme="dark"] .topbar-fx-refresh {
+            color: #34d399;
+        }
+        [data-theme="dark"] .topbar-fx-refresh:hover {
+            background: rgba(52, 211, 153, 0.2);
+            color: #6ee7b7;
+        }
+        .topbar-fx-refresh:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+        @media (max-width: 1340px) {
+            .topbar-fx-label {
+                display: none;
+            }
+        }
+
         @media (max-width: 1260px) {
             .topbar-nav {
                 display: none;
@@ -1023,7 +1149,7 @@
                 <span>采购管理</span>
             </a>
 
-            <a href="/mail" data-nav-link data-popout="1" class="topbar-link {% if active_page == 'mail' %}active{% endif %}">
+            <a href="/mail" data-nav-link class="topbar-link {% if active_page == 'mail' %}active{% endif %}">
                 <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
                 </svg>
@@ -1098,6 +1224,19 @@
                     </a>
                 </div>
             </div>
+
+            <div class="topbar-fx-bar" id="globalTopFxBar">
+                <span class="topbar-fx-label"><span class="topbar-fx-dot"></span>实时汇率</span>
+                <div class="topbar-fx-chips" id="globalTopRateChips">
+                    <span class="topbar-fx-chip">加载中...</span>
+                </div>
+                <span class="topbar-fx-time" id="globalTopRateTime" title="最后刷新时间" style="display: none;"></span>
+                <button type="button" class="topbar-fx-refresh" id="globalRateRefreshBtn" onclick="refreshGlobalTopRates()" title="刷新实时汇率">
+                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                </button>
+            </div>
         </nav>
 
         <!-- 右侧紧凑工具区 -->
@@ -1123,9 +1262,9 @@
                         <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
                         <span>夜晚模式</span>
                     </button>
-                    <button type="button" class="topbar-dd-item theme-opt-btn" data-theme-opt="system" onclick="setThemeMode('system')" style="width:100%;border:none;background:transparent;cursor:pointer;text-align:left;">
+                    <button type="button" class="topbar-dd-item theme-opt-btn" data-theme-opt="system" onclick="setThemeMode('system')" title="按系统时间自动切换：06:00-19:00 白天，19:00-06:00 夜晚" style="width:100%;border:none;background:transparent;cursor:pointer;text-align:left;">
                         <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                        <span>跟随系统</span>
+                        <span>跟随系统（自动昼夜）</span>
                     </button>
                 </div>
             </div>
@@ -1270,9 +1409,13 @@
             return (v === 'light' || v === 'dark' || v === 'system') ? v : 'system';
         }
 
+        function isSystemNightTime() {
+            const hour = new Date().getHours();
+            return hour < 6 || hour >= 19; // 06:00-18:59 白天，19:00-05:59 夜晚
+        }
+
         function applyThemeMode(mode) {
-            const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-            const useDark = mode === 'dark' || (mode === 'system' && prefersDark);
+            const useDark = mode === 'dark' || (mode === 'system' && isSystemNightTime());
             if (useDark) {
                 document.documentElement.setAttribute('data-theme', 'dark');
             } else {
@@ -1302,21 +1445,130 @@
             document.querySelectorAll('.theme-opt-btn').forEach(btn => {
                 btn.classList.toggle('active', btn.dataset.themeOpt === m);
             });
-            const labelMap = { light: '白天模式', dark: '夜晚模式', system: '跟随系统' };
+            const labelMap = {
+                light: '白天模式',
+                dark: '夜晚模式',
+                system: `跟随系统（当前${isSystemNightTime() ? '夜晚' : '白天'} · 06:00-19:00 白天）`
+            };
             const trig = document.getElementById('topbarThemeBtn');
-            if (trig) trig.title = `当前主题：${labelMap[m] || '跟随系统'}（点击切换）`;
+            if (trig) trig.title = `当前主题：${labelMap[m] || labelMap.system}（点击切换）`;
         }
 
         (function initThemeSync() {
             applyThemeMode(getThemeMode());
-            if (window.matchMedia) {
-                const mq = window.matchMedia('(prefers-color-scheme: dark)');
-                const onChange = () => {
-                    if (getThemeMode() === 'system') applyThemeMode('system');
-                };
-                if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onChange);
-                else if (typeof mq.addListener === 'function') mq.addListener(onChange);
+            // 每分钟检测一次系统昼夜时间，跨 06:00 / 19:00 自动无刷新变色
+            setInterval(() => {
+                if (getThemeMode() === 'system') applyThemeMode('system');
+            }, 60000);
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && getThemeMode() === 'system') applyThemeMode('system');
+            });
+        })();
+    </script>
+
+    <!-- 全局顶部实时汇率条脚本 -->
+    <script>
+        (function() {
+            let globalFxRefreshing = false;
+            let globalFxSpinTimer = null;
+
+            function startGlobalFxSpin() {
+                const icon = document.querySelector('#globalRateRefreshBtn svg');
+                if (!icon) return;
+                icon.style.transformOrigin = 'center';
+                icon.style.transformBox = 'fill-box';
+                let deg = 0;
+                if (globalFxSpinTimer) clearInterval(globalFxSpinTimer);
+                globalFxSpinTimer = setInterval(() => {
+                    deg = (deg + 30) % 360;
+                    icon.style.transform = `rotate(${deg}deg)`;
+                }, 50);
             }
+
+            function stopGlobalFxSpin() {
+                if (globalFxSpinTimer) {
+                    clearInterval(globalFxSpinTimer);
+                    globalFxSpinTimer = null;
+                }
+                const icon = document.querySelector('#globalRateRefreshBtn svg');
+                if (icon) icon.style.transform = '';
+            }
+
+            window.renderGlobalTopRates = function(data) {
+                const el = document.getElementById('globalTopRateChips');
+                if (!el || !data) return;
+                const er = data.exchange_rates || data.effective_rates || {};
+                const or = data.original_rates || {};
+                const upd = data.last_refresh_time || data.update_time || '';
+                const metas = [
+                    { code: 'KRW', label: '1 RMB → 韩元 (KRW)', rec: er.krw, orig: or.krw, sec: false },
+                    { code: 'USD', label: '1 USD → 人民币 (RMB)', rec: er.usd_to_rmb, orig: or.usd_to_rmb, sec: false },
+                    { code: 'JPY', label: '1 RMB → 日元 (JPY)', rec: er.jpy, orig: or.jpy, sec: true },
+                    { code: 'EUR', label: '1 EUR → 人民币 (RMB)', rec: er.eur_to_rmb, orig: or.eur_to_rmb, sec: true },
+                ];
+                const html = metas.filter(m => m.rec != null).map(m => {
+                    const tip = `${m.label}${m.orig != null ? '｜原始: ' + m.orig : ''}${upd ? '｜更新: ' + upd : ''}`;
+                    const cls = m.sec ? 'topbar-fx-chip fx-secondary' : 'topbar-fx-chip';
+                    return `<span class="${cls}" title="${tip}">${m.code} <strong>${m.rec}</strong></span>`;
+                }).join('');
+                el.innerHTML = html || '<span class="topbar-fx-chip">暂无汇率</span>';
+                const timeEl = document.getElementById('globalTopRateTime');
+                if (timeEl) {
+                    if (upd) {
+                        const m = String(upd).trim().match(/^\d{4}-(\d{2}-\d{2})[ T](\d{2}:\d{2})/);
+                        timeEl.textContent = m ? `${m[1]} ${m[2]}` : String(upd).trim();
+                        timeEl.title = `最后刷新时间：${upd}`;
+                        timeEl.style.display = 'inline-block';
+                    } else {
+                        timeEl.textContent = '';
+                        timeEl.style.display = 'none';
+                    }
+                }
+            };
+
+            window.loadGlobalTopRates = async function() {
+                const el = document.getElementById('globalTopRateChips');
+                if (!el) return;
+                try {
+                    const res = await fetch('/api/exchange/cached');
+                    const data = await res.json();
+                    if (data && data.success) {
+                        window.renderGlobalTopRates(data);
+                    } else {
+                        el.innerHTML = '<span class="topbar-fx-chip">汇率异常</span>';
+                    }
+                } catch (e) {
+                    el.innerHTML = '<span class="topbar-fx-chip">汇率异常</span>';
+                }
+            };
+
+            window.refreshGlobalTopRates = async function() {
+                const btn = document.getElementById('globalRateRefreshBtn');
+                if (globalFxRefreshing) return;
+                globalFxRefreshing = true;
+                if (btn) btn.disabled = true;
+                startGlobalFxSpin();
+                try {
+                    const res = await fetch('/api/exchange/save_latest', { method: 'POST' });
+                    const data = await res.json();
+                    if (data && data.success) {
+                        await window.loadGlobalTopRates();
+                        if (typeof window.loadRates === 'function') {
+                            window.loadRates(false);
+                        }
+                    }
+                } catch (e) {
+                    console.error('刷新全局实时汇率失败:', e);
+                } finally {
+                    stopGlobalFxSpin();
+                    globalFxRefreshing = false;
+                    if (btn) btn.disabled = false;
+                }
+            };
+
+            document.addEventListener('DOMContentLoaded', () => {
+                window.loadGlobalTopRates();
+            });
         })();
     </script>
 

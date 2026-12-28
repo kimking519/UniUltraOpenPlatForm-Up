@@ -420,10 +420,10 @@
     window.openAiReqModal = function () {
         const modal = document.getElementById('aiReqModal');
         if (!modal) return;
-        // 若新增报价弹窗已选了客户，自动同步到需求分析客户下拉
+        // 若新增报价弹窗已选了客户，直接同步到需求分析客户下拉
         const offerCli = document.getElementById('formCliId');
         const reqCli = document.getElementById('aiReqCliId');
-        if (reqCli && offerCli && offerCli.value && !reqCli.value) {
+        if (reqCli && offerCli && offerCli.value) {
             reqCli.value = offerCli.value;
         }
         modal.style.display = 'flex';
