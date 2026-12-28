@@ -242,13 +242,18 @@ def get_mail_list(page: int = 1, limit: int = 20, is_sent: int = 0,
         total_count = conn.execute(count_query, count_params).fetchone()[0]
         rows = conn.execute(query, params).fetchall()
 
-    items = []
-    for row in rows:
-        item = dict(row)
-        item['content_preview'] = _make_content_preview(item.get('content_preview'))
-        item['body_truncated'] = False
-        item['attachments'] = load_mail_attachments(item.get('id'))
-        items.append(item)
+        items = []
+        for row in rows:
+            item = dict(row)
+            item['content_preview'] = _make_content_preview(item.get('content_preview'))
+            item['body_truncated'] = False
+            item['attachments'] = load_mail_attachments(item.get('id'))
+            item['is_replied'] = 0
+            item['is_forwarded'] = 0
+            items.append(item)
+
+        if items:
+            _annotate_inbox_reply_forward_flags(conn, [x for x in items if not x.get('is_sent')])
 
     return {
         "items": items,
@@ -257,6 +262,84 @@ def get_mail_list(page: int = 1, limit: int = 20, is_sent: int = 0,
         "page_size": limit,
         "total_pages": (total_count + limit - 1) // limit if total_count > 0 else 0
     }
+
+
+_SUBJ_PREFIX_RE = re.compile(r"^(?:\s*(?:re|fwd?|回复|答复|转发|fw)\s*[:：]\s*)+", re.IGNORECASE)
+_FWD_PREFIX_RE = re.compile(r"^\s*(?:fwd?|fw|转发)\s*[:：]", re.IGNORECASE)
+_RE_PREFIX_RE = re.compile(r"^\s*(?:re|回复|答复)\s*[:：]", re.IGNORECASE)
+_EMAIL_ADDR_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
+
+
+def _normalize_mail_subject(subj: str) -> str:
+    s = str(subj or "").strip()
+    s = _SUBJ_PREFIX_RE.sub("", s).strip()
+    return re.sub(r"\s+", " ", s).lower()
+
+
+def _annotate_inbox_reply_forward_flags(conn, items: List[Dict[str, Any]]) -> None:
+    """为当前页收件箱邮件批量标记 is_replied / is_forwarded（零改表，兼容历史与外部客户端发件）。"""
+    try:
+        min_dt = None
+        indexed = []
+        for it in items:
+            base = _normalize_mail_subject(it.get("subject") or "")
+            if not base:
+                continue
+            dt = str(it.get("received_at") or it.get("created_at") or "")
+            if dt and (min_dt is None or dt < min_dt):
+                min_dt = dt
+            m_from = _EMAIL_ADDR_RE.search(str(it.get("from_addr") or ""))
+            from_email = m_from.group(0).lower() if m_from else ""
+            indexed.append((it, base, dt, from_email))
+        if not indexed:
+            return
+
+        if min_dt:
+            sent_rows = conn.execute(
+                """
+                SELECT subject, to_addr, cc_addr, COALESCE(sent_at, received_at, created_at) AS ts
+                FROM uni_mail
+                WHERE is_sent = 1 AND is_deleted = 0
+                  AND COALESCE(sent_at, received_at, created_at) >= ?
+                """,
+                (min_dt,),
+            ).fetchall()
+        else:
+            sent_rows = conn.execute(
+                """
+                SELECT subject, to_addr, cc_addr, COALESCE(sent_at, received_at, created_at) AS ts
+                FROM uni_mail
+                WHERE is_sent = 1 AND is_deleted = 0
+                ORDER BY id DESC LIMIT 500
+                """
+            ).fetchall()
+
+        # 按规范化主题建索引，O(N) 精准匹配
+        sent_by_base: Dict[str, List[tuple]] = {}
+        for sr in sent_rows:
+            s_subj = str(sr["subject"] or "")
+            base = _normalize_mail_subject(s_subj)
+            if not base:
+                continue
+            is_fwd = bool(_FWD_PREFIX_RE.match(s_subj))
+            is_re = bool(_RE_PREFIX_RE.match(s_subj))
+            to_all = (str(sr["to_addr"] or "") + " " + str(sr["cc_addr"] or "")).lower()
+            s_ts = str(sr["ts"] or "")
+            sent_by_base.setdefault(base, []).append((is_re, is_fwd, to_all, s_ts))
+
+        for it, base, dt, from_email in indexed:
+            cands = sent_by_base.get(base)
+            if not cands:
+                continue
+            for is_re, is_fwd, to_all, s_ts in cands:
+                if dt and s_ts and s_ts < dt:
+                    continue
+                if is_fwd:
+                    it["is_forwarded"] = 1
+                elif is_re or (from_email and from_email in to_all):
+                    it["is_replied"] = 1
+    except Exception:
+        pass
 
 
 def get_mail_by_id(mail_id: int) -> Optional[Dict[str, Any]]:
@@ -313,13 +396,18 @@ def get_trash_list(page: int = 1, limit: int = 20, search: str = None, account_i
         total_count = conn.execute(count_query, count_params).fetchone()[0]
         rows = conn.execute(query, params).fetchall()
 
-    items = []
-    for row in rows:
-        item = dict(row)
-        item['content_preview'] = _make_content_preview(item.get('content_preview'))
-        item['body_truncated'] = False
-        item['attachments'] = load_mail_attachments(item.get('id'))
-        items.append(item)
+        items = []
+        for row in rows:
+            item = dict(row)
+            item['content_preview'] = _make_content_preview(item.get('content_preview'))
+            item['body_truncated'] = False
+            item['attachments'] = load_mail_attachments(item.get('id'))
+            item['is_replied'] = 0
+            item['is_forwarded'] = 0
+            items.append(item)
+
+        if items:
+            _annotate_inbox_reply_forward_flags(conn, [x for x in items if not x.get('is_sent')])
 
     return {
         "items": items,
@@ -328,6 +416,7 @@ def get_trash_list(page: int = 1, limit: int = 20, search: str = None, account_i
         "page_size": limit,
         "total_pages": (total_count + limit - 1) // limit if total_count > 0 else 0
     }
+
 
 
 def save_email(mail_data: Dict[str, Any]) -> int:
@@ -834,13 +923,18 @@ def get_draft_list(page: int = 1, limit: int = 20, search: str = None, account_i
         total_count = conn.execute(count_query, count_params).fetchone()[0]
         rows = conn.execute(query, params).fetchall()
 
-    items = []
-    for row in rows:
-        item = dict(row)
-        item['content_preview'] = _make_content_preview(item.get('content_preview'))
-        item['body_truncated'] = False
-        item['attachments'] = load_mail_attachments(item.get('id'))
-        items.append(item)
+        items = []
+        for row in rows:
+            item = dict(row)
+            item['content_preview'] = _make_content_preview(item.get('content_preview'))
+            item['body_truncated'] = False
+            item['attachments'] = load_mail_attachments(item.get('id'))
+            item['is_replied'] = 0
+            item['is_forwarded'] = 0
+            items.append(item)
+
+        if items:
+            _annotate_inbox_reply_forward_flags(conn, [x for x in items if not x.get('is_sent')])
 
     return {
         "items": items,
@@ -849,6 +943,7 @@ def get_draft_list(page: int = 1, limit: int = 20, search: str = None, account_i
         "page_size": limit,
         "total_pages": (total_count + limit - 1) // limit if total_count > 0 else 0
     }
+
 
 
 def get_draft_by_id(draft_id: int) -> Optional[Dict[str, Any]]:
@@ -1414,4 +1509,244 @@ def suggest_mail_addresses(q: str = "", limit: int = 8) -> list:
         }
         for x in result
     ]
+
+
+def suggest_customer_mail_recipients(
+    q: str = "",
+    cli_id: str = "",
+    current_email: str = "",
+    limit: int = 20,
+) -> List[Dict[str, Any]]:
+    """写邮件收件人/抄送栏智能联想：汇总当前客户（或关键词匹配客户）名下全部邮箱。
+
+    聚合来源（自动去重）：
+    1. uni_cli（客户主邮箱 email / 发送邮箱 send_mail）
+    2. uni_contact（该客户名下全部联系人邮箱）
+    3. uni_mail（该客户 cli_id 及同域名历史往来邮箱）
+    """
+    safe_limit = max(1, min(int(limit or 20), 40))
+    kw = str(q or "").strip().lower()
+    cid = str(cli_id or "").strip()
+    cur_em = ""
+    if current_email:
+        m = _EMAIL_ADDR_RE.search(str(current_email))
+        if m:
+            cur_em = m.group(0).lower()
+
+    free_domains = {
+        "gmail.com", "qq.com", "163.com", "126.com", "hotmail.com", "outlook.com",
+        "yahoo.com", "naver.com", "daum.net", "hanmail.net", "icloud.com", "foxmail.com",
+    }
+
+    seen: Dict[str, Dict[str, Any]] = {}
+
+    def _add(email_raw: str, cli_name: str = "", label: str = "", source: str = "cli", priority: int = 50):
+        for em in _EMAIL_ADDR_RE.findall(str(email_raw or "")):
+            e_low = em.lower().strip()
+            if not e_low or "@" not in e_low:
+                continue
+            prev = seen.get(e_low)
+            if not prev:
+                seen[e_low] = {
+                    "email": e_low,
+                    "cli_name": (cli_name or "").strip(),
+                    "label": (label or "").strip(),
+                    "source": source,
+                    "_prio": priority,
+                }
+            else:
+                if priority < prev["_prio"]:
+                    prev["_prio"] = priority
+                    prev["source"] = source
+                if cli_name and not prev["cli_name"]:
+                    prev["cli_name"] = cli_name.strip()
+                if label and not prev["label"]:
+                    prev["label"] = label.strip()
+
+    with get_db_connection() as conn:
+        # 1. 若未显式传 cli_id，但有 current_email（如正在看/回复某封邮件），自动反查所属客户
+        if not cid and cur_em:
+            row = conn.execute(
+                """
+                SELECT cli_id FROM uni_cli
+                WHERE LOWER(COALESCE(email, '')) LIKE ? OR LOWER(COALESCE(send_mail, '')) LIKE ?
+                LIMIT 1
+                """,
+                (f"%{cur_em}%", f"%{cur_em}%"),
+            ).fetchone()
+            if row and row[0]:
+                cid = str(row[0]).strip()
+            if not cid:
+                row = conn.execute(
+                    "SELECT cli_id FROM uni_contact WHERE LOWER(COALESCE(email, '')) = ? AND cli_id IS NOT NULL AND cli_id != '' LIMIT 1",
+                    (cur_em,),
+                ).fetchone()
+                if row and row[0]:
+                    cid = str(row[0]).strip()
+            if not cid and "@" in cur_em:
+                dom = cur_em.split("@", 1)[1]
+                if dom and dom not in free_domains:
+                    row = conn.execute(
+                        """
+                        SELECT cli_id FROM uni_cli
+                        WHERE LOWER(COALESCE(domain, '')) = ?
+                           OR LOWER(COALESCE(email, '')) LIKE ?
+                           OR LOWER(COALESCE(send_mail, '')) LIKE ?
+                        LIMIT 1
+                        """,
+                        (dom, f"%@{dom}%", f"%@{dom}%"),
+                    ).fetchone()
+                    if row and row[0]:
+                        cid = str(row[0]).strip()
+
+        matched_cli_ids: List[str] = []
+        cli_name_map: Dict[str, str] = {}
+        cli_domains: set = set()
+
+        # 2. 按 cli_id 或关键字查客户表
+        if cid:
+            rows = conn.execute(
+                "SELECT cli_id, cli_name, contact_name, email, send_mail, domain FROM uni_cli WHERE cli_id = ?",
+                (cid,),
+            ).fetchall()
+            for r in rows:
+                c_id, c_name = str(r[0] or ""), str(r[1] or "")
+                matched_cli_ids.append(c_id)
+                cli_name_map[c_id] = c_name
+                _add(r[3], c_name, f"{r[2]} · 客户主邮箱" if r[2] else "客户主邮箱", "cli", 10)
+                _add(r[4], c_name, "客户发送邮箱", "cli", 12)
+                for dom_src in (r[5], r[3], r[4]):
+                    if dom_src and "@" in str(dom_src):
+                        d = str(dom_src).split("@")[-1].split(",")[0].strip().lower()
+                        if d and d not in free_domains:
+                            cli_domains.add(d)
+                    elif dom_src and "." in str(dom_src) and "@" not in str(dom_src):
+                        d = str(dom_src).strip().lower()
+                        if d and d not in free_domains:
+                            cli_domains.add(d)
+
+        if kw:
+            like = f"%{kw}%"
+            rows = conn.execute(
+                """
+                SELECT cli_id, cli_name, contact_name, email, send_mail, domain
+                FROM uni_cli
+                WHERE LOWER(COALESCE(cli_id, '')) LIKE ?
+                   OR LOWER(COALESCE(cli_name, '')) LIKE ?
+                   OR LOWER(COALESCE(cli_full_name, '')) LIKE ?
+                   OR LOWER(COALESCE(cli_name_en, '')) LIKE ?
+                   OR LOWER(COALESCE(contact_name, '')) LIKE ?
+                   OR LOWER(COALESCE(email, '')) LIKE ?
+                   OR LOWER(COALESCE(send_mail, '')) LIKE ?
+                LIMIT 25
+                """,
+                (like, like, like, like, like, like, like),
+            ).fetchall()
+            for r in rows:
+                c_id, c_name = str(r[0] or ""), str(r[1] or "")
+                if c_id and c_id not in cli_name_map:
+                    matched_cli_ids.append(c_id)
+                    cli_name_map[c_id] = c_name
+                _add(r[3], c_name, f"{r[2]} · 主邮箱" if r[2] else "客户主邮箱", "cli", 15)
+                _add(r[4], c_name, "客户发送邮箱", "cli", 18)
+
+        # 3. 查匹配客户名下的全部联系人邮箱
+        if matched_cli_ids:
+            ph = ",".join("?" for _ in matched_cli_ids[:20])
+            c_rows = conn.execute(
+                f"SELECT cli_id, contact_name, position, email FROM uni_contact WHERE cli_id IN ({ph}) AND email IS NOT NULL AND email != '' LIMIT 80",
+                tuple(matched_cli_ids[:20]),
+            ).fetchall()
+            for r in c_rows:
+                c_id = str(r[0] or "")
+                c_name = cli_name_map.get(c_id, "")
+                lbl = " ".join(x for x in [str(r[1] or "").strip(), str(r[2] or "").strip()] if x) or "客户联系人"
+                _add(r[3], c_name, lbl, "contact", 20)
+
+        if kw:
+            like = f"%{kw}%"
+            c_rows = conn.execute(
+                """
+                SELECT ct.cli_id, ct.contact_name, ct.position, ct.email, COALESCE(c.cli_name, '')
+                FROM uni_contact ct
+                LEFT JOIN uni_cli c ON ct.cli_id = c.cli_id
+                WHERE ct.email IS NOT NULL AND ct.email != ''
+                  AND (LOWER(ct.email) LIKE ? OR LOWER(COALESCE(ct.contact_name, '')) LIKE ? OR LOWER(COALESCE(c.cli_name, '')) LIKE ?)
+                LIMIT 30
+                """,
+                (like, like, like),
+            ).fetchall()
+            for r in c_rows:
+                lbl = " ".join(x for x in [str(r[1] or "").strip(), str(r[2] or "").strip()] if x) or "联系人"
+                _add(r[3], str(r[4] or ""), lbl, "contact", 22)
+
+        # 4. 查当前客户（或匹配客户）在 uni_mail 中的历史往来邮箱
+        if matched_cli_ids:
+            ph = ",".join("?" for _ in matched_cli_ids[:10])
+            m_rows = conn.execute(
+                f"""
+                SELECT cli_id, from_addr, from_name, to_addr, cc_addr, is_sent
+                FROM uni_mail
+                WHERE is_deleted = 0 AND cli_id IN ({ph})
+                ORDER BY id DESC LIMIT 120
+                """,
+                tuple(matched_cli_ids[:10]),
+            ).fetchall()
+            for r in m_rows:
+                c_name = cli_name_map.get(str(r[0] or ""), "")
+                if not r[5]:  # 收件箱发件人 + 抄送
+                    _add(r[1], c_name, (r[2] or "").strip() or "历史往来", "history", 30)
+                    _add(r[4], c_name, "历史抄送", "history", 35)
+                else:  # 已发送收件人 + 抄送
+                    _add(r[3], c_name, "历史收件人", "history", 32)
+                    _add(r[4], c_name, "历史抄送", "history", 36)
+
+        # 5. 同公司域名历史往来邮箱兜底（即使未绑定 cli_id 也能联想出同公司同事邮箱）
+        if cur_em and "@" in cur_em:
+            d0 = cur_em.split("@", 1)[1]
+            if d0 and d0 not in free_domains:
+                cli_domains.add(d0)
+        for dom in list(cli_domains)[:3]:
+            d_like = f"%@{dom}%"
+            d_rows = conn.execute(
+                """
+                SELECT from_addr, from_name, to_addr, cc_addr
+                FROM uni_mail
+                WHERE is_deleted = 0
+                  AND (LOWER(COALESCE(from_addr, '')) LIKE ? OR LOWER(COALESCE(to_addr, '')) LIKE ? OR LOWER(COALESCE(cc_addr, '')) LIKE ?)
+                ORDER BY id DESC LIMIT 80
+                """,
+                (d_like, d_like, d_like),
+            ).fetchall()
+            c_hint = cli_name_map.get(cid, "") if cid else ""
+            for r in d_rows:
+                for addr_val, lbl_hint in ((r[0], r[1] or "同域名往来"), (r[2], "同域名往来"), (r[3], "同域名抄送")):
+                    for em in _EMAIL_ADDR_RE.findall(str(addr_val or "")):
+                        if em.lower().endswith("@" + dom):
+                            _add(em, c_hint, str(lbl_hint).strip(), "history", 34)
+
+    # 若用户输入了关键字，按关键字进一步过滤（允许匹配邮箱、客户名或联系人标签）
+    out = list(seen.values())
+    if kw:
+        filtered = [
+            x for x in out
+            if kw in x["email"] or kw in x["cli_name"].lower() or kw in x["label"].lower()
+        ]
+        # 若过滤后为空但匹配到了客户，仍返回该客户名下邮箱
+        if filtered:
+            out = filtered
+
+    # 过滤掉自身发件箱邮箱
+    out = [x for x in out if not x["email"].endswith("@unicornsemi.com")]
+    out.sort(key=lambda x: (x["_prio"], x["email"]))
+    return [
+        {
+            "email": x["email"],
+            "cli_name": x["cli_name"],
+            "label": x["label"],
+            "source": x["source"],
+        }
+        for x in out[:safe_limit]
+    ]
+
 

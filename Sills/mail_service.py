@@ -1197,6 +1197,29 @@ def sync_inbox(background_tasks=None) -> Dict[str, Any]:
                 if not new_uids:
                     continue
 
+                # 长期过滤开关：同步发件箱时，先只拉邮件头过滤，跳过群发开发信
+                if is_sent == 1:
+                    try:
+                        from Sills.mail_sent_filter import (
+                            build_inbox_contact_whitelist,
+                            filter_sent_uids_by_whitelist,
+                            get_sent_filter_config,
+                        )
+                        sf_cfg = get_sent_filter_config()
+                        if sf_cfg.get("enabled"):
+                            wl = build_inbox_contact_whitelist(include_cli_table=sf_cfg.get("include_cli_table", True))
+                            if wl:
+                                matched_u, skipped_u = filter_sent_uids_by_whitelist(imap_client, folder_name, new_uids, wl)
+                                if skipped_u:
+                                    from Sills.db_mail import batch_record_synced_uids
+                                    batch_record_synced_uids(current_account_id, [(u, folder_name) for u in skipped_u])
+                                    print(f"[Mail] 发件箱白名单过滤：命中 {len(matched_u)} 封，跳过开发信 {len(skipped_u)} 封")
+                                new_uids = matched_u
+                    except Exception as _sfe:
+                        print(f"[Mail] 发件箱白名单过滤异常（回退正常同步）: {_sfe}")
+                    if not new_uids:
+                        continue
+
                 # 分批获取邮件
                 for batch_start in range(0, len(new_uids), fetch_batch_size):
                     batch_uids = new_uids[batch_start:batch_start + fetch_batch_size]
@@ -1701,6 +1724,29 @@ def refresh_emails(background_tasks=None) -> Dict[str, Any]:
                 return {"status": "cancelled", "message": "同步已取消"}
 
             print(f"[Mail] 同步 {folder_label} 的 {len(uids)} 封邮件, is_sent={is_sent}, is_draft={is_draft}")
+
+            # 长期过滤开关：增量同步发件箱时，先只拉邮件头过滤，跳过群发开发信
+            if is_sent == 1 and uids:
+                try:
+                    from Sills.mail_sent_filter import (
+                        build_inbox_contact_whitelist,
+                        filter_sent_uids_by_whitelist,
+                        get_sent_filter_config,
+                    )
+                    sf_cfg = get_sent_filter_config()
+                    if sf_cfg.get("enabled"):
+                        wl = build_inbox_contact_whitelist(include_cli_table=sf_cfg.get("include_cli_table", True))
+                        if wl:
+                            matched_u, skipped_u = filter_sent_uids_by_whitelist(imap_client, folder_name, uids, wl)
+                            if skipped_u:
+                                from Sills.db_mail import batch_record_synced_uids
+                                batch_record_synced_uids(current_account_id, [(u, folder_name) for u in skipped_u])
+                                print(f"[Mail] 增量发件箱过滤：命中 {len(matched_u)} 封，跳过开发信 {len(skipped_u)} 封")
+                            uids = matched_u
+                except Exception as _sfe:
+                    print(f"[Mail] 增量发件箱过滤异常（回退正常同步）: {_sfe}")
+                if not uids:
+                    continue
 
             batch_size = 50
             for i in range(0, len(uids), batch_size):

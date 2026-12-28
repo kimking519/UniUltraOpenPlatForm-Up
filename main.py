@@ -393,6 +393,8 @@ from routes.vendor_ext import create_vendor_ext_router
 app.include_router(create_vendor_ext_router(login_required))
 from routes.requirement_ai import create_requirement_ai_router
 app.include_router(create_requirement_ai_router(login_required))
+from routes.customer_profile import create_customer_profile_router
+app.include_router(create_customer_profile_router(login_required))
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request, current_user: dict = Depends(get_current_user)):
@@ -803,10 +805,12 @@ async def vendor_delete_api(vendor_id: str = Form(...), current_user: dict = Dep
     return {"success": success, "message": msg}
 
 @app.get("/cli", response_class=HTMLResponse)
-async def cli_page(request: Request, page: int = 1, page_size: int = 20, search: str = "", credit_level: str = "", current_user: dict = Depends(login_required)):
+async def cli_page(request: Request, page: int = 1, page_size: int = 20, search: str = "", credit_level: str = "", region: str = "", profile_status: str = "", sort_by: str = "hot", current_user: dict = Depends(login_required)):
+    from Sills.db_cli import get_cli_regions
     # 限制每页最多1000条
     page_size = min(max(1, page_size), 1000)
-    items, total_count = get_cli_list(page=page, page_size=page_size, search_kw=search, credit_level=credit_level)
+    items, total_count = get_cli_list(page=page, page_size=page_size, search_kw=search, credit_level=credit_level, region=region, profile_status=profile_status, sort_by=sort_by)
+    regions = get_cli_regions()
     total_pages = (total_count + page_size - 1) // page_size if total_count > 0 else 1
 
     # Needs employees for dropdown
@@ -815,7 +819,8 @@ async def cli_page(request: Request, page: int = 1, page_size: int = 20, search:
     return templates.TemplateResponse("cli.html", {
         "request": request, "active_page": "cli", "current_user": current_user,
         "items": items, "total_pages": total_pages, "total_count": total_count,
-        "page": page, "page_size": page_size, "search": search, "credit_level": credit_level, "employees": employees
+        "page": page, "page_size": page_size, "search": search, "credit_level": credit_level,
+        "region": region, "profile_status": profile_status, "sort_by": sort_by, "regions": regions, "employees": employees
     })
 
 @app.post("/cli/add")
@@ -6366,7 +6371,7 @@ async def api_mail_analyze(mail_id: int, request: Request, current_user: dict = 
         '  "priority": "紧急|高|普通|低",\n'
         '  "summary": "1-2句话总结当前最新邮件的核心意思",\n'
         '  "key_info": ["提取的关键信息：当前邮件提及的型号、品牌、数量、目标价、交期、币种等，没有则空数组"],\n'
-        '  "inquiry_lines": ["仅从【当前最新邮件正文】提取本次询价/采购型号，严禁提取【历史引用邮件】或 Original/From/Sent/原始邮件 之后的历史旧型号！若当前最新正文未列出具体型号（如仅确认/催单/致谢），必须返回空数组 []。格式严格按「型号 品牌 数量」用单个空格分隔（数量仅保留纯数字不含单位和逗号，品牌未提及时写未知，例如：LTM4644MPY#PBF ADI 70）"],\n'
+        '  "inquiry_lines": ["仅从【当前最新邮件正文】提取本次提及需要询价、采购、补货或售后补发的元器件型号，严禁提取【历史引用邮件】或 Original/From/Sent/原始邮件 之后的历史旧型号！若当前最新正文完全未提及具体元器件型号（如仅确认/催单/致谢），才返回空数组 []。格式严格按「型号 品牌 数量」用单个空格分隔（数量仅保留纯数字不含单位和逗号，品牌未提及时写未知，例如：LTM4644MPY#PBF ADI 70）"],\n'
         '  "risks": ["排坑与风险提示：后缀不全、停产、交期紧、未关联客户、非正规需求等，没有则空数组"],\n'
         '  "recommended_role": "建议交办岗位（如：902 需求与风控）",\n'
         '  "suggestions": ["具体下一步操作建议与回复方向（2-4条）"]\n'

@@ -509,7 +509,7 @@
 
     .mail-item {
         display: grid;
-        grid-template-columns: 24px 235px 1fr auto 136px;
+        grid-template-columns: 24px 262px 1fr auto 136px;
         gap: 0.75rem;
         padding: 0.76rem 0.65rem;
         font-size: 0.9075rem;
@@ -562,23 +562,75 @@
     }
 
     .mail-item.unread .sender-name,
+    .mail-item.unread .sender-name-text,
     .mail-item.unread .mail-subject {
         font-weight: 700;
     }
 
     .mail-sender {
         color: var(--text-main);
-        white-space: nowrap;
+        display: flex;
+        align-items: center;
+        gap: 0.58rem;
+        min-width: 0;
         overflow: hidden;
-        text-overflow: ellipsis;
+    }
+
+    .mail-avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        color: #ffffff;
+        font-size: 0.9rem;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        user-select: none;
+        letter-spacing: 0;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+    }
+
+    .mail-sender-info {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .mail-unread-dot {
+        display: none;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #3B82F6;
+        flex-shrink: 0;
+        margin-right: 6px;
+        vertical-align: 1px;
+        box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.18);
+    }
+
+    .mail-item.unread .mail-unread-dot {
+        display: inline-block;
     }
 
     .sender-name {
-        font-size: 0.9175rem;
+        font-size: 1.0425rem;
         font-weight: 500;
         line-height: 1.35;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .sender-name-text {
         overflow: hidden;
         text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
     }
 
     .sender-email {
@@ -626,22 +678,34 @@
     }
 
     .mail-subject {
-        color: var(--text-main);
+        color: #111827;
         font-size: 0.9275rem;
-        font-weight: 500;
+        font-weight: 400;
         line-height: 1.4;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
     }
 
-    .mail-preview {
-        color: var(--text-muted);
+    [data-theme="dark"] .mail-subject {
+        color: #F1F5F9;
+    }
+
+    .mail-preview,
+    .mail-item.unread .mail-preview {
+        color: #94A3B8;
         font-size: 0.8375rem;
+        font-weight: 400 !important;
+        line-height: 1.45;
+        margin-top: 5px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
         -webkit-box-orient: vertical;
+    }
+
+    [data-theme="dark"] .mail-preview {
+        color: #64748B;
     }
 
     .mail-date {
@@ -3303,176 +3367,371 @@
             </div>
 
             <!-- 设置视图 (替代弹框) -->
-            <div class="settings-view" id="settingsView" style="display: none; padding: 20px; overflow-y: auto; height: 100%;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                    <h2 style="margin: 0; color: var(--text-main);">邮件设置</h2>
-                    <button class="btn" style="background: var(--border); color: var(--text-main);" onclick="closeSettingsView()">返回邮件列表</button>
-                </div>
+            <div class="settings-view" id="settingsView" style="display: none; padding: 18px 22px; overflow-y: auto; height: 100%; box-sizing: border-box;">
+                <style>
+                    .ms-shell { max-width: 1140px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+                    .ms-header {
+                        display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+                        padding-bottom: 12px; border-bottom: 1px solid var(--border);
+                    }
+                    .ms-header-title { margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--text-main); }
+                    .ms-header-sub { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+                    .ms-layout { display: grid; grid-template-columns: 196px 1fr; gap: 18px; align-items: start; }
+                    .ms-nav {
+                        display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0;
+                        background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 8px;
+                    }
+                    .ms-nav-btn {
+                        display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+                        padding: 9px 12px; border: 1px solid transparent; border-radius: 8px;
+                        background: transparent; color: var(--text-main); font-size: 0.84rem; font-weight: 500;
+                        cursor: pointer; transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+                    }
+                    .ms-nav-btn:hover { background: rgba(148, 163, 184, 0.12); }
+                    .ms-nav-btn.active {
+                        background: rgba(79, 70, 229, 0.10); color: #4f46e5;
+                        border-color: rgba(79, 70, 229, 0.28); font-weight: 600;
+                    }
+                    [data-theme="dark"] .ms-nav-btn.active { background: rgba(99, 102, 241, 0.22); color: #a5b4fc; }
+                    .ms-nav-btn svg { width: 15px; height: 15px; flex-shrink: 0; opacity: 0.85; }
+                    .ms-content { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+                    .ms-pane { display: none; flex-direction: column; gap: 14px; }
+                    .ms-pane.active { display: flex; }
+                    .ms-card {
+                        background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
+                        padding: 16px 18px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+                    }
+                    .ms-card-head {
+                        display: flex; justify-content: space-between; align-items: center; gap: 10px;
+                        margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+                    }
+                    .ms-card-title { margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--text-main); }
+                    .ms-card-desc { font-size: 0.76rem; color: var(--text-muted); margin: 2px 0 0 0; }
+                    .ms-row {
+                        display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: center;
+                        padding: 10px 0; border-bottom: 1px dashed rgba(148, 163, 184, 0.22);
+                    }
+                    .ms-row:last-child { border-bottom: none; padding-bottom: 0; }
+                    .ms-row-label { font-size: 0.82rem; font-weight: 600; color: var(--text-main); }
+                    .ms-row-ctrl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+                    .ms-hint { font-size: 0.75rem; color: var(--text-muted); line-height: 1.45; }
+                    .ms-input {
+                        padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px;
+                        background: var(--bg-main); color: var(--text-main); font-size: 0.82rem;
+                    }
+                    .ms-restore-box {
+                        margin-top: 10px; padding: 12px 14px; border-radius: 10px;
+                        background: rgba(79, 70, 229, 0.05); border: 1px solid rgba(79, 70, 229, 0.24);
+                    }
+                    [data-theme="dark"] .ms-restore-box { background: rgba(99, 102, 241, 0.12); border-color: rgba(129, 140, 248, 0.3); }
+                    @media (max-width: 860px) {
+                        .ms-layout { grid-template-columns: 1fr; }
+                        .ms-nav { flex-direction: row; overflow-x: auto; position: static; }
+                        .ms-nav-btn { width: auto; white-space: nowrap; }
+                        .ms-row { grid-template-columns: 1fr; gap: 6px; }
+                    }
+                </style>
 
-                <!-- 同步设置 -->
-                <div class="settings-section" style="margin-bottom: 20px; padding: 15px; background: var(--card-bg); border-radius: var(--radius); border: 1px solid var(--border);">
-                    <h3 style="margin: 0 0 15px 0; font-size: 14px; color: var(--text-main);">同步设置</h3>
-                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
-                        <label style="color: var(--text-main); min-width: 120px;">自动刷新邮件间隔</label>
-                        <input type="number" id="syncInterval" value="5" min="1" max="60" style="width: 80px; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                        <span style="color: var(--text-muted);">分钟</span>
-                        <button class="btn btn-primary" onclick="saveSyncInterval()">保存</button>
+                <div class="ms-shell">
+                    <div class="ms-header">
+                        <div>
+                            <h2 class="ms-header-title">邮件设置</h2>
+                            <div class="ms-header-sub">管理邮箱同步策略、精准恢复已发往来邮件、发件账户签名、文件夹与过滤规则</div>
+                        </div>
+                        <button class="btn" style="background: var(--bg-main); color: var(--text-main); border: 1px solid var(--border);" onclick="closeSettingsView()">返回邮件列表</button>
                     </div>
-                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
-                        <label style="color: var(--text-main); min-width: 100px;">发送撤销时间</label>
-                        <input type="number" id="undoSendSeconds" value="5" min="0" max="30" style="width: 80px; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                        <span style="color: var(--text-muted);">秒 (0=立即发送)</span>
-                        <button class="btn btn-primary" onclick="saveUndoSendSeconds()">保存</button>
-                    </div>
-                    <!-- 同步时间范围 -->
-                    <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--border);">
-                        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
-                            <label style="color: var(--text-main); min-width: 100px;">同步范围</label>
-                            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                                <button class="btn btn-secondary" onclick="setSyncQuickRange(7)" style="padding: 4px 10px; font-size: 11px;">7天</button>
-                                <button class="btn btn-secondary" onclick="setSyncQuickRange(30)" style="padding: 4px 10px; font-size: 11px;">30天</button>
-                                <button class="btn btn-secondary" onclick="setSyncQuickRange(90)" style="padding: 4px 10px; font-size: 11px;">90天</button>
-                                <button class="btn btn-secondary" onclick="setSyncQuickRange(180)" style="padding: 4px 10px; font-size: 11px;">180天</button>
-                                <button class="btn btn-secondary" onclick="setSyncQuickRange(365)" style="padding: 4px 10px; font-size: 11px;">1年</button>
-                                <button class="btn btn-secondary" onclick="toggleCustomDateRange()" style="padding: 4px 10px; font-size: 11px;">自定义</button>
+
+                    <div class="ms-layout">
+                        <!-- 左侧 4 分组导航 -->
+                        <div class="ms-nav">
+                            <button type="button" class="ms-nav-btn active" data-ms-tab="sync" onclick="switchMailSettingsTab('sync')">
+                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                <span>同步与恢复</span>
+                            </button>
+                            <button type="button" class="ms-nav-btn" data-ms-tab="account" onclick="switchMailSettingsTab('account')">
+                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                                <span>账户与签名</span>
+                            </button>
+                            <button type="button" class="ms-nav-btn" data-ms-tab="rules" onclick="switchMailSettingsTab('rules')">
+                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>
+                                <span>文件夹与规则</span>
+                            </button>
+                        </div>
+
+                        <!-- 右侧内容面板 -->
+                        <div class="ms-content">
+                            <!-- Tab 1: 同步与恢复 -->
+                            <div class="ms-pane active" id="msPane_sync">
+                                <div class="ms-card">
+                                    <div class="ms-card-head">
+                                        <div>
+                                            <h3 class="ms-card-title">基础同步与发件撤回</h3>
+                                            <p class="ms-card-desc">控制定时刷新频率、发件撤销缓冲时间与拉取时间跨度</p>
+                                        </div>
+                                        <div id="syncRangeInfo" style="padding: 4px 10px; background: var(--bg-main); border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--text-muted);">
+                                            当前范围：<strong id="syncRangeText" style="color: var(--text-main);">最近 90 天</strong>
+                                        </div>
+                                    </div>
+
+                                    <div class="ms-row">
+                                        <div class="ms-row-label">自动刷新间隔</div>
+                                        <div class="ms-row-ctrl">
+                                            <input type="number" id="syncInterval" class="ms-input" value="5" min="1" max="60" style="width: 82px;">
+                                            <span class="ms-hint">分钟</span>
+                                            <button class="btn btn-primary btn-sm" onclick="saveSyncInterval()">保存</button>
+                                        </div>
+                                    </div>
+
+                                    <div class="ms-row">
+                                        <div class="ms-row-label">发送撤销时间</div>
+                                        <div class="ms-row-ctrl">
+                                            <input type="number" id="undoSendSeconds" class="ms-input" value="5" min="0" max="30" style="width: 82px;">
+                                            <span class="ms-hint">秒（0 = 立即发送）</span>
+                                            <button class="btn btn-primary btn-sm" onclick="saveUndoSendSeconds()">保存</button>
+                                        </div>
+                                    </div>
+
+                                    <div class="ms-row">
+                                        <div class="ms-row-label">同步时间范围</div>
+                                        <div class="ms-row-ctrl" style="flex-direction: column; align-items: flex-start; gap: 8px;">
+                                            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                                <button class="btn btn-secondary btn-sm" onclick="setSyncQuickRange(7)" style="padding: 4px 10px; font-size: 12px;">7天</button>
+                                                <button class="btn btn-secondary btn-sm" onclick="setSyncQuickRange(30)" style="padding: 4px 10px; font-size: 12px;">30天</button>
+                                                <button class="btn btn-secondary btn-sm" onclick="setSyncQuickRange(90)" style="padding: 4px 10px; font-size: 12px;">90天</button>
+                                                <button class="btn btn-secondary btn-sm" onclick="setSyncQuickRange(180)" style="padding: 4px 10px; font-size: 12px;">180天</button>
+                                                <button class="btn btn-secondary btn-sm" onclick="setSyncQuickRange(365)" style="padding: 4px 10px; font-size: 12px;">1年</button>
+                                                <button class="btn btn-secondary btn-sm" onclick="toggleCustomDateRange()" style="padding: 4px 10px; font-size: 12px;">自定义</button>
+                                            </div>
+                                            <div id="customDateRange" style="display: none; width: 100%; box-sizing: border-box; padding: 10px 12px; background: var(--bg-main); border: 1px solid var(--border); border-radius: 8px;">
+                                                <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                                                    <div style="display: flex; align-items: center; gap: 6px;">
+                                                        <label class="ms-hint" style="color: var(--text-main);">起始日期</label>
+                                                        <input type="date" id="syncStartDate" class="ms-input">
+                                                    </div>
+                                                    <div style="display: flex; align-items: center; gap: 6px;">
+                                                        <label class="ms-hint" style="color: var(--text-main);">结束日期</label>
+                                                        <input type="date" id="syncEndDate" class="ms-input">
+                                                    </div>
+                                                    <button class="btn btn-primary btn-sm" onclick="saveCustomDateRange()">保存范围</button>
+                                                </div>
+                                                <div class="ms-hint" style="margin-top: 6px;">提示：大批量历史邮件建议分时间段逐步同步。</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="ms-row">
+                                        <div class="ms-row-label">刷新同步已删除邮件</div>
+                                        <div class="ms-row-ctrl">
+                                            <label class="toggle-switch">
+                                                <input type="checkbox" id="syncDeletedToggle" onchange="saveSyncDeletedSetting()">
+                                                <span class="toggle-slider"></span>
+                                            </label>
+                                            <span class="ms-hint">关闭后，刷新时不再重新同步本地已删除的邮件</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="ms-row">
+                                        <div class="ms-row-label">分批同步参数</div>
+                                        <div class="ms-row-ctrl">
+                                            <span class="ms-hint">每批</span>
+                                            <input type="number" id="syncBatchSize" class="ms-input" min="10" max="1000" value="100" style="width: 82px;">
+                                            <span class="ms-hint">封，间隔</span>
+                                            <input type="number" id="syncPauseSeconds" class="ms-input" min="0.1" max="10" step="0.1" value="1.0" style="width: 72px;">
+                                            <span class="ms-hint">秒</span>
+                                            <button class="btn btn-primary btn-sm" onclick="saveBatchConfig()">保存</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="ms-card">
+                                    <div class="ms-card-head">
+                                        <div>
+                                            <h3 class="ms-card-title">发件箱过滤与精准恢复（自动跳过未回复开发信）</h3>
+                                            <p class="ms-card-desc">两段式 IMAP 同步：先极速拉取邮件头比对白名单，仅下载收件箱往来联系人与正式客户的已发邮件</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="ms-row">
+                                        <div class="ms-row-label">发件箱过滤开发信</div>
+                                        <div class="ms-row-ctrl">
+                                            <label class="toggle-switch">
+                                                <input type="checkbox" id="sentFilterToggle" checked onchange="saveSentFilterSetting()">
+                                                <span class="toggle-slider"></span>
+                                            </label>
+                                            <span class="ms-hint">长期开启：同步发件箱时自动跳过未回复开发信（适用于 1 对 1 单发及批量开发信）</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="ms-restore-box">
+                                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                            <strong style="font-size: 0.82rem; color: var(--text-main);">一次性精准恢复：</strong>
+                                            <select id="restoreInboxSentDays" class="ms-input">
+                                                <option value="90">最近 90 天</option>
+                                                <option value="180" selected>最近 180 天</option>
+                                                <option value="365">最近 1 年</option>
+                                                <option value="0">全部历史</option>
+                                            </select>
+                                            <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; color: var(--text-main); cursor: pointer;">
+                                                <input type="checkbox" id="restoreIncludeCliToggle" checked style="width: 14px; height: 14px;">
+                                                <span>同时包含客户表邮箱</span>
+                                            </label>
+                                            <button type="button" id="restoreInboxSentBtn" class="btn btn-primary btn-sm" onclick="startRestoreInboxSentMails()">恢复收件箱联系人的已发邮件</button>
+                                        </div>
+                                        <div id="restoreInboxSentStatus" style="margin-top: 8px; font-size: 0.78rem; color: var(--text-muted); display: none;"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Tab 2: 账户与签名 -->
+                            <div class="ms-pane" id="msPane_account">
+                                <div class="ms-card">
+                                    <div class="ms-card-head">
+                                        <div>
+                                            <h3 class="ms-card-title">邮件账户</h3>
+                                            <p class="ms-card-desc">配置用于收发邮件的 IMAP / SMTP 邮箱账号</p>
+                                        </div>
+                                        <button class="btn btn-primary btn-sm" onclick="openAddAccountModal()">+ 添加账户</button>
+                                    </div>
+                                    <div id="accountList" class="account-list"></div>
+                                </div>
+
+                                <div class="ms-card">
+                                    <div class="ms-card-head">
+                                        <div>
+                                            <h3 class="ms-card-title">邮件签名</h3>
+                                            <p class="ms-card-desc">自动附加到发送邮件末尾，同时作为 AI 回复草稿助手的称呼与排版模板</p>
+                                        </div>
+                                        <button class="btn btn-primary btn-sm" onclick="saveSignature()">保存签名</button>
+                                    </div>
+                                    <div class="signature-toolbar" style="display: flex; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px;">
+                                        <div id="sigVisualControls" style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                                            <select onchange="execSignatureCmd('fontName', this.value); this.value='';" title="字体" style="height: 28px; padding: 0 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px; flex-shrink: 0; width: auto; max-width: 140px;">
+                                                <option value="">字体</option>
+                                                <option value="Arial">Arial</option>
+                                                <option value="Malgun Gothic">Malgun Gothic</option>
+                                                <option value="Microsoft YaHei">微软雅黑</option>
+                                                <option value="SimSun">宋体</option>
+                                                <option value="Verdana">Verdana</option>
+                                                <option value="Times New Roman">Times New Roman</option>
+                                            </select>
+                                            <select onchange="applySignatureFontSize(this.value); this.value='';" title="字号" style="height: 28px; padding: 0 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px; flex-shrink: 0; width: auto;">
+                                                <option value="">字号</option>
+                                                <option value="10px">10px</option>
+                                                <option value="11px">11px</option>
+                                                <option value="12px">12px</option>
+                                                <option value="13px">13px</option>
+                                                <option value="14px">14px</option>
+                                                <option value="15px">15px</option>
+                                                <option value="16px">16px</option>
+                                                <option value="18px">18px</option>
+                                                <option value="20px">20px</option>
+                                                <option value="24px">24px</option>
+                                            </select>
+                                            <input type="color" id="sigColorPicker" onchange="execSignatureCmd('foreColor', this.value)" title="文字颜色" style="width: 28px; height: 28px; padding: 1px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-main); cursor: pointer; flex-shrink: 0;">
+                                            <button type="button" class="sig-btn" onclick="execSignatureCmd('bold')" title="粗体" style="height: 28px; min-width: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-main); color: var(--text-main); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;"><b>B</b></button>
+                                            <button type="button" class="sig-btn" onclick="execSignatureCmd('italic')" title="斜体" style="height: 28px; min-width: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-main); color: var(--text-main); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;"><i>I</i></button>
+                                            <button type="button" class="sig-btn" onclick="execSignatureCmd('underline')" title="下划线" style="height: 28px; min-width: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-main); color: var(--text-main); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;"><u>U</u></button>
+                                            <button type="button" class="sig-btn" onclick="execSignatureCmd('insertUnorderedList')" title="无序列表" style="height: 28px; min-width: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-main); color: var(--text-main); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">•</button>
+                                            <button type="button" class="sig-btn" onclick="execSignatureCmd('insertOrderedList')" title="有序列表" style="height: 28px; min-width: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-main); color: var(--text-main); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">1.</button>
+                                            <button type="button" class="sig-btn" onclick="insertSignatureLink()" title="插入链接" style="height: 28px; padding: 0 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; flex-shrink: 0;">链接</button>
+                                            <button type="button" class="sig-btn" onclick="insertSignatureImage()" title="插入图片" style="height: 28px; padding: 0 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; flex-shrink: 0;">图片</button>
+                                        </div>
+                                        <span id="sigHtmlModeHint" style="display: none; font-size: 12px; color: var(--text-muted); white-space: nowrap;">HTML 源码模式（支持粘贴完整 HTML 代码与内联样式，直接保存不改写源码）</span>
+                                        <div style="flex: 1;"></div>
+                                        <button type="button" id="sigHtmlModeBtn" class="sig-btn" onclick="toggleSignatureHtmlMode()" title="切换 HTML 代码 / 可视化编辑模式" style="height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0;">&lt;/&gt; HTML</button>
+                                    </div>
+                                    <div id="emailSignature" contenteditable="true" style="width: 100%; box-sizing: border-box; height: 180px; min-height: 120px; max-height: 680px; resize: vertical; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main); font-size: 12px; line-height: 1.5; overflow-y: auto; overflow-x: hidden; word-wrap: break-word;"></div>
+                                    <textarea id="emailSignatureHtml" spellcheck="false" placeholder="在此粘贴或编写 HTML 签名代码，例如：&lt;table&gt;...&lt;/table&gt; 或 &lt;div style=&quot;font-family:Arial;font-size:13px;&quot;&gt;...&lt;/div&gt;" style="display: none; width: 100%; box-sizing: border-box; height: 220px; min-height: 140px; max-height: 680px; resize: vertical; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main); font-family: 'Cascadia Code', 'Fira Code', Consolas, 'Courier New', monospace; font-size: 12px; line-height: 1.55; overflow-y: auto; white-space: pre-wrap; word-break: break-all;"></textarea>
+                                </div>
+                            </div>
+
+                            <!-- Tab 3: 文件夹与规则 -->
+                            <div class="ms-pane" id="msPane_rules">
+                                <div class="ms-card">
+                                    <div class="ms-card-head">
+                                        <div>
+                                            <h3 class="ms-card-title">文件夹管理</h3>
+                                            <p class="ms-card-desc">新建或管理左侧栏自定义邮件归类文件夹</p>
+                                        </div>
+                                    </div>
+                                    <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                                        <input type="text" id="newFolderName" class="ms-input" placeholder="新文件夹名称" style="flex: 1;">
+                                        <button class="btn btn-primary btn-sm" onclick="addFolder()">添加</button>
+                                    </div>
+                                    <div id="folderManagerList" style="max-height: 220px; overflow-y: auto;"></div>
+                                </div>
+
+                                <div class="ms-card">
+                                    <div class="ms-card-head">
+                                        <div>
+                                            <h3 class="ms-card-title">自动过滤规则</h3>
+                                            <p class="ms-card-desc">邮件标题包含关键词时自动移入对应文件夹（多个关键词用逗号分隔）</p>
+                                        </div>
+                                    </div>
+                                    <div style="display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;">
+                                        <select id="ruleFolder" class="ms-input" style="min-width: 130px;">
+                                            <option value="">选择文件夹</option>
+                                        </select>
+                                        <input type="text" id="ruleKeyword" class="ms-input" placeholder="关键词，多个用逗号分隔" style="flex: 1; min-width: 140px;">
+                                        <input type="number" id="rulePriority" class="ms-input" placeholder="优先级" value="0" style="width: 78px;">
+                                        <button class="btn btn-primary btn-sm" onclick="addFilterRule()">添加</button>
+                                    </div>
+                                    <div id="filterRulesList" style="max-height: 220px; overflow-y: auto;"></div>
+                                </div>
+
+                                <div class="ms-card">
+                                    <div class="ms-card-head">
+                                        <div>
+                                            <h3 class="ms-card-title">黑名单管理</h3>
+                                            <p class="ms-card-desc">加入黑名单的发件邮箱将被自动拦截，不会出现在收件箱</p>
+                                        </div>
+                                    </div>
+                                    <div style="display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;">
+                                        <input type="text" id="blacklistEmail" class="ms-input" placeholder="邮箱地址" style="flex: 1; min-width: 180px;">
+                                        <input type="text" id="blacklistReason" class="ms-input" placeholder="拦截原因（可选）" style="flex: 1; min-width: 140px;">
+                                        <button class="btn btn-primary btn-sm" onclick="addBlacklist()">添加</button>
+                                    </div>
+                                    <div id="blacklistContainer" style="max-height: 220px; overflow-y: auto;"></div>
+                                </div>
                             </div>
                         </div>
-                        <!-- 同步已删除邮件开关 -->
-                        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
-                            <label style="color: var(--text-main); min-width: 100px;">刷新同步已删除邮件</label>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="syncDeletedToggle" onchange="saveSyncDeletedSetting()">
-                                <span class="toggle-slider"></span>
-                            </label>
-                            <span style="color: var(--text-muted); font-size: 11px;">关闭后，刷新时不再同步已删除的邮件</span>
-                        </div>
-                        <!-- 自定义日期范围 -->
-                        <div id="customDateRange" style="display: none; margin-top: 10px; padding: 12px; background: var(--bg-secondary); border-radius: var(--radius);">
-                            <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                    <label style="color: var(--text-main); font-size: 12px;">起始日期</label>
-                                    <input type="date" id="syncStartDate" style="padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                                </div>
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                    <label style="color: var(--text-main); font-size: 12px;">结束日期</label>
-                                    <input type="date" id="syncEndDate" style="padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                                </div>
-                                <button class="btn btn-primary" onclick="saveCustomDateRange()">保存设置</button>
-                            </div>
-                            <p style="font-size: 11px; color: var(--text-muted); margin: 10px 0 0 0;">
-                                💡 提示：大批量邮件建议分批同步，如先同步最近1个月，再同步更早的时间段
-                            </p>
-                        </div>
-
-                        <!-- 分批处理配置 -->
-                        <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--border);">
-                            <h4 style="margin: 0 0 10px 0; font-size: 13px; color: var(--text-main);">分批同步设置</h4>
-                            <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">
-                                大批量邮件同步时分批处理，避免页面卡顿
-                            </p>
-                            <div style="display: flex; gap: 15px; flex-wrap: wrap;">
-                                <div>
-                                    <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px;">批次大小（封/批）</label>
-                                    <input type="number" id="syncBatchSize" min="10" max="1000" value="100" style="width: 120px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                                </div>
-                                <div>
-                                    <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px;">批次间隔（秒）</label>
-                                    <input type="number" id="syncPauseSeconds" min="0.1" max="10" step="0.1" value="1.0" style="width: 120px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                                </div>
-                                <div style="display: flex; align-items: flex-end;">
-                                    <button class="btn btn-primary" onclick="saveBatchConfig()">保存设置</button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div id="syncRangeInfo" style="margin-top: 10px; padding: 8px 12px; background: var(--bg-secondary); border-radius: var(--radius); font-size: 12px; color: var(--text-muted);">
-                            当前同步范围：<span id="syncRangeText">最近 90 天</span>
-                        </div>
                     </div>
                 </div>
-
-                <!-- 邮件账户 -->
-                <div class="settings-section" style="margin-bottom: 20px; padding: 15px; background: var(--card-bg); border-radius: var(--radius); border: 1px solid var(--border);">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                        <h3 style="margin: 0; font-size: 14px; color: var(--text-main);">邮件账户</h3>
-                        <button class="btn btn-primary" onclick="openAddAccountModal()">添加账户</button>
-                    </div>
-                    <div id="accountList" class="account-list"></div>
-                </div>
-
-                <!-- 邮件签名 -->
-                <div class="settings-section" style="margin-bottom: 20px; padding: 15px; background: var(--card-bg); border-radius: var(--radius); border: 1px solid var(--border);">
-                    <h3 style="margin: 0 0 10px 0; font-size: 14px; color: var(--text-main);">邮件签名</h3>
-                    <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">签名将自动添加到每封发送的邮件末尾，支持富文本格式</p>
-                    <div class="signature-toolbar" style="display: flex; gap: 4px; margin-bottom: 6px; flex-wrap: wrap;">
-                        <button type="button" class="sig-btn" onclick="execSignatureCmd('bold')" title="粗体" style="padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;"><b>B</b></button>
-                        <button type="button" class="sig-btn" onclick="execSignatureCmd('italic')" title="斜体" style="padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;"><i>I</i></button>
-                        <button type="button" class="sig-btn" onclick="execSignatureCmd('underline')" title="下划线" style="padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;"><u>U</u></button>
-                        <button type="button" class="sig-btn" onclick="execSignatureCmd('insertUnorderedList')" title="无序列表" style="padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">•</button>
-                        <button type="button" class="sig-btn" onclick="execSignatureCmd('insertOrderedList')" title="有序列表" style="padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">1.</button>
-                        <button type="button" class="sig-btn" onclick="insertSignatureLink()" title="插入链接" style="padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">🔗</button>
-                        <button type="button" class="sig-btn" onclick="insertSignatureImage()" title="插入图片" style="padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">🖼️</button>
-                        <select onchange="execSignatureCmd('fontSize', this.value); this.value='';" style="padding: 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">
-                            <option value="">字号</option>
-                            <option value="1">小</option>
-                            <option value="3">正常</option>
-                            <option value="5">大</option>
-                            <option value="7">超大</option>
-                        </select>
-                        <input type="color" id="sigColorPicker" onchange="execSignatureCmd('foreColor', this.value)" title="文字颜色" style="width: 28px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 4px; cursor: pointer;">
-                    </div>
-                    <div id="emailSignature" contenteditable="true" style="width: 100%; min-height: 80px; max-height: 200px; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main); font-size: 12px; line-height: 1.5; overflow-y: auto; overflow-x: hidden; word-wrap: break-word;"></div>
-                    <button class="btn btn-primary" style="margin-top: 10px;" onclick="saveSignature()">保存签名</button>
-                </div>
-
-                <!-- 文件夹管理 -->
-                <div class="settings-section" style="margin-bottom: 20px; padding: 15px; background: var(--card-bg); border-radius: var(--radius); border: 1px solid var(--border);">
-                    <h3 style="margin: 0 0 15px 0; font-size: 14px; color: var(--text-main);">文件夹管理</h3>
-                    <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
-                        <input type="text" id="newFolderName" placeholder="新文件夹名称" style="flex: 1; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                        <button class="btn btn-primary" onclick="addFolder()">添加</button>
-                    </div>
-                    <div id="folderManagerList" style="max-height: 200px; overflow-y: auto;"></div>
-                </div>
-
-                <!-- 黑名单管理 -->
-                <div class="settings-section" style="margin-bottom: 20px; padding: 15px; background: var(--card-bg); border-radius: var(--radius); border: 1px solid var(--border);">
-                    <h3 style="margin: 0 0 10px 0; font-size: 14px; color: var(--text-main);">黑名单</h3>
-                    <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">添加到黑名单的邮箱将被拦截，不会出现在收件箱</p>
-                    <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
-                        <input type="text" id="blacklistEmail" placeholder="邮箱地址" style="flex: 1; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                        <input type="text" id="blacklistReason" placeholder="原因（可选）" style="flex: 1; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                        <button class="btn btn-primary" onclick="addBlacklist()">添加</button>
-                    </div>
-                    <div id="blacklistContainer" style="max-height: 200px; overflow-y: auto;"></div>
-                </div>
-
-                <!-- Gemini AI 设置 -->
-                <div class="settings-section" style="margin-bottom: 20px; padding: 15px; background: var(--card-bg); border-radius: var(--radius); border: 1px solid var(--border);">
-                    <h3 style="margin: 0 0 10px 0; font-size: 14px; color: var(--text-main);">Gemini AI 设置</h3>
-                    <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">配置 Gemini API Key 以启用智能回复建议功能</p>
-                    <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem; align-items: center;">
-                        <input type="password" id="geminiApiKey" placeholder="输入 Gemini API Key" style="flex: 1; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                        <button class="btn btn-primary" onclick="saveGeminiConfig()">保存</button>
-                    </div>
-                    <div id="geminiStatus" style="font-size: 11px; color: var(--text-muted);"></div>
-                    <a href="https://aistudio.google.com/app/apikey" target="_blank" style="font-size: 11px; color: var(--primary);">获取 Gemini API Key</a>
-                </div>
-
-                <!-- 过滤规则 -->
-                <div class="settings-section" style="margin-bottom: 20px; padding: 15px; background: var(--card-bg); border-radius: var(--radius); border: 1px solid var(--border);">
-                    <h3 style="margin: 0 0 5px 0; font-size: 14px; color: var(--text-main);">过滤规则</h3>
-                    <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">邮件标题包含关键词时自动移入对应文件夹，多个关键词用逗号分隔</p>
-                    <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap;">
-                        <select id="ruleFolder" style="padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main); min-width: 120px;">
-                            <option value="">选择文件夹</option>
-                        </select>
-                        <input type="text" id="ruleKeyword" placeholder="关键词，多个用逗号分隔" style="flex: 1; min-width: 100px; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                        <input type="number" id="rulePriority" placeholder="优先级" value="0" style="width: 70px; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                        <button class="btn btn-primary" onclick="addFilterRule()">添加</button>
-                    </div>
-                    <div id="filterRulesList" style="max-height: 200px; overflow-y: auto;"></div>
-                </div>
+                <script>
+                    function switchMailSettingsTab(tabKey) {
+                        document.querySelectorAll('.ms-nav-btn').forEach(btn => {
+                            btn.classList.toggle('active', btn.dataset.msTab === tabKey);
+                        });
+                        document.querySelectorAll('.ms-pane').forEach(p => {
+                            p.classList.toggle('active', p.id === 'msPane_' + tabKey);
+                        });
+                    }
+                    (function initSignatureEditorResizeMemory() {
+                        const KEY = 'uni_mail_signature_editor_height_v1';
+                        const sigEl = document.getElementById('emailSignature');
+                        if (!sigEl) return;
+                        try {
+                            const savedH = parseInt(localStorage.getItem(KEY) || '0', 10);
+                            if (savedH >= 120 && savedH <= 680) {
+                                sigEl.style.height = savedH + 'px';
+                            }
+                        } catch (_) {}
+                        if (sigEl.dataset.resizeWatched) return;
+                        sigEl.dataset.resizeWatched = '1';
+                        const persistH = () => {
+                            const rect = sigEl.getBoundingClientRect();
+                            const h = Math.round(rect.height);
+                            if (h >= 120 && h <= 680) {
+                                try { localStorage.setItem(KEY, String(h)); } catch (_) {}
+                            }
+                        };
+                        if (typeof ResizeObserver === 'function') {
+                            new ResizeObserver(persistH).observe(sigEl);
+                        } else {
+                            sigEl.addEventListener('mouseup', persistH);
+                        }
+                    })();
+                </script>
             </div>
 
             <!-- 开发信任务管理视图 -->
@@ -3967,13 +4226,14 @@
         </div>
         <div class="compose-field">
             <span class="compose-field-label">收件人</span>
-            <input type="text" id="composeTo" name="mail_to_no_autofill" placeholder="email@example.com" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other">
+            <input type="text" id="composeTo" name="mail_to_no_autofill" placeholder="输入邮箱或客户名联想（逗号分隔可填多个）" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other">
             <span class="field-toggle" onclick="toggleCcField()">抄送</span>
         </div>
         <div class="compose-field hidden" id="ccField">
             <span class="compose-field-label">抄送</span>
-            <input type="text" id="composeCc" name="mail_cc_no_autofill" placeholder="cc@example.com" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other">
+            <input type="text" id="composeCc" name="mail_cc_no_autofill" placeholder="输入邮箱或客户名联想（逗号分隔可填多个）" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other">
         </div>
+        <div id="composeEmailSuggestBox" style="display:none;position:fixed;z-index:3200;min-width:300px;max-width:460px;max-height:min(460px, 62vh);overflow-y:auto;background:var(--card-bg,#ffffff);border:1px solid var(--border,#cbd5e1);border-radius:10px;box-shadow:0 12px 30px rgba(15,23,42,0.18);padding:4px;"></div>
         <div class="compose-field">
             <span class="compose-field-label">主题</span>
             <input type="text" id="composeSubject" name="mail_subject_no_autofill" placeholder="邮件主题" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other">
@@ -5244,18 +5504,38 @@
                 const moreHtml = atts.length > maxShow ? `<span class="mail-list-att-more">+${atts.length - maxShow}</span>` : '';
                 listAttsHtml = `<div class="mail-list-attachments">${chips}${moreHtml}</div>`;
             }
+            const senderDisplay = isDraft
+                ? (email.to_addr ? '草稿收件人' : '未填写收件人')
+                : ((email.from_name || '').trim() || (displayAddr || '').split('@')[0] || '邮');
+            const avatarRaw = senderDisplay.replace(/^["'\s【\[（(]+/, '').trim();
+            const avatarChar = (avatarRaw ? Array.from(avatarRaw)[0] : '邮').toUpperCase();
+            const avatarPalette = ['#6366F1', '#06B6D4', '#10B981', '#3B82F6', '#8B5CF6', '#14B8A6', '#F59E0B', '#EC4899'];
+            const avatarSeed = (displayAddr || senderDisplay || '').toLowerCase();
+            let avatarHash = 0;
+            for (let i = 0; i < avatarSeed.length; i++) {
+                avatarHash = ((avatarHash << 5) - avatarHash + avatarSeed.charCodeAt(i)) | 0;
+            }
+            const avatarBg = avatarPalette[Math.abs(avatarHash) % avatarPalette.length];
+            const replyFwdIcons = (!isDraft && !email.is_sent)
+                ? `${email.is_replied ? '<span title="已回复" style="display:inline-flex;align-items:center;vertical-align:-2px;margin-right:4px;color:#22C55E;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg></span>' : ''}${email.is_forwarded ? '<span title="已转发" style="display:inline-flex;align-items:center;vertical-align:-2px;margin-right:4px;color:#0EA5E9;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 17 20 12 15 7"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/></svg></span>' : ''}`
+                : '';
             return `
             <div class="mail-item ${email.is_read ? '' : 'unread'}" data-mail-id="${email.id}" data-from-addr="${escapeHtml(displayAddr)}" draggable="${(!isDraft && !isTrash) ? 'true' : 'false'}" ondragstart="handleMailDragStart(event, ${email.id})" ondragend="handleMailDragEnd(event)" onclick="${isDraft ? `openDraft(${email.id})` : `openEmail(${email.id})`}" oncontextmenu="openMailItemContextMenu(event, ${email.id}, ${isDraft ? 'true' : 'false'}, this.dataset.fromAddr)">
                 <input type="checkbox" class="mail-checkbox" data-id="${email.id}" onclick="event.stopPropagation()">
                 <div class="mail-sender">
-                    <div class="sender-name">${escapeHtml(isDraft ? (email.to_addr ? '草稿收件人' : '未填写收件人') : (email.from_name || ''))}</div>
-                    <div class="sender-email-row">
-                        <span class="sender-email" title="${escapeHtml(displayAddr)}">${escapeHtml(displayAddr)}</span>
-                        ${copyBtnHtml}
+                    <div class="mail-avatar" style="background: ${avatarBg};" title="${escapeHtml(senderDisplay)}">${escapeHtml(avatarChar)}</div>
+                    <div class="mail-sender-info">
+                        <div class="sender-name">
+                            <span class="sender-name-text" title="${escapeHtml(senderDisplay)}">${escapeHtml(senderDisplay)}</span>
+                        </div>
+                        <div class="sender-email-row">
+                            <span class="sender-email" title="${escapeHtml(displayAddr)}">${escapeHtml(displayAddr)}</span>
+                            ${copyBtnHtml}
+                        </div>
                     </div>
                 </div>
                 <div style="min-width: 0; overflow: hidden;">
-                    <div class="mail-subject">${escapeHtml(email.subject || '(无主题)')}</div>
+                    <div class="mail-subject"><span class="mail-unread-dot" title="未读邮件"></span>${replyFwdIcons}${escapeHtml(email.subject || '(无主题)')}</div>
                     <div class="mail-preview">${escapeHtml(email.content_preview || '')}</div>
                     ${listAttsHtml}
                 </div>
@@ -7241,6 +7521,7 @@
         let okCount = 0;
         let failCount = 0;
         let todoCount = 0;
+        const insertedItems = [];
         // 倒序逐条插入，保证报价订单页按 created_at DESC 展示时顺序与输入一致
         for (const item of [...list].reverse()) {
             const fd = new FormData();
@@ -7252,6 +7533,7 @@
                 const data = await res.json();
                 if (data && data.success) {
                     okCount++;
+                    insertedItems.unshift(item);
                     if (autoTodo) {
                         const okT = await createMailOfferAutoTodo(item.cliName, item.mpn, item.brand, item.qty);
                         if (okT) todoCount++;
@@ -7264,11 +7546,17 @@
             }
         }
 
+        window._lastMailInsertedOffers = insertedItems;
         const todoTip = autoTodo ? `，自动转任务 ${todoCount} 条` : '';
         const summary = `录入完成：成功 ${okCount} 条，失败 ${failCount} 条${todoTip}`;
         if (msgEl) {
-            msgEl.textContent = summary;
             msgEl.style.color = okCount > 0 ? '#10b981' : '#ef4444';
+            if (okCount > 0) {
+                msgEl.innerHTML = `<span>${escapeHtml(summary)}</span> `
+                    + `<button type="button" class="mail-copy-btn" style="margin-left:8px;padding:2px 10px;border-radius:6px;background:rgba(79,70,229,0.12);color:#4f46e5;border:1px solid rgba(79,70,229,0.35);font-weight:600;cursor:pointer;" onclick="copyLastMailInsertedCombined(this)">一键复制组合（${okCount}条）</button>`;
+            } else {
+                msgEl.textContent = summary;
+            }
         }
         if (typeof showToast === 'function') {
             showToast(summary, okCount > 0 ? 'success' : 'error');
@@ -7279,6 +7567,61 @@
                 ta.value = '';
                 autoGrowMailInqTextarea(ta);
             }
+        }
+    }
+
+    function buildCombinedOfferCopyText(items) {
+        const combinedInfos = [];
+        const detailLines = [];
+        (items || []).forEach(item => {
+            const fd = item.formData || {};
+            const qmpn = String(fd.quoted_mpn || item.mpn || '').trim();
+            const qbrand = String(fd.quoted_brand || item.brand || '').trim();
+            const qqty = String(fd.quoted_qty || item.qty || '').trim();
+            const cost = String(fd.cost_price_rmb || '').trim();
+            const dc = String(fd.date_code || '3년내').trim();
+            const dd = String(fd.delivery_date || '1~3days').trim();
+            const kwr = String(fd.price_kwr || '').trim();
+            combinedInfos.push(`${qmpn} | ${qbrand} | ${qqty} pcs`);
+            detailLines.push([qmpn, cost, dc, dd, kwr].join('\t'));
+        });
+        if (!combinedInfos.length) return '';
+        return [combinedInfos.join('\n'), '', detailLines.join('\n')].join('\n');
+    }
+
+    function copyLastMailInsertedCombined(btn) {
+        const items = window._lastMailInsertedOffers || [];
+        const textToCopy = buildCombinedOfferCopyText(items);
+        if (!textToCopy) return;
+        const done = () => {
+            if (btn) {
+                const orig = btn.dataset.origText || btn.textContent;
+                btn.dataset.origText = orig;
+                btn.textContent = `已复制 ${items.length} 条组合 ✓`;
+                setTimeout(() => { btn.textContent = orig; }, 2200);
+            }
+            if (typeof showToast === 'function') {
+                showToast(`已复制 ${items.length} 条组合信息 + 明细到剪贴板`, 'success');
+            }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(textToCopy).then(done).catch(() => {
+                const ta = document.createElement('textarea');
+                ta.value = textToCopy;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                done();
+            });
+        } else {
+            const ta = document.createElement('textarea');
+            ta.value = textToCopy;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            done();
         }
     }
 
@@ -7898,15 +8241,19 @@
         toast.id = 'mailToast';
         toast.style.cssText = `
             position: fixed;
-            top: 20px;
-            right: 20px;
-            padding: 12px 20px;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 11px 22px;
             border-radius: 8px;
             color: white;
             font-size: 13px;
             z-index: 10000;
-            animation: slideIn 0.3s ease;
-            max-width: 300px;
+            max-width: min(480px, 90vw);
+            text-align: center;
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.24);
+            opacity: 0;
+            transition: opacity 0.25s ease;
         `;
 
         if (type === 'success') {
@@ -7919,11 +8266,14 @@
 
         toast.textContent = message;
         document.body.appendChild(toast);
+        requestAnimationFrame(() => {
+            toast.style.opacity = '1';
+        });
 
-        // 3秒后自动消失
+        // 3秒后自动淡出消失
         setTimeout(() => {
-            toast.style.animation = 'slideOut 0.3s ease';
-            setTimeout(() => toast.remove(), 300);
+            toast.style.opacity = '0';
+            setTimeout(() => toast.remove(), 260);
         }, 3000);
     }
 
@@ -8291,13 +8641,36 @@
     }
 
     function copyAiInquiryLines() {
-        const text = (window._lastAiInquiryLinesText || '').trim();
-        if (!text) return;
+        const raw = (window._lastAiInquiryLinesText || '').trim();
+        if (!raw) return;
+        const formattedLines = raw.split(/\r?\n/).map(ln => ln.trim()).filter(Boolean).map(ln => {
+            const parts = ln.split(/\s+/);
+            if (parts.length >= 3) {
+                const qty = parts.pop();
+                const mpn = parts.shift();
+                const brand = parts.join(' ');
+                return `${mpn} | ${brand} | ${qty} pcs`;
+            }
+            return ln;
+        });
+        const text = formattedLines.length === 1
+            ? `你好，${formattedLines[0]}，这个料有吗？`
+            : `你好，\n${formattedLines.join('\n')}\n，这些料有吗？`;
         const done = () => {
-            if (typeof showToast === 'function') showToast('已复制「型号 品牌 数量」，可直接粘贴到录入询价', 'success');
+            if (typeof showToast === 'function') showToast('已复制询料话术（你好，xxx，这个料有吗？）', 'success');
         };
         if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(done).catch(() => {});
+            navigator.clipboard.writeText(text).then(done).catch(() => {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                ta.remove();
+                done();
+            });
         } else {
             const ta = document.createElement('textarea');
             ta.value = text;
@@ -8311,26 +8684,29 @@
         }
     }
 
-    async function fillAiInquiryLinesToBox() {
+    async function fillAiInquiryLinesToBox(autoPreview = false) {
         const text = (window._lastAiInquiryLinesText || '').trim();
-        if (!text) return;
         const box = document.getElementById('mailInquiryBox');
         if (box && !box.classList.contains('open')) {
             await toggleMailInquiryBox();
         }
         const ta = document.getElementById('mailInqSmartInput');
-        if (ta) {
+        if (ta && text) {
             ta.value = text;
             autoGrowMailInqTextarea(ta);
             ta.focus();
         }
-        if (typeof showToast === 'function') showToast('已自动填入上方「录入询价」输入框', 'success');
+        if (autoPreview && text && typeof submitMailInquiry === 'function') {
+            submitMailInquiry();
+            return;
+        }
+        if (typeof showToast === 'function') showToast(text ? '已自动填入上方「录入询价」输入框' : '已展开上方「录入询价」输入框', 'success');
     }
 
     function renderPlatformPriceCell(info, reqQty = 0) {
         if (!info) return '<span style="color:var(--text-muted);">-</span>';
         const link = info.link || info.search_url || '';
-        const linkHtml = link ? ` <a href="${escapeHtml(link)}" target="_blank" rel="noopener" style="color:#2563eb;text-decoration:none;font-size:0.7175rem;">查看↗</a>` : '';
+        const linkHtml = link ? ` <a href="${escapeHtml(link)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:2px;margin-left:6px;padding:3px 10px;border-radius:6px;background:rgba(37,99,235,0.12);color:#2563eb;border:1px solid rgba(37,99,235,0.38);text-decoration:none;font-size:0.82rem;font-weight:600;line-height:1.3;white-space:nowrap;vertical-align:middle;">查看 ↗</a>` : '';
         if (info.status === 'ok') {
             const stk = info.stock !== undefined && info.stock !== null ? String(info.stock) : '有货';
             const stkNum = parseInt(String(stk).replace(/[^\d]/g, ''), 10);
@@ -8408,7 +8784,7 @@
         const v = row && row.verify;
         if (!v) return '<span style="color:#d97706;font-size:0.7175rem;">待现货优选查询</span>';
         if (v.passed) {
-            const linkHtml = v.link ? ` <a href="${escapeHtml(v.link)}" target="_blank" rel="noopener" style="color:#2563eb;text-decoration:none;font-size:0.6875rem;">现货页核对↗</a>` : '';
+            const linkHtml = v.link ? ` <a href="${escapeHtml(v.link)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:2px;margin-left:6px;padding:3px 10px;border-radius:6px;background:rgba(37,99,235,0.12);color:#2563eb;border:1px solid rgba(37,99,235,0.38);text-decoration:none;font-size:0.8rem;font-weight:600;line-height:1.3;white-space:nowrap;vertical-align:middle;">现货页核对 ↗</a>` : '';
             const unverHtml = (v.unverified_labels && v.unverified_labels.length)
                 ? `<div style="font-size:0.6475rem;color:#b45309;margin-top:3px;">未核验平台：${escapeHtml(v.unverified_labels.join('、'))}（已按成功查询平台选优）</div>`
                 : '';
@@ -8543,9 +8919,25 @@
             if (!Array.isArray(items) || !items.length) return '';
             return `<div style="margin-top:0.55rem;"><strong style="color:${color || 'var(--text-main)'};">${title}：</strong><ul style="margin:0.25rem 0 0 1.2rem;padding:0;">${items.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul></div>`;
         };
-        const inquiryLines = Array.isArray(a.inquiry_lines)
+        let inquiryLines = Array.isArray(a.inquiry_lines)
             ? a.inquiry_lines.map(x => String(x || '').trim()).filter(Boolean)
             : [];
+        // 兜底：若模型将型号/品牌/数量写在了 key_info（如售后补货邮件），自动组装成标准提取行，避免「一键插入报价订单」模块缺失
+        if (!inquiryLines.length && Array.isArray(a.key_info) && a.key_info.length) {
+            let kMpn = '', kBrand = '', kQty = '';
+            a.key_info.forEach(item => {
+                const s = String(item || '').trim();
+                const mMpn = s.match(/^(?:型号|料号|品名|MPN|Part\s*No\.?)\s*[：:]\s*([^\s（(，,]+)/i);
+                if (mMpn && !kMpn) kMpn = mMpn[1].trim();
+                const mBrand = s.match(/^(?:品牌|制造商|厂牌|Brand|Mfr)\s*[：:]\s*([^（(，,\n]+)/i);
+                if (mBrand && !kBrand) kBrand = mBrand[1].trim();
+                const mQty = s.match(/^(?:不良数量|补发数量|补货数量|需求数量|询价数量|数量|Qty)\s*[：:]\s*([0-9,]+)/i);
+                if (mQty && !kQty) kQty = mQty[1].replace(/,/g, '');
+            });
+            if (kMpn) {
+                inquiryLines = [[kMpn, kBrand || 'UNKNOWN', kQty || '1'].join(' ')];
+            }
+        }
         const extractedMpns = inquiryLines
             .map(ln => ln.split(/\s+/)[0])
             .filter(Boolean);
@@ -8555,10 +8947,11 @@
         const inquiryBoxHtml = inquiryLines.length ? `
             <div style="margin-top:0.6rem;padding:0.55rem 0.7rem;background:var(--card-bg,#ffffff);border:1px solid rgba(16,185,129,0.35);border-radius:8px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.35rem;flex-wrap:wrap;">
-                    <strong style="color:#059669;">📋 询价提取（型号 品牌 数量）</strong>
-                    <div style="display:flex;align-items:center;gap:0.4rem;">
+                    <strong style="color:#059669;">📋 型号提取 & 一键插入报价订单（共 ${inquiryLines.length} 项）</strong>
+                    <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
                         <button type="button" class="mail-copy-btn" onclick="copyAiInquiryLines()" style="color:#2563eb;border-color:rgba(37,99,235,0.35);">一键复制</button>
-                        <button type="button" class="mail-copy-btn" onclick="fillAiInquiryLinesToBox()" style="color:#059669;border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.08);font-weight:600;">填入录入询价</button>
+                        <button type="button" class="mail-copy-btn" onclick="fillAiInquiryLinesToBox(false)" style="color:#059669;border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.08);font-weight:600;">填入录入询价</button>
+                        <button type="button" class="mail-copy-btn" onclick="fillAiInquiryLinesToBox(true)" style="color:#ffffff;border-color:#4f46e5;background:#4f46e5;font-weight:600;padding:2px 9px;">一键插入报价订单</button>
                     </div>
                 </div>
                 <pre style="margin:0;padding:0.4rem 0.55rem;background:var(--bg-main,#f8fafc);border:1px solid var(--border);border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:0.7975rem;line-height:1.55;white-space:pre-wrap;user-select:all;color:var(--text-main);">${escapeHtml(window._lastAiInquiryLinesText)}</pre>
@@ -8570,7 +8963,12 @@
                 </div>
                 <div id="mailAiPlatformPricesBody"></div>
             </div>
-        ` : '';
+        ` : `
+            <div style="margin-top:0.6rem;padding:0.45rem 0.7rem;background:var(--card-bg,#ffffff);border:1px dashed var(--border);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+                <span style="font-size:0.78rem;color:var(--text-muted);">未自动识别出标准询价型号行，可直接展开手动录入报价订单</span>
+                <button type="button" class="mail-copy-btn" onclick="fillAiInquiryLinesToBox(false)" style="color:#4f46e5;border-color:rgba(79,70,229,0.4);background:rgba(79,70,229,0.08);font-weight:600;">+ 展开录入报价订单</button>
+            </div>
+        `;
         card.style.display = 'block';
         card.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem;">
@@ -8918,6 +9316,60 @@
         return { text: originalBody, html: originalHtml };
     }
 
+    const AI_REPLY_CACHE_KEY = 'uni_mail_ai_reply_cache_v1';
+
+    function _readAiReplyCacheMap() {
+        try {
+            const raw = localStorage.getItem(AI_REPLY_CACHE_KEY);
+            const obj = raw ? JSON.parse(raw) : {};
+            return (obj && typeof obj === 'object') ? obj : {};
+        } catch (_) {
+            return {};
+        }
+    }
+
+    function loadAiReplyCache(mailId) {
+        if (!mailId) return null;
+        const map = _readAiReplyCacheMap();
+        return map[String(mailId)] || null;
+    }
+
+    function saveAiReplyCache(mailId, statusMsgOverride = null) {
+        if (!mailId) return;
+        try {
+            const map = _readAiReplyCacheMap();
+            const prev = map[String(mailId)] || {};
+            map[String(mailId)] = {
+                instruction: document.getElementById('aiReplyInstruction')?.value || '',
+                subject: document.getElementById('aiReplySubject')?.value || '',
+                salutation: document.getElementById('aiReplySalutation')?.value || '',
+                body: document.getElementById('aiReplyBody')?.value || '',
+                cc: document.getElementById('aiReplyCc')?.value || '',
+                version: aiReplyState.version || 0,
+                feedbackHistory: Array.isArray(aiReplyState.feedbackHistory) ? aiReplyState.feedbackHistory : [],
+                statusMsg: statusMsgOverride !== null ? statusMsgOverride : (prev.statusMsg || ''),
+                updatedAt: new Date().toLocaleString('zh-CN', { hour12: false }),
+            };
+            // 仅保留最近 100 封邮件的缓存，避免占用过多 localStorage
+            const keys = Object.keys(map);
+            if (keys.length > 100) {
+                keys.slice(0, keys.length - 100).forEach(k => delete map[k]);
+            }
+            localStorage.setItem(AI_REPLY_CACHE_KEY, JSON.stringify(map));
+        } catch (_) {}
+    }
+
+    function setAiReplyButtonsBusy(busy) {
+        ['aiReplySuggestBtn', 'aiReplyGenBtn', 'aiReplyReviseBtn', 'aiReplySaveBtn'].forEach(id => {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            btn.disabled = !!busy;
+            btn.style.opacity = busy ? '0.45' : '';
+            btn.style.cursor = busy ? 'not-allowed' : '';
+            btn.style.pointerEvents = busy ? 'none' : '';
+        });
+    }
+
     function openAiReplyModal() {
         if (!currentMailId) return;
         const modal = document.getElementById('aiReplyModal');
@@ -8934,52 +9386,108 @@
         const origSubj = (document.getElementById('detailSubject')?.textContent || '').trim();
         const reSubj = origSubj.toLowerCase().startsWith('re:') ? origSubj : `Re: ${origSubj}`;
 
-        // 收件人只保留原发件人（不把当前收件人/自己重复加入收件人）
         const allTo = fromAddr;
-
         const quoted = getCurrentQuotedOriginalEmail(toAddr, ccAddr, origSubj);
+        const cached = loadAiReplyCache(currentMailId);
 
         aiReplyState = {
             mailId: currentMailId,
             to: allTo,
-            cc: ccAddr,
+            cc: (cached && cached.cc !== undefined) ? cached.cc : ccAddr,
             quotedText: quoted.text,
             quotedHtml: quoted.html,
-            version: 0,
-            instruction: '',
-            feedbackHistory: [],
+            version: (cached && cached.version) ? cached.version : 0,
+            instruction: (cached && cached.instruction) ? cached.instruction : '',
+            feedbackHistory: (cached && Array.isArray(cached.feedbackHistory)) ? [...cached.feedbackHistory] : [],
         };
 
         document.getElementById('aiReplyTo').textContent = allTo || '（无发件人）';
         const aiReplyCcEl = document.getElementById('aiReplyCc');
-        if (aiReplyCcEl) aiReplyCcEl.value = ccAddr;
+        if (aiReplyCcEl) aiReplyCcEl.value = aiReplyState.cc;
         document.getElementById('aiReplyOrigSubject').textContent = origSubj || '(无主题)';
-        document.getElementById('aiReplyInstruction').value = '';
-        document.getElementById('aiReplySubject').value = reSubj;
-        if (document.getElementById('aiReplySalutation')) document.getElementById('aiReplySalutation').value = '';
-        document.getElementById('aiReplyBody').value = '';
+        document.getElementById('aiReplyInstruction').value = aiReplyState.instruction;
+        document.getElementById('aiReplySubject').value = (cached && cached.subject) ? cached.subject : reSubj;
+        if (document.getElementById('aiReplySalutation')) {
+            document.getElementById('aiReplySalutation').value = (cached && cached.salutation) ? cached.salutation : '';
+        }
+        document.getElementById('aiReplyBody').value = (cached && cached.body) ? cached.body : '';
         document.getElementById('aiReplyFeedback').value = '';
-        document.getElementById('aiReplyPreviewArea').style.display = 'none';
-        document.getElementById('aiReplyStatus').style.display = 'none';
-        document.getElementById('aiReplyVersionBadge').textContent = '';
-        document.getElementById('aiReplySaveBtn').style.display = 'none';
-        document.getElementById('aiReplyGenBtn').textContent = '确定并生成邮件';
+
+        const hasSavedDraft = Boolean(cached && cached.body && cached.body.trim());
+        document.getElementById('aiReplyPreviewArea').style.display = hasSavedDraft ? 'block' : 'none';
+        document.getElementById('aiReplySaveBtn').style.display = hasSavedDraft ? 'inline-flex' : 'none';
+        document.getElementById('aiReplyVersionBadge').textContent = hasSavedDraft ? `草稿预览 v${aiReplyState.version || 1}` : '';
+        document.getElementById('aiReplyGenBtn').textContent = hasSavedDraft ? '按修改后要点重新生成' : '确定并生成邮件';
+        if (hasSavedDraft) updateAiReplyRichPreview();
+
+        setAiReplyButtonsBusy(false);
+        if (cached && (cached.instruction || cached.body)) {
+            setAiReplyStatus(`已恢复上次保存的 AI 回复结果（保存于 ${cached.updatedAt || '上次'}）。可直接微调，或点击按钮重新生成。`, false);
+        } else {
+            setAiReplyStatus('尚未生成建议：请点击「AI 生成回复建议」获取建议，或直接输入回复要点后点击「确定并生成邮件」。', false);
+        }
 
         modal.style.display = 'flex';
+        // 恢复上次拖拽记住的「AI 回复草稿助手」弹窗宽高 & 「回复建议」文本框高度
+        try {
+            const modalCard = document.getElementById('aiReplyModalCard');
+            if (modalCard) {
+                const rawSz = localStorage.getItem('uni_mail_ai_reply_modal_size_v1');
+                if (rawSz) {
+                    const sz = JSON.parse(rawSz);
+                    const maxW = Math.floor(window.innerWidth * 0.96);
+                    const maxH = Math.floor(window.innerHeight * 0.94);
+                    if (sz && sz.w >= 520) modalCard.style.width = Math.min(sz.w, maxW) + 'px';
+                    if (sz && sz.h >= 420) modalCard.style.height = Math.min(sz.h, maxH) + 'px';
+                }
+                if (!modalCard.dataset.resizeWatched) {
+                    modalCard.dataset.resizeWatched = '1';
+                    const persistCardSize = () => {
+                        if (modal.style.display === 'none') return;
+                        const rect = modalCard.getBoundingClientRect();
+                        const w = Math.round(rect.width);
+                        const h = Math.round(rect.height);
+                        if (w >= 520 && h >= 420) {
+                            try { localStorage.setItem('uni_mail_ai_reply_modal_size_v1', JSON.stringify({ w, h })); } catch (_) {}
+                        }
+                    };
+                    if (typeof ResizeObserver === 'function') {
+                        new ResizeObserver(persistCardSize).observe(modalCard);
+                    } else {
+                        modalCard.addEventListener('mouseup', persistCardSize);
+                    }
+                }
+            }
+            const savedH = parseInt(localStorage.getItem('uni_mail_ai_reply_inst_height_v1') || '0', 10);
+            const instTa = document.getElementById('aiReplyInstruction');
+            if (instTa && savedH >= 60 && savedH <= 600) {
+                instTa.style.height = savedH + 'px';
+            }
+            if (instTa && !instTa.dataset.resizeWatched) {
+                instTa.dataset.resizeWatched = '1';
+                const persistH = () => {
+                    const h = Math.round(instTa.getBoundingClientRect().height);
+                    if (h >= 60 && h <= 600) {
+                        try { localStorage.setItem('uni_mail_ai_reply_inst_height_v1', String(h)); } catch (_) {}
+                    }
+                };
+                if (typeof ResizeObserver === 'function') {
+                    new ResizeObserver(persistH).observe(instTa);
+                } else {
+                    instTa.addEventListener('mouseup', persistH);
+                }
+            }
+        } catch (_) {}
         loadMailAiModels();
-        // 自动结合历史对话与邮件签名生成中文回复要点建议，供用户修改后确认生成邮件
-        fetchAiReplySuggestion();
+        // 不再在打开时自动触发 AI 生成，等用户主动点击按钮后再执行
     }
 
     async function fetchAiReplySuggestion() {
         if (!aiReplyState.mailId) return;
         const targetMailId = aiReplyState.mailId;
         const instEl = document.getElementById('aiReplyInstruction');
-        const genBtn = document.getElementById('aiReplyGenBtn');
-        const suggestBtn = document.getElementById('aiReplySuggestBtn');
         if (instEl) instEl.disabled = true;
-        if (genBtn) genBtn.disabled = true;
-        if (suggestBtn) suggestBtn.disabled = true;
+        setAiReplyButtonsBusy(true);
         setAiReplyStatus('正在结合历史往来邮件与签名模板分析，生成中文回复建议', false, true);
 
         try {
@@ -8991,11 +9499,12 @@
             const result = await res.json();
             if (aiReplyState.mailId !== targetMailId) return;
             if (!result.success || !result.data) {
-                setAiReplyStatus('自动建议生成失败（您仍可直接输入回复要点）：' + (result.message || '未知错误'), true);
+                setAiReplyStatus('建议生成失败（您仍可直接输入回复要点）：' + (result.message || '未知错误'), true);
                 return;
             }
             const d = result.data;
             if (instEl) instEl.value = d.suggestion || '';
+            aiReplyState.instruction = d.suggestion || '';
             if (d.detected_salutation && document.getElementById('aiReplySalutation')) {
                 document.getElementById('aiReplySalutation').value = d.detected_salutation;
             }
@@ -9005,23 +9514,27 @@
             if (d.detected_salutation) infoParts.push(`参考称呼：${d.detected_salutation}`);
             if (d.style_note) infoParts.push(d.style_note);
             const who = m.model ? `（${m.model}${m.latency_ms ? ' · ' + m.latency_ms + 'ms' : ''}）` : '';
-            setAiReplyStatus(`已生成中文回复建议${who}${infoParts.length ? '｜' + infoParts.join(' · ') : ''}。请直接修改要点，满意后点「确定并生成邮件」。`, false);
+            const okMsg = `已生成中文回复建议${who}${infoParts.length ? '｜' + infoParts.join(' · ') : ''}。请直接修改要点，满意后点「确定并生成邮件」。`;
+            setAiReplyStatus(okMsg, false);
+            saveAiReplyCache(targetMailId, okMsg);
         } catch (err) {
             if (aiReplyState.mailId !== targetMailId) return;
-            setAiReplyStatus('自动建议请求失败（您仍可直接输入回复要点）：' + err.message, true);
+            setAiReplyStatus('建议请求失败（您仍可直接输入回复要点）：' + err.message, true);
         } finally {
             if (instEl) {
                 instEl.disabled = false;
                 instEl.focus();
             }
-            if (genBtn) genBtn.disabled = false;
-            if (suggestBtn) suggestBtn.disabled = false;
+            setAiReplyButtonsBusy(false);
         }
     }
 
     let __aiReplyStatusTimerId = null;
 
     function closeAiReplyModal() {
+        if (aiReplyState && aiReplyState.mailId) {
+            saveAiReplyCache(aiReplyState.mailId);
+        }
         if (__aiReplyStatusTimerId) {
             clearInterval(__aiReplyStatusTimerId);
             __aiReplyStatusTimerId = null;
@@ -9085,17 +9598,13 @@
         }
 
         const genBtn = document.getElementById('aiReplyGenBtn');
-        const revBtn = document.getElementById('aiReplyReviseBtn');
-        const saveBtn = document.getElementById('aiReplySaveBtn');
         const subjEl = document.getElementById('aiReplySubject');
         const salEl = document.getElementById('aiReplySalutation');
         const bodyEl = document.getElementById('aiReplyBody');
         const fbEl = document.getElementById('aiReplyFeedback');
         const richEl = document.getElementById('aiReplyRichPreview');
 
-        if (genBtn) genBtn.disabled = true;
-        if (revBtn) revBtn.disabled = true;
-        if (saveBtn) saveBtn.disabled = true;
+        setAiReplyButtonsBusy(true);
         if (subjEl) subjEl.disabled = true;
         if (salEl) salEl.disabled = true;
         if (bodyEl) bodyEl.disabled = true;
@@ -9147,13 +9656,13 @@
             const m = result.meta || {};
             const note = result.draft.note ? `｜${result.draft.note}` : '';
             const who = m.model ? `（${m.model}${m.latency_ms ? ' · ' + m.latency_ms + 'ms' : ''}）` : '';
-            setAiReplyStatus(`已生成 v${aiReplyState.version} 预览${who}${note}。请审阅：满意请点「接受并保存到草稿箱」，否则请在下方输入修改意见。`, false);
+            const okDraftMsg = `已生成 v${aiReplyState.version} 预览${who}${note}。请审阅：满意请点「接受并保存到草稿箱」，否则请在下方输入修改意见。`;
+            setAiReplyStatus(okDraftMsg, false);
+            saveAiReplyCache(aiReplyState.mailId, okDraftMsg);
         } catch (err) {
             setAiReplyStatus('请求失败：' + err.message, true);
         } finally {
-            if (genBtn) genBtn.disabled = false;
-            if (revBtn) revBtn.disabled = false;
-            if (saveBtn) saveBtn.disabled = false;
+            setAiReplyButtonsBusy(false);
             if (subjEl) subjEl.disabled = false;
             if (salEl) salEl.disabled = false;
             if (bodyEl) bodyEl.disabled = false;
@@ -9364,7 +9873,11 @@
             if (response.ok) {
                 const data = await response.json();
                 // 签名是用户自己创建的内容，存储在本地数据库
-                document.getElementById('emailSignature').innerHTML = data.signature || '';
+                const sigHtml = data.signature || '';
+                document.getElementById('emailSignature').innerHTML = sigHtml;
+                const htmlTa = document.getElementById('emailSignatureHtml');
+                if (htmlTa) htmlTa.value = sigHtml;
+                if (typeof cachedSignature !== 'undefined') cachedSignature = sigHtml;
             }
         } catch (error) {
             console.error('Load signature error:', error);
@@ -9488,11 +10001,12 @@
 
     // Load Gemini config
     async function loadGeminiConfig() {
+        const statusEl = document.getElementById('geminiStatus');
+        const keyInput = document.getElementById('geminiApiKey');
+        if (!statusEl || !keyInput) return;
         try {
             const response = await fetch('/api/gemini/config');
             const data = await response.json();
-            const statusEl = document.getElementById('geminiStatus');
-            const keyInput = document.getElementById('geminiApiKey');
 
             if (data.configured) {
                 statusEl.innerHTML = `<span style="color: #10B981;">✓ 已配置</span> (${data.api_key})`;
@@ -9807,9 +10321,68 @@
         }
     }
 
-    // Save signature
+    let __sigHtmlMode = false;
+
+    function toggleSignatureHtmlMode(forceHtml) {
+        const visualEl = document.getElementById('emailSignature');
+        const htmlEl = document.getElementById('emailSignatureHtml');
+        const visualCtrls = document.getElementById('sigVisualControls');
+        const htmlHint = document.getElementById('sigHtmlModeHint');
+        const btn = document.getElementById('sigHtmlModeBtn');
+        if (!visualEl || !htmlEl) return;
+
+        const nextMode = typeof forceHtml === 'boolean' ? forceHtml : !__sigHtmlMode;
+        if (nextMode === __sigHtmlMode) return;
+
+        if (nextMode) {
+            // 可视化 -> HTML 代码模式
+            const curH = Math.round(visualEl.getBoundingClientRect().height);
+            htmlEl.value = visualEl.innerHTML;
+            if (curH >= 140 && curH <= 680) htmlEl.style.height = curH + 'px';
+            visualEl.style.display = 'none';
+            htmlEl.style.display = 'block';
+            if (visualCtrls) visualCtrls.style.display = 'none';
+            if (htmlHint) htmlHint.style.display = 'inline';
+            if (btn) {
+                btn.textContent = '可视化预览';
+                btn.style.background = 'var(--primary, #4f46e5)';
+                btn.style.color = '#ffffff';
+                btn.style.borderColor = 'var(--primary, #4f46e5)';
+            }
+            htmlEl.focus();
+        } else {
+            // HTML 代码模式 -> 可视化预览
+            const curH = Math.round(htmlEl.getBoundingClientRect().height);
+            visualEl.innerHTML = htmlEl.value;
+            if (curH >= 120 && curH <= 680) visualEl.style.height = curH + 'px';
+            htmlEl.style.display = 'none';
+            visualEl.style.display = 'block';
+            if (visualCtrls) visualCtrls.style.display = 'flex';
+            if (htmlHint) htmlHint.style.display = 'none';
+            if (btn) {
+                btn.textContent = '</> HTML';
+                btn.style.background = 'var(--bg-main)';
+                btn.style.color = 'var(--text-main)';
+                btn.style.borderColor = 'var(--border)';
+            }
+            visualEl.focus();
+        }
+        __sigHtmlMode = nextMode;
+    }
+
+    // Save signature (支持可视化与 HTML 代码双模式，HTML 模式下直接保存源码不被浏览器改写)
     async function saveSignature() {
-        const signature = document.getElementById('emailSignature').innerHTML;
+        const visualEl = document.getElementById('emailSignature');
+        const htmlEl = document.getElementById('emailSignatureHtml');
+        const signature = (__sigHtmlMode && htmlEl)
+            ? htmlEl.value
+            : (visualEl ? visualEl.innerHTML : '');
+
+        if (__sigHtmlMode && visualEl) {
+            visualEl.innerHTML = signature;
+        } else if (htmlEl) {
+            htmlEl.value = signature;
+        }
 
         try {
             const response = await fetch('/api/mail/signature', {
@@ -9821,6 +10394,7 @@
             const result = await response.json();
 
             if (result.success) {
+                if (typeof cachedSignature !== 'undefined') cachedSignature = signature;
                 alert('签名已保存');
             } else {
                 alert('保存失败: ' + (result.message || '未知错误'));
@@ -9834,6 +10408,56 @@
     function execSignatureCmd(command, value = null) {
         document.getElementById('emailSignature').focus();
         document.execCommand(command, false, value);
+    }
+
+    // 签名编辑器设置精确像素字号（10px ~ 24px）
+    function applySignatureFontSize(sizeStr) {
+        if (!sizeStr) return;
+        const editor = document.getElementById('emailSignature');
+        if (!editor) return;
+        editor.focus();
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0) return;
+        const range = sel.getRangeAt(0);
+        if (!editor.contains(range.commonAncestorContainer)) return;
+
+        if (range.collapsed) {
+            const span = document.createElement('span');
+            span.style.fontSize = sizeStr;
+            span.appendChild(document.createTextNode('\u200B'));
+            range.insertNode(span);
+            const newRange = document.createRange();
+            newRange.setStart(span.firstChild, 1);
+            newRange.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(newRange);
+            return;
+        }
+
+        const prevStyleWithCSS = document.queryCommandState('styleWithCSS');
+        const createdSpans = [];
+        try { document.execCommand('styleWithCSS', false, false); } catch (e) {}
+        document.execCommand('fontSize', false, '7');
+        editor.querySelectorAll('font[size="7"]').forEach(fontEl => {
+            const span = document.createElement('span');
+            span.style.fontSize = sizeStr;
+            while (fontEl.firstChild) {
+                span.appendChild(fontEl.firstChild);
+            }
+            span.querySelectorAll('[style*="font-size"]').forEach(child => {
+                child.style.fontSize = '';
+            });
+            fontEl.replaceWith(span);
+            createdSpans.push(span);
+        });
+        try { document.execCommand('styleWithCSS', false, prevStyleWithCSS); } catch (e) {}
+        if (createdSpans.length > 0) {
+            const nextRange = document.createRange();
+            nextRange.setStartBefore(createdSpans[0]);
+            nextRange.setEndAfter(createdSpans[createdSpans.length - 1]);
+            sel.removeAllRanges();
+            sel.addRange(nextRange);
+        }
     }
 
     // 插入链接
@@ -13475,7 +14099,7 @@ async function sendMarketingEmails() {
 </script>
 <!-- AI 回复多轮审阅弹窗（最终接受才写入草稿箱） -->
 <div id="aiReplyModal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.62); z-index: 2500; align-items: center; justify-content: center; padding: 1rem;">
-    <div id="aiReplyModalCard" style="background: #ffffff; border: 1px solid var(--border, #e2e8f0); border-radius: 14px; width: 100%; max-width: 720px; max-height: 90vh; overflow-y: auto; padding: 1.25rem 1.4rem; box-shadow: 0 20px 50px rgba(0,0,0,0.34);">
+    <div id="aiReplyModalCard" style="background: #ffffff; border: 1px solid var(--border, #e2e8f0); border-radius: 14px; width: min(1200px, 94vw); height: 84vh; min-width: 520px; min-height: 420px; max-width: 96vw; max-height: 94vh; resize: both; overflow: auto; padding: 1.35rem 1.6rem; box-shadow: 0 20px 50px rgba(0,0,0,0.34);">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
             <div style="display: flex; align-items: center; gap: 0.5rem;">
                 <h3 style="margin: 0; color: var(--text-main); font-size: 0.9875rem;">🤖 AI 回复草稿助手</h3>
@@ -13493,7 +14117,7 @@ async function sendMarketingEmails() {
             <div><strong>收件人：</strong><span id="aiReplyTo"></span></div>
             <div style="display: flex; align-items: center; gap: 0.4rem; margin: 0.25rem 0;">
                 <strong>抄送：</strong>
-                <input type="text" id="aiReplyCc" placeholder="无（可手动添加，多个邮箱用逗号分隔）" style="flex: 1; padding: 0.25rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; background: var(--card-bg); color: var(--text-main); font-size: 0.7575rem;">
+                <input type="text" id="aiReplyCc" oninput="if(aiReplyState&&aiReplyState.mailId)saveAiReplyCache(aiReplyState.mailId)" placeholder="无（可手动添加，多个邮箱用逗号分隔）" style="flex: 1; padding: 0.25rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; background: var(--card-bg); color: var(--text-main); font-size: 0.7575rem;">
             </div>
             <div><strong>原邮件标题：</strong><span id="aiReplyOrigSubject"></span></div>
         </div>
@@ -13502,11 +14126,11 @@ async function sendMarketingEmails() {
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.35rem; flex-wrap: wrap;">
                 <label style="font-size: 0.7575rem; font-weight: 600; color: var(--text-main); margin: 0;">回复建议（中文要点，可直接修改补充价格/交期/备注）</label>
                 <div style="display: flex; align-items: center; gap: 0.45rem; flex-shrink: 0;">
-                    <button type="button" class="btn btn-secondary btn-sm" id="aiReplySuggestBtn" onclick="fetchAiReplySuggestion()" style="white-space: nowrap;">重新出建议</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="aiReplySuggestBtn" onclick="fetchAiReplySuggestion()" style="white-space: nowrap;">AI 生成回复建议</button>
                     <button type="button" class="btn btn-primary btn-sm" id="aiReplyGenBtn" onclick="generateAiReplyPreview(false)" style="white-space: nowrap;">确定并生成邮件</button>
                 </div>
             </div>
-            <textarea id="aiReplyInstruction" rows="4" placeholder="AI 将自动结合历史对话与邮件签名生成中文回复建议，您也可以直接在此修改或补充核心要点..." style="width: 100%; box-sizing: border-box; padding: 0.55rem 0.7rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main); font-size: 0.8175rem; line-height: 1.5;"></textarea>
+            <textarea id="aiReplyInstruction" rows="8" oninput="if(aiReplyState&&aiReplyState.mailId)saveAiReplyCache(aiReplyState.mailId)" placeholder="点击「AI 生成回复建议」获取建议，或直接在此输入/修改回复要点..." style="width: 100%; box-sizing: border-box; padding: 0.55rem 0.7rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main); font-size: 0.8175rem; line-height: 1.5; resize: vertical; min-height: 150px; max-height: 600px;"></textarea>
         </div>
 
         <div id="aiReplyStatus" style="display: none; font-size: 0.7575rem; padding: 0.45rem 0.7rem; border-radius: 8px; background: var(--bg-main); margin-bottom: 0.75rem;"></div>
@@ -13515,20 +14139,20 @@ async function sendMarketingEmails() {
             <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 0.6rem; margin-bottom: 0.6rem;">
                 <div>
                     <label style="display: block; font-size: 0.7375rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.25rem;">回复标题（可手动微调）</label>
-                    <input type="text" id="aiReplySubject" style="width: 100%; box-sizing: border-box; padding: 0.45rem 0.65rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main); font-size: 0.8175rem;">
+                    <input type="text" id="aiReplySubject" oninput="if(aiReplyState&&aiReplyState.mailId)saveAiReplyCache(aiReplyState.mailId)" style="width: 100%; box-sizing: border-box; padding: 0.45rem 0.65rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main); font-size: 0.8175rem;">
                 </div>
                 <div>
                     <label style="display: block; font-size: 0.7375rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.25rem;">开头称呼（替换「公司名 姓+职位」）</label>
-                    <input type="text" id="aiReplySalutation" oninput="updateAiReplyRichPreview()" placeholder="如：SIT 강대필 이사님" style="width: 100%; box-sizing: border-box; padding: 0.45rem 0.65rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main); font-size: 0.8175rem;">
+                    <input type="text" id="aiReplySalutation" oninput="updateAiReplyRichPreview();if(aiReplyState&&aiReplyState.mailId)saveAiReplyCache(aiReplyState.mailId)" placeholder="如：SIT 강대필 이사님" style="width: 100%; box-sizing: border-box; padding: 0.45rem 0.65rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main); font-size: 0.8175rem;">
                 </div>
             </div>
             <div style="margin-bottom: 0.75rem;">
                 <label style="display: block; font-size: 0.7375rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.25rem;">回复正文编辑（纯文本，可手动微调）</label>
-                <textarea id="aiReplyBody" rows="6" oninput="updateAiReplyRichPreview()" style="width: 100%; box-sizing: border-box; padding: 0.55rem 0.7rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main); font-family: arial; font-size: 12px; line-height: 1.5;"></textarea>
+                <textarea id="aiReplyBody" rows="12" oninput="updateAiReplyRichPreview();if(aiReplyState&&aiReplyState.mailId)saveAiReplyCache(aiReplyState.mailId)" style="width: 100%; box-sizing: border-box; padding: 0.55rem 0.7rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-main); color: var(--text-main); font-family: arial; font-size: 12px; line-height: 1.5;"></textarea>
             </div>
             <div style="margin-bottom: 0.75rem;">
                 <label style="display: block; font-size: 0.7375rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.25rem;">草稿最终效果预览（已应用设置签名与同款排版格式）</label>
-                <div id="aiReplyRichPreview" style="width: 100%; max-height: 280px; overflow-y: auto; box-sizing: border-box; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; background: #ffffff; color: #262a33;"></div>
+                <div id="aiReplyRichPreview" style="width: 100%; max-height: 460px; overflow-y: auto; box-sizing: border-box; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; background: #ffffff; color: #262a33;"></div>
             </div>
             <div style="background: rgba(99,102,241,0.06); border: 1px solid rgba(99,102,241,0.22); border-radius: 10px; padding: 0.65rem 0.8rem; margin-bottom: 0.8rem;">
                 <label style="display: block; font-size: 0.7375rem; font-weight: 600; color: #4F46E5; margin-bottom: 0.25rem;">不满意？输入您的修改意见，让 AI 继续改到满意为止：</label>
@@ -13540,10 +14164,295 @@ async function sendMarketingEmails() {
         </div>
 
         <div style="display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 0.6rem;">
-            <button type="button" class="btn btn-ghost btn-sm" onclick="closeAiReplyModal()">取消（不保存）</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="closeAiReplyModal()">关闭（自动保存）</button>
             <button type="button" class="btn btn-sm" id="aiReplySaveBtn" onclick="acceptAndSaveAiReplyDraft()" style="display: none; background: #10B981; color: #fff;">接受并保存到草稿箱</button>
         </div>
     </div>
 </div>
+
+<script>
+// ==================== 写邮件收件人 / 抄送栏：当前客户名下邮箱智能联想 ====================
+(function initComposeRecipientAutocomplete() {
+    let activeInput = null;
+    let suggestItems = [];
+    let activeIdx = 0;
+    let debounceTimer = null;
+
+    function getBox() {
+        return document.getElementById('composeEmailSuggestBox');
+    }
+
+    function hideBox() {
+        const box = getBox();
+        if (box) box.style.display = 'none';
+        suggestItems = [];
+        activeIdx = 0;
+    }
+
+    function getActiveTokenInfo(inp) {
+        const val = inp.value || '';
+        const pos = typeof inp.selectionStart === 'number' ? inp.selectionStart : val.length;
+        const before = val.slice(0, pos);
+        const after = val.slice(pos);
+        const lastSep = Math.max(before.lastIndexOf(','), before.lastIndexOf('，'), before.lastIndexOf(';'));
+        const prefix = lastSep >= 0 ? before.slice(0, lastSep + 1) : '';
+        const token = (lastSep >= 0 ? before.slice(lastSep + 1) : before).trim();
+        const nextSepIdx = after.search(/[,，;]/);
+        const suffix = nextSepIdx >= 0 ? after.slice(nextSepIdx) : '';
+        return { prefix, token, suffix };
+    }
+
+    function getCurrentMailCustomerContext() {
+        const emData = window.currentEmailData || {};
+        let cliId = emData.cli_id || '';
+        let currentEmail = '';
+        if (emData.from_addr && !emData.is_sent) currentEmail = emData.from_addr;
+        else if (emData.to_addr) currentEmail = emData.to_addr;
+        if (!currentEmail) {
+            const toVal = (document.getElementById('composeTo')?.value || '').trim();
+            if (toVal) currentEmail = toVal;
+        }
+        return { cliId, currentEmail };
+    }
+
+    function positionBox(inp) {
+        const box = getBox();
+        if (!box || !inp) return;
+        const rect = inp.getBoundingClientRect();
+        box.style.left = `${Math.max(8, rect.left)}px`;
+        box.style.top = `${rect.bottom + 4}px`;
+        box.style.width = `${Math.max(300, Math.min(460, rect.width + 40))}px`;
+    }
+
+    function applyChoice(item) {
+        if (!activeInput || !item || !item.email) return;
+        const { prefix, suffix } = getActiveTokenInfo(activeInput);
+        const existingLower = new Set(
+            (prefix + ' ' + suffix).split(/[,，;\s]+/).map(s => s.trim().toLowerCase()).filter(Boolean)
+        );
+        if (existingLower.has(item.email.toLowerCase())) {
+            hideBox();
+            return;
+        }
+        const cleanPrefix = prefix ? prefix.replace(/\s*$/, ' ') : '';
+        const nextVal = cleanPrefix + item.email + (suffix ? suffix : ', ');
+        activeInput.value = nextVal;
+        const caret = (cleanPrefix + item.email + (suffix ? '' : ', ')).length;
+        try { activeInput.setSelectionRange(caret, caret); } catch (_) {}
+        activeInput.focus();
+        hideBox();
+    }
+
+    function renderBox() {
+        const box = getBox();
+        if (!box || !activeInput) return;
+        if (!suggestItems.length) {
+            hideBox();
+            return;
+        }
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        box.style.background = isDark ? '#1e293b' : '#ffffff';
+        box.style.borderColor = isDark ? '#334155' : '#cbd5e1';
+        positionBox(activeInput);
+        box.innerHTML = suggestItems.map((it, idx) => {
+            const isAct = idx === activeIdx;
+            const bg = isAct ? (isDark ? 'rgba(99,102,241,0.24)' : 'rgba(79,70,229,0.10)') : 'transparent';
+            const meta = [it.cli_name, it.label].filter(Boolean).join(' · ');
+            return `
+              <div data-sug-idx="${idx}" style="padding:6px 9px;border-radius:7px;cursor:pointer;background:${bg};display:flex;flex-direction:column;gap:1px;">
+                <div style="font-size:0.79rem;font-weight:600;color:var(--text-main);word-break:break-all;">${escapeHtml(it.email)}</div>
+                ${meta ? `<div style="font-size:0.71rem;color:var(--text-muted);">${escapeHtml(meta)}</div>` : ''}
+              </div>`;
+        }).join('');
+        box.style.display = 'block';
+        box.querySelectorAll('[data-sug-idx]').forEach(el => {
+            el.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                const i = parseInt(el.getAttribute('data-sug-idx'), 10);
+                if (!isNaN(i) && suggestItems[i]) applyChoice(suggestItems[i]);
+            });
+            el.addEventListener('mouseenter', () => {
+                const i = parseInt(el.getAttribute('data-sug-idx'), 10);
+                if (!isNaN(i) && i !== activeIdx) {
+                    activeIdx = i;
+                    renderBox();
+                }
+            });
+        });
+    }
+
+    async function fetchSuggestions(inp) {
+        activeInput = inp;
+        const { token } = getActiveTokenInfo(inp);
+        const { cliId, currentEmail } = getCurrentMailCustomerContext();
+        if (!token && !cliId && !currentEmail) {
+            hideBox();
+            return;
+        }
+        try {
+            const qs = new URLSearchParams({
+                q: token,
+                cli_id: cliId || '',
+                current_email: currentEmail || '',
+                limit: '20',
+            });
+            const r = await fetch(`/api/mail/recipient-suggest?${qs.toString()}`);
+            const d = await r.json();
+            if (activeInput !== inp) return;
+            if (d && d.success && Array.isArray(d.items) && d.items.length) {
+                // 过滤已填在当前输入框里的邮箱
+                const already = new Set(
+                    (inp.value || '').split(/[,，;\s]+/).map(s => s.trim().toLowerCase()).filter(Boolean)
+                );
+                suggestItems = d.items.filter(x => !already.has(x.email.toLowerCase()));
+                activeIdx = 0;
+                renderBox();
+            } else {
+                hideBox();
+            }
+        } catch (_) {
+            hideBox();
+        }
+    }
+
+    function bindInput(id) {
+        const inp = document.getElementById(id);
+        if (!inp || inp.dataset.recipBound) return;
+        inp.dataset.recipBound = '1';
+        inp.addEventListener('focus', () => fetchSuggestions(inp));
+        inp.addEventListener('input', () => {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => fetchSuggestions(inp), 130);
+        });
+        inp.addEventListener('keydown', (e) => {
+            const box = getBox();
+            if (!box || box.style.display === 'none' || !suggestItems.length) return;
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                activeIdx = (activeIdx + 1) % suggestItems.length;
+                renderBox();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                activeIdx = (activeIdx - 1 + suggestItems.length) % suggestItems.length;
+                renderBox();
+            } else if (e.key === 'Enter' || e.key === 'Tab') {
+                e.preventDefault();
+                applyChoice(suggestItems[activeIdx]);
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                hideBox();
+            }
+        });
+        inp.addEventListener('blur', () => {
+            setTimeout(() => {
+                if (document.activeElement !== inp) hideBox();
+            }, 160);
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        bindInput('composeTo');
+        bindInput('composeCc');
+    });
+    bindInput('composeTo');
+    bindInput('composeCc');
+})();
+
+// ==================== 发件箱过滤开发信开关 & 一键恢复收件箱联系人已发邮件 ====================
+let __restoreInboxSentTimer = null;
+
+async function loadSentFilterSetting() {
+    try {
+        const r = await fetch('/api/mail/sent-filter-config');
+        const d = await r.json();
+        if (d && d.success && d.config) {
+            const tog = document.getElementById('sentFilterToggle');
+            if (tog) tog.checked = !!d.config.enabled;
+            const inc = document.getElementById('restoreIncludeCliToggle');
+            if (inc) inc.checked = d.config.include_cli_table !== false;
+        }
+    } catch (_) {}
+}
+
+async function saveSentFilterSetting() {
+    const tog = document.getElementById('sentFilterToggle');
+    const inc = document.getElementById('restoreIncludeCliToggle');
+    const enabled = tog ? !!tog.checked : true;
+    const include_cli_table = inc ? !!inc.checked : true;
+    try {
+        const r = await fetch('/api/mail/sent-filter-config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled, include_cli_table }),
+        });
+        const d = await r.json();
+        if (d && d.success && typeof showToast === 'function') {
+            showToast(enabled ? '已开启：同步发件箱将自动过滤群发开发信' : '已关闭发件箱过滤开发信', 'success');
+        }
+    } catch (_) {}
+}
+
+async function startRestoreInboxSentMails() {
+    const btn = document.getElementById('restoreInboxSentBtn');
+    const stEl = document.getElementById('restoreInboxSentStatus');
+    const days = parseInt(document.getElementById('restoreInboxSentDays')?.value || '180', 10);
+    const include_cli_table = !!document.getElementById('restoreIncludeCliToggle')?.checked;
+    if (btn) { btn.disabled = true; btn.textContent = '正在启动恢复...'; }
+    if (stEl) { stEl.style.display = 'block'; stEl.style.color = '#4f46e5'; stEl.textContent = '正在启动发件箱精准恢复任务...'; }
+    try {
+        const r = await fetch('/api/mail/restore-inbox-sent', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ days, include_cli_table }),
+        });
+        const d = await r.json();
+        if (!d.success && !(d.state && d.state.running)) {
+            if (stEl) { stEl.style.color = '#dc2626'; stEl.textContent = d.message || '启动失败'; }
+            if (btn) { btn.disabled = false; btn.textContent = '恢复收件箱联系人的已发邮件'; }
+            return;
+        }
+        pollRestoreInboxSentStatus();
+    } catch (e) {
+        if (stEl) { stEl.style.color = '#dc2626'; stEl.textContent = '请求失败：' + e.message; }
+        if (btn) { btn.disabled = false; btn.textContent = '恢复收件箱联系人的已发邮件'; }
+    }
+}
+
+async function pollRestoreInboxSentStatus() {
+    if (__restoreInboxSentTimer) clearInterval(__restoreInboxSentTimer);
+    const tick = async () => {
+        const btn = document.getElementById('restoreInboxSentBtn');
+        const stEl = document.getElementById('restoreInboxSentStatus');
+        try {
+            const r = await fetch('/api/mail/restore-inbox-sent/status');
+            const d = await r.json();
+            const st = d && d.state;
+            if (!st) return;
+            if (stEl) {
+                stEl.style.display = 'block';
+                stEl.style.color = st.status === 'error' ? '#dc2626' : (st.status === 'completed' ? '#059669' : '#4f46e5');
+                stEl.textContent = st.message || '';
+            }
+            if (st.running) {
+                if (btn) { btn.disabled = true; btn.textContent = '精准恢复中...'; }
+            } else {
+                clearInterval(__restoreInboxSentTimer);
+                __restoreInboxSentTimer = null;
+                if (btn) { btn.disabled = false; btn.textContent = '恢复收件箱联系人的已发邮件'; }
+                if (st.status === 'completed' && st.saved_count > 0) {
+                    if (typeof showToast === 'function') showToast(st.message, 'success');
+                    if (typeof loadEmails === 'function') loadEmails();
+                }
+            }
+        } catch (_) {}
+    };
+    await tick();
+    __restoreInboxSentTimer = setInterval(tick, 1500);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadSentFilterSetting();
+});
+</script>
 
 {% endblock %}
