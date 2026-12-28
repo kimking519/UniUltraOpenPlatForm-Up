@@ -116,8 +116,11 @@ diagnose_*.py
 # === AI Agent 多账号密钥配置（严禁提交） ===
 config/ai_agents.json
 config/mail_ai_analysis_cache.json
+config/mail_sync_filter.json
 config/operator_sessions.json
 data/draft_attachments/
+data/mail_attachments/
+data/customer_profiles/
 data/mail_attachments/
 .cache/
 # OP 个人长期记忆（本地业务隐私记忆，不入库）
