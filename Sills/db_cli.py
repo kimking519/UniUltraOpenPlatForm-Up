@@ -104,7 +104,57 @@ def update_cli_domain_from_email():
         return False, str(e)
 
 
-def get_cli_list(page=1, page_size=10, search_kw="", credit_level=""):
+def get_cli_regions():
+    """获取客户表去重且清洗制表符/空白后的国家/地区列表及数量（按数量降序）。"""
+    counts = {}
+    with get_db_connection() as conn:
+        rows = conn.execute("SELECT region FROM uni_cli WHERE region IS NOT NULL").fetchall()
+    for r in rows:
+        name = str(r[0] or "").replace("\t", "").strip()
+        if not name:
+            continue
+        counts[name] = counts.get(name, 0) + 1
+    return [
+        {"name": name, "count": cnt}
+        for name, cnt in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0].lower()))
+    ]
+
+
+def ensure_cli_pin_column():
+    """幂等确保 uni_cli 表存在 is_pinned 字段（0=普通，1=置顶VIP）。"""
+    try:
+        with get_db_connection() as conn:
+            conn.execute("ALTER TABLE uni_cli ADD COLUMN IF NOT EXISTS is_pinned INTEGER DEFAULT 0")
+            conn.commit()
+    except Exception:
+        pass
+
+
+def toggle_cli_pin(cli_id, is_pinned=None):
+    """切换或设置客户置顶状态。"""
+    ensure_cli_pin_column()
+    try:
+        with get_db_connection() as conn:
+            row = conn.execute(
+                "SELECT COALESCE(is_pinned, 0) FROM uni_cli WHERE cli_id = ?",
+                (cli_id,),
+            ).fetchone()
+            if not row:
+                return False, f"未找到客户 {cli_id}", 0
+            cur_val = int(row[0] or 0)
+            new_val = (1 if is_pinned else 0) if is_pinned is not None else (0 if cur_val else 1)
+            conn.execute(
+                "UPDATE uni_cli SET is_pinned = ? WHERE cli_id = ?",
+                (new_val, cli_id),
+            )
+            conn.commit()
+            return True, ("已置顶该客户" if new_val else "已取消置顶"), new_val
+    except Exception as e:
+        return False, str(e), 0
+
+
+def get_cli_list(page=1, page_size=10, search_kw="", credit_level="", region="", profile_status="", sort_by="hot"):
+    ensure_cli_pin_column()
     offset = (page - 1) * page_size
     where_clauses = ["1=1"]
     params = []
@@ -114,38 +164,102 @@ def get_cli_list(page=1, page_size=10, search_kw="", credit_level=""):
         like_val = f"%{kw}%"
         where_clauses.append(
             "("
-            "LOWER(COALESCE(cli_id, '')) LIKE ? "
-            "OR LOWER(COALESCE(cli_name, '')) LIKE ? "
-            "OR LOWER(COALESCE(cli_full_name, '')) LIKE ? "
-            "OR LOWER(COALESCE(cli_name_en, '')) LIKE ? "
-            "OR LOWER(COALESCE(email, '')) LIKE ? "
-            "OR LOWER(COALESCE(send_mail, '')) LIKE ? "
-            "OR LOWER(COALESCE(region, '')) LIKE ?"
+            "LOWER(COALESCE(c.cli_id, '')) LIKE ? "
+            "OR LOWER(COALESCE(c.cli_name, '')) LIKE ? "
+            "OR LOWER(COALESCE(c.cli_full_name, '')) LIKE ? "
+            "OR LOWER(COALESCE(c.cli_name_en, '')) LIKE ? "
+            "OR LOWER(COALESCE(c.email, '')) LIKE ? "
+            "OR LOWER(COALESCE(c.send_mail, '')) LIKE ? "
+            "OR LOWER(COALESCE(c.region, '')) LIKE ?"
             ")"
         )
         params.extend([like_val] * 7)
 
     if credit_level and str(credit_level).strip():
-        where_clauses.append("credit_level = ?")
-        params.append(str(credit_level).strip())
+        where_clauses.append("UPPER(TRIM(REPLACE(COALESCE(c.credit_level, ''), ?, ''))) = UPPER(?)")
+        params.extend(["\t", str(credit_level).strip()])
+
+    if region and str(region).strip():
+        where_clauses.append("LOWER(TRIM(REPLACE(COALESCE(c.region, ''), ?, ''))) = LOWER(?)")
+        params.extend(["\t", str(region).strip()])
+
+    ps = str(profile_status or "").strip().lower()
+    if ps == "has":
+        where_clauses.append("TRIM(COALESCE(c.profile_doc_path, '')) != ''")
+    elif ps == "none":
+        where_clauses.append("TRIM(COALESCE(c.profile_doc_path, '')) = ''")
+
+    sb = str(sort_by or "hot").strip().lower()
+    order_params = []
+    if sb == "credit":
+        order_sql = """
+            COALESCE(c.is_pinned, 0) DESC,
+            CASE UPPER(TRIM(REPLACE(COALESCE(c.credit_level, ''), ?, '')))
+                WHEN 'A' THEN 1
+                WHEN 'B' THEN 2
+                WHEN 'C' THEN 3
+                WHEN 'D' THEN 4
+                ELSE 5
+            END ASC,
+            COALESCE(ord.order_cnt, 0) DESC,
+            COALESCE(off.offer_cnt, 0) DESC,
+            c.created_at DESC
+        """
+        order_params.append("\t")
+    elif sb == "newest":
+        order_sql = "COALESCE(c.is_pinned, 0) DESC, c.created_at DESC"
+    else:
+        # hot: 置顶优先 -> 有订单优先（按订单数） -> 有报价次之（按报价数/最近报价时间） -> 创建时间
+        order_sql = """
+            COALESCE(c.is_pinned, 0) DESC,
+            CASE
+                WHEN COALESCE(ord.order_cnt, 0) > 0 THEN 2
+                WHEN COALESCE(off.offer_cnt, 0) > 0 THEN 1
+                ELSE 0
+            END DESC,
+            COALESCE(ord.order_cnt, 0) DESC,
+            COALESCE(off.offer_cnt, 0) DESC,
+            COALESCE(off.last_offer_dt, '') DESC,
+            c.created_at DESC
+        """
 
     where_sql = " AND ".join(where_clauses)
     query = f"""
-    SELECT * FROM uni_cli
+    SELECT c.*,
+           COALESCE(ord.order_cnt, 0) AS order_cnt,
+           COALESCE(off.offer_cnt, 0) AS offer_cnt
+    FROM uni_cli c
+    LEFT JOIN (
+        SELECT cli_id, COUNT(*) AS order_cnt
+        FROM uni_order
+        GROUP BY cli_id
+    ) ord ON ord.cli_id = c.cli_id
+    LEFT JOIN (
+        SELECT cli_id, COUNT(*) AS offer_cnt, MAX(COALESCE(offer_date, '')) AS last_offer_dt
+        FROM uni_offer
+        GROUP BY cli_id
+    ) off ON off.cli_id = c.cli_id
     WHERE {where_sql}
-    ORDER BY created_at DESC
+    ORDER BY {order_sql}
     LIMIT ? OFFSET ?
     """
-    count_query = f"SELECT COUNT(*) FROM uni_cli WHERE {where_sql}"
+    count_query = f"SELECT COUNT(*) FROM uni_cli c WHERE {where_sql}"
 
     with get_db_connection() as conn:
         total = conn.execute(count_query, params).fetchone()[0]
-        items = conn.execute(query, params + [page_size, offset]).fetchall()
+        items = conn.execute(query, params + order_params + [page_size, offset]).fetchall()
 
-        results = [
-            {k: ("" if v is None else v) for k, v in dict(row).items()}
-            for row in items
-        ]
+        results = []
+        for row in items:
+            item = {k: ("" if v is None else v) for k, v in dict(row).items()}
+            if "region" in item and isinstance(item["region"], str):
+                item["region"] = item["region"].replace("\t", "").strip()
+            if "credit_level" in item and isinstance(item["credit_level"], str):
+                item["credit_level"] = item["credit_level"].replace("\t", "").strip()
+            item["is_pinned"] = int(item.get("is_pinned") or 0)
+            item["order_cnt"] = int(item.get("order_cnt") or 0)
+            item["offer_cnt"] = int(item.get("offer_cnt") or 0)
+            results.append(item)
         return results, total
 
 def get_next_cli_id():

@@ -2,11 +2,14 @@
 
 {% block content %}
 <style>
+    .main-content > .container {
+        padding: 0.6rem 1rem 1rem !important;
+    }
     .page-header {
         display: flex;
         align-items: center;
-        margin-bottom: 0.85rem;
-        gap: 0.5rem;
+        margin-bottom: 0.55rem;
+        gap: 0.55rem;
         flex-wrap: nowrap;
     }
     .page-header h1 {
@@ -29,20 +32,78 @@
         display: flex;
         gap: 0.35rem;
         align-items: center;
+        flex: 1 1 auto;
+        min-width: 0;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+    .header-search::-webkit-scrollbar {
+        display: none;
     }
     .header-search input,
     .header-search select {
         height: 30px;
-        padding: 0 0.55rem;
+        width: auto !important;
+        padding: 0 0.5rem;
         font-size: 0.8rem;
         border: 1px solid var(--border);
         border-radius: var(--radius);
         background: var(--card-bg);
         color: var(--text-main);
         box-sizing: border-box;
+        flex-shrink: 0;
     }
-    .header-search input {
-        min-width: 190px;
+    .header-search select {
+        padding: 0 1.45rem 0 0.5rem;
+        background-position: right 0.35rem center;
+    }
+    .header-search input[name="search"] {
+        width: 210px !important;
+        min-width: 150px;
+        max-width: 240px;
+        flex: 0 1 210px;
+    }
+    .header-search select[name="region"] {
+        width: 126px !important;
+    }
+    .header-search select[name="credit_level"] {
+        width: 92px !important;
+    }
+    .header-search select[name="profile_status"] {
+        width: 96px !important;
+    }
+    .header-search select[name="sort_by"] {
+        width: 104px !important;
+    }
+    .cli-pin-btn {
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        font-size: 1rem;
+        line-height: 1;
+        padding: 2px 4px;
+        color: var(--text-muted);
+        opacity: 0.45;
+        transition: transform 0.15s ease, opacity 0.15s ease, color 0.15s ease;
+    }
+    .cli-pin-btn:hover {
+        opacity: 1;
+        transform: scale(1.18);
+        color: #f59e0b;
+    }
+    .cli-pin-btn.pinned {
+        color: #f59e0b;
+        opacity: 1;
+    }
+    .data-table tbody tr.cli-row-pinned {
+        background: rgba(245, 158, 11, 0.07) !important;
+    }
+    [data-theme="dark"] .data-table tbody tr.cli-row-pinned {
+        background: rgba(245, 158, 11, 0.12) !important;
+    }
+    .header-search select[name="page_size"] {
+        width: 96px !important;
     }
     .page-actions {
         margin-left: auto;
@@ -50,6 +111,7 @@
         align-items: center;
         gap: 0.45rem;
         flex-wrap: nowrap;
+        flex-shrink: 0;
     }
     .page-size-control {
         display: inline-flex;
@@ -258,31 +320,45 @@
         </svg>
         客户表
     </h1>
-    <!-- 搜索框放到标题后面 -->
-    <form action="/cli" method="get" class="header-search">
+    <!-- 筛选区（含国家筛选与每页数量） -->
+    <form action="/cli" method="get" class="header-search" id="cliFilterForm">
         <input type="text" name="search" value="{{ search }}" placeholder="搜索编号/客户名/公司全名/邮箱...">
-        <select name="credit_level">
+        <select name="region" onchange="this.form.submit()" title="按国家/地区筛选">
+            <option value="">全部国家</option>
+            {% for r in regions %}
+            <option value="{{ r.name }}" {% if region == r.name %}selected{% endif %}>{{ r.name }} ({{ r.count }})</option>
+            {% endfor %}
+        </select>
+        <select name="credit_level" onchange="this.form.submit()" title="按信用等级筛选">
             <option value="">全部等级</option>
             <option value="A" {% if credit_level == 'A' %}selected{% endif %}>A</option>
             <option value="B" {% if credit_level == 'B' %}selected{% endif %}>B</option>
             <option value="C" {% if credit_level == 'C' %}selected{% endif %}>C</option>
             <option value="D" {% if credit_level == 'D' %}selected{% endif %}>D</option>
         </select>
+        <select name="profile_status" onchange="this.form.submit()" title="按档案状态筛选">
+            <option value="">全部档案</option>
+            <option value="has" {% if profile_status == 'has' %}selected{% endif %}>有档案</option>
+            <option value="none" {% if profile_status == 'none' %}selected{% endif %}>无档案</option>
+        </select>
+        <select name="sort_by" onchange="this.form.submit()" title="排序方式（星标置顶客户始终最前）">
+            <option value="hot" {% if sort_by == 'hot' or not sort_by %}selected{% endif %}>置顶+热度</option>
+            <option value="credit" {% if sort_by == 'credit' %}selected{% endif %}>置顶+等级</option>
+            <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>置顶+最新</option>
+        </select>
+        <select name="page_size" onchange="this.form.submit()" title="每页显示条数">
+            <option value="20" {% if page_size == 20 %}selected{% endif %}>20条/页</option>
+            <option value="50" {% if page_size == 50 %}selected{% endif %}>50条/页</option>
+            <option value="100" {% if page_size == 100 %}selected{% endif %}>100条/页</option>
+            <option value="500" {% if page_size == 500 %}selected{% endif %}>500条/页</option>
+            <option value="1000" {% if page_size == 1000 %}selected{% endif %}>1000条/页</option>
+        </select>
         <button type="submit" class="btn btn-primary btn-sm">搜索</button>
-        <input type="hidden" name="page_size" value="{{ page_size }}">
+        {% if search or credit_level or region or profile_status or (sort_by and sort_by != 'hot') %}
+        <a href="/cli?page_size={{ page_size }}" class="btn btn-ghost btn-sm" style="text-decoration: none;">重置</a>
+        {% endif %}
     </form>
     <div class="page-actions">
-        <div class="page-size-control">
-            <span>每页</span>
-            <select onchange="changePageSize(this.value)">
-                <option value="20" {% if page_size == 20 %}selected{% endif %}>20</option>
-                <option value="50" {% if page_size == 50 %}selected{% endif %}>50</option>
-                <option value="100" {% if page_size == 100 %}selected{% endif %}>100</option>
-                <option value="500" {% if page_size == 500 %}selected{% endif %}>500</option>
-                <option value="1000" {% if page_size == 1000 %}selected{% endif %}>1000</option>
-            </select>
-            <span>条</span>
-        </div>
         {% if current_user.rule == '3' or current_user.rule == '0' %}
         <div class="btn-group">
             <button class="btn btn-ghost btn-sm" onclick="toggleModal('importModal')">
@@ -302,6 +378,12 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                 </svg>
                 批量删除
+            </button>
+            <button type="button" class="btn btn-sm" onclick="openBatchCliProfileModal()" style="border: 1px solid #4f46e5; color: #4f46e5; background: rgba(79, 70, 229, 0.08); font-weight: 600;" title="自动扫描本地报价资料目录并由 AI 批量生成客户 Markdown 档案">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                </svg>
+                AI 自动生成档案
             </button>
             <button class="btn btn-primary btn-sm" onclick="toggleModal('addModal')">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -327,6 +409,7 @@
                     {% if current_user.rule == '3' or current_user.rule == '0' %}
                     <th style="width: 34px; text-align: center;"><input type="checkbox" id="selectAll" onclick="toggleSelectAll(this)"></th>
                     {% endif %}
+                    <th style="width: 34px; text-align: center;" title="星标置顶（置顶客户始终排最前）">★</th>
                     <th>客户编号</th>
                     <th>客户名称</th>
                     <th>公司全名</th>
@@ -343,6 +426,7 @@
                     <th>发送邮箱</th>
                     <th>电话</th>
                     <th>备注</th>
+                    <th style="white-space: nowrap;">档案链接</th>
                     {% if current_user.rule == '3' or current_user.rule == '0' %}
                     <th class="sticky-action-col">操作</th>
                     {% endif %}
@@ -350,11 +434,14 @@
             </thead>
             <tbody>
                 {% for item in items %}
-                <tr>
+                <tr class="{% if item.is_pinned %}cli-row-pinned{% endif %}">
                     {% if current_user.rule == '3' or current_user.rule == '0' %}
                     <td style="text-align: center;"><input type="checkbox" class="row-checkbox" value="{{ item.cli_id }}"></td>
                     {% endif %}
-                    <td style="font-weight: 700; white-space: nowrap;">{{ item.cli_id }}</td>
+                    <td style="text-align: center; white-space: nowrap;">
+                        <button type="button" class="cli-pin-btn {% if item.is_pinned %}pinned{% endif %}" onclick="toggleCliPin('{{ item.cli_id }}', this)" title="{% if item.is_pinned %}已置顶，点击取消{% else %}点击置顶到最前{% endif %}">{% if item.is_pinned %}★{% else %}☆{% endif %}</button>
+                    </td>
+                    <td style="font-weight: 700; white-space: nowrap;" title="成交订单 {{ item.order_cnt }} / 报价 {{ item.offer_cnt }}">{{ item.cli_id }}</td>
                     <td style="white-space: nowrap;" {% if current_user.rule=='3' or current_user.rule=='0'
                         %}ondblclick="makeEditable(this, '{{ item.cli_id }}', 'cli_name')" {% endif %}>{{ item.cli_name }}</td>
                     <td {% if current_user.rule=='3' or current_user.rule=='0'
@@ -386,6 +473,14 @@
                         %}ondblclick="makeEditable(this, '{{ item.cli_id }}', 'phone')" {% endif %}>{{ item.phone }}</td>
                     <td {% if current_user.rule=='3' or current_user.rule=='0'
                         %}ondblclick="makeEditable(this, '{{ item.cli_id }}', 'remark')" {% endif %} title="{{ item.remark or '' }}"><div class="cli-clamp">{{ item.remark }}</div></td>
+                    <td style="white-space: nowrap;" id="cliProfileCell_{{ item.cli_id }}">
+                        {% if item.profile_doc_path %}
+                        <button type="button" class="btn btn-sm" style="padding: 2px 7px; font-size: 0.74rem; color: #4f46e5; border: 1px solid rgba(79,70,229,0.35); background: rgba(79,70,229,0.08);" onclick="openLocalCliProfile('{{ item.profile_doc_path | replace('\\', '\\\\') | replace("'", "\\'") }}')" title="一键打开本地档案：{{ item.profile_doc_path }}">打开档案</button>
+                        <button type="button" class="btn btn-sm" style="padding: 2px 6px; font-size: 0.72rem; margin-left: 3px;" onclick="openCliProfileModal('{{ item.cli_id }}', '{{ item.cli_name | replace("'", "\\'") }}')">AI维护</button>
+                        {% else %}
+                        <button type="button" class="btn btn-sm" style="padding: 2px 8px; font-size: 0.74rem; color: var(--text-muted); border: 1px dashed var(--border);" onclick="openCliProfileModal('{{ item.cli_id }}', '{{ item.cli_name | replace("'", "\\'") }}')">+ AI建档</button>
+                        {% endif %}
+                    </td>
                     {% if current_user.rule == '3' or current_user.rule == '0' %}
                     <td class="sticky-action-col">
                         <button class="cli-del-btn" onclick="deleteCli('{{ item.cli_id }}')">删除</button>
@@ -395,7 +490,7 @@
                 {% endfor %}
                 {% if not items %}
                 <tr>
-                    <td colspan="{% if current_user.rule == '3' or current_user.rule == '0' %}18{% else %}16{% endif %}"
+                    <td colspan="{% if current_user.rule == '3' or current_user.rule == '0' %}20{% else %}18{% endif %}"
                         style="text-align: center; color: var(--secondary); padding: 1.5rem !important;">暂无数据</td>
                 </tr>
                 {% endif %}
@@ -411,14 +506,44 @@
         {% if total_pages > 1 %}
         <div style="display: flex; gap: 0.35rem;">
             {% for p in range(1, total_pages + 1) %}
-            <a href="/cli?page={{ p }}&page_size={{ page_size }}&search={{ search }}&credit_level={{ credit_level }}" class="btn cli-page-btn {% if p == page %}btn-primary{% endif %}">{{ p }}</a>
+            <a href="/cli?page={{ p }}&page_size={{ page_size }}&search={{ search | urlencode }}&credit_level={{ credit_level | urlencode }}&region={{ region | urlencode }}&profile_status={{ profile_status | urlencode }}&sort_by={{ sort_by | urlencode }}" class="btn cli-page-btn {% if p == page %}btn-primary{% endif %}">{{ p }}</a>
             {% endfor %}
         </div>
         {% endif %}
     </div>
     <script>
+    async function toggleCliPin(cliId, btn) {
+        if (!cliId) return;
+        if (btn) btn.disabled = true;
+        try {
+            const res = await fetch(`/api/cli/${encodeURIComponent(cliId)}/pin`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({})
+            });
+            const d = await res.json();
+            if (d && d.success) {
+                window.location.reload();
+            } else {
+                alert((d && d.message) || '置顶操作失败');
+                if (btn) btn.disabled = false;
+            }
+        } catch (e) {
+            alert('置顶请求失败：' + e.message);
+            if (btn) btn.disabled = false;
+        }
+    }
     function changePageSize(size) {
-        window.location.href = `/cli?page=1&page_size=${size}&search={{ search }}&credit_level={{ credit_level }}`;
+        const params = new URLSearchParams({
+            page: '1',
+            page_size: size,
+            search: {{ search | tojson }},
+            credit_level: {{ credit_level | tojson }},
+            region: {{ region | tojson }},
+            profile_status: {{ profile_status | tojson }},
+            sort_by: {{ sort_by | tojson }}
+        });
+        window.location.href = `/cli?${params.toString()}`;
     }
     // 同步滚动
     const tableContainer = document.getElementById('tableContainer');
@@ -720,6 +845,370 @@
                 alert('请求失败，请稍后重试');
             });
         }
+    }
+</script>
+    <!-- 客户 AI 档案维护弹窗 -->
+    <div id="cliProfileModal" style="display:none;position:fixed;inset:0;z-index:2600;background:rgba(15,23,42,0.52);align-items:center;justify-content:center;padding:1rem;">
+        <div style="width:min(760px, 95vw);max-height:88vh;display:flex;flex-direction:column;background:var(--card-bg,#ffffff);border:1px solid var(--border);border-radius:14px;box-shadow:0 20px 50px rgba(15,23,42,0.28);overflow:hidden;">
+            <div style="padding:0.8rem 1rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:0.6rem;">
+                <div>
+                    <strong id="cliProfileModalTitle" style="font-size:0.98rem;">客户档案维护</strong>
+                    <div id="cliProfilePathLine" style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;word-break:break-all;"></div>
+                </div>
+                <div style="display:flex;gap:0.4rem;align-items:center;">
+                    <button type="button" id="cliProfileOpenLocalBtn" class="btn btn-sm" style="display:none;color:#4f46e5;border:1px solid rgba(79,70,229,0.35);background:rgba(79,70,229,0.08);" onclick="openLocalCliProfile(window._curCliProfilePath)">一键打开本地文档</button>
+                    <button type="button" class="btn btn-sm" onclick="closeCliProfileModal()">关闭</button>
+                </div>
+            </div>
+            <div style="padding:0.9rem 1rem;overflow-y:auto;display:flex;flex-direction:column;gap:0.75rem;">
+                <div>
+                    <label style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:4px;">补充客户资料（粘贴聊天记录、名片、官网简介、包装/标签/账期要求等；留空则按 ERP 最新数据刷新）</label>
+                    <textarea id="cliProfileMaterials" rows="4" placeholder="例如：韩国老客户，联系人尹部长习惯韩语邮件，ADI 料要求原厂标签+内包装标签照片，默认月结30天..." style="width:100%;box-sizing:border-box;padding:0.55rem 0.7rem;border:1px solid var(--border);border-radius:8px;background:var(--bg-main);color:var(--text-main);font-size:0.82rem;resize:vertical;"></textarea>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.6rem;flex-wrap:wrap;">
+                    <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;color:var(--text-main);cursor:pointer;">
+                        <input type="checkbox" id="cliProfileWebResearch" checked style="width:auto !important;">
+                        <span>联网补充企业背调（官网 + 公开企业信息，用于个性化邮件）</span>
+                    </label>
+                    <button type="button" id="cliProfileAiRunBtn" class="btn btn-primary btn-sm" onclick="runCliProfileAiUpdate()">AI 生成 / 增量更新档案</button>
+                </div>
+                <div id="cliProfileStatus" style="font-size:0.76rem;color:var(--text-muted);min-height:16px;"></div>
+                <div>
+                    <div style="font-size:0.78rem;font-weight:600;color:var(--text-muted);margin-bottom:4px;">当前档案内容预览（Markdown）</div>
+                    <pre id="cliProfilePreview" style="margin:0;padding:0.75rem;border:1px solid var(--border);border-radius:8px;background:var(--bg-main);color:var(--text-main);font-size:0.78rem;line-height:1.58;white-space:pre-wrap;word-break:break-word;max-height:300px;overflow-y:auto;">（尚未建档，点击上方按钮由 AI 自动生成）</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    window._curCliProfileId = '';
+    window._curCliProfileName = '';
+    window._curCliProfilePath = '';
+
+    async function openLocalCliProfile(docPath) {
+        if (!docPath) { alert('该客户尚未生成档案文档'); return; }
+        try {
+            const res = await fetch('/api/local/open-path', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path: docPath })
+            });
+            const d = await res.json();
+            if (!d.success) alert(d.message || '打开本地档案失败');
+        } catch (e) {
+            alert('打开本地档案失败：' + e.message);
+        }
+    }
+
+    async function openCliProfileModal(cliId, cliName) {
+        window._curCliProfileId = cliId;
+        window._curCliProfileName = cliName;
+        window._curCliProfilePath = '';
+        const modal = document.getElementById('cliProfileModal');
+        document.getElementById('cliProfileModalTitle').textContent = `客户档案维护 · ${cliName} (${cliId})`;
+        document.getElementById('cliProfilePathLine').textContent = '正在加载档案信息...';
+        document.getElementById('cliProfileMaterials').value = '';
+        document.getElementById('cliProfileStatus').textContent = '';
+        document.getElementById('cliProfilePreview').textContent = '加载中...';
+        document.getElementById('cliProfileOpenLocalBtn').style.display = 'none';
+        modal.style.display = 'flex';
+        try {
+            const res = await fetch(`/api/cli/${encodeURIComponent(cliId)}/profile`);
+            const d = await res.json();
+            if (d.success) {
+                window._curCliProfilePath = d.profile_doc_path || '';
+                if (d.exists && d.profile_doc_path) {
+                    document.getElementById('cliProfilePathLine').textContent = `本地路径：${d.profile_doc_path}（更新于 ${d.updated_at || '-'}）`;
+                    document.getElementById('cliProfileOpenLocalBtn').style.display = 'inline-flex';
+                    document.getElementById('cliProfilePreview').textContent = d.content || '（文件为空）';
+                } else {
+                    document.getElementById('cliProfilePathLine').textContent = `尚未建档，将保存至：${d.suggested_path || 'data/customer_profiles/'}`;
+                    document.getElementById('cliProfilePreview').textContent = '（尚未建档，输入补充资料后点击「AI 生成 / 增量更新档案」即可创建）';
+                }
+            } else {
+                document.getElementById('cliProfilePathLine').textContent = d.message || '加载失败';
+            }
+        } catch (e) {
+            document.getElementById('cliProfilePathLine').textContent = '加载失败：' + e.message;
+        }
+    }
+
+    function closeCliProfileModal() {
+        document.getElementById('cliProfileModal').style.display = 'none';
+    }
+
+    async function runCliProfileAiUpdate() {
+        const cliId = window._curCliProfileId;
+        if (!cliId) return;
+        const btn = document.getElementById('cliProfileAiRunBtn');
+        const st = document.getElementById('cliProfileStatus');
+        const materials = document.getElementById('cliProfileMaterials').value.trim();
+        const enable_web_research = !!document.getElementById('cliProfileWebResearch')?.checked;
+        btn.disabled = true;
+        btn.style.opacity = '0.55';
+        btn.textContent = enable_web_research ? 'AI 正在背调并更新档案...' : 'AI 正在生成/更新档案...';
+        st.style.color = '#4f46e5';
+        st.textContent = enable_web_research
+            ? '正在抓取官网/公开背调并整合 ERP 历史数据写入 Markdown 档案...'
+            : '正在整合 ERP 历史数据与补充资料并写入本地 Markdown 档案...';
+        try {
+            const res = await fetch(`/api/cli/${encodeURIComponent(cliId)}/profile/ai-update`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ materials, enable_web_research })
+            });
+            const d = await res.json();
+            if (d.success) {
+                window._curCliProfilePath = d.profile_doc_path || '';
+                document.getElementById('cliProfilePathLine').textContent = `本地路径：${d.profile_doc_path}（更新于 ${d.updated_at || ''}）`;
+                document.getElementById('cliProfileOpenLocalBtn').style.display = 'inline-flex';
+                document.getElementById('cliProfilePreview').textContent = d.content || '';
+                document.getElementById('cliProfileMaterials').value = '';
+                st.style.color = '#10b981';
+                st.textContent = `${d.message || '档案已保存'}（模型：${d.model || '默认'}）`;
+                // 即时更新列表该行按钮
+                const cell = document.getElementById(`cliProfileCell_${cliId}`);
+                if (cell && d.profile_doc_path) {
+                    const safePath = d.profile_doc_path.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                    const safeName = (window._curCliProfileName || '').replace(/'/g, "\\'");
+                    cell.innerHTML = `<button type="button" class="btn btn-sm" style="padding: 2px 7px; font-size: 0.74rem; color: #4f46e5; border: 1px solid rgba(79,70,229,0.35); background: rgba(79,70,229,0.08);" onclick="openLocalCliProfile('${safePath}')" title="一键打开本地档案">打开档案</button>`
+                        + `<button type="button" class="btn btn-sm" style="padding: 2px 6px; font-size: 0.72rem; margin-left: 3px;" onclick="openCliProfileModal('${cliId}', '${safeName}')">AI维护</button>`;
+                }
+            } else {
+                st.style.color = '#dc2626';
+                st.textContent = d.message || '生成失败';
+            }
+        } catch (e) {
+            st.style.color = '#dc2626';
+            st.textContent = '请求异常：' + e.message;
+        } finally {
+            btn.disabled = false;
+            btn.style.opacity = '';
+            btn.textContent = 'AI 生成 / 增量更新档案';
+        }
+    }
+</script>
+
+<!-- 批量 AI 自动生成客户档案弹窗 -->
+<div id="batchCliProfileModal" style="display:none;position:fixed;inset:0;z-index:2650;background:rgba(15,23,42,0.55);align-items:center;justify-content:center;padding:1rem;">
+    <div style="width:min(700px, 95vw);max-height:88vh;display:flex;flex-direction:column;background:var(--card-bg,#ffffff);border:1px solid var(--border);border-radius:14px;box-shadow:0 20px 50px rgba(15,23,42,0.3);overflow:hidden;">
+        <div style="padding:0.85rem 1.1rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:0.6rem;">
+            <div>
+                <strong style="font-size:0.98rem;color:var(--text-main);">AI 自动生成客户档案</strong>
+                <div style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">自动融合 ERP 客户数据、往来邮件与本地资料目录，生成/增量更新 Markdown 客户档案</div>
+            </div>
+            <button type="button" class="btn btn-sm" onclick="closeBatchCliProfileModal()">关闭</button>
+        </div>
+        <div style="padding:0.95rem 1.1rem;overflow-y:auto;display:flex;flex-direction:column;gap:0.75rem;">
+            <div>
+                <label style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:4px;color:var(--text-main);">本地资料根目录</label>
+                <input type="text" id="batchProfSourceDir" value="E:\1_Business\1_unicorn\1_报价" style="width:100%;box-sizing:border-box;padding:0.45rem 0.65rem;border:1px solid var(--border);border-radius:8px;background:var(--bg-main);color:var(--text-main);font-size:0.82rem;">
+            </div>
+            <div>
+                <label style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:4px;color:var(--text-main);">AI 模型</label>
+                <select id="batchProfAccountSel" style="width:100%;box-sizing:border-box;padding:0.45rem 0.65rem;border:1px solid var(--border);border-radius:8px;background:var(--bg-main);color:var(--text-main);font-size:0.82rem;">
+                    <option value="">自动默认模型</option>
+                </select>
+            </div>
+            <div>
+                <label style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:6px;color:var(--text-main);">生成范围</label>
+                <div style="display:flex;flex-direction:column;gap:5px;font-size:0.8rem;color:var(--text-main);">
+                    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                        <input type="radio" name="batchProfScope" value="unbuilt" checked>
+                        <span>全部未建档客户（默认，支持断点续跑）</span>
+                    </label>
+                    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                        <input type="radio" name="batchProfScope" value="selected">
+                        <span>仅当前列表已勾选的客户（当前已勾选 <strong id="batchProfSelCount">0</strong> 个）</span>
+                    </label>
+                    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                        <input type="radio" name="batchProfScope" value="all">
+                        <span>全部客户增量刷新（保留历史档案内容）</span>
+                    </label>
+                    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin-top:4px;padding-top:6px;border-top:1px dashed var(--border);">
+                        <input type="checkbox" id="batchProfWebResearch" checked style="width:auto !important;">
+                        <span>联网补充企业背调（官网 + 公开企业信息，用于个性化邮件）</span>
+                    </label>
+                </div>
+            </div>
+
+            <div style="padding:0.65rem 0.8rem;border:1px solid var(--border);border-radius:10px;background:var(--bg-main);">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;font-size:0.78rem;margin-bottom:6px;flex-wrap:wrap;">
+                    <span id="batchProfSummary" style="font-weight:600;color:var(--text-main);">准备就绪</span>
+                    <span id="batchProfStats" style="color:var(--text-muted);font-variant-numeric:tabular-nums;">总数 0 / 完成 0 / 成功 0 / 跳过 0 / 失败 0</span>
+                </div>
+                <div style="width:100%;height:8px;border-radius:999px;background:rgba(148,163,184,0.22);overflow:hidden;">
+                    <div id="batchProfBar" style="width:0%;height:100%;background:linear-gradient(90deg,#4f46e5,#10b981);transition:width 0.25s ease;"></div>
+                </div>
+                <pre id="batchProfLogs" style="margin:8px 0 0 0;padding:0.55rem 0.65rem;border:1px solid var(--border);border-radius:7px;background:var(--card-bg,#fff);color:var(--text-main);font-size:0.74rem;line-height:1.5;max-height:210px;overflow-y:auto;white-space:pre-wrap;word-break:break-word;">点击「开始自动生成」后将在此实时显示每个客户的匹配与建档日志...</pre>
+            </div>
+        </div>
+        <div style="padding:0.7rem 1.1rem;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:0.5rem;align-items:center;">
+            <button type="button" id="batchProfRefreshBtn" class="btn btn-sm" style="display:none;" onclick="window.location.reload()">刷新列表查看档案</button>
+            <button type="button" id="batchProfStopBtn" class="btn btn-danger btn-sm" style="display:none;" onclick="stopBatchCliProfiles()">停止</button>
+            <button type="button" id="batchProfStartBtn" class="btn btn-primary btn-sm" onclick="startBatchCliProfiles()">开始自动生成</button>
+            <button type="button" class="btn btn-sm" onclick="closeBatchCliProfileModal()">关闭</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let __batchProfTimer = null;
+    let __batchProfHadSuccess = false;
+
+    async function loadBatchProfileAiModels() {
+        const sel = document.getElementById('batchProfAccountSel');
+        const dirInp = document.getElementById('batchProfSourceDir');
+        if (!sel) return;
+        try {
+            const res = await fetch('/api/cli/profile/ai-models');
+            const d = await res.json();
+            if (!d || !d.success) return;
+            if (dirInp && !dirInp.value && d.default_source_dir) {
+                dirInp.value = d.default_source_dir;
+            }
+            const models = Array.isArray(d.models) ? d.models : [];
+            sel.innerHTML = '<option value="">自动默认模型</option>' + models.map(m =>
+                `<option value="${String(m.id || '').replace(/"/g, '&quot;')}">${String(m.label || m.name || '').replace(/</g, '&lt;')}</option>`
+            ).join('');
+            // 若存在快速 API 模型（如 DeepSeek），默认提示用户可自由切换
+            const apiModel = models.find(m => m.provider === 'deepseek' || m.provider === 'kimi');
+            if (apiModel) sel.value = apiModel.id;
+        } catch (e) {
+            console.error('加载批量建档 AI 模型失败:', e);
+        }
+    }
+
+    function openBatchCliProfileModal() {
+        const modal = document.getElementById('batchCliProfileModal');
+        if (!modal) return;
+        const checkedCnt = document.querySelectorAll('.row-checkbox:checked').length;
+        const cntEl = document.getElementById('batchProfSelCount');
+        if (cntEl) cntEl.textContent = String(checkedCnt);
+        modal.style.display = 'flex';
+        loadBatchProfileAiModels();
+        pollBatchCliProfileStatus(true);
+    }
+
+    function closeBatchCliProfileModal() {
+        const modal = document.getElementById('batchCliProfileModal');
+        if (modal) modal.style.display = 'none';
+        if (__batchProfTimer) {
+            clearInterval(__batchProfTimer);
+            __batchProfTimer = null;
+        }
+    }
+
+    function renderBatchProfileState(st) {
+        if (!st) return;
+        const tot = st.total || 0;
+        const done = st.done || 0;
+        const ok = st.success_count || 0;
+        const skip = st.skipped_count || 0;
+        const fail = st.failed_count || 0;
+        const pct = tot > 0 ? Math.min(100, Math.round((done / tot) * 100)) : (st.status === 'completed' ? 100 : 0);
+
+        const sumEl = document.getElementById('batchProfSummary');
+        const statEl = document.getElementById('batchProfStats');
+        const barEl = document.getElementById('batchProfBar');
+        const logEl = document.getElementById('batchProfLogs');
+        const startBtn = document.getElementById('batchProfStartBtn');
+        const stopBtn = document.getElementById('batchProfStopBtn');
+        const refBtn = document.getElementById('batchProfRefreshBtn');
+
+        if (sumEl) {
+            sumEl.textContent = st.message || '准备就绪';
+            sumEl.style.color = st.status === 'error' ? '#dc2626' : (st.status === 'completed' ? '#059669' : 'var(--text-main)');
+        }
+        if (statEl) {
+            statEl.textContent = `总数 ${tot} / 完成 ${done} / 成功 ${ok} / 跳过 ${skip} / 失败 ${fail}`;
+        }
+        if (barEl) barEl.style.width = `${pct}%`;
+        if (logEl && Array.isArray(st.logs) && st.logs.length) {
+            logEl.textContent = st.logs.join('\n');
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+        if (startBtn) startBtn.disabled = !!st.running;
+        if (stopBtn) stopBtn.style.display = st.running ? 'inline-flex' : 'none';
+        if (ok > 0) __batchProfHadSuccess = true;
+        if (refBtn) refBtn.style.display = (!st.running && __batchProfHadSuccess) ? 'inline-flex' : 'none';
+    }
+
+    async function pollBatchCliProfileStatus(onceIfIdle = false) {
+        if (__batchProfTimer) {
+            clearInterval(__batchProfTimer);
+            __batchProfTimer = null;
+        }
+        const tick = async () => {
+            try {
+                const res = await fetch('/api/cli/profile/batch-status');
+                const d = await res.json();
+                if (!d || !d.success) return;
+                renderBatchProfileState(d.state);
+                if (!d.state || !d.state.running) {
+                    if (__batchProfTimer) {
+                        clearInterval(__batchProfTimer);
+                        __batchProfTimer = null;
+                    }
+                }
+            } catch (_) {}
+        };
+        await tick();
+        const isRunning = document.getElementById('batchProfStartBtn')?.disabled;
+        if (!onceIfIdle || isRunning) {
+            __batchProfTimer = setInterval(tick, 1500);
+        }
+    }
+
+    async function startBatchCliProfiles() {
+        const scope = (document.querySelector('input[name="batchProfScope"]:checked')?.value) || 'unbuilt';
+        const source_dir = (document.getElementById('batchProfSourceDir')?.value || '').trim();
+        const account_id = (document.getElementById('batchProfAccountSel')?.value || '').trim() || null;
+        const enable_web_research = !!document.getElementById('batchProfWebResearch')?.checked;
+
+        let cli_ids = null;
+        let skip_existing = true;
+        if (scope === 'selected') {
+            cli_ids = Array.from(document.querySelectorAll('.row-checkbox:checked')).map(cb => cb.value);
+            if (!cli_ids.length) {
+                alert('请先在客户表中勾选要生成档案的客户');
+                return;
+            }
+            skip_existing = false;
+        } else if (scope === 'all') {
+            skip_existing = false;
+        }
+
+        __batchProfHadSuccess = false;
+        const startBtn = document.getElementById('batchProfStartBtn');
+        if (startBtn) startBtn.disabled = true;
+        try {
+            const res = await fetch('/api/cli/profile/batch-start', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ source_dir, cli_ids, skip_existing, account_id, enable_web_research })
+            });
+            const d = await res.json();
+            renderBatchProfileState(d.state);
+            if (!d.success && !(d.state && d.state.running)) {
+                alert(d.message || '启动失败');
+                if (startBtn) startBtn.disabled = false;
+                return;
+            }
+            pollBatchCliProfileStatus(false);
+        } catch (e) {
+            alert('启动批量建档失败：' + e.message);
+            if (startBtn) startBtn.disabled = false;
+        }
+    }
+
+    async function stopBatchCliProfiles() {
+        try {
+            const res = await fetch('/api/cli/profile/batch-stop', { method: 'POST' });
+            const d = await res.json();
+            if (d && d.state) renderBatchProfileState(d.state);
+        } catch (_) {}
     }
 </script>
 <script src="/static/column-drag.js"></script>
