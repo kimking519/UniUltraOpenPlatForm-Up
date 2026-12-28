@@ -76,3 +76,24 @@ def register_entity_tools(mcp: MCPServer) -> None:
         items, total = call_sills(get_emp_list, page=p, page_size=ps, search=search)
         # make_paged_response 内部通过 to_json_safe(strip_sensitive=True) 自动移除 password 等敏感字段
         return make_paged_response(items, total, p, ps)
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS)
+    def customer_profile_read(cli_id: str) -> dict[str, Any]:
+        """读取指定客户的本地 Markdown 档案文档路径与内容（只读）。
+
+        Args:
+            cli_id: 客户编号，如 C001。
+        """
+        from Sills.customer_profile import get_customer_profile
+        return call_sills(get_customer_profile, cli_id=cli_id)
+
+    @mcp.tool()
+    def customer_profile_update(cli_id: str, materials: str = "") -> dict[str, Any]:
+        """使用 AI 创建或增量维护指定客户的本地 Markdown 档案文档，并自动回填 uni_cli.profile_doc_path。
+
+        Args:
+            cli_id: 客户编号，如 C001。
+            materials: 新补充的客户资料、沟通偏好、包装/标签/账期要求等文本（可为空，为空时基于库内最新数据刷新）。
+        """
+        from Sills.customer_profile import build_or_update_customer_profile
+        return call_sills(build_or_update_customer_profile, cli_id=cli_id, user_materials=materials)
