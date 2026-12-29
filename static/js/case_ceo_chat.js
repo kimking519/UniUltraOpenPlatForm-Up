@@ -418,19 +418,42 @@
     renderCtxChip();
   };
 
+  const CEO_ENGINE_KEY = 'uni_ceo_engine_key_v1';
+  const CEO_MODE_KEY = 'uni_ceo_mode_v1';
+
   async function loadCeoEngines() {
     const sel = document.getElementById('ceoEngineSel');
     if (!sel) return;
+    if (!sel._rememberBound) {
+      sel._rememberBound = true;
+      sel.addEventListener('change', () => {
+        if (sel.value) localStorage.setItem(CEO_ENGINE_KEY, sel.value);
+      });
+    }
+    const modeSel = document.getElementById('ceoModeSel');
+    if (modeSel && !modeSel._rememberBound) {
+      modeSel._rememberBound = true;
+      const savedMode = localStorage.getItem(CEO_MODE_KEY);
+      if (savedMode && Array.from(modeSel.options).some(o => o.value === savedMode)) {
+        modeSel.value = savedMode;
+      }
+      modeSel.addEventListener('change', () => {
+        if (modeSel.value) localStorage.setItem(CEO_MODE_KEY, modeSel.value);
+      });
+    }
     try {
       const r = await fetch('/api/operator/status');
       const d = await r.json();
       if (!d.success) return;
       ceoEngines = d.engines || [];
       const avail = ceoEngines.filter(e => e.available !== false);
-      sel.innerHTML = (avail.length ? avail : ceoEngines).map(e =>
+      const list = avail.length ? avail : ceoEngines;
+      sel.innerHTML = list.map(e =>
         `<option value="${cEsc(e.key)}">${cEsc(e.label || e.name || e.key)}${e.available === false ? ' (未配置)' : ''}</option>`
       ).join('');
-      const pref = avail.find(e => e.key === 'agy_cli') || avail[0];
+      const savedKey = (localStorage.getItem(CEO_ENGINE_KEY) || '').trim();
+      const savedMatch = savedKey && list.find(e => e.key === savedKey);
+      const pref = savedMatch || avail.find(e => e.key === 'agy_cli') || list[0];
       if (pref) sel.value = pref.key;
     } catch (_) {}
   }
@@ -588,6 +611,20 @@
     await fetch(`/api/operator/sessions/${encodeURIComponent(sid)}`, { method: 'DELETE' });
     if (ceoCurrentSid === sid) { ceoCurrentSid = ''; renderMessages([]); }
     await loadCeoSessions(true);
+  };
+
+  window.ceoAppendAssistantReport = function (mdText) {
+    const content = String(mdText || '').trim();
+    if (!content) return;
+    ceoCurrentMessages = Array.isArray(ceoCurrentMessages) ? ceoCurrentMessages.slice() : [];
+    ceoCurrentMessages.push({
+      role: 'assistant',
+      content,
+      ts: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
+    });
+    renderMessages(ceoCurrentMessages);
+    const box = document.getElementById('ceoChatMessages');
+    if (box) box.scrollTop = box.scrollHeight;
   };
 
   window.ceoSendQuickPrompt = function (text) {

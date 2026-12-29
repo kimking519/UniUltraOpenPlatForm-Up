@@ -66,6 +66,8 @@ function switchMainTab(tab) {
   if (typeSel) typeSel.style.display = tab === 'work' ? '' : 'none';
   const statusSel = document.getElementById('ccStatusFilter');
   if (statusSel) statusSel.style.display = (tab === 'archived' || tab === 'pending') ? 'none' : '';
+  const clearPendBtn = document.getElementById('ccClearPendingBtn');
+  if (clearPendBtn) clearPendBtn.style.display = tab === 'pending' ? '' : 'none';
 
   if (isCaseView) {
     selectedCaseId = '';
@@ -1110,6 +1112,27 @@ async function submitRestoreCase() {
   }
 }
 
+async function clearPendingCases() {
+  const cntText = document.getElementById('cnt-pending')?.textContent || '0';
+  if (Number(cntText) <= 0) {
+    notify('待转区当前没有记录');
+    return;
+  }
+  if (!confirm(`确定要一键清空待转区全部 ${cntText} 条待审记录吗？此操作不可恢复（不会影响正式跟单与已归档记录）。`)) return;
+  try {
+    const res = await fetch('/api/cases/pending/clear', { method: 'POST' });
+    const d = await res.json();
+    if (d.success) {
+      notify(d.message || '待转区已清空');
+      await loadCases();
+    } else {
+      notify(d.message || '清空失败');
+    }
+  } catch (err) {
+    notify('清空请求失败: ' + err.message);
+  }
+}
+
 async function triggerMailPatrol() {
   const btn = document.getElementById('patrolMailBtn');
   btn.disabled = true;
@@ -1117,12 +1140,14 @@ async function triggerMailPatrol() {
   try {
     const res = await fetch('/api/case/patrol-mail', { method: 'POST' });
     const d = await res.json();
-    notify(d.summary || d.message || '巡查完成');
-    if (d.created > 0 && activeMainTab !== 'pending') {
-      switchMainTab('pending');
-    } else {
-      await loadCases();
+    const md = d.report_md || d.summary || d.message || '巡查完成';
+    if (typeof window.toggleCeoPaneCollapse === 'function') {
+      window.toggleCeoPaneCollapse(false);
     }
+    if (typeof window.ceoAppendAssistantReport === 'function') {
+      window.ceoAppendAssistantReport(md);
+    }
+    notify(d.summary || d.message || '巡查结果已汇报至左侧 AI CEO 聊天区');
   } finally {
     btn.disabled = false;
     btn.textContent = '巡查新邮件';

@@ -336,6 +336,133 @@ def approve_and_execute_case_task(
     }
 
 
+def delegate_subordinate_for_case(
+    case_id: str,
+    agent_id: str,
+    instruction: str,
+    reason: str = "",
+) -> dict[str, Any]:
+    """供 AI CEO（API Key 模式与 AGY CLI MCP 模式共用）调用：亲自指派下属 AI 员工执行子任务并写回时间轴。"""
+    cid = str(case_id or "").strip()
+    aid = str(agent_id or "").strip()
+    c = get_case_detail(cid)
+    if not c:
+        return {"success": False, "error": f"未找到跟单 {cid}"}
+
+    emp = get_agent(aid)
+    if not emp:
+        return {
+            "success": False,
+            "error": f"未找到员工 {aid}，请核对花名册；如果公司确实缺少该岗位，请调用 request_resource_from_chairman 向董事长申请增配人员。",
+        }
+    if not int(emp.get("is_enabled") or 0):
+        return {
+            "success": False,
+            "error": f"员工「{emp['name']}({aid})」当前已停用，请调用 request_resource_from_chairman 向董事长申请启用该岗位。",
+        }
+
+    stages = c.get("stages") or []
+    cur_stage_obj = next((s for s in stages if s.get("id") == c.get("stage")), {"label": c.get("stage") or "当前阶段"})
+    stage_label = cur_stage_obj.get("label") or ("专项" if c.get("case_type") == "ops" else "售前")
+    sub_inst = str(instruction or "").strip() or (c.get("title") or "请按跟单要求处理")
+
+    append_case_event(
+        case_id=cid,
+        stage=stage_label,
+        actor_role="0_ceo",
+        agent_id=aid,
+        event_type="ceo_delegate",
+        title=f"AI CEO 分派给【{emp['name']}】",
+        content=sub_inst + (f"\n（分工说明：{reason}）" if reason else ""),
+    )
+    emp_run_id = record_agent_run_start(aid, trigger_type="ceo_delegate", case_id=cid)
+    emp_sys = _build_employee_system_prompt(emp)
+    latest_case = get_case_detail(cid) or c
+    recent_ev = (latest_case.get("events") or [])[:8]
+    ev_txt = "\n".join(f"- [{e.get('stage')}] {e.get('title')}: {(e.get('content') or '')[:140]}" for e in recent_ev)
+    emp_user = (
+        f"【跟单编号】{latest_case['case_id']}（类型：{latest_case['case_type']}，阶段：{stage_label}）\n"
+        f"【客户与订单】客户：{latest_case.get('cli_name') or '未关联'} ({latest_case.get('cli_id') or '-'}) ｜ 订单号：{latest_case.get('order_no') or '未成交'}\n"
+        f"【关联报价编号】{', '.join(latest_case.get('offer_ids') or []) or '暂无'}\n"
+        f"【需求标题】{latest_case.get('title')}\n"
+        f"【原始需求】\n{(latest_case.get('raw_requirement') or '')[:1500]}\n"
+        f"【近期处理记录】\n{ev_txt or '无'}\n"
+        f"\n【AI CEO 给你分派的具体子任务】\n{sub_inst}\n"
+        "\n请调用你已授权的 MCP 工具完成作业；如因缺少某项 MCP 工具导致部分动作无法完成，请明确说明缺少哪个工具。最后用简洁中文汇报完成结果。"
+    )
+    emp_res = run_agent_via_mcp(emp, emp_sys, emp_user, max_rounds=6)
+    emp_mcps = list(dict.fromkeys(x["tool"] for x in (emp_res.get("mcp_calls") or [])))
+    emp_text = (emp_res.get("content") or emp_res.get("error") or "").strip()
+    record_agent_run_finish(
+        run_id=emp_run_id,
+        agent_id=aid,
+        status="success" if emp_res.get("success") else "error",
+        summary=emp_text[:450],
+        llm_account_name=emp_res.get("llm_account_name") or "",
+        llm_model=emp_res.get("llm_model") or "",
+        cases_processed=1,
+        mcp_calls=emp_res.get("mcp_calls") or [],
+        detail={"case_id": cid, "delegated_by": "0_ceo"},
+        latency_ms=emp_res.get("latency_ms") or 0,
+    )
+    append_case_event(
+        case_id=cid,
+        stage=stage_label,
+        actor_role=emp.get("dept_code") or "agent",
+        agent_id=aid,
+        llm_model=emp_res.get("llm_model") or "",
+        event_type="ceo_sub_done" if emp_res.get("success") else "agent_error",
+        title=f"【{emp['name']}】{'完成 CEO 指派' if emp_res.get('success') else '执行异常'}",
+        content=emp_text[:1500],
+        payload={"mcps": emp_mcps, "latency_ms": emp_res.get("latency_ms", 0), "delegated_by": "0_ceo"},
+    )
+    return {
+        "success": bool(emp_res.get("success")),
+        "agent_id": aid,
+        "agent_name": emp["name"],
+        "dept_code": emp.get("dept_code") or "",
+        "mcps_used": emp_mcps,
+        "latency_ms": emp_res.get("latency_ms") or 0,
+        "result": emp_text[:2200],
+    }
+
+
+def record_ceo_resource_request(
+    case_id: str,
+    request_type: str,
+    target_role: str,
+    missing_mcps: list[str] | None,
+    reason: str,
+    ceo_agent_id: str = "AGT-0-CEO",
+) -> dict[str, Any]:
+    """记录 AI CEO 向董事长提交的人员或 MCP 权限申请并写入跟单时间轴。"""
+    cid = str(case_id or "").strip()
+    c = get_case_detail(cid) or {}
+    stages = c.get("stages") or []
+    cur_stage_obj = next((s for s in stages if s.get("id") == c.get("stage")), {"label": c.get("stage") or "当前阶段"})
+    stage_label = cur_stage_obj.get("label") or ("专项" if c.get("case_type") == "ops" else "售前")
+    req_obj = {
+        "request_type": request_type or "missing_mcp",
+        "target_role": str(target_role or "").strip(),
+        "missing_mcps": [str(x).strip() for x in (missing_mcps or []) if str(x).strip()],
+        "reason": str(reason or "").strip(),
+        "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    mcp_part = f"；需开通 MCP：{', '.join(req_obj['missing_mcps'])}" if req_obj["missing_mcps"] else ""
+    if cid:
+        append_case_event(
+            case_id=cid,
+            stage=stage_label,
+            actor_role="0_ceo",
+            agent_id=ceo_agent_id or "AGT-0-CEO",
+            event_type="resource_request",
+            title=f"AI CEO 向董事长申请资源/权限（{req_obj['target_role'] or '团队配置'}）",
+            content=f"{req_obj['reason']}{mcp_part}",
+            payload=req_obj,
+        )
+    return {"success": True, "recorded": True, "request": req_obj, "message": "已登记资源/权限申请，将一并呈报董事长审批。"}
+
+
 def ceo_orchestrate_mission(
     case_id: str,
     mission_instruction: str,
@@ -544,17 +671,23 @@ def ceo_orchestrate_mission(
             )
         return {"error": f"未知编排工具 {t_name}"}
 
-    ceo_sys_prompt = (
+    ceo_sys_prompt_base = (
         _build_employee_system_prompt(ceo_agent)
-        + "\n\n【AI CEO 统筹执行铁律（必须严格遵守）】\n"
-        "1. 董事长只向你（AI CEO）下达任务，绝不会亲自去给具体部门角色派活。\n"
-        "2. 收到任务后，你必须自己拆解步骤，调用 `delegate_to_employee` 亲自安排合适的下属 AI 员工依次完成（可调度 1~4 名角色协作）。**绝对禁止在回复中说“请董事长分派给 XXX 处理”**！\n"
-        "3. 如果发现某个环节缺人（无对应岗位或已停用）或下属缺少完成任务所需的 MCP 工具，请调用 `request_resource_from_chairman` 明确向董事长提出人员或 MCP 授权要求，同时把现有条件能完成的部分先做完。\n"
-        "4. 所有下属执行完毕后，请输出简洁明了的中文最终汇报，必须包含以下三块结构：\n"
-        "   - **一、执行结果摘要**（一句话说清核心结果与关键数据/单号）\n"
-        "   - **二、分工处理记录**（简述安排了哪些角色、各自做了什么）\n"
-        "   - **三、董事长验收方法**（给出 2~4 条具体、可核对的验收检查项，方便董事长一眼核对后点击「验收通过」或「打回重做」；如有资源/MCP申请一并说明）\n"
+        + "\n\n【AI CEO（小顾）统筹执行铁律（必须严格遵守）】\n"
+        "1. **严格听令执行、严禁自作主张**：只做金董事长明确批示要求的事情，绝不擅自追加未要求的操作、不私自改动无关单据、不替董事长补填未经确认的价格或字段；遇缺信息或超出批示范围的情况，立即简短说明并请示董事长。\n"
+        "2. 董事长只向你（小顾 / AI CEO）下达任务，绝不会亲自去给具体部门角色派活。\n"
+        "3. 收到已批准任务后，你必须自己拆解步骤，调用 `delegate_to_employee` 亲自安排合适的下属 AI 员工依次完成（可调度 1~4 名角色协作）。**绝对禁止在回复中说“请董事长分派给 XXX 处理”**！\n"
+        "4. 如果发现某个环节缺人（无对应岗位或已停用）或下属缺少完成任务所需的 MCP 工具，请调用 `request_resource_from_chairman` 明确向董事长提出人员或 MCP 授权要求，同时把现有条件能完成的部分先做完。\n"
+        "5. 所有下属执行完毕后，请输出**极简明了**的中文最终汇报（结论先行、少废话），包含三块精炼结构：\n"
+        "   - **一、结论与结果**（1~2 句话说清核心结果与关键单号/数字）\n"
+        "   - **二、分工记录**（每个下属 1 行写清做了什么）\n"
+        "   - **三、验收要点**（2~3 条可一眼核对的检查项；如有资源/MCP申请一并简述）\n"
     )
+    try:
+        from Sills import ai_memory as op_memory
+        ceo_sys_prompt = op_memory.build_system_prompt(ceo_sys_prompt_base, instruction)
+    except Exception:
+        ceo_sys_prompt = ceo_sys_prompt_base
     recent_events = (c.get("events") or [])[:8]
     events_summary = "\n".join(f"- [{e.get('stage')}] {e.get('title')}: {(e.get('content') or '')[:140]}" for e in recent_events)
     ceo_user_prompt = (
@@ -696,15 +829,11 @@ def ceo_orchestrate_mission(
     }
 
 
-def run_mail_patrol_scan(trigger_type: str = "manual", limit: int = 12) -> dict[str, Any]:
-    """邮件检测员巡查（严格通过 MCP 工具 mail_list + case_create_from_intake 执行，零绕过）。
-
-    模式 A：邮件同步后轻量初筛 + 手动点击「立即巡查新邮件」按钮。
-    只把尚未入跟单且含客户询价/订单/催单/付款/售后关键词的新邮件自动立项，绝不擅自回复。
-    """
+def run_mail_patrol_scan(trigger_type: str = "manual", limit: int = 15) -> dict[str, Any]:
+    """只读巡查收件箱新邮件：不自动建单、不添加到待转区或任务表，仅汇总发现与建议供 AI CEO 聊天区汇报。"""
     agent = get_agent_by_dept("2_sales") or get_agent("AGT-2-SALES")
     if not agent or not int(agent.get("is_enabled") or 0):
-        return {"success": False, "message": "2.销售/邮件巡查员工未启用", "created": 0}
+        return {"success": False, "message": "2.销售/邮件巡查员工未启用", "created": 0, "candidates": [], "report_md": ""}
 
     allowed = agent.get("allowed_mcp_tools") or []
     run_id = record_agent_run_start(agent["agent_id"], trigger_type=trigger_type)
@@ -716,50 +845,84 @@ def run_mail_patrol_scan(trigger_type: str = "manual", limit: int = 12) -> dict[
     if "error" in res_list:
         ms = int((time.time() - t0) * 1000)
         record_agent_run_finish(run_id, agent["agent_id"], "error", res_list["error"], mcp_calls=mcp_calls, latency_ms=ms)
-        return {"success": False, "message": res_list["error"], "created": 0}
+        return {"success": False, "message": res_list["error"], "created": 0, "candidates": [], "report_md": ""}
 
     mails = res_list.get("items") or res_list.get("emails") or []
-    biz_keywords = ("询价", "报价", "rfq", "quote", "견적", "문의", "발주", "order", "po", "見積", "在庫", "付款", "水单", "退货", "异常", "납기", "催")
-    created_cases = []
+    cat_rules = [
+        ("退货/售后", ("退货", "异常", "不良", "rma", "defect", "불량", "반품"), "建议优先核查批次与品质问题，向董事长请示售后方案"),
+        ("付款/水单", ("付款", "水单", "remittance", "payment", "송금", "입금", "invoice", "pi"), "建议核对银行流水入账并更新订单付款状态"),
+        ("下单/催单", ("下单", "发주", "발주", "order", "po", "납기", "催", "ship", "delivery"), "建议核对库存/交期，请示是否转客户订单或更新发货进度"),
+        ("询价/报价", ("询价", "报价", "rfq", "quote", "견적", "문의", "見積", "在庫", "price"), "建议核价并起草报价单，请示董事长确认报价后回复"),
+    ]
+    all_biz_kws = tuple(kw for _, kws, _ in cat_rules for kw in kws)
+
+    candidates: list[dict[str, Any]] = []
     for m in mails:
         mid = m.get("id")
         if not mid or find_case_by_mail_id(int(mid)):
             continue
-        subj = str(m.get("subject") or "")
-        preview = str(m.get("content_preview") or "")
+        subj = str(m.get("subject") or "").strip()
+        preview = str(m.get("content_preview") or "").strip()
         hay = (subj + " " + preview).lower()
-        # 仅当邮件关联了已知客户或包含明确业务关键词时自动立项，过滤垃圾广告
-        if not m.get("cli_id") and not any(kw in hay for kw in biz_keywords):
+        if not m.get("cli_id") and not any(kw in hay for kw in all_biz_kws):
             continue
-        c_res = invoke_mcp_tool_strict(
-            "case_create_from_intake",
-            {
-                "title": subj[:120] or f"新邮件需求 #{mid}",
-                "case_type": "order",
-                "source_channel": "邮件",
-                "source_mail_id": int(mid),
-                "cli_id": str(m.get("cli_id") or ""),
-                "cli_name": str(m.get("cli_name") or m.get("from_name") or m.get("from_addr") or ""),
-                "raw_requirement": f"发件人: {m.get('from_name') or ''} <{m.get('from_addr') or ''}>\n主题: {subj}\n\n{preview[:1200]}",
-            },
-            allowed,
-        )
-        mcp_calls.append({"tool": "case_create_from_intake", "args": {"source_mail_id": int(mid)}, "ok": "error" not in c_res})
-        if "case_id" in c_res:
-            created_cases.append(c_res["case_id"])
+
+        category = "客户往来"
+        suggestion = "建议查阅邮件正文，按需决定是否跟进"
+        for cat_name, kws, sug in cat_rules:
+            if any(kw in hay for kw in kws):
+                category = cat_name
+                suggestion = sug
+                break
+
+        candidates.append({
+            "mail_id": int(mid),
+            "cli_id": str(m.get("cli_id") or ""),
+            "sender": str(m.get("cli_name") or m.get("from_name") or m.get("from_addr") or "-"),
+            "subject": subj[:90] or f"(无主题 #{mid})",
+            "received_at": str(m.get("received_at") or "")[:16],
+            "category": category,
+            "suggestion": suggestion,
+        })
 
     ms = int((time.time() - t0) * 1000)
-    summary = f"巡查收件箱最近 {len(mails)} 封邮件，自动新建 {len(created_cases)} 笔到「待转区」（需董事长同意后才进入正式跟单）" + (f"：{', '.join(created_cases[:5])}" if created_cases else "（无新增遗漏）")
+    if candidates:
+        rows_md = "\n".join(
+            f"| #{c['mail_id']} | {c['sender']} | {c['category']} | {c['subject'].replace('|', '｜')} | {c['suggestion']} |"
+            for c in candidates[:12]
+        )
+        report_md = (
+            f"### 新邮件巡查报告（共扫描最近 {len(mails)} 封，发现 **{len(candidates)}** 封未建跟单的业务邮件）\n\n"
+            f"> 已按您的要求**未自动创建任何任务或待转区跟单**，以下供您审阅：\n\n"
+            f"| 邮件ID | 客户/发件人 | 分类 | 邮件主题 | 建议处理 |\n"
+            f"| :--- | :--- | :--- | :--- | :--- |\n"
+            f"{rows_md}\n\n"
+            f"**请指示**：如需跟进其中某几封，直接告诉我邮件 ID（例如“把 #371736 建单并查现货价”），我先向您确认后再执行。"
+        )
+    else:
+        report_md = (
+            f"### 新邮件巡查报告\n\n"
+            f"已巡查收件箱最近 **{len(mails)}** 封邮件，暂未发现遗漏的未建单客户业务邮件（无需新建任务）。"
+        )
+
+    summary = f"巡查最近 {len(mails)} 封邮件，发现 {len(candidates)} 封未入跟单的业务邮件（仅汇报建议，未自动建单）"
     record_agent_run_finish(
         run_id=run_id,
         agent_id=agent["agent_id"],
         status="success",
         summary=summary,
-        cases_processed=len(created_cases),
+        cases_processed=len(candidates),
         mcp_calls=mcp_calls,
         latency_ms=ms,
     )
-    return {"success": True, "created": len(created_cases), "case_ids": created_cases, "summary": summary}
+    return {
+        "success": True,
+        "created": 0,
+        "found": len(candidates),
+        "candidates": candidates,
+        "summary": summary,
+        "report_md": report_md,
+    }
 
 
 def run_agent_scheduled_job(agent_id: str, trigger_type: str = "timer") -> dict[str, Any]:
