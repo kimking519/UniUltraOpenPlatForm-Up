@@ -2015,9 +2015,14 @@ async def offer_batch_price_increase_api(request: Request, current_user: dict = 
         return {"success": False, "message": "未选择任何记录"}
 
     from Sills.base import get_db_connection
+    from Sills.db_offer import is_offer_transferred
 
     updated_count = 0
     with get_db_connection() as conn:
+        locked_ids = [str(oid) for oid in ids if is_offer_transferred(oid, conn=conn)]
+        if locked_ids:
+            preview = "、".join(locked_ids[:10]) + (" 等" if len(locked_ids) > 10 else "")
+            return {"success": False, "message": f"以下报价已转订单，禁止加价修改：{preview}"}
         # 获取最新汇率
         try:
             krw_row = conn.execute("SELECT exchange_rate FROM uni_daily WHERE currency_code=2 ORDER BY record_date DESC LIMIT 1").fetchone()
@@ -3037,7 +3042,7 @@ async def order_manager_detail_page(request: Request, manager_id: str, current_u
     cli_list = sorted(cli_list, key=lambda x: x.get('cli_name', '').upper())
     vendors, _ = get_vendor_list(page=1, page_size=1000)
     from Sills.db_order_manager import resolve_order_currency, currency_price_field
-    order_currency = resolve_order_currency(manager.get("transaction_currency") or "RMB")
+    order_currency = resolve_order_currency(manager.get("currency") or manager.get("transaction_currency") or "KRW")
     _pf = currency_price_field(order_currency)
     for _o in offers:
         _o["_native_total"] = round(float(_o.get(_pf) or 0) * int(_o.get("quoted_qty") or 1), 2)
@@ -3045,12 +3050,12 @@ async def order_manager_detail_page(request: Request, manager_id: str, current_u
     orders_total_rmb = round(sum(float(o.get("total_price") or 0) for o in offers), 2)
     try:
         _ledgers, _ = get_ledger_by_manager(manager_id)
-        paid_currency = next((l.get("currency") for l in _ledgers if l.get("is_primary") == 1 and l.get("currency")), None) or (_ledgers[0].get("currency") if _ledgers else "RMB")
+        paid_currency = next((l.get("currency") for l in _ledgers if l.get("is_primary") == 1 and l.get("currency")), None) or (_ledgers[0].get("currency") if _ledgers else order_currency)
         _ct = {str(l.get("currency") or "") for l in _ledgers if l.get("currency")}
         if len(_ct) > 1:
             paid_currency = "多币种"
     except Exception:
-        paid_currency = "RMB"
+        paid_currency = order_currency
     from Sills.base import get_exchange_rates as _get_fx
     from Sills.db_bank_ledger import convert_currency_to_rmb as _c2r
     _kv, _uv, _jv = _get_fx()
@@ -3132,12 +3137,14 @@ async def api_order_manager_update_total_price(request: Request, current_user: d
 @app.post("/api/order_manager/add")
 async def api_order_manager_add(
     customer_order_no: str = Form(None), cli_id: str = Form(...), order_date: str = Form(None),
+    currency: str = Form("KRW"),
     shipping_fee: float = Form(0), tracking_no: str = Form(""), query_link: str = Form(""),
     mail_id: str = Form(""), mail_notes: str = Form(""), remark: str = Form(""),
     current_user: dict = Depends(login_required)
 ):
     data = {
         "customer_order_no": customer_order_no, "cli_id": cli_id, "order_date": order_date,
+        "currency": currency or "KRW",
         "shipping_fee": shipping_fee, "tracking_no": tracking_no, "query_link": query_link,
         "mail_id": mail_id, "mail_notes": mail_notes, "remark": remark
     }
@@ -3146,6 +3153,74 @@ async def api_order_manager_add(
     if ok and isinstance(msg, dict):
         return RedirectResponse(url=f"/order_manager/{msg['manager_id']}?msg=创建成功&success=1", status_code=303)
     return RedirectResponse(url=f"/order_manager?msg={urllib.parse.quote(str(msg))}&success={1 if ok else 0}", status_code=303)
+
+
+@app.post("/api/order_manager/quick_create")
+async def api_order_manager_quick_create(request: Request, current_user: dict = Depends(login_required)):
+    """JSON 快捷创建客户订单（供报价转客户订单弹窗内直接新建使用）"""
+    data = await request.json() if await request.body() else {}
+    cli_id = str(data.get("cli_id") or "").strip()
+    if not cli_id:
+        return {"success": False, "message": "请选择客户"}
+    ok, res = add_manager({
+        "customer_order_no": str(data.get("customer_order_no") or "").strip(),
+        "cli_id": cli_id,
+        "order_date": str(data.get("order_date") or "").strip() or None,
+        "currency": str(data.get("currency") or "KRW").strip(),
+        "remark": str(data.get("remark") or "").strip(),
+    })
+    if ok and isinstance(res, dict):
+        return {"success": True, "manager_id": res["manager_id"], "customer_order_no": res["customer_order_no"]}
+    return {"success": False, "message": str(res)}
+
+
+@app.post("/api/order_manager/pi_batch_parse")
+async def api_order_manager_pi_batch_parse(
+    files: list[UploadFile] = File(...),
+    current_user: dict = Depends(login_required),
+):
+    """批量上传 PI (Excel / PDF) 解析预览"""
+    from Sills.db_cli import get_cli_list
+    from Sills.pi_batch_importer import parse_pi_file_bytes
+
+    cli_list, _ = get_cli_list(page=1, page_size=1000)
+    cli_list = sorted(cli_list, key=lambda x: str(x.get("cli_name") or "").upper())
+    results = []
+    for f in (files or [])[:30]:
+        raw = await f.read()
+        if not raw:
+            continue
+        results.append(parse_pi_file_bytes(raw, f.filename or "pi.xlsx", cli_list))
+    return {
+        "success": True,
+        "results": results,
+        "cli_list": [{"cli_id": c["cli_id"], "cli_name": c["cli_name"]} for c in cli_list],
+    }
+
+
+@app.get("/api/order_manager/check_order_no")
+async def api_order_manager_check_order_no(
+    order_no: str = "",
+    current_user: dict = Depends(login_required),
+):
+    """实时检查客户订单号是否已存在"""
+    from Sills.pi_batch_importer import check_order_no_exists
+    clean = str(order_no or "").strip()
+    return {"success": True, "order_no": clean, "exists": check_order_no_exists(clean)}
+
+
+@app.post("/api/order_manager/pi_batch_commit")
+async def api_order_manager_pi_batch_commit(
+    request: Request,
+    current_user: dict = Depends(login_required),
+):
+    """确认批量将解析好的 PI 创建为客户订单"""
+    from Sills.pi_batch_importer import commit_pi_batch_orders
+
+    data = await request.json() if await request.body() else {}
+    entries = data.get("entries") or []
+    emp_id = str(current_user.get("emp_id") or "000")
+    return commit_pi_batch_orders(entries, emp_id=emp_id)
 
 @app.post("/api/order_manager/update")
 async def api_order_manager_update(manager_id: str = Form(...), field: str = Form(...), value: str = Form(...), current_user: dict = Depends(login_required)):
@@ -4047,6 +4122,99 @@ async def buy_export_csv(request: Request, current_user: dict = Depends(login_re
             d.get('remark') or ''
         ])
     return {"success": True, "csv_content": output.getvalue()}
+
+
+@app.post("/api/buy/export_excel")
+async def buy_export_excel(request: Request, current_user: dict = Depends(login_required)):
+    """导出选中采购记录为 Excel (.xlsx)"""
+    import io
+    import urllib.parse
+    import openpyxl
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from fastapi.responses import StreamingResponse
+
+    data = await request.json()
+    ids = data.get("ids", [])
+    if not ids:
+        return JSONResponse({"success": False, "message": "未选择记录"}, status_code=400)
+
+    placeholders = ','.join(['?'] * len(ids))
+    with get_db_connection() as conn:
+        buys = conn.execute(f"""
+            SELECT b.*, v.vendor_name, v.address as vendor_address, ord.order_no,
+                   c.cli_id, c.cli_name, off.date_code, off.delivery_date
+            FROM uni_buy b
+            LEFT JOIN uni_vendor v ON b.vendor_id = v.vendor_id
+            LEFT JOIN uni_order ord ON b.order_id = ord.order_id
+            LEFT JOIN uni_cli c ON ord.cli_id = c.cli_id
+            LEFT JOIN uni_offer off ON ord.offer_id = off.offer_id
+            WHERE b.buy_id IN ({placeholders})
+            ORDER BY b.buy_date DESC, b.buy_id DESC
+        """, ids).fetchall()
+
+    krw_rate, usd_rate, _ = get_exchange_rates()
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "采购记录"
+    headers = ['日期','采购编号','对应销售单','客户ID','客户名称','供应商','供应商地址','型号','品牌','批号(DC)','货期','采购单价(RMB)','销售报价(RMB)','采购单价(KRW)','采购单价(USD)','数量','总额(RMB)','货源确认','下单确认','入库确认','发货确认','备注']
+    ws.append(headers)
+    head_fill = PatternFill(start_color="EEF2FF", end_color="EEF2FF", fill_type="solid")
+    head_font = Font(bold=True, color="1E293B")
+    for c_idx in range(1, len(headers) + 1):
+        cell = ws.cell(1, c_idx)
+        cell.fill = head_fill
+        cell.font = head_font
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+
+    for r in buys:
+        d = dict(r)
+        buy_price = float(d.get('buy_price_rmb') or 0)
+        price_kwr = d.get('price_kwr')
+        price_usd = d.get('price_usd')
+        if not price_kwr or float(price_kwr or 0) == 0:
+            price_kwr = round(buy_price * krw_rate, 1) if krw_rate > 10 else (round(buy_price / krw_rate, 1) if krw_rate else 0)
+        if not price_usd or float(price_usd or 0) == 0:
+            price_usd = round(buy_price / usd_rate, 3) if usd_rate else 0
+        ws.append([
+            d.get('buy_date', ''),
+            d.get('buy_id', ''),
+            d.get('order_no') or '',
+            d.get('cli_id') or '',
+            d.get('cli_name') or '',
+            d.get('vendor_name') or '',
+            d.get('vendor_address') or '',
+            d.get('buy_mpn') or '',
+            d.get('buy_brand') or '',
+            d.get('date_code') or '',
+            d.get('delivery_date') or '',
+            round(buy_price, 4),
+            round(float(d.get('sales_price_rmb') or 0), 4),
+            float(price_kwr or 0),
+            float(price_usd or 0),
+            int(d.get('buy_qty') or 0),
+            round(float(d.get('total_amount') or 0), 2),
+            '是' if d.get('is_source_confirmed') == 1 else '否',
+            '是' if d.get('is_ordered') == 1 else '否',
+            '是' if d.get('is_instock') == 1 else '否',
+            '是' if d.get('is_shipped') == 1 else '否',
+            d.get('remark') or '',
+        ])
+
+    for col in ws.columns:
+        col_letter = openpyxl.utils.get_column_letter(col[0].column)
+        max_len = max((len(str(cell.value or "")) for cell in col), default=8)
+        ws.column_dimensions[col_letter].width = min(max(max_len + 4, 10), 34)
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    fname = f"采购记录_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
+    enc_fname = urllib.parse.quote(fname)
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{enc_fname}"},
+    )
 # --- New Workflow API endpoints ---
 
 @app.post("/api/quote/batch_to_offer")
