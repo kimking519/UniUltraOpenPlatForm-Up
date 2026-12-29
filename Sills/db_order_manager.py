@@ -10,8 +10,8 @@ from datetime import datetime
 from Sills.base import get_db_connection, get_exchange_rates
 
 
-def generate_customer_order_no(order_date=None, conn=None):
-    """生成客户订单号 (格式: UNI + YYYYMMDD + 2位递增序号，已存在则自动 +1)"""
+def generate_customer_order_no(order_date=None, conn=None, cli_id=None):
+    """生成客户订单号 (格式: UNI-{客户编码}-YYYYMMDD + 2位递增序号，如 UNI-C001-2026122901)"""
     date_str = ""
     if order_date:
         digits = "".join(ch for ch in str(order_date).strip() if ch.isdigit())
@@ -20,7 +20,8 @@ def generate_customer_order_no(order_date=None, conn=None):
     if not date_str:
         date_str = datetime.now().strftime("%Y%m%d")
 
-    prefix = f"UNI{date_str}"
+    clean_cli = "".join(ch for ch in str(cli_id or "").strip().upper() if ch.isalnum())
+    prefix = f"UNI-{clean_cli}-{date_str}" if clean_cli else f"UNI{date_str}"
 
     def _next_no(c):
         rows = c.execute(
@@ -107,13 +108,13 @@ def get_manager_list(page=1, page_size=10, search_kw="", cli_id="", start_date="
 
     count_sql = "SELECT COUNT(*) " + query
     data_sql = """SELECT m.*, c.cli_name,
-                   COALESCE(t.currency, (
+                   COALESCE(NULLIF(m.currency, ''), t.currency, (
                        SELECT bt.currency FROM uni_bank_ledger l
                        JOIN uni_bank_transaction bt ON l.transaction_id = bt.transaction_id
                        WHERE l.manager_id = m.manager_id
                        ORDER BY l.is_primary DESC, l.created_at ASC
                        LIMIT 1
-                   )) as transaction_currency,
+                   ), 'KRW') as transaction_currency,
                    (SELECT COUNT(*) FROM uni_order_manager_rel WHERE manager_id = m.manager_id) as rel_count,
                    (SELECT COUNT(*) FROM uni_bank_ledger WHERE manager_id = m.manager_id) as ledger_count
             """ + query + " ORDER BY m.order_date DESC, m.created_at DESC LIMIT ? OFFSET ?"
@@ -238,8 +239,10 @@ def get_manager_by_id(manager_id):
         row = conn.execute("""
             SELECT m.*, c.cli_name, c.cli_full_name,
                    COALESCE(
+                       NULLIF(m.currency, ''),
                        (SELECT bt.currency FROM uni_bank_transaction bt WHERE m.transaction_code IS NOT NULL AND m.transaction_code <> '' AND (bt.transaction_no = m.transaction_code OR LTRIM(bt.transaction_no, '0') = LTRIM(m.transaction_code, '0')) LIMIT 1),
-                       (SELECT bt2.currency FROM uni_bank_ledger l JOIN uni_bank_transaction bt2 ON l.transaction_id = bt2.transaction_id WHERE l.manager_id = m.manager_id ORDER BY l.is_primary DESC, l.created_at ASC LIMIT 1)
+                       (SELECT bt2.currency FROM uni_bank_ledger l JOIN uni_bank_transaction bt2 ON l.transaction_id = bt2.transaction_id WHERE l.manager_id = m.manager_id ORDER BY l.is_primary DESC, l.created_at ASC LIMIT 1),
+                       'KRW'
                    ) as transaction_currency,
                    (SELECT COUNT(*) FROM uni_order_manager_rel WHERE manager_id = m.manager_id) as rel_count
             FROM uni_order_manager m
@@ -258,13 +261,15 @@ def get_manager_by_id(manager_id):
 
 
 def resolve_order_currency(raw_cur) -> str:
-    """将银行/交易币种归一化为 RMB / KRW / USD / JPY（CNY 视为 RMB）。"""
-    c = str(raw_cur or "RMB").strip().upper()
-    if c in ("CNY", "RMB", "人民币", ""):
+    """将银行/交易币种归一化为 KRW / USD / RMB / JPY（CNY 视为 RMB，空值默认 KRW）。"""
+    c = str(raw_cur or "").strip().upper()
+    if not c:
+        return "KRW"
+    if c in ("CNY", "RMB", "人民币"):
         return "RMB"
     if c in ("KRW", "USD", "JPY"):
         return c
-    return "RMB"
+    return "KRW"
 
 
 def resolve_doc_currency(manager: dict) -> str:
@@ -389,15 +394,7 @@ def add_manager(data):
         with get_db_connection() as conn:
             manager_id = f"OM{datetime.now().strftime('%Y%m%d%H%M%S')}{uuid.uuid4().hex[:4].upper()}"
             order_date = data.get('order_date') or datetime.now().strftime("%Y-%m-%d")
-            raw_order_no = (data.get('customer_order_no') or "").strip()
-            customer_order_no = raw_order_no or generate_customer_order_no(order_date=order_date, conn=conn)
-
-            # 检查客户订单号是否重复
-            existing = conn.execute("SELECT manager_id FROM uni_order_manager WHERE customer_order_no = ?", (customer_order_no,)).fetchone()
-            if existing:
-                return False, f"客户订单号 {customer_order_no} 已存在"
-
-            cli_id = data.get('cli_id')
+            cli_id = (data.get('cli_id') or '').strip()
             if not cli_id:
                 return False, "缺少客户编号"
 
@@ -405,13 +402,22 @@ def add_manager(data):
             if not cli:
                 return False, f"客户编号 {cli_id} 不存在"
 
+            raw_order_no = (data.get('customer_order_no') or "").strip()
+            customer_order_no = raw_order_no or generate_customer_order_no(order_date=order_date, conn=conn, cli_id=cli_id)
+
+            # 检查客户订单号是否重复
+            existing = conn.execute("SELECT manager_id FROM uni_order_manager WHERE customer_order_no = ?", (customer_order_no,)).fetchone()
+            if existing:
+                return False, f"客户订单号 {customer_order_no} 已存在"
+
+            order_currency = resolve_order_currency(data.get('currency') or 'KRW')
             conn.execute("""
                 INSERT INTO uni_order_manager (
-                    manager_id, customer_order_no, order_date, cli_id,
+                    manager_id, customer_order_no, order_date, cli_id, currency,
                     shipping_fee, tracking_no, query_link, mail_id, mail_notes, remark
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
-                manager_id, customer_order_no, order_date, cli_id,
+                manager_id, customer_order_no, order_date, cli_id, order_currency,
                 float(data.get('shipping_fee') or 0),
                 data.get('tracking_no', ''),
                 data.get('query_link', ''),
@@ -450,8 +456,10 @@ def sync_manager_return_amounts(manager_id: str) -> dict[str, float]:
             """
             SELECT refund_amount, return_shipping_fee,
                    COALESCE(
+                       NULLIF(uni_order_manager.currency, ''),
                        (SELECT bt.currency FROM uni_bank_transaction bt WHERE uni_order_manager.transaction_code IS NOT NULL AND uni_order_manager.transaction_code <> '' AND (bt.transaction_no = uni_order_manager.transaction_code OR LTRIM(bt.transaction_no, '0') = LTRIM(uni_order_manager.transaction_code, '0')) LIMIT 1),
-                       (SELECT bt2.currency FROM uni_bank_ledger l JOIN uni_bank_transaction bt2 ON l.transaction_id = bt2.transaction_id WHERE l.manager_id = uni_order_manager.manager_id AND COALESCE(l.biz_type, 'payment') = 'payment' ORDER BY l.is_primary DESC, l.created_at ASC LIMIT 1)
+                       (SELECT bt2.currency FROM uni_bank_ledger l JOIN uni_bank_transaction bt2 ON l.transaction_id = bt2.transaction_id WHERE l.manager_id = uni_order_manager.manager_id AND COALESCE(l.biz_type, 'payment') = 'payment' ORDER BY l.is_primary DESC, l.created_at ASC LIMIT 1),
+                       'KRW'
                    ) AS transaction_currency
             FROM uni_order_manager WHERE manager_id = ?
             """,
@@ -496,7 +504,7 @@ def sync_manager_return_amounts(manager_id: str) -> dict[str, float]:
 def update_manager(manager_id, data):
     """更新客户订单基本信息"""
     try:
-        allowed_fields = ['customer_order_no', 'order_date', 'cli_id', 'shipping_fee',
+        allowed_fields = ['customer_order_no', 'order_date', 'cli_id', 'currency', 'shipping_fee',
                          'return_shipping_fee', 'refund_amount',
                          'tracking_no', 'query_link', 'mail_id', 'mail_notes', 'remark',
                          'is_paid', 'is_finished', 'paid_amount']
@@ -511,6 +519,9 @@ def update_manager(manager_id, data):
                 elif k in ['shipping_fee', 'paid_amount', 'return_shipping_fee', 'refund_amount']:
                     set_cols.append(f"{k} = ?")
                     params.append(float(v))
+                elif k == 'currency':
+                    set_cols.append("currency = ?")
+                    params.append(resolve_order_currency(v))
                 else:
                     set_cols.append(f"{k} = ?")
                     params.append(v)
@@ -524,7 +535,7 @@ def update_manager(manager_id, data):
         with get_db_connection() as conn:
             conn.execute(sql, params)
             conn.commit()
-            if any(k in data for k in ('shipping_fee', 'return_shipping_fee', 'refund_amount')):
+            if any(k in data for k in ('currency', 'shipping_fee', 'return_shipping_fee', 'refund_amount')):
                 try:
                     recalculate_manager_totals(manager_id)
                 except Exception:
@@ -754,8 +765,10 @@ def _fetch_live_totals_map(conn, manager_ids: list) -> dict:
         f"""
         SELECT manager_id, shipping_fee, refund_amount, return_shipping_fee,
                COALESCE(
+                   NULLIF(uni_order_manager.currency, ''),
                    (SELECT bt.currency FROM uni_bank_transaction bt WHERE uni_order_manager.transaction_code IS NOT NULL AND uni_order_manager.transaction_code <> '' AND (bt.transaction_no = uni_order_manager.transaction_code OR LTRIM(bt.transaction_no, '0') = LTRIM(uni_order_manager.transaction_code, '0')) LIMIT 1),
-                   (SELECT bt2.currency FROM uni_bank_ledger l JOIN uni_bank_transaction bt2 ON l.transaction_id = bt2.transaction_id WHERE l.manager_id = uni_order_manager.manager_id AND COALESCE(l.biz_type, 'payment') = 'payment' ORDER BY l.is_primary DESC, l.created_at ASC LIMIT 1)
+                   (SELECT bt2.currency FROM uni_bank_ledger l JOIN uni_bank_transaction bt2 ON l.transaction_id = bt2.transaction_id WHERE l.manager_id = uni_order_manager.manager_id AND COALESCE(l.biz_type, 'payment') = 'payment' ORDER BY l.is_primary DESC, l.created_at ASC LIMIT 1),
+                   'KRW'
                ) AS transaction_currency
         FROM uni_order_manager WHERE manager_id IN ({ph})
         """,

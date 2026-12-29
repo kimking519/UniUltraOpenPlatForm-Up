@@ -64,11 +64,11 @@ def _get_output_base():
     return _get_default_output_base()
 
 
-def _generate_unique_invoice_no(output_dir, cli_name, doc_type="CI", file_suffix=""):
+def _generate_unique_invoice_no(output_dir, cli_name, doc_type="CI", file_suffix="", cli_id=""):
     """
     生成唯一的发票编号和文件路径
 
-    发票编号格式: UNI%Y%m%d + 两位序号，从01开始，如 UNI2026072201
+    发票编号格式: UNI-{cli_id}-%Y%m%d + 两位序号，如 UNI-C001-2026122901（无 cli_id 时兼容 UNI%Y%m%d01）
     文件名格式: COMMERCIAL INVOICE_{cli_name}_{invoice_no}{file_suffix}.xlsx
 
     Args:
@@ -76,13 +76,15 @@ def _generate_unique_invoice_no(output_dir, cli_name, doc_type="CI", file_suffix
         cli_name: 客户名称
         doc_type: 文档类型 (CI)
         file_suffix: 文件名后缀，不影响发票编号
+        cli_id: 客户编码 (如 C001)
 
     Returns:
         tuple: (invoice_no, output_filename, output_path)
     """
     now = datetime.now()
     date_str = now.strftime("%Y%m%d")
-    base_invoice_no = f"UNI{date_str}"
+    clean_cli = "".join(ch for ch in str(cli_id or "").strip().upper() if ch.isalnum())
+    base_invoice_no = f"UNI-{clean_cli}-{date_str}" if clean_cli else f"UNI{date_str}"
 
     # CI固定使用 COMMERCIAL INVOICE 前缀
     doc_prefix = "COMMERCIAL INVOICE"
@@ -527,7 +529,9 @@ def generate_ci_kr(order_ids, output_base=None, template_dir=None):
     date_dir = now.strftime("%Y%m%d")
 
     output_dir = os.path.join(output_base, cli_name, date_dir)
-    invoice_no, output_filename, output_path = _generate_unique_invoice_no(output_dir, cli_name, "CI")
+    invoice_no, output_filename, output_path = _generate_unique_invoice_no(
+        output_dir, cli_name, "CI", cli_id=orders[0].get("cli_id") or ""
+    )
 
     # 确定模板目录
     if not template_dir:
@@ -582,7 +586,7 @@ def generate_ci_kr_from_offers(offer_ids, output_base=None, template_dir=None, i
     # 如果未传入invoice_no，则自动生成
     if not invoice_no:
         invoice_no, output_filename, output_path = _generate_unique_invoice_no(
-            output_dir, cli_name, "CI", file_suffix="_K"
+            output_dir, cli_name, "CI", file_suffix="_K", cli_id=offers[0].get("cli_id") or ""
         )
     else:
         # 使用传入的invoice_no生成文件路径
@@ -726,7 +730,9 @@ def generate_ci_jp_from_offers(offer_ids, output_base=None, template_dir=None, i
 
     # 如果未传入invoice_no，则自动生成
     if not invoice_no:
-        invoice_no, output_filename, output_path = _generate_unique_invoice_no(output_dir, cli_name, "CI_JP")
+        invoice_no, output_filename, output_path = _generate_unique_invoice_no(
+            output_dir, cli_name, "CI_JP", cli_id=offers[0].get("cli_id") or ""
+        )
     else:
         # 使用传入的invoice_no生成文件路径
         doc_prefix = "COMMERCIAL INVOICE"

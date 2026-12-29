@@ -888,7 +888,7 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
 
 {% block content %}
 <div class="om-cockpit">
-{% set _raw_cur = (order_currency if order_currency is defined and order_currency else (manager.transaction_currency or 'RMB'))|upper %}
+{% set _raw_cur = (order_currency if order_currency is defined and order_currency else (manager.currency or manager.transaction_currency or 'KRW'))|upper %}
 {% set _oc = 'RMB' if _raw_cur in ('CNY', 'RMB') else _raw_cur %}
 {% set _cur_pf = 'price_usd' if _oc == 'USD' else ('price_kwr' if _oc == 'KRW' else ('price_jpy' if _oc == 'JPY' else 'offer_price_rmb')) %}
 {% set _ns_row = namespace(vals={}, sum=0.0, rmb=0.0, cost=0.0) %}
@@ -962,6 +962,15 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
                     <div class="om-info-row">
                         <span class="om-info-label">客户</span>
                         <span class="om-info-value om-text-primary">{{ manager.cli_name }}</span>
+                    </div>
+                    <div class="om-info-row">
+                        <span class="om-info-label">订单币种</span>
+                        <select id="order_currency" onchange="updateOrderCurrency(this.value)" class="om-select-sm">
+                            <option value="KRW" {% if _oc == 'KRW' %}selected{% endif %}>KRW (韩元)</option>
+                            <option value="USD" {% if _oc == 'USD' %}selected{% endif %}>USD (美元)</option>
+                            <option value="RMB" {% if _oc == 'RMB' %}selected{% endif %}>RMB (人民币)</option>
+                            <option value="JPY" {% if _oc == 'JPY' %}selected{% endif %}>JPY (日元)</option>
+                        </select>
                     </div>
                     <div class="om-info-row">
                         <span class="om-info-label">付款状态</span>
@@ -2176,14 +2185,35 @@ async function loadBankLedgers() {
     }
 }
 
+async function updateOrderCurrency(newCur) {
+    try {
+        const formData = new FormData();
+        formData.append('manager_id', managerId);
+        formData.append('field', 'currency');
+        formData.append('value', newCur);
+        const res = await fetch('/api/order_manager/update', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (data.success) {
+            showOmToast(`订单币种已切换为 ${newCur}，正在刷新...`);
+            setTimeout(() => location.reload(), 300);
+        } else {
+            alert('修改币种失败：' + (data.message || '未知错误'));
+        }
+    } catch (err) {
+        alert('修改币种失败：' + err.message);
+    }
+}
+
 function openAddLedgerModal(presetBizType = 'payment') {
     const bizNames = { payment: '货款收款', refund: '退货退款流水', return_ship: '退货邮费流水' };
     const curTitle = bizNames[presetBizType] || '银行流水';
     selectedTxId = null;
     selectedTxCurrency = '';
+    const existing = document.getElementById('addLedgerModal');
+    if (existing) existing.remove();
     const modalHtml = `
-        <div class="om-modal-overlay" id="addLedgerModal" style="display: flex;">
-            <div class="om-modal-content" style="width: 540px;">
+        <div class="om-modal-overlay" id="addLedgerModal" style="display: flex;" onclick="if(event.target===this)closeAddLedgerModal();">
+            <div class="om-modal-content" style="width: 580px; max-width: 94vw;">
                 <div class="om-modal-header">
                     <h3>关联${curTitle}</h3>
                     <button class="om-modal-close" onclick="closeAddLedgerModal()">&times;</button>
@@ -2198,18 +2228,24 @@ function openAddLedgerModal(presetBizType = 'payment') {
                         </select>
                     </div>
                     <div class="om-form-group">
-                        <label class="om-form-label">搜索银行流水</label>
-                        <input type="text" id="ledgerTxSearch" class="om-input" placeholder="输入流水号 / 付款方 / 收款方名称..." onkeyup="if(event.key==='Enter')searchTransactions();" oninput="searchTransactions()">
+                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+                            <label class="om-form-label" style="margin:0;">选择或搜索银行流水</label>
+                            <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#475569;cursor:pointer;user-select:none;">
+                                <input type="checkbox" id="ledgerOnlyUnmatched" checked onchange="_doSearchTransactions()">
+                                <span>仅显示未完全匹配</span>
+                            </label>
+                        </div>
+                        <input type="text" id="ledgerTxSearch" class="om-input" placeholder="输入流水号 / 付款方 / 收款方名称筛选（留空显示最新流水）..." onkeyup="if(event.key==='Enter')_doSearchTransactions();" oninput="searchTransactions()">
                     </div>
-                    <div class="om-ledger-tx-list" id="ledgerTxList" style="max-height:230px;overflow-y:auto;">
-                        <p class="om-empty-hint">输入关键词自动搜索银行流水（不限已匹配状态，分配额不超过剩余可分配额）</p>
+                    <div class="om-ledger-tx-list" id="ledgerTxList" style="max-height:250px;overflow-y:auto;border:1px solid #E2E8F0;border-radius:6px;background:#fff;">
+                        <p class="om-empty-hint" style="padding:14px;text-align:center;">正在加载银行流水...</p>
                     </div>
-                    <div class="om-form-group" id="selectedTxInfo" style="display: none;">
-                        <label class="om-form-label">选中流水</label>
-                        <div class="om-selected-tx" id="selectedTx" style="padding:8px;background:#F8FAFC;border-radius:6px;font-size:12.5px;"></div>
+                    <div class="om-form-group" id="selectedTxInfo" style="display: none; margin-top: 10px;">
+                        <label class="om-form-label">已选中流水</label>
+                        <div class="om-selected-tx" id="selectedTx" style="padding:8px 10px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:6px;font-size:12.5px;"></div>
                     </div>
-                    <div class="om-form-group">
-                        <label class="om-form-label">分配金额（原币，留空或默认取流水剩余可分配额）</label>
+                    <div class="om-form-group" style="margin-top: 10px;">
+                        <label class="om-form-label">分配金额（原币，默认取流水剩余可分配额）</label>
                         <input type="number" id="ledgerAmount" class="om-input" step="0.01" placeholder="原币分配金额">
                     </div>
                 </div>
@@ -2221,6 +2257,7 @@ function openAddLedgerModal(presetBizType = 'payment') {
         </div>
     `;
     document.body.insertAdjacentHTML('beforeend', modalHtml);
+    _doSearchTransactions();
 }
 
 function closeAddLedgerModal() {
@@ -2234,7 +2271,7 @@ let _searchTxCache = [];
 let _searchTimer = null;
 
 function onLedgerBizTypeChange() {
-    searchTransactions();
+    _doSearchTransactions();
 }
 
 async function searchTransactions() {
@@ -2244,42 +2281,52 @@ async function searchTransactions() {
 
 async function _doSearchTransactions() {
     const kwInput = document.getElementById('ledgerTxSearch');
-    if (!kwInput) return;
+    const listEl = document.getElementById('ledgerTxList');
+    if (!kwInput || !listEl) return;
     const keyword = (kwInput.value || '').trim();
-    if (!keyword) {
-        document.getElementById('ledgerTxList').innerHTML = '<p class="om-empty-hint">输入流水号、付款方或收款方关键词搜索流水</p>';
-        return;
-    }
+    const onlyUnmatched = !!document.getElementById('ledgerOnlyUnmatched')?.checked;
     try {
-        const response = await fetch(`/api/bank/list?keyword=${encodeURIComponent(keyword)}&page=1&page_size=20`);
+        let url = `/api/bank/list?page=1&page_size=30`;
+        if (keyword) url += `&keyword=${encodeURIComponent(keyword)}`;
+        if (onlyUnmatched) url += `&is_matched=0`;
+        const response = await fetch(url);
         const data = await response.json();
-        const items = data.items || [];
+        let items = data.items || [];
+        // 若勾选仅未匹配时为空且未输关键词，自动附带提示方便一键切到全部流水
         _searchTxCache = items;
-        const listEl = document.getElementById('ledgerTxList');
         if (items.length === 0) {
-            listEl.innerHTML = '<p class="om-empty-hint">未找到匹配的流水（退款支出流水可先在「银行流水 → 导入」导入后在此关联）</p>';
+            listEl.innerHTML = onlyUnmatched
+                ? '<p class="om-empty-hint" style="padding:16px;text-align:center;">暂无未匹配流水，可取消勾选上方「仅显示未完全匹配」查看全部流水</p>'
+                : '<p class="om-empty-hint" style="padding:16px;text-align:center;">未找到匹配的流水（可先在「银行流水 → 导入」导入后在此关联）</p>';
             return;
         }
-        const cur = (data && data.currency) || '';
         listEl.innerHTML = items.map((tx, idx) => {
             const ccy = tx.currency || 'CNY';
             const party = tx.payer_name || tx.payee_name || '--';
             const ttype = tx.transaction_type || '';
-            const matched = Number(tx.is_matched || 0) === 1 ? '<span style="color:#d97706;">[已匹配]</span> ' : '';
+            const totalAmt = Number(tx.transaction_amount || 0);
+            const matchedAmt = Number(tx.matched_amount || 0);
+            const remAmt = Math.max(0, Math.round((totalAmt - matchedAmt) * 100) / 100);
+            const isMatchedFlag = Number(tx.is_matched || 0);
+            const matchedTag = isMatchedFlag === 1
+                ? '<span style="color:#d97706;">[已匹配]</span> '
+                : (isMatchedFlag === 2 ? `<span style="color:#2563eb;">[部分匹配·剩${remAmt.toFixed(2)}]</span> ` : '<span style="color:#059669;">[未匹配]</span> ');
+            const isSel = selectedTxId && selectedTxId === tx.transaction_id;
             return `
-                <div class="om-ledger-tx-item" data-idx="${idx}" onclick="selectTransactionByIdx(${idx})" style="cursor:pointer;padding:8px;border-bottom:1px solid #E2E8F0;display:flex;justify-content:space-between;gap:8px;align-items:center;">
-                    <div style="min-width:0;">
-                        <div style="font-size:12px;font-weight:600;color:#334155;word-break:break-all;">${tx.transaction_no || '--'}</div>
-                        <div style="font-size:11px;color:#64748b;margin-top:2px;">${tx.transaction_time ? String(tx.transaction_time).substring(0, 10) : '--'} ｜ ${ttype} ｜ ${party}</div>
+                <div class="om-ledger-tx-item${isSel ? ' selected' : ''}" data-idx="${idx}" onclick="selectTransactionByIdx(${idx})" style="cursor:pointer;padding:9px 10px;border-bottom:1px solid #E2E8F0;display:flex;justify-content:space-between;gap:8px;align-items:center;${isSel ? 'background:#EFF6FF;border-left:3px solid #2563EB;' : ''}">
+                    <div style="min-width:0;flex:1;">
+                        <div style="font-size:12px;font-weight:600;color:#334155;word-break:break-all;">${escBankText(tx.transaction_no || '--')}</div>
+                        <div style="font-size:11px;color:#64748b;margin-top:2px;">${tx.transaction_time ? escBankText(String(tx.transaction_time).substring(0, 10)) : '--'} ｜ ${escBankText(ttype)} ｜ ${escBankText(party)}</div>
                     </div>
                     <div style="text-align:right;flex-shrink:0;">
-                        <div style="font-weight:700;color:#0f172a;">${ccy} ${Number(tx.transaction_amount || 0).toFixed(2)}</div>
-                        <div style="font-size:10.5px;">${matched}</div>
+                        <div style="font-weight:700;color:#0f172a;">${escBankText(ccy)} ${totalAmt.toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
+                        <div style="font-size:10.5px;">${matchedTag}</div>
                     </div>
                 </div>`;
         }).join('');
     } catch (error) {
         console.error('搜索流水失败:', error);
+        listEl.innerHTML = '<p class="om-empty-hint" style="padding:14px;text-align:center;color:#DC2626;">加载银行流水失败，请稍后重试</p>';
     }
 }
 
@@ -2288,12 +2335,25 @@ function selectTransactionByIdx(idx) {
     if (!tx) return;
     selectedTxId = tx.transaction_id;
     selectedTxCurrency = tx.currency || 'CNY';
+    document.querySelectorAll('#ledgerTxList .om-ledger-tx-item').forEach((el, i) => {
+        if (i === idx) {
+            el.style.background = '#EFF6FF';
+            el.style.borderLeft = '3px solid #2563EB';
+        } else {
+            el.style.background = '';
+            el.style.borderLeft = '';
+        }
+    });
+    const totalAmt = Number(tx.transaction_amount || 0);
+    const matchedAmt = Number(tx.matched_amount || 0);
+    const remAmt = Math.max(0, Math.round((totalAmt - matchedAmt) * 100) / 100);
+    const defaultAlloc = remAmt > 0 ? remAmt : totalAmt;
     document.getElementById('selectedTxInfo').style.display = 'block';
     document.getElementById('selectedTx').innerHTML = `
-        <div><b>流水号：</b>${tx.transaction_no || tx.transaction_id} ｜ <b>类型：</b>${tx.transaction_type || '-'}</div>
-        <div style="margin-top:4px;"><b>金额：</b>${selectedTxCurrency} ${Number(tx.transaction_amount || 0).toFixed(2)} ｜ <b>收/付方：</b>${tx.payer_name || tx.payee_name || '--'}</div>
+        <div><b>流水号：</b>${escBankText(tx.transaction_no || tx.transaction_id)} ｜ <b>类型：</b>${escBankText(tx.transaction_type || '-')}</div>
+        <div style="margin-top:4px;"><b>总额：</b>${escBankText(selectedTxCurrency)} ${totalAmt.toFixed(2)} ｜ <b>剩余可分配：</b>${escBankText(selectedTxCurrency)} ${remAmt.toFixed(2)} ｜ <b>收/付方：</b>${escBankText(tx.payer_name || tx.payee_name || '--')}</div>
     `;
-    document.getElementById('ledgerAmount').value = Number(tx.transaction_amount || 0).toFixed(2);
+    document.getElementById('ledgerAmount').value = defaultAlloc.toFixed(2);
 }
 
 async function confirmAddLedger() {
