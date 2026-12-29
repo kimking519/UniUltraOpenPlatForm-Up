@@ -73,6 +73,7 @@ USER_PROMPT_TEMPLATE = """请从截图中提取以下字段并输出严格 JSON�
 
 
 def list_vision_accounts() -> list[dict]:
+    """加载 config/ai_agents.json 中全部已启用模型（含 agy 本地 CLI 账号与所有带 api_key 的通道）"""
     try:
         cfg = json.load(open("config/ai_agents.json", encoding="utf-8"))
     except Exception:
@@ -82,19 +83,19 @@ def list_vision_accounts() -> list[dict]:
         if not a.get("enabled"):
             continue
         p = str(a.get("provider") or "").strip().lower()
-        if p not in VISION_PROVIDERS:
+        has_key = bool(str(a.get("api_key") or "").strip())
+        if p != "agy" and not has_key:
             continue
-        if not str(a.get("api_key") or "").strip():
-            continue
+        model_name = str(a.get("model") or "").strip()
+        acc_name = str(a.get("name") or p).strip()
+        label = f"{acc_name}（{model_name}）" if model_name else acc_name
         out.append({
             "id": a.get("id"),
             "provider": p,
-            "model": a.get("model") or "",
-            "name": a.get("name") or p,
-            "label": f"{a.get('name') or p}（{a.get('model') or ''}）",
+            "model": model_name,
+            "name": acc_name,
+            "label": label,
         })
-    # 排序：优先 kimi，其次 kimi_code
-    out.sort(key=lambda x: 0 if x["provider"] == "kimi" else 1)
     return out
 
 
@@ -123,33 +124,102 @@ def prepare_image_data_url(raw_bytes: bytes, mime: str = "image/jpeg", max_side:
         return f"data:{mime or 'image/jpeg'};base64,{b64}"
 
 
-def _post_vision(account: dict, full_prompt: str, data_url: str, timeout: int = 150) -> str:
+def _post_vision_agy_cli(full_prompt: str, url_list: list[str], timeout: int = 180) -> str:
+    """通过本机 agy CLI 读取临时落盘的多张截图并输出严格 JSON"""
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+
+    agy_bin = shutil.which("agy")
+    if not agy_bin:
+        raise RuntimeError("本机未找到 agy 命令，请确认已安装并登录 AGY CLI")
+
+    tmp_dir = tempfile.mkdtemp(prefix="uni_vendor_ocr_")
+    img_paths = []
+    try:
+        for idx, du in enumerate(url_list, 1):
+            m = re.match(r"^data:image/([a-zA-Z0-9+.-]+);base64,(.+)$", du, flags=re.S)
+            if not m:
+                continue
+            ext = "jpg" if "jpeg" in m.group(1).lower() else m.group(1).lower().split("+")[0]
+            raw = base64.b64decode(m.group(2))
+            fp = os.path.join(tmp_dir, f"screenshot_{idx}.{ext}")
+            with open(fp, "wb") as f:
+                f.write(raw)
+            img_paths.append(fp)
+
+        if not img_paths:
+            raise ValueError("未找到可识别的图片文件")
+
+        files_block = "\n".join(f"- {p}" for p in img_paths)
+        cli_prompt = (
+            f"{SYSTEM_PROMPT}\n\n"
+            f"请使用 read_file 工具依次查看以下全部 {len(img_paths)} 张本地截图文件，综合合并识别后严格只输出一个合法 JSON 对象（不要输出任何 Markdown 标记或额外说明）：\n"
+            f"{files_block}\n\n{full_prompt}"
+        )
+        proc = subprocess.run(
+            [
+                agy_bin,
+                "-p",
+                cli_prompt,
+                "--effort",
+                "low",
+                "--disable-slash-commands",
+                "--dangerously-skip-permissions",
+            ],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=max(int(timeout or 180), 180),
+        )
+        out = (proc.stdout or "").strip()
+        if proc.returncode == 0 and out:
+            return out
+        err = (proc.stderr or "").strip() or out or f"exit={proc.returncode}"
+        raise RuntimeError(f"AGY CLI 执行失败：{err[:220]}")
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def _post_vision(account: dict, full_prompt: str, data_urls: Any, timeout: int = 180) -> str:
     import json as _json
+    from Sills.ai_agent_config import PROVIDER_CATALOG, resolve_model_temperature
+
     cfg = json.load(open("config/ai_agents.json", encoding="utf-8"))
     acc_full = next((a for a in cfg.get("accounts") or [] if a.get("id") == account["id"]), None) or {}
     provider = account["provider"]
     model = account["model"]
     api_key = str(acc_full.get("api_key") or "").strip()
+    url_list = [data_urls] if isinstance(data_urls, str) else [u for u in (data_urls or []) if u]
+
+    # 1. AGY 本地 CLI 模式（无需 api_key）
+    if provider == "agy" and not api_key:
+        return _post_vision_agy_cli(full_prompt, url_list, timeout=timeout)
+
+    # 2. OpenAI 兼容多模态接口
     base_url = str(acc_full.get("base_url") or "").strip().rstrip("/")
+    if not base_url:
+        cat = PROVIDER_CATALOG.get(provider) or {}
+        base_url = str(cat.get("default_base_url") or "").strip().rstrip("/")
     if not base_url:
         base_url = "https://api.moonshot.cn/v1" if provider == "kimi" else "https://api.kimi.com/coding/v1"
     endpoint = base_url if base_url.endswith("/chat/completions") else f"{base_url}/chat/completions"
+
+    user_content: list[dict[str, Any]] = [{"type": "text", "text": full_prompt}]
+    for u in url_list:
+        user_content.append({"type": "image_url", "image_url": {"url": u}})
 
     body: dict[str, Any] = {
         "model": model,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": full_prompt},
-                    {"type": "image_url", "image_url": {"url": data_url}},
-                ],
-            },
+            {"role": "user", "content": user_content},
         ],
         "max_tokens": 6000,
     }
-    from Sills.ai_agent_config import resolve_model_temperature
     t = resolve_model_temperature(provider, model, 1.0)
     if t is not None:
         body["temperature"] = t
@@ -333,30 +403,44 @@ def build_matches(sup: dict, items: list[dict], hints: list[str], quote_date: st
     return scored[:50]
 
 
-def _parse_one_image(img_obj: dict, account_id: str, extra_hint: str, all_vendors: list[dict]) -> dict:
-    name = img_obj.get("name") or "截图"
-    data_url = img_obj.get("data_url") or ""
-    if not data_url.startswith("data:image"):
-        return {"image_name": name, "success": False, "error": "无效的图片数据格式"}
+def _parse_combined_images(images: list[dict], account_id: str, extra_hint: str, all_vendors: list[dict]) -> dict:
+    """将多张截图合并为单次多模态 AI 请求，综合提取并去重合并为 1 份供应商资料与报价明细"""
+    valid_imgs = [im for im in (images or []) if str(im.get("data_url") or "").startswith("data:image")]
+    if not valid_imgs:
+        return {"image_name": "截图", "success": False, "error": "无效的图片数据格式"}
+
+    if len(valid_imgs) == 1:
+        name = valid_imgs[0].get("name") or "截图"
+    else:
+        name = f"合并识别 {len(valid_imgs)} 张截图（{valid_imgs[0].get('name') or '图1'} 等）"
+    data_urls = [im["data_url"] for im in valid_imgs]
 
     accounts = list_vision_accounts()
     if not accounts:
         return {"image_name": name, "success": False, "error": "未找到已启用且支持视觉识别的 API 账号（请在设置中启用 Kimi API 或 KimiCode 账号）"}
 
-    ordered = accounts[:]
     if account_id:
-        ordered.sort(key=lambda a: 0 if a["id"] == account_id else (0 if a["provider"] == "kimi" else 1))
-    elif ordered:
-        ordered.sort(key=lambda a: 0 if a["provider"] == "kimi" else 1)
+        chosen = [a for a in accounts if a["id"] == account_id]
+        ordered = chosen if chosen else accounts[:3]
+    else:
+        ordered = accounts[:3]
 
-    extra_block = f"补充提示（用户手输，供参考）：{extra_hint.strip()}" if extra_hint and extra_hint.strip() else ""
+    extra_lines = []
+    if len(valid_imgs) > 1:
+        extra_lines.append(
+            f"本次共提供 {len(valid_imgs)} 张同一批次/同一供应商的截图（可能分别包含公司名片、开票抬头、聊天记录、报价单或收款账户），"
+            "请综合阅读全部图片并去重合并，只输出 1 个最完整的 JSON 对象（items 合并所有图片中的型号报价行并去重）。"
+        )
+    if extra_hint and extra_hint.strip():
+        extra_lines.append(f"补充提示（用户手输，供参考）：{extra_hint.strip()}")
+    extra_block = "\n".join(extra_lines)
     full_prompt = USER_PROMPT_TEMPLATE.format(extra_hint_block=extra_block)
 
     last_err = ""
-    for acc in ordered[:3]:
+    for acc in ordered:
         t0 = time.time()
         try:
-            raw_text = _post_vision(acc, full_prompt, data_url)
+            raw_text = _post_vision(acc, full_prompt, data_urls)
             data = _extract_json_obj(raw_text)
             break
         except urllib.error.HTTPError as e:
@@ -391,7 +475,7 @@ def _parse_one_image(img_obj: dict, account_id: str, extra_hint: str, all_vendor
         supplier["vendor_name"] = str(raw_sup.get("company") or "").strip()
 
     items = []
-    for it in (raw_sup.get("items") or [])[:60]:
+    for it in (raw_sup.get("items") or [])[:120]:
         if not isinstance(it, dict):
             continue
         model = str(it.get("model") or "").strip()
@@ -409,9 +493,8 @@ def _parse_one_image(img_obj: dict, account_id: str, extra_hint: str, all_vendor
         })
 
     hints = [str(h).strip() for h in (raw_sup.get("order_hints") or []) if str(h or "").strip()]
-    # 用户补充提示里若有 UNI 单号也纳入线索
     if extra_hint:
-        hints.extend(re.findall(r"UNI\d{8,}\d*", extra_hint, flags=re.I))
+        hints.extend(re.findall(r"UNI[-A-Z0-9]*\d{8,}\d*", extra_hint, flags=re.I))
     quote_date = str(raw_sup.get("quote_date") or "").strip()
 
     existing = _match_existing_vendor(supplier, all_vendors)
@@ -419,6 +502,7 @@ def _parse_one_image(img_obj: dict, account_id: str, extra_hint: str, all_vendor
 
     return {
         "image_name": name,
+        "image_count": len(valid_imgs),
         "success": True,
         "model_used": acc.get("label", ""),
         "elapsed_ms": elapsed_ms,
@@ -437,12 +521,4 @@ def parse_vendor_screenshots(images: list[dict], account_id: str = "", extra_hin
     images = (images or [])[:12]
     if not images:
         return []
-    results = []
-    with ThreadPoolExecutor(max_workers=min(3, len(images))) as ex:
-        futs = [ex.submit(_parse_one_image, im, account_id, extra_hint, all_vendors) for im in images]
-        for f in futs:
-            try:
-                results.append(f.result())
-            except Exception as e:
-                results.append({"image_name": "未知截图", "success": False, "error": f"识别线程异常：{e}", "matches": []})
-    return results
+    return [_parse_combined_images(images, account_id, extra_hint, all_vendors)]

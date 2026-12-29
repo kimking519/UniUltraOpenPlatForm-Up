@@ -18,3 +18,5 @@ playwright
 tnefparse
 compressed-rtf
 RTFDE
+pypinyin
+

@@ -53,17 +53,37 @@
     }
     #vendorMainTable thead th { position: sticky; top: 0; z-index: 2; background: #F8FAFC; }
     [data-theme="dark"] #vendorMainTable thead th { background: #1E293B; }
-    #vendorMainTable .vm-sticky-1 { position: sticky; left: 0; z-index: 1; background: var(--card-bg, #fff); }
-    #vendorMainTable .vm-sticky-2 { position: sticky; left: 100px; z-index: 1; background: var(--card-bg, #fff); border-right: 2px solid rgba(148,163,184,0.4); }
-    #vendorMainTable thead .vm-sticky-1, #vendorMainTable thead .vm-sticky-2 { z-index: 3; background: #F1F5F9; }
+    #vendorMainTable .vm-sticky-chk { position: sticky; left: 0; z-index: 1; background: var(--card-bg, #fff); text-align: center; }
+    #vendorMainTable .vm-sticky-1 { position: sticky; left: 38px; z-index: 1; background: var(--card-bg, #fff); }
+    #vendorMainTable .vm-sticky-2 { position: sticky; left: 138px; z-index: 1; background: var(--card-bg, #fff); border-right: 2px solid rgba(148,163,184,0.4); }
+    #vendorMainTable thead .vm-sticky-chk, #vendorMainTable thead .vm-sticky-1, #vendorMainTable thead .vm-sticky-2 { z-index: 3; background: #F1F5F9; }
+    [data-theme="dark"] #vendorMainTable .vm-sticky-chk,
     [data-theme="dark"] #vendorMainTable .vm-sticky-1,
     [data-theme="dark"] #vendorMainTable .vm-sticky-2 { background: #111827; }
+    [data-theme="dark"] #vendorMainTable thead .vm-sticky-chk,
     [data-theme="dark"] #vendorMainTable thead .vm-sticky-1,
     [data-theme="dark"] #vendorMainTable thead .vm-sticky-2 { background: #1E293B; }
-    #vendorMainTable .vm-sticky-op { position: sticky; right: 0; z-index: 1; background: var(--card-bg, #fff); border-left: 2px solid rgba(148,163,184,0.45); box-shadow: -6px 0 12px -6px rgba(15,23,42,0.28); }
-    #vendorMainTable thead .vm-sticky-op { z-index: 3; background: #F1F5F9; }
-    [data-theme="dark"] #vendorMainTable .vm-sticky-op { background: #111827; }
-    [data-theme="dark"] #vendorMainTable thead .vm-sticky-op { background: #1E293B; }
+    #vendorRowContextMenu {
+        position: fixed; z-index: 10050; min-width: 175px;
+        background: var(--card-bg, #ffffff); color: var(--text-main, #0f172a);
+        border: 1px solid rgba(148,163,184,0.3); border-radius: 10px;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+        padding: 5px; display: none; user-select: none; font-size: 0.89rem;
+    }
+    #vendorRowContextMenu .ctx-header {
+        padding: 4px 10px 6px; font-size: 0.78rem; color: var(--secondary, #64748b);
+        border-bottom: 1px solid rgba(148,163,184,0.22); margin-bottom: 4px;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    #vendorRowContextMenu .ctx-item {
+        display: flex; align-items: center; gap: 8px;
+        padding: 7px 10px; border-radius: 6px; cursor: pointer;
+        transition: background 0.12s; white-space: nowrap;
+    }
+    #vendorRowContextMenu .ctx-item:hover { background: rgba(79,70,229,0.1); color: #4F46E5; }
+    #vendorRowContextMenu .ctx-item.danger { color: #DC2626; }
+    #vendorRowContextMenu .ctx-item.danger:hover { background: rgba(220,38,38,0.1); color: #DC2626; }
+    #vendorRowContextMenu .ctx-divider { height: 1px; background: rgba(148,163,184,0.22); margin: 4px 2px; }
     .vm-table th {
         background: rgba(148,163,184,0.08); color: var(--text-main, #334155);
         font-size: 13.5px; font-weight: 700; text-align: left; padding: 10px 11px;
@@ -76,13 +96,13 @@
     .vm-table tr:hover td { background: rgba(99,102,241,0.04); }
     # 黑名单整行高亮（含冻结列保持底色一致）
     #vendorMainTable tbody tr.vm-row-bl td { background: rgba(239,68,68,0.07); }
+    #vendorMainTable tbody tr.vm-row-bl td.vm-sticky-chk,
     #vendorMainTable tbody tr.vm-row-bl td.vm-sticky-1,
-    #vendorMainTable tbody tr.vm-row-bl td.vm-sticky-2,
-    #vendorMainTable tbody tr.vm-row-bl td.vm-sticky-op { background: #FEF2F2; }
+    #vendorMainTable tbody tr.vm-row-bl td.vm-sticky-2 { background: #FEF2F2; }
     [data-theme="dark"] #vendorMainTable tbody tr.vm-row-bl td { background: rgba(127,29,29,0.22); }
+    [data-theme="dark"] #vendorMainTable tbody tr.vm-row-bl td.vm-sticky-chk,
     [data-theme="dark"] #vendorMainTable tbody tr.vm-row-bl td.vm-sticky-1,
-    [data-theme="dark"] #vendorMainTable tbody tr.vm-row-bl td.vm-sticky-2,
-    [data-theme="dark"] #vendorMainTable tbody tr.vm-row-bl td.vm-sticky-op { background: #2A151B; }
+    [data-theme="dark"] #vendorMainTable tbody tr.vm-row-bl td.vm-sticky-2 { background: #2A151B; }
     .vm-dbl { cursor: text; }
     .vm-bl-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; font-size: 11px; font-weight: 700; border-radius: 5px; background: #DC2626; color: #fff; vertical-align: middle; }
     .vm-btn-bl { background: #FEF2F2; color: #B91C1C; border-color: rgba(220,38,38,0.35); }
@@ -206,10 +226,9 @@
         </div>
         <div class="vm-actions">
             <button type="button" class="vm-btn vm-btn-purple" onclick="openOcrModal()">截图识别补录</button>
-            <a href="/api/vendor/export.xlsx" class="vm-btn vm-btn-green" title="导出全部供应商为 Excel，字段与导入模板完全一致">导出全量Excel</a>
             {% if current_user.rule == '3' or current_user.rule == '0' %}
             <button type="button" class="vm-btn" onclick="openModal('importModal')">批量导入</button>
-            <button type="button" class="vm-btn vm-btn-primary" onclick="openProfileModal('')">＋ 新增供应商</button>
+            <button type="button" class="vm-btn vm-btn-primary" onclick="openProfileModal('')">新增供应商</button>
             {% endif %}
         </div>
     </div>
@@ -238,27 +257,28 @@
 
     <div class="vm-card">
         <div class="vm-table-scroll" id="vendorTableScroll">
-            <table class="vm-table" id="vendorMainTable" style="width:{{ table_total_width }}px;">
+            <table class="vm-table" id="vendorMainTable" style="width:{{ table_total_width - (207 if current_user.rule in ('3','0') else -38) }}px;">
                 <colgroup>
+                    <col style="width:38px;">
                     {% for c in vendor_table_cols %}<col style="width:{{ c.width }}px;">
                     {% endfor %}
                     <col style="width:115px;"><col style="width:105px;">
-                    {% if current_user.rule == '3' or current_user.rule == '0' %}<col style="width:245px;">{% endif %}
                 </colgroup>
                 <thead>
                     <tr>
+                        <th class="vm-sticky-chk"><input type="checkbox" id="vendorSelectAll" title="全选/取消全选"></th>
                         {% for c in vendor_table_cols %}
                         <th class="{{ 'vm-sticky-1' if loop.first else ('vm-sticky-2' if loop.index == 2 else '') }}" title="{{ c.label }}">{{ c.label }}</th>
                         {% endfor %}
                         <th>资料完整度</th>
                         <th>关联采购</th>
-                        {% if current_user.rule == '3' or current_user.rule == '0' %}<th class="vm-sticky-op">操作</th>{% endif %}
                     </tr>
                 </thead>
                 <tbody>
                     {% for item in items %}
                     {% set is_bl = (item.blacklist_flag or '') == '是' %}
                     <tr data-vid="{{ item.vendor_id }}" class="{{ 'vm-row-bl' if is_bl else '' }}">
+                        <td class="vm-sticky-chk"><input type="checkbox" class="vendor-row-checkbox" value="{{ item.vendor_id }}"></td>
                         {% for c in vendor_table_cols %}
                         {% set val = item[c.key] if item[c.key] is not none else '' %}
                         <td class="{% if c.mono %}vm-code {% endif %}{% if c.editable and current_user.rule in ('3','0') %}vm-dbl{% endif %} {{ 'vm-sticky-1' if loop.first else ('vm-sticky-2 vm-name-main' if loop.index == 2 else '') }}"
@@ -287,17 +307,10 @@
                             <span class="vm-muted">0 笔</span>
                             {% endif %}
                         </td>
-                        {% if current_user.rule == '3' or current_user.rule == '0' %}
-                        <td class="vm-sticky-op" style="white-space:nowrap;">
-                            <button type="button" class="vm-btn vm-btn-sm {{ 'vm-btn-unbl' if is_bl else 'vm-btn-bl' }}" onclick="toggleVendorBlacklist('{{ item.vendor_id }}')" title="{{ '将该供应商移出黑名单' if is_bl else '将该供应商标记为黑名单并填写原因' }}">{{ '移出黑名单' if is_bl else '拉黑' }}</button>
-                            <button type="button" class="vm-btn vm-btn-sm" onclick="openProfileModal('{{ item.vendor_id }}')">编辑资料</button>
-                            <button type="button" class="vm-btn vm-btn-sm vm-btn-danger" onclick="deleteVendor('{{ item.vendor_id }}')">删除</button>
-                        </td>
-                        {% endif %}
                     </tr>
                     {% endfor %}
                     {% if not items %}
-                    <tr><td colspan="{{ vendor_table_cols|length + 2 + (1 if current_user.rule in ('3','0') else 0) }}" style="text-align:center;color:var(--secondary);padding:2rem;">暂无匹配的供应商</td></tr>
+                    <tr><td colspan="{{ vendor_table_cols|length + 3 }}" style="text-align:center;color:var(--secondary);padding:2rem;">暂无匹配的供应商</td></tr>
                     {% endif %}
                 </tbody>
             </table>
@@ -394,11 +407,12 @@
                 </div>
                 <div class="vm-card" style="padding:0.8rem 0.85rem;">
                     <div class="pf-field" style="margin-bottom:0.55rem;">
-                        <label>识别模型通道</label>
+                        <label>识别模型通道 <span style="color:#EF4444;">*</span></label>
                         <select id="ocrAccountSel" class="vm-select" style="width:100%;font-size:12.5px;">
-                            <option value="">自动优选（Kimi 优先，失败自动切备用）</option>
+                            <option value="">-- 请选择识别模型 --</option>
                             {% for a in vision_accounts %}<option value="{{ a.id }}">{{ a.label }}</option>{% endfor %}
                         </select>
+                        <div id="ocrAccountHint" class="vm-sub" style="font-size:11px;margin-top:3px;">首次使用请先选择模型，系统将自动记住您的选择</div>
                     </div>
                     <div class="pf-field" style="margin-bottom:0.55rem;">
                         <label>补充线索（可选，帮助定位订单）</label>
@@ -678,7 +692,35 @@
     let ocrRunning = false;
     let ocrAppliedAny = false;
 
-    window.openOcrModal = function () { openModal('ocrModal'); };
+    const OCR_MODEL_STORAGE_KEY = 'uni_vendor_ocr_account_v1';
+    function initOcrAccountSelect() {
+        const sel = document.getElementById('ocrAccountSel');
+        const hint = document.getElementById('ocrAccountHint');
+        if (!sel) return;
+        const saved = (localStorage.getItem(OCR_MODEL_STORAGE_KEY) || '').trim();
+        const hasSaved = saved && Array.from(sel.options).some(o => o.value === saved);
+        sel.value = hasSaved ? saved : '';
+        if (hint) {
+            hint.textContent = hasSaved ? '已自动恢复上次使用的识别模型' : '首次使用请先选择识别模型，系统将自动记住您的选择';
+        }
+    }
+    document.getElementById('ocrAccountSel')?.addEventListener('change', function () {
+        const val = (this.value || '').trim();
+        this.style.borderColor = '';
+        if (val) {
+            localStorage.setItem(OCR_MODEL_STORAGE_KEY, val);
+            const hint = document.getElementById('ocrAccountHint');
+            if (hint) hint.textContent = '已记住当前模型选择';
+        } else {
+            localStorage.removeItem(OCR_MODEL_STORAGE_KEY);
+        }
+    });
+    initOcrAccountSelect();
+
+    window.openOcrModal = function () {
+        initOcrAccountSelect();
+        openModal('ocrModal');
+    };
     window.closeOcrModal = function () {
         if (ocrRunning && !confirm('仍有截图正在识别，确定关闭工作台吗？')) return;
         closeModal('ocrModal');
@@ -960,79 +1002,250 @@
         if (ocrRunning) return;
         const queue = ocrItems.filter(i => i.status === 'ready' || i.status === 'error');
         if (!queue.length) return;
+
+        const selEl = document.getElementById('ocrAccountSel');
+        const accountId = (selEl ? selEl.value : '').trim();
+        if (!accountId) {
+            toastMsg('请先选择 AI 识别模型通道', false);
+            if (selEl) {
+                selEl.style.borderColor = '#EF4444';
+                selEl.focus();
+            }
+            return;
+        }
+        localStorage.setItem(OCR_MODEL_STORAGE_KEY, accountId);
+
         ocrRunning = true;
+        queue.forEach(it => { it.status = 'running'; });
         renderOcrThumbs();
-        document.getElementById('ocrProgressTxt').textContent = `正在并行识别 ${queue.length} 张截图...`;
+        document.getElementById('ocrProgressTxt').textContent = `正在将 ${queue.length} 张截图合并提交 AI 统一识别...`;
 
-        // 为每张排队图创建占位卡片
-        queue.forEach(it => {
-            it.status = 'running';
-            let card = document.getElementById('ocrCard_' + it.uid);
-            if (!card) {
-                card = document.createElement('div');
-                card.className = 'ocr-card';
-                card.id = 'ocrCard_' + it.uid;
-                document.getElementById('ocrResults').appendChild(card);
-            }
-            card.innerHTML = `<div class="ocr-card-head"><span>⏳ 正在识别：${escH(it.file.name)}</span><span class="vm-sub" id="ocrTimer_${it.uid}" style="font-size:12px;">0.0s</span></div>
-                <div style="padding:1.2rem;font-size:0.85rem;color:var(--secondary);">AI 正在读取图片中的公司名称、信用代码、型号与报价明细，并检索匹配的采购单...</div>`;
-            it.t0 = performance.now();
-            clearInterval(it.timerId);
-            it.timerId = setInterval(() => {
-                const el = document.getElementById('ocrTimer_' + it.uid);
-                if (el) el.textContent = ((performance.now() - it.t0) / 1000).toFixed(1) + 's';
-            }, 200);
-        });
+        // 全部图片合并为 1 张汇总预览卡片（挂在第一张图的 uid 上以复用现有写入交互）
+        const primary = queue[0];
+        const resultsBox = document.getElementById('ocrResults');
+        resultsBox.innerHTML = '';
+        const card = document.createElement('div');
+        card.className = 'ocr-card';
+        card.id = 'ocrCard_' + primary.uid;
+        resultsBox.appendChild(card);
+        const titleLabel = queue.length > 1 ? `合并识别 ${queue.length} 张截图` : escH(primary.file.name);
+        card.innerHTML = `<div class="ocr-card-head"><span>⏳ 正在${titleLabel}...</span><span class="vm-sub" id="ocrTimer_${primary.uid}" style="font-size:12px;">0.0s</span></div>
+            <div style="padding:1.2rem;font-size:0.85rem;color:var(--secondary);">AI 正在综合全部 ${queue.length} 张图片中的公司名称、信用代码、收款账号、型号与报价明细并去重合并...</div>`;
+        primary.t0 = performance.now();
+        clearInterval(primary.timerId);
+        primary.timerId = setInterval(() => {
+            const el = document.getElementById('ocrTimer_' + primary.uid);
+            if (el) el.textContent = ((performance.now() - primary.t0) / 1000).toFixed(1) + 's';
+        }, 200);
 
-        const accountId = document.getElementById('ocrAccountSel').value || '';
         const extraHint = document.getElementById('ocrExtraHint').value || '';
+        const fd = new FormData();
+        queue.forEach(it => fd.append('images', it.file));
+        fd.append('account_id', accountId);
+        fd.append('extra_hint', extraHint);
 
-        async function runOne(it) {
-            const idx = ocrItems.findIndex(x => x.uid === it.uid);
-            if (idx < 0) return;
-            const fd = new FormData();
-            fd.append('images', it.file);
-            fd.append('account_id', accountId);
-            fd.append('extra_hint', extraHint);
-            try {
-                const res = await fetch('/api/vendor/ocr_parse', { method: 'POST', body: fd });
-                const txt = await res.text();
-                let d;
-                try { d = JSON.parse(txt); } catch (_) { throw new Error(`服务响应异常(HTTP ${res.status})`); }
-                if (!d.success && !(d.results && d.results.length)) {
-                    throw new Error(d.message || '识别接口返回失败');
-                }
-                const one = (d.results && d.results[0]) ? d.results[0] : { success: false, error: d.message || '无返回结果', image_name: it.file.name };
-                it.data = one;
-                it.status = one.success ? 'done' : 'error';
-                if (d.vendors && d.vendors.length) {
-                    // 若识别后新建了供应商，保持本地列表最新（下次弹窗刷新同步）
-                }
-            } catch (err) {
-                it.status = 'error';
-                it.data = { image_name: it.file.name, success: false, error: err.message || String(err) };
-            } finally {
-                clearInterval(it.timerId);
-                it.elapsed = performance.now() - it.t0;
-                const curIdx = ocrItems.findIndex(x => x.uid === it.uid);
-                if (curIdx >= 0) renderDoneCard(curIdx);
+        try {
+            const res = await fetch('/api/vendor/ocr_parse', { method: 'POST', body: fd });
+            const txt = await res.text();
+            let d;
+            try { d = JSON.parse(txt); } catch (_) { throw new Error(`服务响应异常(HTTP ${res.status})`); }
+            if (!d.success && !(d.results && d.results.length)) {
+                throw new Error(d.message || '识别接口返回失败');
             }
+            const merged = (d.results && d.results[0]) ? d.results[0] : { success: false, error: d.message || '无返回结果', image_name: titleLabel };
+            primary.data = merged;
+            const st = merged.success ? 'done' : 'error';
+            queue.forEach(it => { it.status = st; });
+        } catch (err) {
+            primary.data = { image_name: titleLabel, success: false, error: err.message || String(err) };
+            queue.forEach(it => { it.status = 'error'; });
+        } finally {
+            clearInterval(primary.timerId);
+            primary.elapsed = performance.now() - primary.t0;
+            const pIdx = ocrItems.findIndex(x => x.uid === primary.uid);
+            if (pIdx >= 0) renderDoneCard(pIdx);
         }
 
-        // 并发限制 2
-        const pool = queue.slice();
-        async function worker() {
-            while (pool.length) {
-                const it = pool.shift();
-                await runOne(it);
-            }
-        }
-        await Promise.all([worker(), worker(), worker()]);
         ocrRunning = false;
         renderOcrThumbs();
-        const okCnt = ocrItems.filter(i => i.status === 'done').length;
-        document.getElementById('ocrProgressTxt').textContent = `本批处理完成，累计成功识别 ${okCnt} 张`;
+        const ok = primary.status === 'done';
+        document.getElementById('ocrProgressTxt').textContent = ok
+            ? `已完成 ${queue.length} 张截图合并识别，请核对下方汇总结果`
+            : `合并识别失败，请检查模型或重试`;
     };
+
+    // ============ 表格多选与右键菜单 ============
+    const IS_VENDOR_ADMIN = {{ 'true' if (current_user.rule == '3' or current_user.rule == '0') else 'false' }};
+    const selectAllCb = document.getElementById('vendorSelectAll');
+    const getRowCbs = () => Array.from(document.querySelectorAll('#vendorMainTable tbody .vendor-row-checkbox'));
+    const getSelectedVids = () => getRowCbs().filter(cb => cb.checked).map(cb => cb.value);
+
+    function syncSelectAllState() {
+        if (!selectAllCb) return;
+        const cbs = getRowCbs();
+        const checkedCount = cbs.filter(cb => cb.checked).length;
+        selectAllCb.checked = cbs.length > 0 && checkedCount === cbs.length;
+        selectAllCb.indeterminate = checkedCount > 0 && checkedCount < cbs.length;
+    }
+
+    if (selectAllCb) {
+        selectAllCb.addEventListener('change', function () {
+            const cbs = getRowCbs();
+            const anyChecked = cbs.some(cb => cb.checked);
+            const targetChecked = !anyChecked && cbs.length > 0;
+            cbs.forEach(cb => { cb.checked = targetChecked; });
+            selectAllCb.checked = targetChecked;
+            selectAllCb.indeterminate = false;
+        });
+    }
+    const vendorTbody = document.querySelector('#vendorMainTable tbody');
+    if (vendorTbody) {
+        vendorTbody.addEventListener('change', function (e) {
+            if (e.target && e.target.classList.contains('vendor-row-checkbox')) {
+                syncSelectAllState();
+            }
+        });
+    }
+
+    async function batchToggleVendorBlacklist(vids) {
+        if (!vids.length) return;
+        if (vids.length === 1) {
+            return window.toggleVendorBlacklist(vids[0]);
+        }
+        const allBlacklisted = vids.every(v => ((ROW_DATA[v] || {}).blacklist_flag || '') === '是');
+        let flagVal = '是';
+        let reason = '';
+        if (allBlacklisted) {
+            if (!confirm(`确认将已选中的 ${vids.length} 家供应商全部移出黑名单？`)) return;
+            flagVal = '';
+        } else {
+            const inp = prompt(`将已选中的 ${vids.length} 家供应商拉入黑名单\n请输入统一拉黑原因（可留空）：`, '');
+            if (inp === null) return;
+            reason = inp.trim();
+        }
+        let okCnt = 0;
+        const errs = [];
+        for (const vid of vids) {
+            const payload = flagVal === '是'
+                ? { vendor_id: vid, blacklist_flag: '是', blacklist_reason: reason }
+                : { vendor_id: vid, blacklist_flag: '' };
+            try {
+                const d = await fetchJson('/api/vendor/save', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+                });
+                if (d.success) okCnt++; else errs.push(`${vid}: ${d.message || '失败'}`);
+            } catch (e) {
+                errs.push(`${vid}: ${e.message}`);
+            }
+        }
+        if (errs.length) {
+            alert(`已处理 ${okCnt}/${vids.length} 家，部分失败：\n${errs.join('\n')}`);
+        } else {
+            toastMsg(flagVal === '是' ? `已将 ${okCnt} 家供应商拉入黑名单` : `已将 ${okCnt} 家供应商移出黑名单`);
+        }
+        setTimeout(() => window.location.reload(), 350);
+    }
+
+    async function batchDeleteVendors(vids) {
+        if (!vids.length) return;
+        if (vids.length === 1) {
+            return window.deleteVendor(vids[0]);
+        }
+        if (!confirm(`确定删除已选中的 ${vids.length} 家供应商吗？\n（已关联采购记录的供应商系统会自动拦截保护）`)) return;
+        let okCnt = 0;
+        const errs = [];
+        for (const vid of vids) {
+            const fd = new FormData();
+            fd.append('vendor_id', vid);
+            try {
+                const d = await fetchJson('/api/vendor/delete', { method: 'POST', body: fd });
+                if (d.success) okCnt++; else errs.push(`${vid}: ${d.message || '删除失败'}`);
+            } catch (e) {
+                errs.push(`${vid}: ${e.message}`);
+            }
+        }
+        if (errs.length) {
+            alert(`成功删除 ${okCnt}/${vids.length} 家，以下未能删除：\n${errs.join('\n')}`);
+        }
+        if (okCnt > 0) window.location.reload();
+    }
+
+    const ctxMenu = document.createElement('div');
+    ctxMenu.id = 'vendorRowContextMenu';
+    document.body.appendChild(ctxMenu);
+
+    let ctxTargetVid = null;
+    function hideCtxMenu() { ctxMenu.style.display = 'none'; }
+    document.addEventListener('click', hideCtxMenu);
+    document.addEventListener('scroll', hideCtxMenu, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') hideCtxMenu(); });
+
+    if (vendorTbody) {
+        vendorTbody.addEventListener('contextmenu', function (e) {
+            const tr = e.target.closest('tr[data-vid]');
+            if (!tr) return;
+            e.preventDefault();
+            const vid = tr.getAttribute('data-vid');
+            if (!vid) return;
+            ctxTargetVid = vid;
+
+            const rowCb = tr.querySelector('.vendor-row-checkbox');
+            if (rowCb && !rowCb.checked) {
+                getRowCbs().forEach(cb => { cb.checked = false; });
+                rowCb.checked = true;
+                syncSelectAllState();
+            }
+
+            const vids = getSelectedVids();
+            const count = vids.length || 1;
+            const allBl = vids.length > 0 && vids.every(v => ((ROW_DATA[v] || {}).blacklist_flag || '') === '是');
+            const blLabel = allBl ? '移出黑名单' : '拉入黑名单';
+
+            let html = `<div class="ctx-header"><span>供应商操作</span><span>已选 ${count} 家</span></div>`;
+            if (IS_VENDOR_ADMIN) {
+                html += `<div class="ctx-item" data-act="edit">✏️ 编辑资料</div>`;
+                html += `<div class="ctx-item" data-act="blacklist">🚫 ${blLabel}${count > 1 ? ` (${count})` : ''}</div>`;
+                html += `<div class="ctx-divider"></div>`;
+            }
+            html += `<div class="ctx-item" data-act="export-all">📥 全量导出</div>`;
+            if (IS_VENDOR_ADMIN) {
+                html += `<div class="ctx-divider"></div>`;
+                html += `<div class="ctx-item danger" data-act="delete">🗑️ 删除${count > 1 ? ` (${count})` : ''}</div>`;
+            }
+            ctxMenu.innerHTML = html;
+
+            ctxMenu.style.display = 'block';
+            const mw = ctxMenu.offsetWidth || 180;
+            const mh = ctxMenu.offsetHeight || 190;
+            const left = Math.min(e.clientX, window.innerWidth - mw - 10);
+            const top = Math.min(e.clientY, window.innerHeight - mh - 10);
+            ctxMenu.style.left = Math.max(8, left) + 'px';
+            ctxMenu.style.top = Math.max(8, top) + 'px';
+        });
+    }
+
+    ctxMenu.addEventListener('click', function (e) {
+        const item = e.target.closest('.ctx-item');
+        if (!item) return;
+        e.stopPropagation();
+        const act = item.getAttribute('data-act');
+        const targetVidSnap = ctxTargetVid;
+        const vids = getSelectedVids();
+        const targetList = vids.length ? vids : (targetVidSnap ? [targetVidSnap] : []);
+        hideCtxMenu();
+        setTimeout(() => {
+            if (act === 'edit') {
+                const vid = targetVidSnap || targetList[0];
+                if (vid) window.openProfileModal(vid);
+            } else if (act === 'blacklist') {
+                batchToggleVendorBlacklist(targetList);
+            } else if (act === 'export-all') {
+                window.location.href = '/api/vendor/export.xlsx';
+            } else if (act === 'delete') {
+                batchDeleteVendors(targetList);
+            }
+        }, 20);
+    });
 })();
 </script>
 {% endblock %}
