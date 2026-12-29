@@ -512,7 +512,7 @@ def execute_erp_tool(name: str, arguments: dict[str, Any], mode: str = "safe") -
             from Sills.db_case import list_cases
             items = list_cases(
                 case_type=str(args.get("case_type") or ""),
-                status=str(args.get("status") or "active"),
+                status=str(args.get("status") or ""),
                 search=str(args.get("search_kw") or ""),
                 limit=min(30, int(args.get("page_size") or 15)),
             )
@@ -526,16 +526,21 @@ def execute_erp_tool(name: str, arguments: dict[str, Any], mode: str = "safe") -
         if name == "mail_draft_create":
             from Sills.db_mail import get_mail_config
             from Sills.db_mail_core import save_draft
+            from Sills.db_mail_sync import append_signature_to_draft
             cfg = get_mail_config() or {}
+            raw_txt = str(args.get("content") or "")
+            raw_htm = str(args.get("html_content") or "")
+            include_sig = bool(args.get("include_signature", True))
+            final_txt, final_htm = append_signature_to_draft(raw_txt, raw_htm, include_signature=include_sig)
             did = save_draft({
                 "to_addr": str(args.get("to_addr") or "").strip(),
                 "cc_addr": str(args.get("cc_addr") or "").strip(),
                 "subject": str(args.get("subject") or "").strip(),
-                "content": str(args.get("content") or ""),
-                "html_content": "",
+                "content": final_txt,
+                "html_content": final_htm,
                 "account_id": cfg.get("account_id"),
             })
-            return json.dumps({"success": True, "draft_id": did, "message": f"草稿已保存到草稿箱（ID: {did}），未直接发送"}, ensure_ascii=False)
+            return json.dumps({"success": True, "draft_id": did, "message": f"草稿已保存到草稿箱（ID: {did}，已自动带入签名），未直接发送"}, ensure_ascii=False)
 
         if name == "todo_create":
             from Sills.db_todo import add_todo

@@ -312,6 +312,72 @@ def get_signature() -> str:
     return ''
 
 
+def extract_closing_signature_html(raw_sig: str) -> str:
+    """从邮件设置签名中智能提取底部正式落款与品牌卡片（自动跳过写信开头的问候语模板）。"""
+    sig = str(raw_sig or "").strip()
+    if not sig:
+        return ""
+    # 若签名开头包含写信问候模板（如 "，안녕하세요" / "홍콩유니콘테크 Joy Kim입니다."），
+    # 尝试从正式落款 "김정 올림" 所在的 <div> 起截取，避免在邮件末尾重复出现问候语
+    has_greeting_prefix = any(k in sig[:1200] for k in ("，안녕하세요", "안녕하세요", "Joy Kim입니다"))
+    if has_greeting_prefix:
+        for anchor in ("김정 올림", "Unicorn Technology", "<table"):
+            idx = sig.find(anchor)
+            if idx > 0:
+                div_start = sig.rfind("<div", 0, idx)
+                cut = div_start if div_start >= 0 else idx
+                trimmed = sig[cut:].strip()
+                if trimmed:
+                    return trimmed
+    return sig
+
+
+def append_signature_to_draft(
+    body_text: str,
+    body_html: str,
+    include_signature: bool = True,
+) -> tuple[str, str]:
+    """为起草的邮件正文自动追加系统邮件签名（防重复追加）。"""
+    import html as html_lib
+    import re
+
+    txt = str(body_text or "").strip()
+    htm = str(body_html or "").strip()
+    if not htm and txt:
+        htm = (
+            '<div style="font-family: arial; font-size: 13px; color: rgb(0, 0, 0); line-height: 1.5;">'
+            + html_lib.escape(txt).replace("\r\n", "\n").replace("\n", "<br>")
+            + "</div>"
+        )
+    if not include_signature:
+        return txt, htm
+
+    # 已有签名标记时不重复追加
+    sig_markers = ('class="mail-signature"', "Global Accounts Manager", "Hong Kong Unicorn Technology Limited")
+    if any(m in htm for m in sig_markers):
+        return txt, htm
+
+    sig_html = extract_closing_signature_html(get_signature())
+    if not sig_html:
+        return txt, htm
+
+    wrapped_sig = (
+        sig_html if 'class="mail-signature"' in sig_html[:120]
+        else f'<div class="mail-signature" style="margin-top: 16px;">{sig_html}</div>'
+    )
+    new_html = (htm + "<br>" + wrapped_sig) if htm else wrapped_sig
+
+    # 同步生成纯文本落款
+    sig_plain = re.sub(r"<style[^>]*>.*?</style>", " ", sig_html, flags=re.S | re.I)
+    sig_plain = re.sub(r"<(br|p|div|tr)[^>]*>", "\n", sig_plain, flags=re.I)
+    sig_plain = re.sub(r"<[^>]+>", " ", sig_plain)
+    sig_plain = html_lib.unescape(sig_plain)
+    sig_lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in sig_plain.splitlines()]
+    sig_plain_clean = "\n".join(ln for ln in sig_lines if ln)
+    new_txt = (txt + "\n\n--\n" + sig_plain_clean) if (txt and sig_plain_clean) else (txt or sig_plain_clean)
+    return new_txt, new_html
+
+
 def set_signature(signature: str) -> bool:
     """设置邮件签名"""
     dt_now = get_datetime_now()
