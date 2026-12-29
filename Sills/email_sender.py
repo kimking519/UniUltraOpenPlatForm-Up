@@ -2,6 +2,8 @@
 邮件发送核心模块
 实现SMTP邮件发送、后台Worker、进度追踪等功能
 """
+import json
+import random
 import smtplib
 import threading
 import time
@@ -105,6 +107,37 @@ class EmailSenderWorker:
             self.current_account_index = 0
         else:
             self.current_account_index = self.task.get('current_account_index', 0) or 0
+
+        self.task_meta = {}
+        try:
+            raw_ph = self.task.get('placeholders') or ''
+            if raw_ph:
+                parsed_ph = json.loads(raw_ph)
+                if isinstance(parsed_ph, dict):
+                    self.task_meta = parsed_ph
+        except Exception:
+            self.task_meta = {}
+
+        # 若为 AI 个性化草稿队列任务，仅加载已放行（或失败重试）的个性化条目
+        from Sills.db_email_task_item import get_approved_task_items, has_task_items
+        self.is_personalized = bool(self.task_meta.get('ai_personalized')) or has_task_items(self.task_id)
+        if self.is_personalized:
+            items = get_approved_task_items(self.task_id, failed_only=self.retry_mode)
+            if not items:
+                raise ValueError("没有可发送的已放行个性化草稿" if not self.retry_mode else "没有发送失败的个性化草稿")
+            self.contacts = [
+                {
+                    'item_id': it['item_id'],
+                    'contact_id': it.get('contact_id', ''),
+                    'email': it.get('email', ''),
+                    'company': it.get('company_name', ''),
+                    'prospect_name': it.get('company_name', ''),
+                    'custom_subject': it.get('subject', ''),
+                    'custom_body': it.get('body_html', ''),
+                }
+                for it in items
+            ]
+            return
 
         # 获取联系人列表：重试模式只获取失败联系人，重新执行模式获取全部联系人
         if self.retry_mode:
@@ -251,8 +284,8 @@ class EmailSenderWorker:
         print(f"[Worker] 所有账号均无法连接: {error_detail}")
         return False, None, error_detail
 
-    def send_single_email(self, server, to_email, company_name=""):
-        """发送单封邮件（支持代理发送）
+    def send_single_email(self, server, to_email, company_name="", custom_subject=None, custom_body=None):
+        """发送单封邮件（支持代理发送与一对一个性化主题/正文）
 
         Returns:
             dict: {'success': bool, 'message_id': str, 'subject': str, 'body': str}
@@ -262,12 +295,15 @@ class EmailSenderWorker:
             raise ValueError("没有可用的发件人账号")
 
         email = account['email']
-        subject = self.task['subject']
-        body = self.task['body']
-
-        # 替换占位符（支持 {公司名} 和 @# 两种格式）
-        subject = subject.replace('{公司名}', company_name).replace('@#', company_name)
-        body = body.replace('{公司名}', company_name).replace('@#', company_name)
+        if custom_subject is not None and custom_body is not None:
+            subject = str(custom_subject)
+            body = str(custom_body)
+        else:
+            subject = self.task['subject']
+            body = self.task['body']
+            # 替换占位符（支持 {公司名} 和 @# 两种格式）
+            subject = subject.replace('{公司名}', company_name).replace('@#', company_name)
+            body = body.replace('{公司名}', company_name).replace('@#', company_name)
 
         message = MIMEMultipart()
         html_part = MIMEText(body, 'html', 'utf-8')
@@ -388,6 +424,12 @@ class EmailSenderWorker:
                 recently_sent_set = get_recently_sent_emails(skip_days)
                 print(f"[Worker] 启用跳过规则：{skip_days}天内已发送的邮箱将被跳过，共{len(recently_sent_set)}个")
 
+            # 个性化任务增加黑名单二次校验（防止生成草稿后新加入黑名单）
+            blacklist_set = set()
+            if getattr(self, 'is_personalized', False):
+                from Sills.db_email_task_item import get_blacklisted_email_set
+                blacklist_set = get_blacklisted_email_set()
+
             # 获取任务当前的进度计数
             task = get_task_by_id(self.task_id)
             base_sent = task.get('sent_count', 0) or 0
@@ -489,9 +531,23 @@ class EmailSenderWorker:
                     update_task_progress(self.task_id, base_sent + sent_count, base_failed + failed_count, base_skipped + skipped_count)
                     continue
 
+                # 黑名单二次校验（个性化任务）
+                if blacklist_set and email_addr.lower() in blacklist_set:
+                    if contact.get('item_id'):
+                        from Sills.db_email_task_item import mark_task_item_delivery
+                        mark_task_item_delivery(contact['item_id'], 'skipped', '命中邮件黑名单')
+                    if email_addr.lower() not in skipped_email_set:
+                        skipped_email_set.add(email_addr.lower())
+                        skipped_count += 1
+                    update_task_progress(self.task_id, base_sent + sent_count, base_failed + failed_count, base_skipped + skipped_count)
+                    continue
+
                 # 跳过规则：N天内已成功发送的邮箱（不限任务）
                 if skip_enabled == 1 and email_addr.lower() in recently_sent_set:
                     print(f"[Worker] {mode_str} 跳过(最近{skip_days}天已发送): {email_addr}")
+                    if contact.get('item_id'):
+                        from Sills.db_email_task_item import mark_task_item_delivery
+                        mark_task_item_delivery(contact['item_id'], 'skipped', f'最近{skip_days}天内已发送')
                     # 去重计数：同一个邮箱只计一次
                     if email_addr.lower() not in skipped_email_set:
                         skipped_email_set.add(email_addr.lower())
@@ -500,7 +556,16 @@ class EmailSenderWorker:
                     continue
 
                 try:
-                    send_result = self.send_single_email(server, email_addr, company_name)
+                    send_result = self.send_single_email(
+                        server,
+                        email_addr,
+                        company_name,
+                        custom_subject=contact.get('custom_subject'),
+                        custom_body=contact.get('custom_body'),
+                    )
+                    if contact.get('item_id'):
+                        from Sills.db_email_task_item import mark_task_item_delivery
+                        mark_task_item_delivery(contact['item_id'], 'sent')
                     # 获取当前账号信息用于记录
                     current_account_id = current_account.get('account_id')
                     current_account_email = current_account.get('email')
@@ -536,9 +601,15 @@ class EmailSenderWorker:
 
                     print(f"[Worker] {mode_str} [{current_account_email}] 已发送 {base_sent + sent_count}/{total} 到 {email_addr} (账号{self.current_account_index + 1})")
 
-                    # 发送间隔(使用任务配置的间隔，避免过快)
-                    send_interval = self.task.get('send_interval', 2) or 2
-                    time.sleep(send_interval)
+                    # 发送间隔(支持个性化任务的随机抖动间隔，降低群发特征)
+                    meta_cfg = getattr(self, 'task_meta', {}) or {}
+                    iv_min = meta_cfg.get('interval_min')
+                    iv_max = meta_cfg.get('interval_max')
+                    if iv_min and iv_max and float(iv_max) >= float(iv_min):
+                        sleep_sec = random.uniform(float(iv_min), float(iv_max))
+                    else:
+                        sleep_sec = float(self.task.get('send_interval', 2) or 2)
+                    time.sleep(sleep_sec)
 
                 except Exception as e:
                     error_msg = str(e)
@@ -593,7 +664,16 @@ class EmailSenderWorker:
                             consecutive_timeout_count = 0
                             # 重连成功，重试发送当前邮件
                             try:
-                                send_result = self.send_single_email(server, email_addr, company_name)
+                                send_result = self.send_single_email(
+                                    server,
+                                    email_addr,
+                                    company_name,
+                                    custom_subject=contact.get('custom_subject'),
+                                    custom_body=contact.get('custom_body'),
+                                )
+                                if contact.get('item_id'):
+                                    from Sills.db_email_task_item import mark_task_item_delivery
+                                    mark_task_item_delivery(contact['item_id'], 'sent')
                                 current_account = self.get_current_account()
                                 current_account_id = current_account.get('account_id')
                                 current_account_email = current_account.get('email')
@@ -664,7 +744,16 @@ class EmailSenderWorker:
                                     print(f"[Worker] 已切换到账号 {next_account.get('email')}，重试当前邮件")
                                     # 用新账号重试当前邮件
                                     try:
-                                        send_result = self.send_single_email(server, email_addr, company_name)
+                                        send_result = self.send_single_email(
+                                            server,
+                                            email_addr,
+                                            company_name,
+                                            custom_subject=contact.get('custom_subject'),
+                                            custom_body=contact.get('custom_body'),
+                                        )
+                                        if contact.get('item_id'):
+                                            from Sills.db_email_task_item import mark_task_item_delivery
+                                            mark_task_item_delivery(contact['item_id'], 'sent')
                                         next_account_id = next_account.get('account_id')
                                         next_account_email = next_account.get('email')
                                         if self.retry_mode:

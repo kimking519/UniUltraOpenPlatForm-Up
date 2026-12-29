@@ -62,6 +62,60 @@
         transform: scale(1.02);
         box-shadow: 0 2px 4px rgba(0,0,0,0.1);
     }
+    /* AI 个性化老客户营销工作台样式 */
+    .aim-grid {
+        display: grid;
+        grid-template-columns: 1fr 1.15fr;
+        gap: 14px;
+        align-items: start;
+    }
+    @media (max-width: 1080px) { .aim-grid { grid-template-columns: 1fr; } }
+    .aim-field { margin-bottom: 10px; }
+    .aim-label { display: block; font-size: 12.5px; font-weight: 600; color: var(--text-main); margin-bottom: 5px; }
+    .aim-input, .aim-select, .aim-textarea {
+        width: 100%; box-sizing: border-box; padding: 6px 9px; font-size: 13px;
+        border: 1px solid var(--border); border-radius: var(--radius);
+        background: var(--bg-main); color: var(--text-main);
+    }
+    .aim-acc-chip {
+        display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px;
+        border: 1px solid var(--border); border-radius: 999px; font-size: 12px;
+        cursor: pointer; background: var(--bg-main); color: var(--text-main); user-select: none;
+    }
+    .aim-acc-chip.active {
+        background: rgba(59,130,246,0.12); border-color: #3b82f6; color: #2563eb; font-weight: 600;
+    }
+    .aim-stat-pill {
+        display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px;
+        font-size: 11.5px; background: rgba(14,165,233,0.12); color: #0284c7;
+    }
+    .aim-slot-btn {
+        padding: 2px 8px; font-size: 11.5px; border-radius: 999px; cursor: pointer;
+        border: 1px solid rgba(99,102,241,0.35); background: rgba(99,102,241,0.1);
+        color: #4f46e5; font-weight: 600;
+    }
+    .aim-kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0; }
+    .aim-kpi-card {
+        padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border);
+        background: var(--bg-main); cursor: pointer; transition: all 0.15s ease;
+    }
+    .aim-kpi-card.active { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.15); }
+    .aim-kpi-num { font-size: 22px; font-weight: 700; margin-top: 2px; }
+    .aim-badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .aim-badge.pass { background: rgba(16,185,129,0.15); color: #059669; }
+    .aim-badge.warn { background: rgba(245,158,11,0.16); color: #d97706; }
+    .aim-badge.info { background: rgba(59,130,246,0.12); color: #2563eb; }
+    .aim-badge.muted { background: rgba(148,163,184,0.2); color: var(--text-muted); }
+    .aim-item-row {
+        display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+        flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border);
+        border-radius: 8px; background: var(--bg-main); margin-bottom: 8px;
+    }
+    .aim-sample-card {
+        padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px;
+        cursor: pointer; margin-bottom: 8px; background: var(--bg-main);
+    }
+    .aim-sample-card.active { border-color: #3b82f6; background: rgba(59,130,246,0.08); }
 </style>
 
 <div class="page-header">
@@ -75,9 +129,10 @@
 </div>
 
 <!-- Tab切换 -->
-<div style="display: flex; gap: 0.5rem; margin-bottom: 15px;">
+<div style="display: flex; gap: 0.5rem; margin-bottom: 15px; flex-wrap: wrap;">
     <button class="btn btn-primary btn-sm" id="tabTask" onclick="switchTab('task')">任务管理</button>
     <button class="btn btn-ghost btn-sm" id="tabGroup" onclick="switchTab('group')">联系人组</button>
+    <button class="btn btn-ghost btn-sm" id="tabAiMarketing" onclick="switchTab('ai_marketing')">AI 个性化营销（老客户）</button>
 </div>
 
 <!-- 任务管理Tab -->
@@ -253,6 +308,181 @@
                 </thead>
                 <tbody id="taskHistoryList"></tbody>
             </table>
+        </div>
+    </div>
+</div>
+
+<!-- AI 个性化营销Tab（老客户单轮MVP） -->
+<div id="aiMarketingTabContent" style="display: none;">
+    <div id="aimStatusBanner" style="display:none;margin-bottom:12px;padding:9px 12px;border-radius:8px;border:1px solid transparent;font-size:13px;"></div>
+
+    <!-- Step 1: 配置骨架与老客户客群 -->
+    <div class="settings-section">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+            <div>
+                <h3 style="margin:0;">Step 1 · 配置老客户客群与锁死骨架</h3>
+                <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">80% 核心骨架由你锁死，AI 仅填充 1 句定制开场；6 道自动质检替你把关，无需逐封人工审核</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm" id="aimSampleBtn" onclick="runAimSamplePreview()">① 先试跑 5 封样本</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="startAimBatchGenerate()">② 全量生成并自动质检</button>
+            </div>
+        </div>
+
+        <div class="aim-grid">
+            <!-- 左栏：老客户筛选 + 发件箱 + 风控 -->
+            <div>
+                <div class="aim-field">
+                    <label class="aim-label">任务名称</label>
+                    <input type="text" id="aimTaskName" class="aim-input" placeholder="如：12月韩国老客户现货交期回访">
+                </div>
+                <div class="aim-field">
+                    <label class="aim-label">发件人账号（可多选，按顺序轮换）</label>
+                    <div id="aimAccountsBox" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+                </div>
+                <div class="aim-field" style="padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-main);">
+                    <label class="aim-label">老客户筛选（来源：uni_cli 正式客户 + 关联联系人）</label>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+                        <select id="aimRegionSel" class="aim-select" style="width:auto;min-width:120px;" onchange="loadAimAudience()">
+                            <option value="">全部地区</option>
+                        </select>
+                        <input type="text" id="aimSearchKw" class="aim-input" style="flex:1;min-width:140px;" placeholder="按客户名/邮箱搜索..." oninput="loadAimAudience()">
+                    </div>
+                    <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;margin-bottom:6px;">
+                        <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="aimOnlyProfile" onchange="loadAimAudience()"> 仅有客户档案</label>
+                        <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="aimOnlyHistory" onchange="loadAimAudience()"> 仅有历史报价/订单</label>
+                    </div>
+                    <div id="aimAudienceStats" style="font-size:12.5px;color:var(--text-main);">加载中...</div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <div class="aim-field">
+                        <label class="aim-label">老客户策略</label>
+                        <select id="aimStrategySel" class="aim-select" onchange="applyAimStrategyPreset(this.value)">
+                            <option value="old_reactivate">老客户复购 / 现货交期同步</option>
+                            <option value="dormant_quote">沉睡询价唤醒</option>
+                        </select>
+                    </div>
+                    <div class="aim-field">
+                        <label class="aim-label">目标语种</label>
+                        <select id="aimLangSel" class="aim-select">
+                            <option value="auto">按客户地区自动匹配（韩/日/中/英）</option>
+                            <option value="en">统一英语</option>
+                            <option value="ko">统一韩语</option>
+                            <option value="ja">统一日语</option>
+                            <option value="zh">统一中文</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="aim-field">
+                    <label class="aim-label">AI 模型（批量生成推荐高速 API 模型：Kimi / DeepSeek）</label>
+                    <select id="aimModelSel" class="aim-select"></select>
+                </div>
+                <div class="aim-field" style="padding:9px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-main);font-size:12px;">
+                    <div style="font-weight:600;margin-bottom:6px;color:var(--text-main);">防封与防打扰风控</div>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                        <span>随机间隔 <input type="number" id="aimIntervalMin" value="25" min="5" max="300" style="width:52px;padding:2px 4px;"> ~ <input type="number" id="aimIntervalMax" value="75" min="5" max="600" style="width:52px;padding:2px 4px;"> 秒</span>
+                        <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="aimSkipEnabled" checked> 近 <input type="number" id="aimSkipDays" value="7" min="1" max="180" style="width:46px;padding:2px 4px;"> 天已发跳过</label>
+                        <span>近 <input type="number" id="aimRepliedSkipDays" value="14" min="0" max="180" style="width:46px;padding:2px 4px;"> 天来信跳过</span>
+                        <span>单箱日限 <input type="number" id="aimDailyLimit" value="200" min="10" max="2000" style="width:56px;padding:2px 4px;"> 封</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右栏：锁死骨架 + AI 微槽位 -->
+            <div>
+                <div class="aim-field">
+                    <label class="aim-label">本次营销重点 / 口吻说明（给 AI 的上下文指令）</label>
+                    <input type="text" id="aimBrief" class="aim-input" placeholder="如：近期 ADI / TI 电源和模拟料交期缩短至 2 周，适合老客户补货备料，语气像熟客顾问">
+                </div>
+                <div class="aim-field">
+                    <label class="aim-label">邮件主题骨架（支持 {公司名} {历史品牌} 确定性填充）</label>
+                    <input type="text" id="aimSubjectTpl" class="aim-input">
+                </div>
+                <div class="aim-field">
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:5px;">
+                        <label class="aim-label" style="margin:0;">正文锁死骨架（支持纯文本或 HTML）</label>
+                        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                            <button type="button" class="aim-slot-btn" onclick="insertAimSlot('{{AI_开场定制句}}')">+ {{AI_开场定制句}}</button>
+                            <button type="button" class="aim-slot-btn" onclick="insertAimSlot('{公司名}')">+ {公司名}</button>
+                            <button type="button" class="aim-slot-btn" onclick="insertAimSlot('{联系人}')">+ {联系人}</button>
+                            <button type="button" class="aim-slot-btn" onclick="insertAimSlot('{历史品牌}')">+ {历史品牌}</button>
+                            <button type="button" class="aim-slot-btn" onclick="insertAimSlot('{历史料号}')">+ {历史料号}</button>
+                        </div>
+                    </div>
+                    <textarea id="aimBodyTpl" rows="9" class="aim-textarea" style="line-height:1.6;"></textarea>
+                </div>
+                <div class="aim-field">
+                    <label class="aim-label">安全兜底开场句（可选：客户资料不足或预警一键降级时使用；留空则按语种自动匹配）</label>
+                    <input type="text" id="aimFallbackHook" class="aim-input" placeholder="留空自动按客户语种使用内置稳妥通用句">
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12.5px;">
+                    <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+                        <input type="checkbox" id="aimAppendSig" checked> 自动附带邮件设置中的 HTML 签名
+                    </label>
+                    <span id="aimSigStatusHint" style="font-size:12px;color:var(--text-muted);"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Step 3: 自动质检分流看板 -->
+    <div id="aimTriageBoard" class="settings-section" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+            <div>
+                <h3 style="margin:0;">Step 3 · 自动质检分流看板</h3>
+                <div id="aimProgressText" style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">准备中...</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <button type="button" id="aimStopGenBtn" class="btn btn-sm" style="display:none;background:#EF4444;color:#fff;" onclick="stopAimGeneration()">中止生成</button>
+                <button type="button" id="aimStartSendBtn" class="btn btn-primary btn-sm" disabled onclick="startAimSendTask()">确认启动限速发送</button>
+            </div>
+        </div>
+        <div style="height:6px;background:var(--border);border-radius:999px;overflow:hidden;margin-bottom:10px;">
+            <div id="aimProgressBar" style="height:100%;width:0%;background:#3b82f6;transition:width 0.25s ease;"></div>
+        </div>
+
+        <div class="aim-kpi-row">
+            <div id="aimKpiCard_approved" class="aim-kpi-card" onclick="switchAimItemsFilter('approved')">
+                <div style="font-size:12px;color:#059669;font-weight:600;">🟢 自动通过（免审可发）</div>
+                <div id="aimKpiApproved" class="aim-kpi-num" style="color:#059669;">0</div>
+            </div>
+            <div id="aimKpiCard_warning" class="aim-kpi-card active" onclick="switchAimItemsFilter('warning')">
+                <div style="font-size:12px;color:#d97706;font-weight:600;">🟡 规则预警（仅需处理这部分）</div>
+                <div id="aimKpiWarning" class="aim-kpi-num" style="color:#d97706;">0</div>
+            </div>
+            <div id="aimKpiCard_skipped" class="aim-kpi-card" onclick="switchAimItemsFilter('skipped')">
+                <div style="font-size:12px;color:var(--text-muted);font-weight:600;">⚪ 自动跳过（黑名单/冷却/来信）</div>
+                <div id="aimKpiSkipped" class="aim-kpi-num" style="color:var(--text-muted);">0</div>
+            </div>
+        </div>
+
+        <div id="aimWarningBatchActions" style="display:none;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);">
+            <span style="font-size:12.5px;color:#b45309;font-weight:600;">快捷处理所有预警件：</span>
+            <button type="button" class="btn btn-sm" style="background:#059669;color:#fff;" onclick="aimWarningsFallbackAll()">全部改用安全模板并放行</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="aimWarningsSkipAll()">全部跳过不发</button>
+        </div>
+
+        <div id="aimItemsList" style="max-height:420px;overflow-y:auto;"></div>
+    </div>
+</div>
+
+<!-- Step 2: 5封试跑样本抽检弹窗 -->
+<div id="aimSampleModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.62);z-index:2600;align-items:center;justify-content:center;padding:1rem;">
+    <div style="background:var(--card-bg, #fff);border:1px solid var(--border);border-radius:14px;width:100%;max-width:1020px;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.35);">
+        <div style="padding:14px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div>
+                <h3 style="margin:0;font-size:16px;color:var(--text-main);">Step 2 · 5 封样本试跑抽检</h3>
+                <div id="aimSampleModalSub" style="font-size:12px;color:var(--text-muted);margin-top:2px;"></div>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="closeAimSampleModal()">关闭</button>
+        </div>
+        <div style="display:grid;grid-template-columns:300px 1fr;gap:14px;padding:14px 18px;flex:1;min-height:0;overflow:hidden;">
+            <div id="aimSampleList" style="overflow-y:auto;padding-right:4px;"></div>
+            <div id="aimSamplePreviewPane" style="overflow-y:auto;"></div>
+        </div>
+        <div style="padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="closeAimSampleModal()">返回微调骨架/口吻</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="startAimBatchGenerate()">口吻满意，全量生成并自动质检 →</button>
         </div>
     </div>
 </div>
@@ -514,17 +744,22 @@
 <script>
     // Tab切换
     function switchTab(tab) {
-        if (tab === 'task') {
-            document.getElementById('tabTask').className = 'btn btn-primary btn-sm';
-            document.getElementById('tabGroup').className = 'btn btn-ghost btn-sm';
-            document.getElementById('taskTabContent').style.display = 'block';
-            document.getElementById('groupTabContent').style.display = 'none';
-        } else {
-            document.getElementById('tabTask').className = 'btn btn-ghost btn-sm';
-            document.getElementById('tabGroup').className = 'btn btn-primary btn-sm';
-            document.getElementById('taskTabContent').style.display = 'none';
-            document.getElementById('groupTabContent').style.display = 'block';
+        const tabs = [
+            ['task', 'tabTask', 'taskTabContent'],
+            ['group', 'tabGroup', 'groupTabContent'],
+            ['ai_marketing', 'tabAiMarketing', 'aiMarketingTabContent'],
+        ];
+        tabs.forEach(([key, btnId, paneId]) => {
+            const btn = document.getElementById(btnId);
+            const pane = document.getElementById(paneId);
+            const active = (tab === key);
+            if (btn) btn.className = active ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm';
+            if (pane) pane.style.display = active ? 'block' : 'none';
+        });
+        if (tab === 'group') {
             loadGroups();
+        } else if (tab === 'ai_marketing' && typeof window.initAiMarketingTab === 'function') {
+            window.initAiMarketingTab();
         }
     }
 
@@ -2122,11 +2357,17 @@
         }
     }
 
-    // Esc快捷键返回邮件列表
+    // Esc快捷键：优先关闭样本弹窗，否则返回邮件列表
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+            const sampleModal = document.getElementById('aimSampleModal');
+            if (sampleModal && sampleModal.style.display === 'flex') {
+                if (typeof closeAimSampleModal === 'function') closeAimSampleModal();
+                return;
+            }
             window.location.href = '/mail';
         }
     });
 </script>
+<script src="/static/js/ai_marketing_mail.js?v=1"></script>
 {% endblock %}
