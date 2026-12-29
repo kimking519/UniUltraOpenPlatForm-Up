@@ -238,7 +238,7 @@
     return `
       <div class="ceo-welcome">
         <div class="ceo-welcome-hi">你好，董事长</div>
-        <div class="ceo-welcome-sub">我是 AI CEO（小欧）。直接告诉我需求，我来查数、建单、安排 1~7 岗位员工并生成审批卡，你批准后即刻执行。</div>
+        <div class="ceo-welcome-sub">我是 AI CEO（小顾）。直接告诉我需求（支持粘贴/上传图片），我先简短请示确认，再为您查数、建单或调度下属落地执行。</div>
         <div class="ceo-quick-pills">
           ${prompts.map(p => `
             <button type="button" class="ceo-quick-pill" onclick="ceoSendQuickPrompt('${cEsc(p.text)}')">
@@ -248,6 +248,182 @@
         </div>
       </div>`;
   }
+
+  let ceoPendingImages = [];
+
+  function formatAttSize(bytes) {
+    const n = Number(bytes || 0);
+    if (!n) return '';
+    if (n < 1024) return n + 'B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + 'KB';
+    return (n / (1024 * 1024)).toFixed(1) + 'MB';
+  }
+
+  function isAttImage(im) {
+    if (!im) return false;
+    if (typeof im.is_image === 'boolean') return im.is_image;
+    const fn = String(im.filename || im.url || '').toLowerCase();
+    return /\.(png|jpe?g|webp|gif|bmp)(\?|$)/.test(fn);
+  }
+
+  function renderUserImagesHtml(images) {
+    if (!Array.isArray(images) || !images.length) return '';
+    return `<div class="ceo-msg-images">${images.map(im => {
+      const url = cEsc(im.url || '');
+      const name = cEsc(im.name || im.filename || '附件');
+      if (isAttImage(im)) {
+        return `<img class="ceo-msg-img" src="${url}" alt="${name}" title="${name}（点击查看大图）" onclick="openCeoImgLightbox('${url}')" onerror="this.outerHTML='<span class=&quot;ceo-img-expired&quot;>🖼 ${name}（已过期清理）</span>'">`;
+      }
+      const sz = formatAttSize(im.size);
+      return `<a class="ceo-file-chip" href="${url}" target="_blank" rel="noopener" title="点击下载/打开：${name}"><span>📄</span><span class="ceo-file-chip-name">${name}</span>${sz ? `<span class="ceo-file-chip-size">${sz}</span>` : ''}</a>`;
+    }).join('')}</div>`;
+  }
+
+  function renderPendingImages() {
+    const bar = document.getElementById('ceoImgPreviewBar');
+    if (!bar) return;
+    if (!ceoPendingImages.length) {
+      bar.style.display = 'none';
+      bar.innerHTML = '';
+      autoResizeInput();
+      return;
+    }
+    bar.style.display = 'flex';
+    bar.innerHTML = ceoPendingImages.map((im, i) => {
+      if (isAttImage(im)) {
+        return `
+          <div class="ceo-img-thumb" title="${cEsc(im.name || im.filename)}">
+            <img src="${cEsc(im.url)}" alt="${cEsc(im.name || '')}" onclick="openCeoImgLightbox('${cEsc(im.url)}')">
+            <button type="button" class="ceo-img-remove" onclick="ceoRemovePendingImage(${i})" title="移除">×</button>
+          </div>`;
+      }
+      const sz = formatAttSize(im.size);
+      return `
+        <div class="ceo-file-chip" title="${cEsc(im.name || im.filename)}">
+          <span>📄</span>
+          <span class="ceo-file-chip-name">${cEsc(im.name || im.filename)}</span>
+          ${sz ? `<span class="ceo-file-chip-size">${sz}</span>` : ''}
+          <button type="button" class="ceo-file-chip-del" onclick="ceoRemovePendingImage(${i})" title="移除">×</button>
+        </div>`;
+    }).join('');
+    autoResizeInput();
+  }
+
+  window.ceoRemovePendingImage = function (idx) {
+    ceoPendingImages.splice(idx, 1);
+    renderPendingImages();
+  };
+
+  window.openCeoImgLightbox = function (url) {
+    const lb = document.getElementById('ceoImgLightbox');
+    const img = document.getElementById('ceoImgLightboxImg');
+    if (lb && img && url) {
+      img.src = url;
+      lb.style.display = 'flex';
+    }
+  };
+
+  window.closeCeoImgLightbox = function () {
+    const lb = document.getElementById('ceoImgLightbox');
+    if (lb) lb.style.display = 'none';
+  };
+
+  async function uploadCeoImageFiles(fileList) {
+    const files = Array.from(fileList || []).filter(Boolean);
+    if (!files.length) return;
+    const remain = 5 - ceoPendingImages.length;
+    if (remain <= 0) {
+      alert('单条消息最多附加 5 个附件');
+      return;
+    }
+    for (const file of files.slice(0, remain)) {
+      const fd = new FormData();
+      fd.append('file', file, file.name || `paste_${Date.now()}.png`);
+      try {
+        const r = await fetch('/api/operator/upload-file', { method: 'POST', body: fd });
+        const d = await r.json();
+        const att = d.attachment || d.image;
+        if (d.success && att) {
+          ceoPendingImages.push(att);
+          renderPendingImages();
+        } else {
+          alert(d.message || '附件上传失败');
+        }
+      } catch (e) {
+        alert('附件上传失败：' + e.message);
+      }
+    }
+  }
+
+  window.openCeoSettingsModal = async function () {
+    const modal = document.getElementById('ceoSettingsModal');
+    if (!modal) return;
+    modal.style.display = 'flex';
+    const statsEl = document.getElementById('ceoImgStatsText');
+    if (statsEl) statsEl.textContent = '加载中...';
+    try {
+      const r = await fetch('/api/operator/settings');
+      const d = await r.json();
+      if (d.success) {
+        const sel = document.getElementById('ceoImgRetentionSel');
+        if (sel) sel.value = String(d.retention_days ?? 30);
+        if (statsEl) statsEl.textContent = `共 ${d.count || 0} 个附件，占用 ${d.total_mb || 0} MB`;
+      }
+    } catch (e) {
+      if (statsEl) statsEl.textContent = '加载失败';
+    }
+  };
+
+  window.closeCeoSettingsModal = function () {
+    const modal = document.getElementById('ceoSettingsModal');
+    if (modal) modal.style.display = 'none';
+  };
+
+  window.saveCeoSettings = async function () {
+    const sel = document.getElementById('ceoImgRetentionSel');
+    const btn = document.getElementById('ceoSettingsSaveBtn');
+    const days = parseInt(sel?.value ?? '30', 10);
+    if (btn) btn.disabled = true;
+    try {
+      const r = await fetch('/api/operator/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ retention_days: days }),
+      });
+      const d = await r.json();
+      if (d.success) {
+        closeCeoSettingsModal();
+      } else {
+        alert(d.message || '保存失败');
+      }
+    } catch (e) {
+      alert('保存失败：' + e.message);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  };
+
+  window.cleanupCeoImagesNow = async function () {
+    const btn = document.getElementById('ceoImgCleanupBtn');
+    const statsEl = document.getElementById('ceoImgStatsText');
+    if (btn) { btn.disabled = true; btn.textContent = '清理中...'; }
+    try {
+      const r = await fetch('/api/operator/images/cleanup', { method: 'POST' });
+      const d = await r.json();
+      if (d.success) {
+        if (statsEl) statsEl.textContent = `共 ${d.count || 0} 个附件，占用 ${d.total_mb || 0} MB`;
+        alert(d.retention_days === 0
+          ? '当前设置为「永久保留」，未删除任何附件。'
+          : `清理完成：已删除 ${d.deleted_count || 0} 个过期附件，剩余 ${d.count || 0} 个（${d.total_mb || 0} MB）。`);
+      } else {
+        alert(d.message || '清理失败');
+      }
+    } catch (e) {
+      alert('清理失败：' + e.message);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '立即清理过期'; }
+    }
+  };
 
   function renderMessages(messages) {
     ceoCurrentMessages = messages || [];
@@ -259,10 +435,11 @@
     }
     box.innerHTML = ceoCurrentMessages.map((m, idx) => {
       if (m.role === 'user') {
+        const imgsHtml = renderUserImagesHtml(m.images);
         return `
           <div class="ceo-msg user">
             <div class="ceo-user-wrap">
-              <div class="ceo-bubble user">${cEsc(m.content || '').replace(/\n/g, '<br>')}</div>
+              <div class="ceo-bubble user">${imgsHtml}${cEsc(m.content || '').replace(/\n/g, '<br>')}</div>
               <div class="ceo-user-acts">
                 <button type="button" class="ceo-mini-act" onclick="ceoEditUserMsg(${idx})">回填编辑</button>
                 <button type="button" class="ceo-mini-act" onclick="ceoCopyMsg(${idx})">复制</button>
@@ -270,13 +447,13 @@
             </div>
           </div>`;
       }
-      const cards = extractApprovalCards(m.tool_events || []);
+      const cards = extractApprovalCards(m.tool_events || m.tools || []);
       return `
         <div class="ceo-msg assistant">
           <div class="ceo-ai-row">
             <div class="ceo-ai-avatar">${SPARK_SVG}</div>
             <div class="ceo-ai-body">
-              ${renderToolEventsHtml(m.tool_events || [])}
+              ${renderToolEventsHtml(m.tool_events || m.tools || [])}
               <div class="ceo-md">${renderMd(m.content || '')}</div>
               ${renderApprovalCardsHtml(cards)}
               <div class="ceo-ai-foot">
@@ -328,7 +505,7 @@
     if (!inp) return;
     inp.style.height = 'auto';
     inp.style.height = Math.max(40, Math.min(170, inp.scrollHeight)) + 'px';
-    const hasVal = !!inp.value.trim();
+    const hasVal = !!inp.value.trim() || ceoPendingImages.length > 0;
     const sendBtn = document.getElementById('ceoSendBtn');
     const qBtn = document.getElementById('ceoQueueAddBtn');
     if (sendBtn && !ceoStreaming) sendBtn.disabled = !hasVal;
@@ -389,7 +566,7 @@
     if (ceoStreaming || !ceoMessageQueue.length) return;
     const next = ceoMessageQueue.shift();
     renderQueue();
-    runCeoTurn(next.rawText, next.sendText);
+    runCeoTurn(next.rawText, next.sendText, next.images || []);
   };
 
   function renderCtxChip() {
@@ -458,6 +635,8 @@
     } catch (_) {}
   }
 
+  const ACTIVE_SID_KEY = 'uni_ceo_active_sid_v1';
+
   async function loadCeoSessions(autoSelect = true) {
     try {
       const r = await fetch('/api/operator/sessions');
@@ -466,7 +645,12 @@
       ceoSessions = d.items || [];
       renderSessionList();
       if (autoSelect && !ceoCurrentSid && ceoSessions.length) {
-        await window.ceoSelectSession(ceoSessions[0].id);
+        let savedSid = '';
+        try { savedSid = localStorage.getItem(ACTIVE_SID_KEY) || ''; } catch (_) {}
+        const targetSid = (savedSid && ceoSessions.some(s => s.id === savedSid))
+          ? savedSid
+          : ceoSessions[0].id;
+        await window.ceoSelectSession(targetSid);
       } else if (!ceoSessions.length) {
         renderMessages([]);
       }
@@ -549,14 +733,85 @@
     initCeoPaneResizer();
     const inp = document.getElementById('ceoChatInput');
     if (inp) {
+      const HIST_KEY = 'uni_ceo_input_history_v1';
+      let ceoHistIdx = -1;
+      let ceoHistDraft = '';
+
+      function getSentHistoryList() {
+        let saved = [];
+        try {
+          const raw = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+          if (Array.isArray(raw)) saved = raw.filter(x => typeof x === 'string' && x.trim());
+        } catch (_) {}
+        const fromMsgs = (ceoCurrentMessages || [])
+          .filter(m => m && m.role === 'user' && m.content && String(m.content).trim())
+          .map(m => String(m.content).trim());
+        // 合并去重（最新的在数组末尾）
+        const merged = [];
+        for (const t of [...saved, ...fromMsgs]) {
+          const i = merged.indexOf(t);
+          if (i >= 0) merged.splice(i, 1);
+          merged.push(t);
+        }
+        return merged.slice(-50);
+      }
+
+      window._pushCeoInputHistory = function (text) {
+        const clean = String(text || '').trim();
+        if (!clean) return;
+        const list = getSentHistoryList();
+        const i = list.indexOf(clean);
+        if (i >= 0) list.splice(i, 1);
+        list.push(clean);
+        try { localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(-50))); } catch (_) {}
+        ceoHistIdx = -1;
+        ceoHistDraft = '';
+      };
+
       try { const saved = localStorage.getItem(DRAFT_KEY); if (saved) inp.value = saved; } catch (_) {}
       autoResizeInput();
       inp.addEventListener('input', () => {
+        ceoHistIdx = -1;
         try { localStorage.setItem(DRAFT_KEY, inp.value); } catch (_) {}
         autoResizeInput();
       });
       inp.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter' || e.isComposing) return;
+        if (e.isComposing) return;
+        // ↑ / ↓ 方向键调出之前发送过的消息（仅在光标位于首行/末行时触发，不干扰多行编辑）
+        if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          const s = inp.selectionStart ?? 0;
+          const en = inp.selectionEnd ?? 0;
+          if (s === en) {
+            const hist = getSentHistoryList();
+            if (e.key === 'ArrowUp' && !inp.value.slice(0, s).includes('\n') && hist.length) {
+              e.preventDefault();
+              if (ceoHistIdx === -1) {
+                ceoHistDraft = inp.value;
+                ceoHistIdx = hist.length - 1;
+              } else if (ceoHistIdx > 0) {
+                ceoHistIdx -= 1;
+              }
+              inp.value = hist[ceoHistIdx];
+              autoResizeInput();
+              inp.selectionStart = inp.selectionEnd = inp.value.length;
+              return;
+            }
+            if (e.key === 'ArrowDown' && ceoHistIdx >= 0 && !inp.value.slice(en).includes('\n')) {
+              e.preventDefault();
+              if (ceoHistIdx < hist.length - 1) {
+                ceoHistIdx += 1;
+                inp.value = hist[ceoHistIdx];
+              } else {
+                ceoHistIdx = -1;
+                inp.value = ceoHistDraft;
+              }
+              autoResizeInput();
+              inp.selectionStart = inp.selectionEnd = inp.value.length;
+              return;
+            }
+          }
+        }
+        if (e.key !== 'Enter') return;
         if (e.ctrlKey || e.metaKey) {
           e.preventDefault();
           const start = inp.selectionStart ?? inp.value.length;
@@ -570,6 +825,45 @@
         if (!e.shiftKey) {
           e.preventDefault();
           window.ceoSendMessage();
+        }
+      });
+      inp.addEventListener('paste', (e) => {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        const imgFiles = [];
+        for (const it of items) {
+          if (it.kind === 'file' && it.type && it.type.startsWith('image/')) {
+            const f = it.getAsFile();
+            if (f) imgFiles.push(f);
+          }
+        }
+        if (imgFiles.length) {
+          e.preventDefault();
+          uploadCeoImageFiles(imgFiles);
+        }
+      });
+    }
+    const fileInp = document.getElementById('ceoImgFileInput');
+    if (fileInp) {
+      fileInp.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files.length) {
+          uploadCeoImageFiles(e.target.files);
+          e.target.value = '';
+        }
+      });
+    }
+    const capBox = document.getElementById('ceoCapsuleBox');
+    if (capBox) {
+      capBox.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        capBox.classList.add('drag-over');
+      });
+      capBox.addEventListener('dragleave', () => capBox.classList.remove('drag-over'));
+      capBox.addEventListener('drop', (e) => {
+        e.preventDefault();
+        capBox.classList.remove('drag-over');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+          uploadCeoImageFiles(e.dataTransfer.files);
         }
       });
     }
@@ -587,6 +881,7 @@
     const d = await r.json();
     if (d.success && d.session) {
       ceoCurrentSid = d.session.id;
+      try { localStorage.setItem(ACTIVE_SID_KEY, ceoCurrentSid); } catch (_) {}
       await loadCeoSessions(false);
       renderMessages([]);
       document.getElementById('ceoChatInput')?.focus();
@@ -595,21 +890,151 @@
 
   window.ceoSelectSession = async function (sid) {
     ceoCurrentSid = sid;
+    try { localStorage.setItem(ACTIVE_SID_KEY, sid); } catch (_) {}
     renderSessionList();
     document.getElementById('ceoSessDropdown')?.classList.remove('open');
     try {
-      const r = await fetch(`/api/operator/sessions/${encodeURIComponent(sid)}`);
+      const r = await fetch(`/api/operator/sessions/${encodeURIComponent(sid)}`, { cache: 'no-store' });
       const d = await r.json();
       if (d.success && d.session) {
         renderMessages(d.session.messages || []);
+        if (d.active_job && d.active_job.running && !ceoStreaming) {
+          attachCeoRunningStream(sid, d.active_job.started_at);
+        }
       }
     } catch (_) {}
   };
 
+  async function attachCeoRunningStream(sid, startedAtEpoch) {
+    const box = document.getElementById('ceoChatMessages');
+    if (!box) return;
+    const liveId = 'ceoLive_resume_' + Date.now();
+    box.insertAdjacentHTML('beforeend', `
+      <div class="ceo-msg assistant" id="${liveId}">
+        <div class="ceo-ai-row">
+          <div class="ceo-ai-avatar spinning">${SPARK_SVG}</div>
+          <div class="ceo-ai-body">
+            <div class="ceo-thinking-bar">
+              <span class="ceo-thinking-label">后台持续执行中</span>
+              <span class="ceo-thinking-timer">0.0s</span>
+            </div>
+            <div class="ceo-live-tools"></div>
+            <div class="ceo-md"></div>
+            <div class="ceo-live-cards"></div>
+          </div>
+        </div>
+      </div>`);
+    box.scrollTop = box.scrollHeight;
+
+    ceoStreaming = true;
+    ceoManualStopped = false;
+    ceoAbortCtrl = new AbortController();
+    document.getElementById('ceoSendBtn').style.display = 'none';
+    document.getElementById('ceoStopBtn').style.display = 'inline-flex';
+    const qAddBtn = document.getElementById('ceoQueueAddBtn');
+    if (qAddBtn) qAddBtn.style.display = 'inline-flex';
+    renderQueue();
+
+    const baseMs = startedAtEpoch ? (Date.now() - startedAtEpoch * 1000) : 0;
+    const tStart = performance.now() - Math.max(0, baseMs);
+    const liveEl = document.getElementById(liveId);
+    const avatarEl = liveEl?.querySelector('.ceo-ai-avatar');
+    const thinkBar = liveEl?.querySelector('.ceo-thinking-bar');
+    const thinkLbl = liveEl?.querySelector('.ceo-thinking-label');
+    const thinkTimer = liveEl?.querySelector('.ceo-thinking-timer');
+    const toolsEl = liveEl?.querySelector('.ceo-live-tools');
+    const mdEl = liveEl?.querySelector('.ceo-md');
+    const cardsEl = liveEl?.querySelector('.ceo-live-cards');
+
+    let timerId = setInterval(() => {
+      if (thinkTimer) thinkTimer.textContent = ((performance.now() - tStart) / 1000).toFixed(1) + 's';
+    }, 100);
+
+    const finishThink = (labelText) => {
+      if (timerId) { clearInterval(timerId); timerId = null; }
+      avatarEl?.classList.remove('spinning');
+      if (thinkBar) {
+        thinkBar.classList.add('done');
+        const elapsed = ((performance.now() - tStart) / 1000).toFixed(1);
+        thinkBar.innerHTML = `<span>${cEsc(labelText || '已思考')}</span><span class="ceo-thinking-timer">${elapsed}s</span>`;
+      }
+    };
+
+    let accText = '';
+    const liveToolEvents = [];
+    try {
+      const resp = await fetch(`/api/operator/sessions/${encodeURIComponent(sid)}/stream?after=0`, {
+        signal: ceoAbortCtrl.signal,
+      });
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buf = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const parts = buf.split('\n\n');
+        buf = parts.pop() || '';
+        for (const chunk of parts) {
+          const line = chunk.trim();
+          if (!line.startsWith('data:')) continue;
+          let ev = null;
+          try { ev = JSON.parse(line.slice(5).trim()); } catch (_) { continue; }
+          if (!ev || ev.type === 'ping') continue;
+          if (ev.type === 'delta' || ev.type === 'text') {
+            accText += ev.content || ev.text || '';
+            if (thinkLbl && accText.length < 40) thinkLbl.textContent = '正在回复';
+            if (mdEl) mdEl.innerHTML = renderMd(accText);
+            box.scrollTop = box.scrollHeight;
+          } else if (ev.type === 'tool_call') {
+            if (thinkLbl) thinkLbl.textContent = `正在调用 ${ev.tool || ev.name || '工具'}`;
+          } else if (ev.type === 'tool_result') {
+            liveToolEvents.push(ev);
+            if (thinkLbl) thinkLbl.textContent = '正在整理结果';
+            if (toolsEl) toolsEl.innerHTML = renderToolEventsHtml(liveToolEvents);
+            const cards = extractApprovalCards(liveToolEvents);
+            if (cardsEl && cards.length) cardsEl.innerHTML = renderApprovalCardsHtml(cards);
+            box.scrollTop = box.scrollHeight;
+          } else if (ev.type === 'error') {
+            finishThink('执行中断');
+            accText += `\n\n**执行异常**：${ev.message || ev.error || '未知错误'}`;
+            if (mdEl) mdEl.innerHTML = renderMd(accText);
+          } else if (ev.type === 'done') {
+            finishThink(liveToolEvents.length ? `已思考 · 调用 ${liveToolEvents.length} 次工具` : '已思考');
+          }
+        }
+      }
+      finishThink(liveToolEvents.length ? `已思考 · 调用 ${liveToolEvents.length} 次工具` : '已思考');
+      await loadCeoSessions(false);
+      if (ceoCurrentSid === sid) {
+        const rr = await fetch(`/api/operator/sessions/${encodeURIComponent(sid)}`, { cache: 'no-store' });
+        const dd = await rr.json();
+        if (dd.success && dd.session) renderMessages(dd.session.messages || []);
+      }
+      if (typeof loadCases === 'function') loadCases();
+    } catch (e) {
+      finishThink(e.name === 'AbortError' ? '已停止' : '连接中断（后台继续运行）');
+    } finally {
+      if (timerId) clearInterval(timerId);
+      ceoStreaming = false;
+      ceoAbortCtrl = null;
+      document.getElementById('ceoSendBtn').style.display = 'inline-flex';
+      document.getElementById('ceoStopBtn').style.display = 'none';
+      const qAddBtn2 = document.getElementById('ceoQueueAddBtn');
+      if (qAddBtn2) qAddBtn2.style.display = 'none';
+      autoResizeInput();
+      renderQueue();
+    }
+  }
+
   window.ceoDeleteSession = async function (sid) {
     if (!confirm('确认删除该历史会话？')) return;
     await fetch(`/api/operator/sessions/${encodeURIComponent(sid)}`, { method: 'DELETE' });
-    if (ceoCurrentSid === sid) { ceoCurrentSid = ''; renderMessages([]); }
+    if (ceoCurrentSid === sid) {
+      ceoCurrentSid = '';
+      try { localStorage.removeItem(ACTIVE_SID_KEY); } catch (_) {}
+      renderMessages([]);
+    }
     await loadCeoSessions(true);
   };
 
@@ -681,27 +1106,39 @@
   window.ceoSendMessage = async function () {
     const inp = document.getElementById('ceoChatInput');
     const rawText = (inp?.value || '').trim();
-    if (!rawText) return;
+    const imagesToSend = ceoPendingImages.slice();
+    if (!rawText && !imagesToSend.length) return;
 
-    const sendText = (ceoCtxCase && ceoCtxEnabled && !rawText.includes(ceoCtxCase.case_id))
-      ? `[指定跟单上下文: ${ceoCtxCase.case_id} | 客户: ${ceoCtxCase.cli_name || '未关联'} | 标题: ${ceoCtxCase.title || ''} — 请围绕此跟单聊天和做事，若涉及需要落地执行的任务请调用 case_propose_task 弹出正式分派询问框]\n${rawText}`
-      : rawText;
+    const displayText = rawText || '请查看并分析这些附件内容。';
+    const sendText = (ceoCtxCase && ceoCtxEnabled && !displayText.includes(ceoCtxCase.case_id))
+      ? `[指定跟单上下文: ${ceoCtxCase.case_id} | 客户: ${ceoCtxCase.cli_name || '未关联'} | 标题: ${ceoCtxCase.title || ''} — 请围绕此跟单聊天和做事，若涉及需要落地执行的任务请调用 case_propose_task 弹出正式分派询问框]\n${displayText}`
+      : displayText;
 
+    if (rawText && typeof window._pushCeoInputHistory === 'function') {
+      window._pushCeoInputHistory(rawText);
+    }
     inp.value = '';
+    ceoPendingImages = [];
+    renderPendingImages();
     try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
     autoResizeInput();
 
     // 若 AI CEO 正在输出，则自动加入待发送队列，支持持续输入连发
     if (ceoStreaming) {
-      ceoMessageQueue.push({ id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), rawText, sendText });
+      ceoMessageQueue.push({
+        id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        rawText: imagesToSend.length ? `[${imagesToSend.length}个附件] ${displayText}` : displayText,
+        sendText,
+        images: imagesToSend,
+      });
       renderQueue();
       return;
     }
 
-    await runCeoTurn(rawText, sendText);
+    await runCeoTurn(displayText, sendText, imagesToSend);
   };
 
-  async function runCeoTurn(rawText, sendText) {
+  async function runCeoTurn(rawText, sendText, images = []) {
     if (!ceoCurrentSid) await window.ceoNewSession();
     if (!ceoCurrentSid) return;
 
@@ -711,7 +1148,7 @@
     box.insertAdjacentHTML('beforeend', `
       <div class="ceo-msg user">
         <div class="ceo-user-wrap">
-          <div class="ceo-bubble user">${cEsc(rawText).replace(/\n/g, '<br>')}</div>
+          <div class="ceo-bubble user">${renderUserImagesHtml(images)}${cEsc(rawText).replace(/\n/g, '<br>')}</div>
         </div>
       </div>`);
 
@@ -775,7 +1212,7 @@
       const resp = await fetch('/api/operator/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ session_id: ceoCurrentSid, message: sendText, engine_key: engineKey, mode }),
+        body: JSON.stringify({ session_id: ceoCurrentSid, message: sendText, engine_key: engineKey, mode, images }),
         signal: ceoAbortCtrl.signal,
       });
       const reader = resp.body.getReader();
