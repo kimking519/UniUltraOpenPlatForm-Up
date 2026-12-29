@@ -268,6 +268,34 @@
 .cc-modal .cc-btn.primary { background: #0f172a; color: #ffffff; border-color: #0f172a; }
 [data-theme="dark"] .cc-modal .cc-btn.primary { background: #e2e8f0; color: #0f172a; border-color: #e2e8f0; }
 .cc-mcp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.35rem; }
+.cc-perm-mod {
+  border: 1px solid var(--border); border-radius: 10px; padding: 0.55rem 0.75rem;
+  background: var(--bg-main); margin-bottom: 0.5rem;
+}
+.cc-perm-mod-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap;
+}
+.cc-perm-mod-title { font-size: 0.86rem; font-weight: 700; color: var(--text-main); }
+.cc-perm-mod-sub { font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; }
+.cc-seg-group {
+  display: inline-flex; border: 1px solid var(--border); border-radius: 8px;
+  overflow: hidden; background: var(--card-bg); flex-shrink: 0;
+}
+.cc-seg-btn {
+  border: none; background: transparent; color: var(--text-muted);
+  padding: 4px 10px; font-size: 0.76rem; font-weight: 600; cursor: pointer;
+  border-right: 1px solid var(--border); transition: all 0.14s ease;
+}
+.cc-seg-btn:last-child { border-right: none; }
+.cc-seg-btn:hover { background: rgba(79, 70, 229, 0.08); color: var(--text-main); }
+.cc-seg-btn.active-off { background: rgba(148, 163, 184, 0.22); color: var(--text-main); }
+.cc-seg-btn.active-read { background: #3b82f6; color: #fff; }
+.cc-seg-btn.active-write { background: #10b981; color: #fff; }
+.cc-perm-detail {
+  display: none; margin-top: 0.55rem; padding-top: 0.5rem;
+  border-top: 1px dashed var(--border);
+}
+.cc-perm-detail.open { display: block; }
 .cc-mcp-opt { display: flex; align-items: center; gap: 0.45rem; font-size: 0.8rem; padding: 0.28rem 0.42rem; border-radius: 6px; cursor: pointer; }
 .cc-mcp-opt:hover { background: var(--card-bg); }
 
@@ -361,12 +389,12 @@
 .ceo-sess-del:hover { opacity: 1; color: #dc2626; }
 
 /* Gemini 消息流 */
-.ceo-messages { flex: 1; overflow-y: auto; padding: 1rem 0.95rem 1.15rem; display: flex; flex-direction: column; gap: 1rem; scroll-behavior: smooth; }
+.ceo-messages { flex: 1; overflow-y: auto; padding: 1rem 6rem 6rem 6rem; display: flex; flex-direction: column; gap: 1rem; scroll-behavior: smooth; }
 .ceo-msg { display: flex; flex-direction: column; }
 .ceo-msg.user { align-items: flex-end; }
 .ceo-user-wrap { max-width: 88%; display: flex; flex-direction: column; align-items: flex-end; gap: 0.2rem; }
 .ceo-bubble.user {
-  background: #eff3f8; color: #0f172a; padding: 0.62rem 0.92rem;
+  background: #eff3f8; color: #0f172a; padding: 0.62rem 6rem;
   border-radius: 18px 18px 4px 18px; font-size: 0.9rem; line-height: 1.58; word-break: break-word;
 }
 [data-theme="dark"] .ceo-bubble.user { background: #283548; color: #f1f5f9; }
@@ -506,7 +534,7 @@
 
 /* Antigravity 风格一体化底部输入卡片 */
 .ceo-composer-wrap {
-  padding: 0.85rem 1.15rem 1.25rem;
+  padding: 0.85rem 6rem 2rem;
   background: var(--card-bg);
   border-top: 1px solid rgba(148, 163, 184, 0.16);
 }
@@ -562,6 +590,75 @@
   margin: 0 !important;
 }
 .ceo-capsule textarea::placeholder { color: var(--text-muted); opacity: 0.72; }
+.ceo-capsule.drag-over { border-color: #4f46e5; background: rgba(79, 70, 229, 0.06); }
+.ceo-img-preview-bar {
+  display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 4px;
+}
+.ceo-img-thumb {
+  position: relative; width: 54px; height: 54px; border-radius: 8px; overflow: hidden;
+  border: 1px solid var(--border); background: var(--card-bg); flex-shrink: 0;
+}
+.ceo-img-thumb img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; display: block; }
+.ceo-img-remove {
+  position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; border-radius: 50%;
+  border: none; background: rgba(15, 23, 42, 0.72); color: #fff; font-size: 11px; line-height: 1;
+  display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+}
+.ceo-img-remove:hover { background: #dc2626; }
+.ceo-img-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  height: 28px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--card-bg); color: var(--text-main); font-size: 0.76rem; cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+.ceo-img-btn:hover { border-color: #4f46e5; color: #4f46e5; background: rgba(79, 70, 229, 0.06); }
+.ceo-msg-images { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.ceo-msg-img {
+  max-width: 150px; max-height: 120px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.3);
+  object-fit: cover; cursor: zoom-in; display: block;
+}
+.ceo-img-expired {
+  display: inline-flex; align-items: center; padding: 4px 8px; border-radius: 6px;
+  font-size: 0.72rem; color: var(--text-muted); background: rgba(148,163,184,0.14);
+  border: 1px dashed var(--border);
+}
+.ceo-file-chip {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 210px;
+  padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--card-bg); color: var(--text-main); font-size: 0.75rem;
+  text-decoration: none; position: relative;
+}
+.ceo-file-chip:hover { border-color: #4f46e5; color: #4f46e5; }
+.ceo-file-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 130px; font-weight: 500; }
+.ceo-file-chip-size { font-size: 0.68rem; color: var(--text-muted); flex-shrink: 0; }
+.ceo-file-chip-del {
+  border: none; background: transparent; color: var(--text-muted); cursor: pointer;
+  font-size: 13px; line-height: 1; padding: 0 2px;
+}
+.ceo-file-chip-del:hover { color: #dc2626; }
+#ceoImgLightbox {
+  position: fixed; inset: 0; z-index: 10080; background: rgba(15, 23, 42, 0.82);
+  display: none; align-items: center; justify-content: center; padding: 24px; cursor: zoom-out;
+}
+#ceoImgLightbox img { max-width: 92vw; max-height: 90vh; border-radius: 10px; box-shadow: 0 20px 50px rgba(0,0,0,0.45); }
+#ceoSettingsModal {
+  position: fixed; inset: 0; z-index: 10070; background: rgba(15, 23, 42, 0.45);
+  display: none; align-items: center; justify-content: center; padding: 16px;
+}
+.ceo-settings-card {
+  width: 420px; max-width: 94vw; background: var(--card-bg, #fff); color: var(--text-main, #0f172a);
+  border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 20px 50px rgba(15,23,42,0.22);
+  overflow: hidden;
+}
+.ceo-settings-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px; border-bottom: 1px solid var(--border);
+}
+.ceo-settings-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; font-size: 0.86rem; }
+.ceo-settings-foot {
+  display: flex; justify-content: flex-end; gap: 8px;
+  padding: 12px 18px; border-top: 1px solid var(--border); background: var(--bg-main);
+}
 .ceo-capsule-foot {
   display: flex;
   align-items: center;
@@ -657,6 +754,12 @@
         <div class="ceo-head-actions">
           <button type="button" class="cc-btn sm" onclick="toggleCeoSessDropdown(event)">历史 ▾</button>
           <button type="button" class="cc-btn sm primary" onclick="ceoNewSession()">+ 新对话</button>
+          <button type="button" class="cc-btn sm" onclick="openCeoSettingsModal()" title="AI CEO 设置（聊天图片保留时间等）" aria-label="AI CEO 设置" style="padding:0.26rem 0.45rem;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+            </svg>
+          </button>
           <button type="button" class="cc-btn sm" onclick="toggleCeoPaneCollapse(true)" title="收起并贴靠左侧" aria-label="收起 AI CEO 对话窗口" style="padding:0.26rem 0.45rem;">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>
@@ -677,10 +780,18 @@
         <div id="ceoCtxBar" class="ceo-ctx-bar">
           <button type="button" id="ceoCtxChip" class="ceo-ctx-chip" onclick="ceoToggleCtxCase()" title="点击开启或关闭附带当前选中跟单上下文"></button>
         </div>
-        <div class="ceo-capsule">
-          <textarea id="ceoChatInput" rows="1" placeholder="问 AI CEO 任何业务问题（Enter 发送或入队，Ctrl+Enter 换行）..."></textarea>
+        <div class="ceo-capsule" id="ceoCapsuleBox">
+          <div id="ceoImgPreviewBar" class="ceo-img-preview-bar" style="display:none;"></div>
+          <textarea id="ceoChatInput" rows="1" placeholder="问 AI CEO 任何业务问题（支持粘贴截图/拖拽文件，Enter 发送，Ctrl+Enter 换行）..."></textarea>
           <div class="ceo-capsule-foot">
             <div class="ceo-capsule-left">
+              <input type="file" id="ceoImgFileInput" accept="image/*,.xlsx,.xls,.csv,.pdf,.docx,.txt,.md,.json,.xml,.log,.zip" multiple style="display:none;">
+              <button type="button" class="ceo-img-btn" onclick="document.getElementById('ceoImgFileInput')?.click()" title="添加图片或文件（支持 Excel/PDF/Word/文本/ZIP/图片，也支持粘贴或拖拽，最多 5 个）">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/>
+                </svg>
+                <span>附件</span>
+              </button>
               <select id="ceoEngineSel" class="ceo-pill-sel" title="选择对话模型引擎"></select>
               <select id="ceoModeSel" class="ceo-pill-sel" style="max-width:96px;" title="编排权限模式">
                 <option value="safe">标准编排</option>
@@ -746,10 +857,11 @@
       <div id="ccAgentsWorkspace" style="display:none;flex-direction:column;gap:0.8rem;">
         <div class="cc-panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.65rem;">
           <div>
-            <strong style="font-size:1rem;">0~7 八大岗位 AI 员工（专属 LLM · Timer 定时 · 手动勾选 MCP 边界）</strong>
+            <strong style="font-size:1rem;">1+3 模块化 AI 员工团队（按 ERP 核心模块划分 · 专属 LLM · 手动勾选 MCP 边界）</strong>
             <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">未勾选的 MCP 工具代码级严禁调用；关闭订单 / 真发邮件 / 删除数据永不入池。</div>
           </div>
           <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+            <button id="toggleDisabledAgentsBtn" class="cc-btn" style="display:none;" onclick="toggleShowDisabledAgents()">显示已停用岗位</button>
             <button id="schedToggleBtn" class="cc-btn" onclick="toggleScheduler()">暂停全局定时</button>
             <button class="cc-btn primary" onclick="openAgentModal('')">+ 新建自定义 AI 员工</button>
           </div>
@@ -770,6 +882,48 @@
       </div>
     </div>
   </div>
+</div>
+
+<!-- 弹窗：AI CEO 设置（聊天图片保留时间与清理） -->
+<div id="ceoSettingsModal" onclick="if(event.target===this) closeCeoSettingsModal()">
+  <div class="ceo-settings-card">
+    <div class="ceo-settings-head">
+      <strong style="font-size:0.95rem;">⚙ AI CEO 设置</strong>
+      <button type="button" class="cc-btn sm" onclick="closeCeoSettingsModal()">✕</button>
+    </div>
+    <div class="ceo-settings-body">
+      <div>
+        <label style="display:block;font-weight:600;margin-bottom:6px;">聊天附件（图片 / 文件）保留时间</label>
+        <select id="ceoImgRetentionSel" class="cc-input" style="width:100%;">
+          <option value="7">保留 7 天</option>
+          <option value="30">保留 30 天（默认）</option>
+          <option value="90">保留 90 天</option>
+          <option value="180">保留 180 天</option>
+          <option value="365">保留 1 年</option>
+          <option value="0">永久保留（不自动清理）</option>
+        </select>
+        <div style="font-size:0.76rem;color:var(--text-muted);margin-top:5px;">
+          超过保留期的 AI CEO 对话图片与文件附件会自动清理释放磁盘空间，不影响文字聊天记录。
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;background:var(--bg-main);border:1px solid var(--border);">
+        <div>
+          <div style="font-weight:600;font-size:0.82rem;">当前附件缓存</div>
+          <div id="ceoImgStatsText" style="font-size:0.76rem;color:var(--text-muted);margin-top:2px;">加载中...</div>
+        </div>
+        <button type="button" class="cc-btn sm" id="ceoImgCleanupBtn" onclick="cleanupCeoImagesNow()">立即清理过期</button>
+      </div>
+    </div>
+    <div class="ceo-settings-foot">
+      <button type="button" class="cc-btn" onclick="closeCeoSettingsModal()">取消</button>
+      <button type="button" class="cc-btn primary" id="ceoSettingsSaveBtn" onclick="saveCeoSettings()">保存设置</button>
+    </div>
+  </div>
+</div>
+
+<!-- 图片放大预览层 -->
+<div id="ceoImgLightbox" onclick="closeCeoImgLightbox()">
+  <img id="ceoImgLightboxImg" src="" alt="预览图片">
 </div>
 
 <!-- 弹窗 1：录入新 Case -->

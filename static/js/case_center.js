@@ -1160,7 +1160,8 @@ async function loadOverview() {
   const d = await res.json();
   if (!d.success) return;
   overviewData = d;
-  document.getElementById('cnt-agents').textContent = (d.agents || []).length;
+  const enabledAgents = (d.agents || []).filter(a => a.is_enabled);
+  document.getElementById('cnt-agents').textContent = enabledAgents.length;
   document.getElementById('cnt-charter').textContent = (d.capabilities || []).length;
   const stBtn = document.getElementById('schedToggleBtn');
   if (stBtn) stBtn.textContent = d.scheduler_paused ? '恢复全局定时' : '暂停全局定时';
@@ -1181,11 +1182,91 @@ function getLlmLabel(accId) {
   return a ? `${a.name} · ${a.model}` : accId;
 }
 
+// 6 大 ERP 模块权限映射（底层仍精确映射到具体 MCP 工具，零改表）
+const ERP_PERM_MODULES = [
+  {
+    key: 'mail', icon: '📧', title: '邮件中心', short: '邮件',
+    desc: '只读：查邮件与未读数 ｜ 可写：起草/改草稿（自动带签名，永不直发）',
+    read: ['mail_list', 'mail_detail', 'mail_unread_count'],
+    write: ['mail_draft_create', 'mail_draft_update'],
+  },
+  {
+    key: 'sales', icon: '📋', title: '报价与客户', short: '报价客户',
+    desc: '只读：查报价/客户/线索/现货 ｜ 可写：录改报价、出报价单/PI/CI、维护客户',
+    read: ['offer_list', 'customer_list', 'customer_profile_read', 'prospect_list', 'contact_list', 'email_template_list', 'platform_price_check'],
+    write: ['offer_create', 'offer_update', 'customer_profile_update', 'case_generate_quote_doc', 'case_generate_pi_ci'],
+  },
+  {
+    key: 'buy', icon: '🛒', title: '采购与供应商', short: '采购供应',
+    desc: '只读：查采购记录、供应商（含黑名单风控）、三平台现货与汇率',
+    read: ['buy_list', 'vendor_list', 'platform_price_check', 'exchange_rates_get'],
+    write: [],
+  },
+  {
+    key: 'finance', icon: '💰', title: '订单与财务', short: '订单财务',
+    desc: '只读：查客户订单/银行流水/汇率/毛利体检 ｜ 可写：提交财务无误确认',
+    read: ['customer_order_list', 'customer_order_detail', 'bank_transaction_list', 'bank_ledger_summary', 'bank_unmatched_list', 'exchange_rates_get', 'case_finance_check'],
+    write: ['case_finance_confirm'],
+  },
+  {
+    key: 'case', icon: '📌', title: '跟单与待办', short: '跟单待办',
+    desc: '只读：查跟单/8项体检/待办 ｜ 可写：立项进待转区、记时间轴、建待办、跟单确认',
+    read: ['case_list', 'case_detail', 'case_tracker_audit', 'todo_list'],
+    write: ['case_create_from_intake', 'case_append_event', 'case_tracker_confirm', 'todo_create'],
+  },
+  {
+    key: 'ceo', icon: '👔', title: 'CEO 指挥调度', short: 'CEO调度',
+    desc: '只读：查团队花名册 ｜ 可写：调度下属专员执行、向董事长申请资源',
+    read: ['agent_list'],
+    write: ['delegate_to_employee', 'request_resource_from_chairman'],
+  },
+];
+
+function getModulePermLevel(mod, toolSet) {
+  const hasAnyWrite = (mod.write || []).some(id => toolSet.has(id));
+  const hasAnyRead = (mod.read || []).some(id => toolSet.has(id));
+  if (hasAnyWrite) return 'write';
+  if (hasAnyRead) return 'read';
+  return 'off';
+}
+
+function renderAgentModuleBadges(allowedTools) {
+  const set = new Set(allowedTools || []);
+  const badges = [];
+  for (const mod of ERP_PERM_MODULES) {
+    const lv = getModulePermLevel(mod, set);
+    if (lv === 'write') {
+      badges.push(`<span class="cc-tag ok">${mod.icon} ${mod.short}(可写)</span>`);
+    } else if (lv === 'read') {
+      badges.push(`<span class="cc-tag primary">${mod.icon} ${mod.short}(只读)</span>`);
+    }
+  }
+  return badges.length ? badges.join('') : '<span class="cc-tag muted">未分配模块权限</span>';
+}
+
+let showDisabledAgents = false;
+window.toggleShowDisabledAgents = function () {
+  showDisabledAgents = !showDisabledAgents;
+  renderAgentsGrid();
+};
+
 function renderAgentsGrid() {
   const wrap = document.getElementById('agViewAgents');
   if (!wrap) return;
+  const allAgents = overviewData.agents || [];
+  const disabledCnt = allAgents.filter(a => !a.is_enabled).length;
+  const toggleBtn = document.getElementById('toggleDisabledAgentsBtn');
+  if (toggleBtn) {
+    if (disabledCnt > 0) {
+      toggleBtn.style.display = 'inline-flex';
+      toggleBtn.textContent = showDisabledAgents ? `隐藏已停用岗位 (${disabledCnt})` : `显示已停用岗位 (${disabledCnt})`;
+    } else {
+      toggleBtn.style.display = 'none';
+    }
+  }
+  const visibleAgents = showDisabledAgents ? allAgents : allAgents.filter(a => a.is_enabled);
   const runningSet = new Set(overviewData.running_agent_ids || []);
-  wrap.innerHTML = (overviewData.agents || []).map((a, idx) => {
+  wrap.innerHTML = visibleAgents.map((a, idx) => {
     const isRun = runningSet.has(a.agent_id) || a.last_run_status === 'running';
     const timerTxt = !a.timer_enabled
       ? '定时未开（手动/派发）'
@@ -1201,7 +1282,9 @@ function renderAgentsGrid() {
           <div style="display:flex;flex-wrap:wrap;gap:0.35rem;">
             <span class="cc-tag muted">模型：${esc(getLlmLabel(a.llm_account_id))}</span>
             <span class="cc-tag ${a.timer_enabled ? 'ok' : 'muted'}">定时：${esc(timerTxt)}</span>
-            <span class="cc-tag primary">已授权 ${(a.allowed_mcp_tools || []).length} 个 MCP</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:0.32rem;">
+            ${renderAgentModuleBadges(a.allowed_mcp_tools)}
           </div>
           <div class="cc-inset" style="padding:0.48rem 0.65rem;font-size:0.8rem;color:var(--text-muted);">
             <div>上次打卡：${esc(a.last_run_at || '尚未执行')}（累计 ${a.total_runs || 0} 次）</div>
@@ -1282,26 +1365,118 @@ function openAgentModal(agentId) {
   document.getElementById('fDeleteBtn').style.display = (a && !a.is_builtin) ? 'inline-flex' : 'none';
 
   const selectedTools = new Set(a ? (a.allowed_mcp_tools || []) : []);
-  document.getElementById('fMcpGroups').innerHTML = (overviewData.mcp_groups || []).map(g => `
-    <div class="cc-inset" style="margin-bottom:0.55rem;">
-      <div style="font-size:0.82rem;font-weight:700;margin-bottom:0.4rem;">${esc(g.group)}</div>
-      <div class="cc-mcp-grid">
-        ${(g.tools || []).map(t => `
-          <label class="cc-mcp-opt">
-            <input type="checkbox" class="ag-mcp-chk" value="${esc(t.id)}" ${selectedTools.has(t.id) ? 'checked' : ''} onchange="updateMcpCount()" />
-            <span style="flex:1;"><strong>${esc(t.id)}</strong> · ${esc(t.label)}</span>
-            <span class="cc-tag ${t.rw === '只读' ? 'primary' : (t.rw === '确认' ? 'ok' : 'amber')}">${esc(t.rw)}</span>
-          </label>`).join('')}
-      </div>
-    </div>`).join('');
+  const toolMetaMap = {};
+  (overviewData.mcp_groups || []).forEach(g => {
+    (g.tools || []).forEach(t => { toolMetaMap[t.id] = t; });
+  });
+  const mappedIds = new Set();
+  ERP_PERM_MODULES.forEach(m => {
+    (m.read || []).forEach(id => mappedIds.add(id));
+    (m.write || []).forEach(id => mappedIds.add(id));
+  });
+
+  const renderChkItem = (id, modKey) => {
+    const meta = toolMetaMap[id] || { id, label: id, rw: '只读' };
+    return `
+      <label class="cc-mcp-opt">
+        <input type="checkbox" class="ag-mcp-chk" data-mod="${esc(modKey)}" value="${esc(id)}" ${selectedTools.has(id) ? 'checked' : ''} onchange="onSingleMcpChange('${esc(modKey)}')" />
+        <span style="flex:1;"><strong>${esc(meta.label)}</strong> <span style="color:var(--text-muted);font-size:0.72rem;">(${esc(id)})</span></span>
+        <span class="cc-tag ${meta.rw === '只读' ? 'primary' : (meta.rw === '确认' ? 'ok' : 'amber')}">${esc(meta.rw)}</span>
+      </label>`;
+  };
+
+  let html = ERP_PERM_MODULES.map(mod => {
+    const allIds = Array.from(new Set([...(mod.read || []), ...(mod.write || [])]));
+    const hasWrite = (mod.write || []).length > 0;
+    const lv = getModulePermLevel(mod, selectedTools);
+    return `
+      <div class="cc-perm-mod" data-perm-mod="${esc(mod.key)}">
+        <div class="cc-perm-mod-head">
+          <div style="flex:1;min-width:180px;">
+            <div class="cc-perm-mod-title">${mod.icon} ${esc(mod.title)}</div>
+            <div class="cc-perm-mod-sub">${esc(mod.desc)}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:0.45rem;">
+            <div class="cc-seg-group" id="seg_${esc(mod.key)}">
+              <button type="button" class="cc-seg-btn ${lv === 'off' ? 'active-off' : ''}" data-lv="off" onclick="setModulePerm('${esc(mod.key)}','off')">关闭</button>
+              <button type="button" class="cc-seg-btn ${lv === 'read' ? 'active-read' : ''}" data-lv="read" onclick="setModulePerm('${esc(mod.key)}','read')">只读</button>
+              ${hasWrite ? `<button type="button" class="cc-seg-btn ${lv === 'write' ? 'active-write' : ''}" data-lv="write" onclick="setModulePerm('${esc(mod.key)}','write')">可写</button>` : ''}
+            </div>
+            <button type="button" class="cc-btn sm" style="padding:3px 7px;font-size:0.72rem;" onclick="togglePermDetail('${esc(mod.key)}', this)">细项 ▾</button>
+          </div>
+        </div>
+        <div class="cc-perm-detail" id="permDetail_${esc(mod.key)}">
+          <div class="cc-mcp-grid">${allIds.map(id => renderChkItem(id, mod.key)).join('')}</div>
+        </div>
+      </div>`;
+  }).join('');
+
+  // 兜底保留未归类的扩展 MCP 工具
+  const extraTools = Object.keys(toolMetaMap).filter(id => !mappedIds.has(id));
+  if (extraTools.length) {
+    html += `
+      <div class="cc-perm-mod">
+        <div class="cc-perm-mod-head">
+          <div class="cc-perm-mod-title">🧩 其他扩展工具 (${extraTools.length})</div>
+          <button type="button" class="cc-btn sm" style="padding:3px 7px;font-size:0.72rem;" onclick="togglePermDetail('_extra', this)">细项 ▾</button>
+        </div>
+        <div class="cc-perm-detail" id="permDetail__extra">
+          <div class="cc-mcp-grid">${extraTools.map(id => renderChkItem(id, '_extra')).join('')}</div>
+        </div>
+      </div>`;
+  }
+
+  document.getElementById('fMcpGroups').innerHTML = html;
   updateMcpCount();
   onTimerModeChange();
   document.getElementById('agentModal').style.display = 'flex';
 }
 
+window.togglePermDetail = function (modKey, btn) {
+  const el = document.getElementById(`permDetail_${modKey}`);
+  if (!el) return;
+  const open = el.classList.toggle('open');
+  if (btn) btn.textContent = open ? '收起 ▴' : '细项 ▾';
+};
+
+function syncModuleSegUI(modKey) {
+  const mod = ERP_PERM_MODULES.find(m => m.key === modKey);
+  const seg = document.getElementById(`seg_${modKey}`);
+  if (!mod || !seg) return;
+  const checkedSet = new Set(Array.from(document.querySelectorAll('.ag-mcp-chk:checked')).map(el => el.value));
+  const lv = getModulePermLevel(mod, checkedSet);
+  seg.querySelectorAll('.cc-seg-btn').forEach(btn => {
+    const bLv = btn.getAttribute('data-lv');
+    btn.classList.remove('active-off', 'active-read', 'active-write');
+    if (bLv === lv) btn.classList.add(`active-${lv}`);
+  });
+}
+
+window.setModulePerm = function (modKey, level) {
+  const mod = ERP_PERM_MODULES.find(m => m.key === modKey);
+  if (!mod) return;
+  const readSet = new Set(mod.read || []);
+  const writeSet = new Set(mod.write || []);
+  const allModIds = new Set([...readSet, ...writeSet]);
+  document.querySelectorAll('.ag-mcp-chk').forEach(cb => {
+    if (!allModIds.has(cb.value)) return;
+    if (level === 'off') cb.checked = false;
+    else if (level === 'read') cb.checked = readSet.has(cb.value);
+    else if (level === 'write') cb.checked = true;
+  });
+  ERP_PERM_MODULES.forEach(m => syncModuleSegUI(m.key));
+  updateMcpCount();
+};
+
+window.onSingleMcpChange = function () {
+  ERP_PERM_MODULES.forEach(m => syncModuleSegUI(m.key));
+  updateMcpCount();
+};
+
 function closeAgentModal() { document.getElementById('agentModal').style.display = 'none'; }
 function updateMcpCount() {
-  document.getElementById('mcpSelCount').textContent = `已勾选 ${document.querySelectorAll('.ag-mcp-chk:checked').length} 个 MCP 工具`;
+  const uniq = new Set(Array.from(document.querySelectorAll('.ag-mcp-chk:checked')).map(el => el.value));
+  document.getElementById('mcpSelCount').textContent = `已勾选 ${uniq.size} 项底层权限`;
 }
 function onTimerModeChange() {
   const mode = document.getElementById('fTimerMode').value;
@@ -1323,7 +1498,7 @@ async function saveAgentForm() {
     timer_enabled: document.getElementById('fTimerEnabled').checked,
     description: document.getElementById('fDesc').value.trim(),
     system_prompt: document.getElementById('fPrompt').value.trim(),
-    allowed_mcp_tools: Array.from(document.querySelectorAll('.ag-mcp-chk:checked')).map(el => el.value),
+    allowed_mcp_tools: Array.from(new Set(Array.from(document.querySelectorAll('.ag-mcp-chk:checked')).map(el => el.value))),
   };
   const url = editingAgentId ? `/api/agents/${encodeURIComponent(editingAgentId)}/update` : '/api/agents/create';
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
