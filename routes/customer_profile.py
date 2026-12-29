@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 
 from Sills.ai_agent_config import list_ai_agents
 from Sills.customer_profile import (
@@ -14,7 +14,11 @@ from Sills.customer_profile import (
     start_batch_customer_profiles,
     stop_batch_customer_profiles,
 )
-from Sills.db_mail_core import suggest_customer_mail_recipients
+from Sills.db_mail_core import (
+    get_unread_inbox_count,
+    mark_all_emails_read,
+    suggest_customer_mail_recipients,
+)
 from Sills.mail_sent_filter import (
     get_sent_filter_config,
     get_sent_restore_status,
@@ -99,6 +103,66 @@ def create_customer_profile_router(login_required) -> APIRouter:
             enable_web_research=enable_web_research,
         )
 
+    @router.post("/api/mail/compose/open-attachment")
+    async def api_mail_compose_open_attachment(
+        file: UploadFile = File(...),
+        current_user: dict = Depends(login_required),
+    ):
+        """将写邮件界面已选附件写入临时预览目录并用本机默认程序打开（不污染下载目录）。"""
+        import os
+        import re
+        import tempfile
+        from pathlib import Path
+
+        raw_name = os.path.basename(file.filename or "attachment")
+        safe_name = re.sub(r'[\\/:*?"<>|\r\n\t]+', "_", raw_name).strip("._ ") or "attachment"
+        preview_dir = Path(tempfile.gettempdir()) / "uni_mail_compose_preview"
+        preview_dir.mkdir(parents=True, exist_ok=True)
+        dest = preview_dir / safe_name
+        data = await file.read()
+        try:
+            dest.write_bytes(data)
+        except PermissionError:
+            # 若同名文件正被 Excel/Word 打开占用，换一个带时间戳的临时名
+            from datetime import datetime
+            stem = dest.stem
+            suf = dest.suffix
+            dest = preview_dir / f"{stem}_{datetime.now().strftime('%H%M%S')}{suf}"
+            dest.write_bytes(data)
+
+        try:
+            if hasattr(os, "startfile"):
+                os.startfile(str(dest))
+                return {"success": True, "path": str(dest), "message": f"已打开 {safe_name}"}
+            return {"success": False, "message": "当前系统不支持本地打开"}
+        except Exception as exc:
+            return {"success": False, "message": f"打开失败：{exc}"}
+
+    @router.get("/api/mail/unread-count")
+    async def api_mail_unread_count(
+        account_id: int | None = None,
+        current_user: dict = Depends(login_required),
+    ):
+        cnt = get_unread_inbox_count(account_id=account_id)
+        return {"success": True, "unread_count": cnt}
+
+    @router.post("/api/mail/mark-all-read")
+    async def api_mail_mark_all_read(
+        request: Request,
+        current_user: dict = Depends(login_required),
+    ):
+        data = await request.json() if await request.body() else {}
+        acc_raw = data.get("account_id")
+        acc_id = int(acc_raw) if acc_raw not in (None, "", 0, "0") else None
+        updated = mark_all_emails_read(account_id=acc_id)
+        remaining = get_unread_inbox_count(account_id=acc_id)
+        return {
+            "success": True,
+            "updated_count": updated,
+            "unread_count": remaining,
+            "message": f"已将 {updated} 封未读邮件标记为已读",
+        }
+
     @router.get("/api/mail/recipient-suggest")
     async def api_mail_recipient_suggest(
         q: str = "",
@@ -138,5 +202,37 @@ def create_customer_profile_router(login_required) -> APIRouter:
     @router.get("/api/mail/restore-inbox-sent/status")
     async def api_mail_restore_inbox_sent_status(current_user: dict = Depends(login_required)):
         return {"success": True, "state": get_sent_restore_status()}
+
+    @router.get("/api/mail/contact-aliases")
+    async def api_mail_contact_aliases_get(current_user: dict = Depends(login_required)):
+        from Sills.db_mail_core import get_mail_contact_aliases
+        aliases = get_mail_contact_aliases()
+        items = [{"email": k, "name": v} for k, v in sorted(aliases.items(), key=lambda x: x[0])]
+        return {"success": True, "aliases": aliases, "items": items}
+
+    @router.post("/api/mail/contact-aliases")
+    async def api_mail_contact_aliases_set(request: Request, current_user: dict = Depends(login_required)):
+        from Sills.db_mail_core import set_mail_contact_alias
+        data = await request.json() if await request.body() else {}
+        return set_mail_contact_alias(
+            email_addr=str(data.get("email") or ""),
+            display_name=str(data.get("name") or ""),
+        )
+
+    @router.delete("/api/mail/contact-aliases")
+    async def api_mail_contact_aliases_delete(
+        email: str = "",
+        request: Request = None,
+        current_user: dict = Depends(login_required),
+    ):
+        from Sills.db_mail_core import set_mail_contact_alias
+        target = (email or "").strip()
+        if not target and request is not None:
+            try:
+                body = await request.json()
+                target = str((body or {}).get("email") or "").strip()
+            except Exception:
+                pass
+        return set_mail_contact_alias(email_addr=target, display_name="")
 
     return router

@@ -168,8 +168,20 @@ async def lifespan(app: FastAPI):
     # 检查并恢复中断的邮件任务
     resume_interrupted_tasks()
 
+    # 启动后端全局定时增量收信守护线程（切到其他功能区也能自动拉新邮件）
+    try:
+        from Sills.mail_service import start_background_mail_refresh
+        start_background_mail_refresh()
+    except Exception as _me:
+        print(f"[Startup] 启动后台自动收信线程失败: {_me}")
+
     yield
-    # Shutdown (如果需要清理资源，可以在这里添加)
+    # Shutdown
+    try:
+        from Sills.mail_service import stop_background_mail_refresh
+        stop_background_mail_refresh()
+    except Exception:
+        pass
 
 
 app = FastAPI(lifespan=lifespan)
@@ -395,6 +407,9 @@ from routes.requirement_ai import create_requirement_ai_router
 app.include_router(create_requirement_ai_router(login_required))
 from routes.customer_profile import create_customer_profile_router
 app.include_router(create_customer_profile_router(login_required))
+
+from routes.marketing_mail import create_marketing_mail_router
+app.include_router(create_marketing_mail_router(login_required))
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request, current_user: dict = Depends(get_current_user)):
@@ -5088,7 +5103,7 @@ async def api_mail_account_current(current_user: dict = Depends(login_required))
 
 
 @app.get("/api/mail/account/{account_id}")
-async def api_mail_account_get(account_id: int, current_user: dict = Depends(login_required)):
+async def api_mail_account_get(account_id: str, current_user: dict = Depends(login_required)):
     """获取指定邮件账户配置"""
     config = get_mail_account_by_id(account_id)
     if not config:
@@ -5414,7 +5429,7 @@ async def api_mail_account_switch(
 
 @app.delete("/api/mail/account/{account_id}")
 async def api_mail_account_delete(
-    account_id: int,
+    account_id: str,
     current_user: dict = Depends(login_required)
 ):
     """删除邮件账户"""
@@ -6259,7 +6274,7 @@ async def api_mail_cleanup_duplicates(current_user: dict = Depends(login_require
 
 
 @app.post("/api/mail/account/{account_id}/clear")
-async def api_mail_clear_account(account_id: int, current_user: dict = Depends(login_required)):
+async def api_mail_clear_account(account_id: str, current_user: dict = Depends(login_required)):
     """清空指定账户的所有本地邮件"""
     from Sills.db_mail import clear_account_emails
     result = clear_account_emails(account_id)
