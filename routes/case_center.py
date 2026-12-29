@@ -25,6 +25,7 @@ from Sills.db_case import (
     close_case_strict,
     create_case,
     delete_case,
+    clear_pending_cases,
     find_case_by_mail_id,
     get_case_detail,
     get_case_stats,
@@ -402,6 +403,14 @@ def create_case_center_router(templates, login_required) -> APIRouter:
             return {"success": False, "message": "仅管理员（董事长）可删除记录"}
         ok, msg = delete_case(case_id, actor=current_user.get("emp_name") or "chairman")
         return {"success": ok, "message": msg, "stats": get_case_stats()}
+
+    @router.post("/api/cases/pending/clear")
+    async def api_cases_pending_clear(current_user: dict = Depends(login_required)):
+        """一键清空待转区全部待审记录（仅限管理员/董事长）。"""
+        if str(current_user.get("rule") or "") not in ("3", "0"):
+            return {"success": False, "message": "仅管理员（董事长）可清空待转区"}
+        ok, msg, cleared = clear_pending_cases()
+        return {"success": ok, "message": msg, "cleared": cleared, "stats": get_case_stats()}
 
     @router.post("/api/case/{case_id}/close")
     async def api_case_close(case_id: str, request: Request, current_user: dict = Depends(login_required)):

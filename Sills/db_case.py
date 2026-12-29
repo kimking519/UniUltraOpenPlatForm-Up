@@ -534,6 +534,21 @@ def delete_case(case_id: str, actor: str = "chairman") -> tuple[bool, str]:
     return True, f"已删除跟单 {case_id}（{title_txt[:30]}）"
 
 
+def clear_pending_cases() -> tuple[bool, str, int]:
+    """一键清空待转区（仅删除 status='pending_review' 的待审记录及其时间轴，绝不触碰正式/归档跟单）。"""
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT case_id FROM uni_case WHERE status = 'pending_review'")
+            rows = cur.fetchall()
+            ids = [r["case_id"] if isinstance(r, dict) else r[0] for r in rows]
+            if not ids:
+                return True, "待转区本来就是空的", 0
+            cur.execute("DELETE FROM uni_case_event WHERE case_id = ANY(%s)", (ids,))
+            cur.execute("DELETE FROM uni_case WHERE status = 'pending_review'")
+        conn.commit()
+    return True, f"已清空待转区全部 {len(ids)} 条记录", len(ids)
+
+
 def update_case_fields(case_id: str, updates: dict[str, Any]) -> Optional[dict[str, Any]]:
     """通用更新 Case 字段（阶段、自定义步骤、关联报价编号、任务列表、财务/跟单确认状态等）。"""
     json_fields = {

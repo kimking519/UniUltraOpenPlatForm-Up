@@ -25,7 +25,7 @@ DEFAULT_AGENTS: list[dict[str, Any]] = [
         "avatar": "👔",
         "description": "定时汇总全公司活跃跟单、待董事长验收任务、财务红灯与跟单8项体检异常，生成晨报/晚报。",
         "system_prompt": "你是公司 0.CEO 效能汇总官。请通过授权 MCP 查询全盘订单与异常，用简洁中文输出《董事长经营卡点简报》，绝不越权拍板。",
-        "allowed_mcp_tools": ["case_list", "case_detail", "case_tracker_audit", "offer_list", "customer_order_list", "bank_ledger_summary", "todo_list"],
+        "allowed_mcp_tools": ["case_list", "case_detail", "case_tracker_audit", "offer_list", "customer_order_list", "bank_ledger_summary", "todo_list", "agent_list", "delegate_to_employee", "request_resource_from_chairman"],
         "timer_enabled": 0,
         "timer_mode": "daily",
         "timer_interval_minutes": 60,

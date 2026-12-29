@@ -190,10 +190,16 @@ def run_agent_via_mcp(
     base_url = str(acc.get("base_url") or meta_def.get("default_base_url") or "").strip().rstrip("/")
     model = str(acc.get("model") or meta_def.get("default_model") or "").strip()
 
-    # 若员工绑定的是无 API Key 的 AGY CLI 模式，走 call_active_ai_agent（允许调用白名单 MCP 工具）
+    # 若员工绑定的是无 API Key 的 AGY CLI 模式，走 call_active_ai_agent（允许调用白名单 MCP 工具，含 extra_tools 编排工具）
     if provider == "agy" and not api_key:
+        extra_names = [
+            ((et.get("function") or {}).get("name") or "").strip()
+            for et in (extra_tools or [])
+            if ((et.get("function") or {}).get("name") or "").strip()
+        ]
+        effective_whitelist = list(dict.fromkeys(list(allowed_tools or []) + extra_names))
         ok, txt, meta = call_active_ai_agent(
-            system_prompt=system_prompt + f"\n当前被授权的 MCP 工具白名单：{', '.join(allowed_tools) or '无'}",
+            system_prompt=system_prompt + f"\n当前被授权的 MCP 工具白名单：{', '.join(effective_whitelist) or '无'}",
             user_prompt=user_prompt,
             max_tokens=3000,
             timeout=150,

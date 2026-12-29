@@ -446,3 +446,34 @@ def register_case_tools(mcp: MCPServer, role: str = "readonly") -> None:
                 reason=reason,
             )
             return {"success": ok, "message": msg, "case_id": (updated or {}).get("case_id", ""), "stage": (updated or {}).get("stage", "")}
+
+        @mcp.tool()
+        def delegate_to_employee(case_id: str, agent_id: str, instruction: str, reason: str = "") -> dict[str, Any]:
+            """由 AI CEO 亲自指派一名在岗下属 AI 员工（如 AGT-2-SALES / AGT-4-BUY / AGT-5-FIN / AGT-6-TRACK）立刻按其 MCP 白名单执行子任务，并实时返回执行结果与写回跟单时间轴。"""
+            from Sills.case_agents import delegate_subordinate_for_case
+            return call_sills(
+                delegate_subordinate_for_case,
+                case_id=case_id,
+                agent_id=agent_id,
+                instruction=instruction,
+                reason=reason,
+            )
+
+        @mcp.tool()
+        def request_resource_from_chairman(
+            case_id: str,
+            request_type: str,
+            target_role: str,
+            reason: str,
+            missing_mcps: list[str] | None = None,
+        ) -> dict[str, Any]:
+            """当公司缺少对应岗位、岗位已停用或下属缺少完成任务所需的 MCP 工具时，由 AI CEO 向董事长登记资源/权限申请并写入跟单时间轴。"""
+            from Sills.case_agents import record_ceo_resource_request
+            return call_sills(
+                record_ceo_resource_request,
+                case_id=case_id,
+                request_type=request_type,
+                target_role=target_role,
+                missing_mcps=missing_mcps or [],
+                reason=reason,
+            )
