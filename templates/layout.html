@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="{{ url_for('static', path='/images/unicorn_icon.png') }}?v=20261229b">
     <!-- Prevent flash on theme load - must be before CSS -->
     <script>
         (function() {
@@ -84,14 +85,16 @@
         }
 
         .topbar-logo-icon {
-            width: 30px;
-            height: 30px;
+            width: 34px;
+            height: 34px;
             border-radius: 8px;
+            padding: 1px;
+            background: #ffffff;
             display: flex;
             align-items: center;
             justify-content: center;
             overflow: hidden;
-            box-shadow: 0 2px 6px rgba(99, 102, 241, 0.24);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
             flex-shrink: 0;
         }
 
@@ -1107,7 +1110,7 @@
 
         <a href="/" class="topbar-brand">
             <div class="topbar-logo-icon">
-                <img src="{{ url_for('static', path='/images/unicorn_icon.png') }}" alt="Unicorn Logo">
+                <img src="{{ url_for('static', path='/images/unicorn_icon.png') }}?v=20261229b" alt="Unicorn Logo">
             </div>
             <span class="topbar-logo-text">UniUltra</span>
         </a>
@@ -1154,6 +1157,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
                 </svg>
                 <span>邮件中心</span>
+                <span id="globalMailUnreadBadge" class="topbar-mail-badge" style="display:none;" title="未读邮件数"></span>
             </a>
 
             <a href="/bank" data-nav-link class="topbar-link {% if active_page == 'bank' %}active{% endif %}">
@@ -1311,7 +1315,7 @@
             <a href="/offer" data-nav-link class="topbar-dd-item {% if active_page == 'offer' %}active{% endif %}"><span>报价订单</span></a>
             <a href="/order_manager" data-nav-link class="topbar-dd-item {% if active_page == 'order_manager' %}active{% endif %}"><span>客户订单</span></a>
             <a href="/buy" data-nav-link class="topbar-dd-item {% if active_page == 'buy' %}active{% endif %}"><span>采购管理</span></a>
-            <a href="/mail" data-nav-link class="topbar-dd-item {% if active_page == 'mail' %}active{% endif %}"><span>邮件中心</span></a>
+            <a href="/mail" data-nav-link class="topbar-dd-item {% if active_page == 'mail' %}active{% endif %}"><span>邮件中心</span><span id="mobileMailUnreadBadge" class="topbar-mail-badge" style="display:none;"></span></a>
             <a href="/bank" data-nav-link class="topbar-dd-item {% if active_page == 'bank' %}active{% endif %}"><span>银行流水</span></a>
         </div>
         <div class="topbar-mobile-sec">基础档案</div>
@@ -2319,6 +2323,63 @@ body {
                 window.open(target, '_blank');
             }
         }
+
+        /* 顶部导航「邮件中心」未读数红色角标 */
+        (function initGlobalMailUnreadBadge() {
+            const style = document.createElement('style');
+            style.textContent = `
+                .topbar-mail-badge {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    min-width: 18px;
+                    height: 17px;
+                    padding: 0 5px;
+                    margin-left: 3px;
+                    border-radius: 999px;
+                    background: #ef4444;
+                    color: #ffffff;
+                    font-size: 0.68rem;
+                    font-weight: 700;
+                    line-height: 1;
+                    font-variant-numeric: tabular-nums;
+                    box-shadow: 0 1px 4px rgba(239, 68, 68, 0.45);
+                    vertical-align: middle;
+                }
+            `;
+            document.head.appendChild(style);
+
+            async function refreshGlobalMailUnreadBadge() {
+                try {
+                    const res = await fetch('/api/mail/unread-count', { cache: 'no-store' });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    if (!data || !data.success) return;
+                    const cnt = Number(data.unread_count || 0);
+                    ['globalMailUnreadBadge', 'mobileMailUnreadBadge'].forEach(id => {
+                        const el = document.getElementById(id);
+                        if (!el) return;
+                        if (cnt > 0) {
+                            el.textContent = String(cnt);
+                            el.title = `有 ${cnt} 封未读邮件`;
+                            el.style.display = 'inline-flex';
+                        } else {
+                            el.textContent = '';
+                            el.style.display = 'none';
+                        }
+                    });
+                } catch (_) {}
+            }
+            window.refreshGlobalMailUnreadBadge = refreshGlobalMailUnreadBadge;
+
+            document.addEventListener('DOMContentLoaded', () => {
+                refreshGlobalMailUnreadBadge();
+                setInterval(refreshGlobalMailUnreadBadge, 30000);
+            });
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) refreshGlobalMailUnreadBadge();
+            });
+        })();
 
         (function initTopbarMultiWindow() {
             document.addEventListener('DOMContentLoaded', () => {
