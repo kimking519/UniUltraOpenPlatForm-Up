@@ -219,7 +219,9 @@ def start_restore_inbox_contacts_sent_mails(days: int = 180, include_cli_table: 
             if not cfg or not cfg.get("imap_server"):
                 raise RuntimeError("未配置有效的邮箱 IMAP 账号")
 
-            account_id = cfg.get("id")
+            account_id = str(cfg.get("account_id") or cfg.get("id") or "").strip()
+            if not account_id:
+                raise RuntimeError("未获取到当前邮箱账户的 account_id，请检查邮件账户配置")
             imap_client = IMAPClient(cfg)
             if not imap_client.connect():
                 raise RuntimeError("IMAP 连接失败，请检查邮箱设置与网络")
@@ -288,38 +290,89 @@ def start_restore_inbox_contacts_sent_mails(days: int = 180, include_cli_table: 
                     })
                 return
 
-            sent_folder_id = get_or_create_sent_folder(account_id)
             total_saved = 0
+            total_revived = 0
             fetch_batch = 50
             for idx in range(0, len(matched_uids), fetch_batch):
                 batch_uids = matched_uids[idx:idx + fetch_batch]
                 with _RESTORE_LOCK:
                     _RESTORE_STATE["message"] = f"正在下载命中邮件正文：{idx + 1}-{min(idx + fetch_batch, len(matched_uids))}/{len(matched_uids)}（已跳过 {len(skipped_uids)} 封开发信）"
                 emails = imap_client.fetch_emails_by_uid(sent_folder, batch_uids)
-                for em in emails:
-                    em["is_sent"] = 1
-                    em["is_draft"] = 0
-                    em["imap_folder"] = sent_folder
-                    em["account_id"] = account_id
-                    if sent_folder_id:
-                        em["folder_id"] = sent_folder_id
+                to_insert = []
                 if emails:
-                    saved_n = batch_save_emails(emails)
+                    with get_db_connection() as conn:
+                        for em in emails:
+                            em["is_sent"] = 1
+                            em["is_draft"] = 0
+                            em["imap_folder"] = sent_folder
+                            em["account_id"] = account_id
+                            em["folder_id"] = None
+
+                            uid_val = em.get("imap_uid")
+                            msg_id = (em.get("message_id") or "").strip() or None
+                            existing = None
+                            if uid_val is not None:
+                                existing = conn.execute(
+                                    """
+                                    SELECT id, account_id, is_deleted, is_sent
+                                    FROM uni_mail
+                                    WHERE imap_uid = ? AND imap_folder = ?
+                                      AND (account_id = ? OR account_id IS NULL)
+                                    LIMIT 1
+                                    """,
+                                    (uid_val, sent_folder, account_id),
+                                ).fetchone()
+                            if not existing and msg_id:
+                                existing = conn.execute(
+                                    """
+                                    SELECT id, account_id, is_deleted, is_sent
+                                    FROM uni_mail
+                                    WHERE message_id = ?
+                                    LIMIT 1
+                                    """,
+                                    (msg_id,),
+                                ).fetchone()
+
+                            if existing:
+                                ex_id, ex_acc, ex_del, ex_sent = existing[0], existing[1], existing[2], existing[3]
+                                if ex_acc != account_id or int(ex_del or 0) != 0 or int(ex_sent or 0) != 1:
+                                    conn.execute(
+                                        """
+                                        UPDATE uni_mail
+                                        SET account_id = ?, is_sent = 1, is_deleted = 0, deleted_at = NULL,
+                                            is_draft = 0, imap_uid = COALESCE(imap_uid, ?),
+                                            imap_folder = COALESCE(imap_folder, ?), folder_id = NULL
+                                        WHERE id = ?
+                                        """,
+                                        (account_id, uid_val, sent_folder, ex_id),
+                                    )
+                                    total_revived += 1
+                            else:
+                                to_insert.append(em)
+                        conn.commit()
+
+                if to_insert:
+                    saved_n = batch_save_emails(to_insert)
                     total_saved += saved_n
-                    with _RESTORE_LOCK:
-                        _RESTORE_STATE["saved_count"] = total_saved
+                with _RESTORE_LOCK:
+                    _RESTORE_STATE["saved_count"] = total_saved + total_revived
 
             try:
                 sync_mail_cli_links()
             except Exception:
                 pass
 
+            restored_total = total_saved + total_revived
             with _RESTORE_LOCK:
                 _RESTORE_STATE.update({
                     "running": False,
                     "status": "completed",
-                    "saved_count": total_saved,
-                    "message": f"恢复完成！共命中 {len(matched_uids)} 封联系人已发邮件，新入库 {total_saved} 封，已自动跳过 {len(skipped_uids)} 封群发开发信。",
+                    "saved_count": restored_total,
+                    "message": (
+                        f"恢复完成！共命中 {len(matched_uids)} 封联系人已发邮件，"
+                        f"恢复/入库 {restored_total} 封（新入库 {total_saved} 封，激活修复 {total_revived} 封），"
+                        f"已自动跳过 {len(skipped_uids)} 封群发开发信。"
+                    ),
                     "finished_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                 })
         except Exception as e:
