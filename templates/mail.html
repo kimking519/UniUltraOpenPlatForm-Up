@@ -2609,7 +2609,7 @@
         font-size: 11.5px !important;
     }
     .detail-att-menu-item {
-        font-size: 0.9575rem !important;
+        font-size: 1.02rem !important;
     }
     .last-refresh-pill,
     .sync-status,
@@ -3327,12 +3327,6 @@
                         <option value="1000">1000</option>
                     </select>
                 </div>
-                <button class="toolbar-btn" id="syncBtn" onclick="syncEmails()">
-                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                    </svg>
-                    同步
-                </button>
                 <button class="toolbar-btn" id="refreshBtn" onclick="syncNewEmails()" title="只获取新邮件">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
@@ -3350,18 +3344,6 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
                     </svg>
                     批量恢复 (<span id="selectedCountRestore">0</span>)
-                </button>
-                <button class="toolbar-btn" onclick="markAllEmailsRead()" id="markAllReadBtn" title="一键将收件箱全部未读邮件标记为已读" style="display: inline-flex; color: #059669; border-color: #10B981;">
-                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                    </svg>
-                    全部已读
-                </button>
-                <button class="toolbar-btn" onclick="batchDeleteMails()" id="batchDeleteBtn" style="display: inline-flex; color: #EF4444; border-color: #EF4444;">
-                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                    </svg>
-                    批量删除 (<span id="selectedCount">0</span>)
                 </button>
                 <button class="toolbar-btn" onclick="clearCurrentFolder()" id="clearFolderBtn" style="display: inline-flex; color: #EF4444; border-color: #EF4444;">
                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3488,8 +3470,16 @@
                                             <h3 class="ms-card-title">基础同步与发件撤回</h3>
                                             <p class="ms-card-desc">控制定时刷新频率、发件撤销缓冲时间与拉取时间跨度</p>
                                         </div>
-                                        <div id="syncRangeInfo" style="padding: 4px 10px; background: var(--bg-main); border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--text-muted);">
-                                            当前范围：<strong id="syncRangeText" style="color: var(--text-main);">最近 90 天</strong>
+                                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                            <div id="syncRangeInfo" style="padding: 4px 10px; background: var(--bg-main); border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--text-muted);">
+                                                当前范围：<strong id="syncRangeText" style="color: var(--text-main);">最近 90 天</strong>
+                                            </div>
+                                            <button class="btn btn-primary btn-sm" id="syncBtn" onclick="syncEmails()" style="display: inline-flex; align-items: center; gap: 5px;" title="按当前同步时间范围全量同步邮件">
+                                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                                                </svg>
+                                                同步
+                                            </button>
                                         </div>
                                     </div>
 
@@ -5829,8 +5819,11 @@
         if (ev) ev.stopPropagation();
         const sec = document.querySelector(`.mail-group-section[data-group="${groupKey}"]`);
         if (!sec) return;
-        sec.querySelectorAll('.mail-checkbox').forEach(cb => {
-            cb.checked = !!checked;
+        const cbs = Array.from(sec.querySelectorAll('.mail-checkbox'));
+        const anyChecked = cbs.some(cb => cb.checked);
+        const targetChecked = !anyChecked && cbs.length > 0;
+        cbs.forEach(cb => {
+            cb.checked = targetChecked;
         });
         updateSelectedCount();
     }
@@ -6028,12 +6021,15 @@
             menu.id = 'mailItemContextMenu';
             menu.className = 'detail-att-menu';
             menu.innerHTML = `
-                <button type="button" class="detail-att-menu-item" id="mailCtxDeleteBtn" style="color: #EF4444; font-weight: 500;" onclick="handleMailItemMenuAction('delete')">删除</button>
-                <button type="button" class="detail-att-menu-item" onclick="handleMailItemMenuAction('copy-id')">复制邮件ID</button>
-                <button type="button" class="detail-att-menu-item" onclick="handleMailItemMenuAction('copy-content')">复制邮件内容</button>
+                <div id="mailCtxHead" style="display:none;font-size:12px;font-weight:600;color:var(--text-muted);padding:4px 10px 5px;border-bottom:1px solid var(--border);margin-bottom:3px;"></div>
+                <button type="button" class="detail-att-menu-item" id="mailCtxMarkReadBtn" onclick="handleMailItemMenuAction('mark-read')">标记为已读</button>
+                <button type="button" class="detail-att-menu-item" id="mailCtxCopyIdBtn" onclick="handleMailItemMenuAction('copy-id')">复制邮件ID</button>
+                <button type="button" class="detail-att-menu-item" id="mailCtxCopyContentBtn" onclick="handleMailItemMenuAction('copy-content')">复制邮件内容</button>
                 <button type="button" class="detail-att-menu-item" id="mailCtxEditAliasBtn" onclick="handleMailItemMenuAction('edit-alias')">设置邮箱显示名称</button>
                 <button type="button" class="detail-att-menu-item" id="mailCtxReplyAllBtn" onclick="handleMailItemMenuAction('reply-all')">全部回复</button>
                 <button type="button" class="detail-att-menu-item" id="mailCtxFilterSenderBtn" onclick="handleMailItemMenuAction('filter-sender')">只显示当前发件人</button>
+                <div style="height:1px;background:var(--border);margin:4px 6px;"></div>
+                <button type="button" class="detail-att-menu-item" id="mailCtxDeleteBtn" style="color: #EF4444; font-weight: 500;" onclick="handleMailItemMenuAction('delete')">删除</button>
             `;
             document.body.appendChild(menu);
             document.addEventListener('click', (e) => {
@@ -6049,28 +6045,56 @@
         event.stopPropagation();
         const menu = ensureMailItemContextMenuEl();
         const pureFromAddr = (fromAddr || '').trim();
-        activeMailItemMenuState = { mailId, isDraft: !!isDraft, fromAddr: pureFromAddr };
+        const checkedIds = Array.from(document.querySelectorAll('.mail-checkbox:not(#selectAll):checked'))
+            .map(cb => Number(cb.dataset.id))
+            .filter(id => !isNaN(id) && id > 0);
+        const isBatch = checkedIds.length > 1 && checkedIds.includes(Number(mailId));
+        const targetIds = isBatch ? checkedIds : [Number(mailId)];
+        activeMailItemMenuState = { mailId, isDraft: !!isDraft, fromAddr: pureFromAddr, isBatch, targetIds };
 
-        const deleteBtn = document.getElementById('mailCtxDeleteBtn');
-        if (deleteBtn) {
-            deleteBtn.textContent = currentFolder === 'trash' ? '彻底删除' : '删除';
+        const headEl = document.getElementById('mailCtxHead');
+        if (headEl) {
+            if (isBatch) {
+                headEl.textContent = `批量操作（已选 ${targetIds.length} 封邮件）`;
+                headEl.style.display = 'block';
+            } else {
+                headEl.style.display = 'none';
+            }
         }
-        const replyAllBtn = document.getElementById('mailCtxReplyAllBtn');
-        if (replyAllBtn) {
-            replyAllBtn.style.display = isDraft ? 'none' : 'block';
+        const markReadBtn = document.getElementById('mailCtxMarkReadBtn');
+        if (markReadBtn) {
+            markReadBtn.style.display = isDraft ? 'none' : 'block';
+            markReadBtn.textContent = isBatch ? `标记为已读 (${targetIds.length})` : '标记为已读';
         }
-        const filterSenderBtn = document.getElementById('mailCtxFilterSenderBtn');
-        if (filterSenderBtn) {
-            filterSenderBtn.style.display = (currentFolder === 'inbox' && !!pureFromAddr) ? 'block' : 'none';
+        const copyIdBtn = document.getElementById('mailCtxCopyIdBtn');
+        if (copyIdBtn) {
+            copyIdBtn.textContent = isBatch ? `复制全部邮件ID (${targetIds.length})` : '复制邮件ID';
+        }
+        const copyContentBtn = document.getElementById('mailCtxCopyContentBtn');
+        if (copyContentBtn) {
+            copyContentBtn.style.display = isBatch ? 'none' : 'block';
         }
         const editAliasBtn = document.getElementById('mailCtxEditAliasBtn');
         if (editAliasBtn) {
-            editAliasBtn.style.display = (!isDraft && !!pureFromAddr) ? 'block' : 'none';
+            editAliasBtn.style.display = (!isBatch && !isDraft && !!pureFromAddr) ? 'block' : 'none';
+        }
+        const replyAllBtn = document.getElementById('mailCtxReplyAllBtn');
+        if (replyAllBtn) {
+            replyAllBtn.style.display = (!isBatch && !isDraft) ? 'block' : 'none';
+        }
+        const filterSenderBtn = document.getElementById('mailCtxFilterSenderBtn');
+        if (filterSenderBtn) {
+            filterSenderBtn.style.display = (!isBatch && currentFolder === 'inbox' && !!pureFromAddr) ? 'block' : 'none';
+        }
+        const deleteBtn = document.getElementById('mailCtxDeleteBtn');
+        if (deleteBtn) {
+            const baseDel = currentFolder === 'trash' ? '彻底删除' : '删除';
+            deleteBtn.textContent = isBatch ? `${baseDel} (${targetIds.length})` : baseDel;
         }
 
         menu.style.display = 'flex';
-        const menuW = menu.offsetWidth || 152;
-        const menuH = menu.offsetHeight || 120;
+        const menuW = menu.offsetWidth || 168;
+        const menuH = menu.offsetHeight || 180;
         const left = Math.max(8, Math.min(event.clientX, window.innerWidth - menuW - 8));
         const top = Math.max(8, Math.min(event.clientY, window.innerHeight - menuH - 8));
         menu.style.left = left + 'px';
@@ -6081,10 +6105,59 @@
         const st = activeMailItemMenuState;
         closeMailItemContextMenu();
         if (!st || !st.mailId) return;
-        const { mailId, isDraft } = st;
+        await new Promise(resolve => setTimeout(resolve, 20));
+        const { mailId, isDraft, isBatch, targetIds } = st;
+        const ids = (Array.isArray(targetIds) && targetIds.length) ? targetIds : [Number(mailId)];
 
-        if (action === 'delete') {
+        if (action === 'mark-read') {
             try {
+                let okCnt = 0;
+                await Promise.all(ids.map(async (id) => {
+                    try {
+                        const r = await fetch(`/api/mail/${id}/read`, { method: 'POST' });
+                        const d = await r.json();
+                        if (d.success !== false) okCnt++;
+                    } catch (_) {}
+                }));
+                if (typeof showToast === 'function') {
+                    showToast(isBatch ? `已将 ${okCnt} 封邮件标记为已读` : '已标记为已读', 'success');
+                }
+                loadEmails();
+                loadInboxCount();
+                if (typeof window.refreshGlobalMailUnreadBadge === 'function') window.refreshGlobalMailUnreadBadge();
+            } catch (err) {
+                if (typeof showToast === 'function') showToast('标记已读失败: ' + err.message, 'error');
+            }
+        } else if (action === 'delete') {
+            try {
+                if (isBatch) {
+                    if (currentFolder === 'trash') {
+                        if (!confirm(`确定要永久删除选中的 ${ids.length} 封邮件吗？此操作不可恢复！`)) return;
+                        await Promise.all(ids.map(id => fetch(`/api/mail/${id}/permanent`, { method: 'DELETE' }).catch(() => {})));
+                    } else {
+                        const res = await fetch('/api/mail/batch-delete', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ ids })
+                        });
+                        const data = await res.json();
+                        if (!data.success) {
+                            if (typeof showToast === 'function') showToast('批量删除失败', 'error');
+                            return;
+                        }
+                    }
+                    if (ids.includes(Number(currentMailId)) && typeof closeDetailPanel === 'function') {
+                        closeDetailPanel();
+                    }
+                    if (typeof showToast === 'function') {
+                        showToast(currentFolder === 'trash' ? `已彻底删除 ${ids.length} 封邮件` : `已将 ${ids.length} 封邮件移入回收站`, 'success');
+                    }
+                    loadEmails();
+                    loadInboxCount();
+                    loadTrashCount();
+                    loadDraftCount();
+                    return;
+                }
                 let ok = false;
                 if (currentFolder === 'trash') {
                     if (!confirm('确定要永久删除这封邮件吗？此操作不可恢复！')) return;
@@ -6115,7 +6188,7 @@
                 if (typeof showToast === 'function') showToast('删除失败: ' + err.message, 'error');
             }
         } else if (action === 'copy-id') {
-            const idText = String(mailId);
+            const idText = isBatch ? ids.join(', ') : String(mailId);
             try {
                 if (navigator.clipboard && navigator.clipboard.writeText) {
                     await navigator.clipboard.writeText(idText);
@@ -6129,7 +6202,9 @@
                     document.execCommand('copy');
                     ta.remove();
                 }
-                if (typeof showToast === 'function') showToast(`已复制邮件 ID: ${idText}`, 'success');
+                if (typeof showToast === 'function') {
+                    showToast(isBatch ? `已复制 ${ids.length} 个邮件 ID` : `已复制邮件 ID: ${idText}`, 'success');
+                }
             } catch (err) {
                 if (typeof showToast === 'function') showToast('复制失败: ' + err.message, 'error');
             }
@@ -9045,10 +9120,16 @@
     // Toggle select all checkboxes
     function toggleSelectAll() {
         const selectAllCheckbox = document.getElementById('selectAll');
-        const checkboxes = document.querySelectorAll('.mail-checkbox:not(#selectAll)');
+        const checkboxes = Array.from(document.querySelectorAll('.mail-checkbox:not(#selectAll)'));
+        const anyChecked = checkboxes.some(cb => cb.checked);
+        const targetChecked = !anyChecked && checkboxes.length > 0;
         checkboxes.forEach(cb => {
-            cb.checked = selectAllCheckbox.checked;
+            cb.checked = targetChecked;
         });
+        if (selectAllCheckbox) {
+            selectAllCheckbox.checked = targetChecked;
+            selectAllCheckbox.indeterminate = false;
+        }
         updateSelectedCount();
     }
 

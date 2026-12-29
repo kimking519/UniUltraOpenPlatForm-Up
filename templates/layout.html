@@ -2425,6 +2425,46 @@ body {
                 });
             });
         })();
+
+        // ==================== 全站列表 Ctrl+左键 切换选中当前行（方案 A） ====================
+        (function initGlobalCtrlRowSelect() {
+            const IGNORE_SELECTOR = [
+                'a', 'button', 'input', 'select', 'textarea', 'label',
+                '.mpn-clickable', '.status-badge', '.copy-btn',
+                '.mpn-copy-hist-btn', '.mpn-history-hint'
+            ].join(', ');
+
+            document.addEventListener('click', function (e) {
+                if (!(e.ctrlKey || e.metaKey) || e.button !== 0 || e.shiftKey || e.altKey) return;
+                const target = e.target;
+                if (!target || !target.closest) return;
+                if (target.closest(IGNORE_SELECTOR)) return;
+
+                // 1. 邮件中心列表项 (.mail-item)
+                const mailItem = target.closest('.mail-item');
+                if (mailItem) {
+                    const cb = mailItem.querySelector('.mail-checkbox');
+                    if (!cb) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    cb.checked = !cb.checked;
+                    if (typeof updateSelectedCount === 'function') updateSelectedCount();
+                    try { window.getSelection()?.removeAllRanges(); } catch (_) {}
+                    return;
+                }
+
+                // 2. 通用数据表格行 (报价/客户订单/采购/银行流水/客户/供应商等)
+                const tr = target.closest('tbody tr');
+                if (!tr) return;
+                const cb = tr.querySelector('.row-checkbox, .vendor-row-checkbox, td.checkbox-col input[type="checkbox"]');
+                if (!cb || cb.disabled) return;
+                e.preventDefault();
+                e.stopPropagation();
+                cb.checked = !cb.checked;
+                cb.dispatchEvent(new Event('change', { bubbles: true }));
+                try { window.getSelection()?.removeAllRanges(); } catch (_) {}
+            }, true);
+        })();
     </script>
 </body>
 

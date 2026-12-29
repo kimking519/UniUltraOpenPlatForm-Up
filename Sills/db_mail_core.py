@@ -179,7 +179,7 @@ def get_mail_list(page: int = 1, limit: int = 20, is_sent: int = 0,
 
     # 列表视图只查询必要字段，避免加载大字段（content, html_content），并关联客户全名与名称
     select_fields = (
-        "m.id, m.subject, m.from_addr, m.from_name, m.to_addr, m.received_at, m.sent_at, "
+        "m.id, m.subject, m.from_addr, m.from_name, m.to_addr, m.cc_addr, m.received_at, m.sent_at, "
         "m.is_sent, m.is_read, m.message_id, m.account_id, m.folder_id, m.cli_id, "
         "LEFT(COALESCE(m.content, ''), 4000) AS content_preview, "
         "COALESCE(c.cli_name, '') AS cli_name, COALESCE(c.cli_full_name, '') AS cli_full_name"
