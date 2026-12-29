@@ -175,6 +175,13 @@ async def lifespan(app: FastAPI):
     except Exception as _me:
         print(f"[Startup] 启动后台自动收信线程失败: {_me}")
 
+    # 启动低频系统性能健康度监控守护线程（15s 低开销采样）
+    try:
+        from Sills.perf_monitor import start_perf_monitor
+        start_perf_monitor()
+    except Exception as _pe:
+        print(f"[Startup] 启动性能健康度监控失败: {_pe}")
+
     yield
     # Shutdown
     try:
@@ -185,6 +192,23 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+
+# 超轻量请求耗时中间件：仅对 >=500ms 慢接口写入内存环形缓冲（跳过静态资源与 SSE 流）
+import time as _perf_time
+@app.middleware("http")
+async def perf_timing_middleware(request: Request, call_next):
+    path = request.url.path
+    if path.startswith("/static/") or path in ("/api/operator/chat", "/api/perf/jank"):
+        return await call_next(request)
+    t0 = _perf_time.perf_counter()
+    response = await call_next(request)
+    dur_ms = (_perf_time.perf_counter() - t0) * 1000.0
+    try:
+        from Sills.perf_monitor import record_request_timing
+        record_request_timing(request.method, path, response.status_code, dur_ms)
+    except Exception:
+        pass
+    return response
 
 # 内部服务API密钥（用于skill调用绕过认证）
 INTERNAL_API_KEY = os.environ.get("INTERNAL_API_KEY", "dev-local-key")
@@ -410,6 +434,8 @@ app.include_router(create_customer_profile_router(login_required))
 
 from routes.marketing_mail import create_marketing_mail_router
 app.include_router(create_marketing_mail_router(login_required))
+from routes.perf_health import create_perf_health_router
+app.include_router(create_perf_health_router(login_required))
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request, current_user: dict = Depends(get_current_user)):

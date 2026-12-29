@@ -2465,6 +2465,55 @@ body {
                 try { window.getSelection()?.removeAllRanges(); } catch (_) {}
             }, true);
         })();
+
+        // ==================== 超轻量前端主线程卡顿探针（PerformanceObserver longtask，零轮询） ====================
+        (function initPerfJankProbe() {
+            if (typeof PerformanceObserver === 'undefined') return;
+            const supported = PerformanceObserver.supportedEntryTypes || [];
+            if (!supported.includes('longtask')) return;
+
+            const isWebView2 = !!(window.chrome && window.chrome.webview) || /Edg\//.test(navigator.userAgent) && window.outerHeight === window.innerHeight;
+            const clientTag = (window.chrome && window.chrome.webview) ? 'UniUltra.exe' : (isWebView2 ? 'UniUltra.exe' : 'browser');
+            let buf = [];
+
+            function flushJanks() {
+                if (!buf.length) return;
+                const payload = JSON.stringify({ events: buf.splice(0, 30) });
+                try {
+                    if (navigator.sendBeacon) {
+                        const blob = new Blob([payload], { type: 'application/json' });
+                        navigator.sendBeacon('/api/perf/jank', blob);
+                    } else {
+                        fetch('/api/perf/jank', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
+                    }
+                } catch (_) {}
+            }
+
+            try {
+                const obs = new PerformanceObserver((list) => {
+                    for (const entry of list.getEntries()) {
+                        if (entry.duration >= 100) {
+                            const now = new Date();
+                            const pad = n => String(n).padStart(2, '0');
+                            const ts = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+                            buf.push({
+                                ts,
+                                page: location.pathname || '/',
+                                duration_ms: Math.round(entry.duration * 10) / 10,
+                                client: clientTag,
+                            });
+                            if (buf.length >= 10) flushJanks();
+                        }
+                    }
+                });
+                obs.observe({ type: 'longtask', buffered: false });
+            } catch (_) { return; }
+
+            setInterval(flushJanks, 30000);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden') flushJanks();
+            });
+        })();
     </script>
 </body>
 
