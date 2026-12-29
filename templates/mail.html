@@ -1038,7 +1038,7 @@
     }
 
     #composeSubject {
-        font-weight: 600;
+        font-weight: 400;
         font-size: 0.8975rem;
     }
 
@@ -2388,10 +2388,15 @@
         cursor: pointer;
     }
 
-    /* 邮件列表顶部工具栏（整体 +15%） */
+    /* 邮件列表顶部工具栏（整体 +15%，白天模式纯白底色） */
     .mail-toolbar.mail-list-header {
         padding: 0.62rem 0.9rem;
         gap: 0.52rem;
+        background: #ffffff;
+    }
+
+    [data-theme="dark"] .mail-toolbar.mail-list-header {
+        background: var(--card-bg);
     }
 
     .mail-toolbar.mail-list-header .select-all-label,
@@ -2472,22 +2477,27 @@
         font-size: 0.8175rem !important;
     }
     .compose-panel .compose-field {
-        padding: 0.48rem 1.1rem !important;
-        min-height: 44px !important;
+        padding: 0.35rem 1.25rem !important;
+        min-height: 42px !important;
     }
     .compose-panel .compose-field-label {
-        width: 64px !important;
-        font-size: 0.9075rem !important;
+        width: 66px !important;
+        margin-right: 8px;
+        font-size: 0.88rem !important;
     }
     .compose-panel .compose-field input {
-        font-size: 0.9175rem !important;
+        padding: 0 8px !important;
+        height: 32px !important;
+        line-height: 32px !important;
+        font-size: 0.9rem !important;
     }
     .compose-panel #composeSubject {
-        font-size: 0.9475rem !important;
+        font-size: 0.92rem !important;
     }
     .compose-panel .compose-field .field-toggle {
-        font-size: 0.8375rem !important;
+        font-size: 0.8rem !important;
         padding: 3px 10px !important;
+        line-height: 1.35 !important;
     }
     .compose-panel .compose-attachments-top .attachment-item {
         font-size: 0.8575rem !important;
@@ -2528,8 +2538,12 @@
     .compose-panel .compose-footer-hint {
         font-size: 0.8375rem !important;
     }
+    .compose-panel .compose-body-wrapper {
+        padding: 1.05rem 1.35rem !important;
+    }
     .compose-panel #composeBody {
         zoom: 1.15;
+        padding: 2px 4px;
     }
 
     /* 邮件详情面板 */
@@ -2583,7 +2597,7 @@
     }
     .mail-detail-panel .email-detail-body.plain-text {
         font-size: 0.9275rem !important;
-        line-height: 1.72 !important;
+        line-height: 1.58 !important;
     }
     .mail-group-header {
         font-size: 0.8975rem !important;
@@ -3337,6 +3351,12 @@
                     </svg>
                     批量恢复 (<span id="selectedCountRestore">0</span>)
                 </button>
+                <button class="toolbar-btn" onclick="markAllEmailsRead()" id="markAllReadBtn" title="一键将收件箱全部未读邮件标记为已读" style="display: inline-flex; color: #059669; border-color: #10B981;">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                    </svg>
+                    全部已读
+                </button>
                 <button class="toolbar-btn" onclick="batchDeleteMails()" id="batchDeleteBtn" style="display: inline-flex; color: #EF4444; border-color: #EF4444;">
                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
@@ -3593,6 +3613,21 @@
                                         <button class="btn btn-primary btn-sm" onclick="openAddAccountModal()">+ 添加账户</button>
                                     </div>
                                     <div id="accountList" class="account-list"></div>
+                                </div>
+
+                                <div class="ms-card">
+                                    <div class="ms-card-head">
+                                        <div>
+                                            <h3 class="ms-card-title">客户邮箱显示名称</h3>
+                                            <p class="ms-card-desc">为客户邮箱设置自定义名称，覆盖对方/网易邮箱中的原始名称，在列表、详情、阅读状态和写信联想中全局生效</p>
+                                        </div>
+                                        <button class="btn btn-primary btn-sm" onclick="openContactAliasModal('', '')">+ 设置名称</button>
+                                    </div>
+                                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+                                        <input type="text" id="contactAliasSearch" class="ms-input" placeholder="搜索邮箱地址或已设置的显示名称..." oninput="renderContactAliasList()" style="flex: 1; max-width: 340px;">
+                                        <span id="contactAliasCount" class="ms-hint">共 0 条</span>
+                                    </div>
+                                    <div id="contactAliasList" class="alias-list"></div>
                                 </div>
 
                                 <div class="ms-card">
@@ -4171,8 +4206,10 @@
                         <div class="email-sender-avatar" id="detailSenderAvatar">M</div>
                         <div class="email-sender-info">
                             <div class="email-sender-line">
-                                <strong id="detailFrom"></strong>
+                                <strong id="detailFromName" style="color: var(--text-main); font-size: 0.92rem; display: none;"></strong>
+                                <span id="detailFrom" style="color: var(--text-muted); font-size: 0.84rem;"></span>
                                 <button type="button" class="mail-copy-btn" onclick="copyEmailAddress(document.getElementById('detailFrom').textContent, event)" title="复制发件人邮箱">复制</button>
+                                <button type="button" class="mail-copy-btn" id="detailEditAliasBtn" onclick="openContactAliasModalFromDetail(event)" title="自定义此邮箱在 ERP 中的显示名称">改名</button>
                             </div>
                         </div>
                         <div class="email-sender-date">
@@ -4194,6 +4231,12 @@
                     </div>
                     <!-- 邮件详情附件栏 -->
                     <div id="detailAttachmentsBar" style="display: none; margin-top: 0.55rem; padding-top: 0.55rem; border-top: 1px dashed var(--border); align-items: center; flex-wrap: wrap; gap: 0.45rem;"></div>
+                    <!-- 已发送邮件：阅读状态汇总条（点击弹出逐人阅读状态详情） -->
+                    <div id="detailReadStatusBar" onclick="openMailReadStatusModal()" style="display: none; margin-top: 0.55rem; padding: 0.48rem 0.72rem; border-radius: 8px; background: var(--bg-main); border: 1px solid var(--border); align-items: center; gap: 0.85rem; font-size: 0.8rem; cursor: pointer; user-select: none;" title="点击查看每位收件人的详细阅读状态">
+                        <span style="color: var(--text-muted); font-weight: 500;">阅读状态</span>
+                        <span id="detailReadStatusSummary" style="display: inline-flex; align-items: center; gap: 0.8rem; color: var(--text-main);"></span>
+                        <span style="color: var(--text-muted); margin-left: auto; font-size: 0.78rem;">▸</span>
+                    </div>
                 </div>
                 <div id="mailAiAnalysisCard" style="display: none; margin: 0 0 0.75rem 0; padding: 0.85rem 1rem; border-radius: 10px; border: 1px solid rgba(99,102,241,0.3); background: rgba(99,102,241,0.06); font-size: 0.7975rem; line-height: 1.55;"></div>
                 <div class="email-detail-body" id="detailBody"></div>
@@ -4229,9 +4272,9 @@
             <input type="text" id="composeTo" name="mail_to_no_autofill" placeholder="输入邮箱或客户名联想（逗号分隔可填多个）" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other">
             <span class="field-toggle" onclick="toggleCcField()">抄送</span>
         </div>
-        <div class="compose-field hidden" id="ccField">
+        <div class="compose-field" id="ccField">
             <span class="compose-field-label">抄送</span>
-            <input type="text" id="composeCc" name="mail_cc_no_autofill" placeholder="输入邮箱或客户名联想（逗号分隔可填多个）" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other">
+            <input type="text" id="composeCc" name="mail_cc_no_autofill" placeholder="输入邮箱或客户名联想（空格或逗号分隔多个）" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other">
         </div>
         <div id="composeEmailSuggestBox" style="display:none;position:fixed;z-index:3200;min-width:300px;max-width:460px;max-height:min(460px, 62vh);overflow-y:auto;background:var(--card-bg,#ffffff);border:1px solid var(--border,#cbd5e1);border-radius:10px;box-shadow:0 12px 30px rgba(15,23,42,0.18);padding:4px;"></div>
         <div class="compose-field">
@@ -4436,73 +4479,403 @@
 
 <!-- Account Edit Modal -->
 <div class="modal" id="accountModal">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h2 id="accountModalTitle">添加账户</h2>
+    <div class="modal-content acc-modal-content">
+        <div class="modal-header acc-modal-header">
+            <div>
+                <h2 id="accountModalTitle" style="margin: 0; font-size: 1.05rem;">添加邮件账户</h2>
+                <p id="accountModalSubtitle" class="acc-modal-sub">配置 IMAP / SMTP 发信与收信参数，支持常见邮箱一键填充</p>
+            </div>
             <button class="modal-close" onclick="closeModal('accountModal')">
                 <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                 </svg>
             </button>
         </div>
-        <div class="modal-body">
+        <div class="modal-body acc-modal-body">
             <input type="hidden" id="editAccountId">
-            <div class="form-group">
-                <label>账户名称</label>
-                <input type="text" id="accountName" placeholder="例如：工作邮箱">
+
+            <div class="acc-section">
+                <div class="acc-section-title">基本信息</div>
+                <div class="acc-grid-2">
+                    <div class="acc-field">
+                        <label for="accountName">发件显示名称（账户名）</label>
+                        <input type="text" id="accountName" placeholder="例如：Joy Kim / Hong Kong Unicorn">
+                        <span class="acc-field-hint">发邮件时对方看到的发件人名称</span>
+                    </div>
+                    <div class="acc-field">
+                        <label for="mailType">邮箱服务商预设</label>
+                        <select id="mailType" onchange="fillMailPresets()">
+                            <option value="">自动/手动配置...</option>
+                            <option value="netease_qiye">网易企业邮箱</option>
+                            <option value="163">163 邮箱</option>
+                            <option value="126">126 邮箱</option>
+                            <option value="qq">QQ 邮箱</option>
+                            <option value="qq_qiye">QQ 企业邮箱</option>
+                            <option value="gmail">Gmail</option>
+                            <option value="outlook">Outlook / Office 365</option>
+                            <option value="custom">自定义</option>
+                        </select>
+                        <span class="acc-field-hint">选择后自动填充下方服务器与端口</span>
+                    </div>
+                </div>
             </div>
-            <div class="form-group">
-                <label>邮箱类型</label>
-                <select id="mailType" onchange="fillMailPresets()">
-                    <option value="">请选择...</option>
-                    <option value="163">163邮箱</option>
-                    <option value="126">126邮箱</option>
-                    <option value="qq">QQ邮箱</option>
-                    <option value="netease_qiye">网易企业邮箱</option>
-                    <option value="qq_qiye">QQ企业邮箱</option>
-                    <option value="gmail">Gmail</option>
-                    <option value="outlook">Outlook</option>
-                    <option value="custom">自定义</option>
-                </select>
+
+            <div class="acc-section">
+                <div class="acc-section-title">登录凭证</div>
+                <div class="acc-grid-2">
+                    <div class="acc-field">
+                        <label for="mailUsername">邮箱地址（用户名）<span class="acc-req">*</span></label>
+                        <input type="text" id="mailUsername" placeholder="your@company.com" autocomplete="username">
+                    </div>
+                    <div class="acc-field">
+                        <label for="mailPassword">密码 / 客户端授权码</label>
+                        <div class="acc-pwd-wrap">
+                            <input type="password" id="mailPassword" placeholder="输入邮箱密码或授权码" autocomplete="new-password">
+                            <button type="button" class="acc-pwd-toggle" id="accPwdToggleBtn" onclick="toggleAccountPasswordVisibility()" title="显示/隐藏密码">
+                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <span class="acc-field-hint" id="mailPasswordHint">企业邮箱或 QQ/163 邮箱请填写客户端授权码</span>
+                    </div>
+                </div>
             </div>
-            <div class="form-group">
-                <label>SMTP 服务器</label>
-                <input type="text" id="smtpServer" placeholder="smtp.example.com">
-            </div>
-            <div class="form-group">
-                <label>SMTP 端口</label>
-                <input type="number" id="smtpPort" value="587">
-            </div>
-            <div class="form-group">
-                <label>IMAP 服务器</label>
-                <input type="text" id="imapServer" placeholder="imap.example.com">
-            </div>
-            <div class="form-group">
-                <label>IMAP 端口</label>
-                <input type="number" id="imapPort" value="993">
-            </div>
-            <div class="form-group">
-                <label>用户名</label>
-                <input type="text" id="mailUsername" placeholder="your@email.com">
-            </div>
-            <div class="form-group">
-                <label>密码</label>
-                <input type="password" id="mailPassword" placeholder="********">
-            </div>
-            <div class="form-group">
-                <label>
-                    <input type="checkbox" id="useTls" checked> 使用 TLS
-                </label>
+
+            <div class="acc-section">
+                <div class="acc-section-title">服务器配置</div>
+                <div class="acc-grid-server">
+                    <div class="acc-field">
+                        <label for="smtpServer">SMTP 发信服务器 <span class="acc-req">*</span></label>
+                        <input type="text" id="smtpServer" placeholder="smtp.qiye.163.com">
+                    </div>
+                    <div class="acc-field">
+                        <label for="smtpPort">SMTP 端口</label>
+                        <input type="number" id="smtpPort" value="465" min="1" max="65535">
+                    </div>
+                </div>
+                <div class="acc-grid-server" style="margin-top: 10px;">
+                    <div class="acc-field">
+                        <label for="imapServer">IMAP 收信服务器 <span class="acc-req">*</span></label>
+                        <input type="text" id="imapServer" placeholder="imap.qiye.163.com">
+                    </div>
+                    <div class="acc-field">
+                        <label for="imapPort">IMAP 端口</label>
+                        <input type="number" id="imapPort" value="993" min="1" max="65535">
+                    </div>
+                </div>
+                <div class="acc-tls-row">
+                    <label class="acc-tls-label">
+                        <span class="toggle-switch">
+                            <input type="checkbox" id="useTls" checked>
+                            <span class="toggle-slider"></span>
+                        </span>
+                        <span>启用 SSL / TLS 加密连接</span>
+                    </label>
+                    <span class="acc-field-hint" style="margin: 0;">常用端口：SMTP 465/587 · IMAP 993</span>
+                </div>
             </div>
         </div>
-        <div class="modal-footer">
-            <button class="btn btn-secondary" onclick="closeModal('accountModal')">取消</button>
-            <button class="btn btn-primary" onclick="saveAccount()">保存</button>
+        <div class="modal-footer acc-modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal('accountModal')">取消</button>
+            <button type="button" class="btn btn-primary" id="saveAccountBtn" onclick="saveAccount()">保存并验证</button>
+        </div>
+    </div>
+</div>
+
+<!-- Contact Alias Modal (设置客户邮箱显示名称) -->
+<div class="modal" id="contactAliasModal">
+    <div class="modal-content" style="width: 440px; max-width: 92vw;">
+        <div class="modal-header acc-modal-header">
+            <div>
+                <h2 id="contactAliasModalTitle" style="margin: 0; font-size: 1rem;">设置邮箱显示名称</h2>
+                <p class="acc-modal-sub">覆盖对方/网易邮箱中的原始名称，在列表、详情和阅读状态中统一显示</p>
+            </div>
+            <button class="modal-close" onclick="closeModal('contactAliasModal')">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+        <div class="modal-body acc-modal-body" style="padding-top: 14px;">
+            <div class="acc-field" style="margin-bottom: 12px;">
+                <label for="aliasEmailInput">客户邮箱地址 <span class="acc-req">*</span></label>
+                <input type="email" id="aliasEmailInput" placeholder="例如：hkj@taeju.net">
+                <span class="acc-field-hint" id="aliasRawNameHint" style="display: none;"></span>
+            </div>
+            <div class="acc-field">
+                <label for="aliasNameInput">自定义显示名称</label>
+                <input type="text" id="aliasNameInput" placeholder="例如：태주솔루션 홍대표님（留空则恢复默认名称）" onkeydown="if(event.key==='Enter'){event.preventDefault();saveContactAlias();}">
+            </div>
+        </div>
+        <div class="modal-footer acc-modal-footer" style="justify-content: space-between;">
+            <button type="button" class="btn btn-secondary btn-sm" id="aliasClearBtn" onclick="clearContactAliasFromModal()" style="display: none; color: #EF4444;">恢复默认</button>
+            <div style="display: flex; gap: 8px; margin-left: auto;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('contactAliasModal')">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveContactAlias()">保存</button>
+            </div>
         </div>
     </div>
 </div>
 
 <style>
+/* Account, Contact Alias & Contact Edit Modals Refined Styles */
+#accountModal,
+#contactAliasModal,
+#contactAddModal,
+#contactEditModal,
+#detailModal,
+#marketingModal {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    max-width: none !important;
+    max-height: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: rgba(15, 23, 42, 0.32) !important;
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    box-sizing: border-box;
+    z-index: 2200;
+}
+#accountModal.active,
+#contactAliasModal.active,
+#contactAddModal.active,
+#contactEditModal.active,
+#detailModal.active,
+#marketingModal.active {
+    display: flex !important;
+}
+#accountModal .acc-modal-content,
+#contactAliasModal .modal-content,
+#contactAddModal .modal-content,
+#contactEditModal .modal-content,
+#detailModal .modal-content,
+#marketingModal .modal-content {
+    background: var(--card-bg, #ffffff) !important;
+    color: var(--text-main);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18), 0 4px 16px rgba(15, 23, 42, 0.08);
+    height: auto !important;
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    margin: 0 auto;
+}
+#contactAddModal .modal-content,
+#contactEditModal .modal-content {
+    width: 560px;
+    max-width: 94vw;
+}
+#contactAddModal .modal-body,
+#contactEditModal .modal-body,
+#detailModal .modal-body,
+#marketingModal .modal-body {
+    flex: 0 1 auto !important;
+    background: var(--card-bg, #ffffff);
+}
+.acc-modal-content {
+    width: 560px;
+    max-width: 94vw;
+}
+.acc-modal-header {
+    padding: 16px 20px 14px;
+    border-bottom: 1px solid var(--border);
+    align-items: flex-start;
+    background: var(--card-bg, #ffffff);
+}
+.acc-modal-sub {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.4;
+}
+.acc-modal-body {
+    padding: 14px 20px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 0 1 auto !important;
+    overflow-y: auto;
+    background: var(--card-bg, #ffffff);
+}
+.acc-section {
+    background: var(--bg-main);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+}
+.acc-section-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    letter-spacing: 0.02em;
+}
+.acc-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.acc-grid-server {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 108px;
+    gap: 10px;
+}
+.acc-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+.acc-field label {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-main);
+    margin: 0;
+}
+.acc-req {
+    color: #EF4444;
+    margin-left: 2px;
+}
+.acc-field input,
+.acc-field select {
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card-bg, var(--bg-secondary));
+    color: var(--text-main);
+    font-size: 13px;
+    box-sizing: border-box;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+.acc-field input:focus,
+.acc-field select:focus {
+    outline: none;
+    border-color: #6366F1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+}
+.acc-field input[readonly] {
+    opacity: 0.78;
+    cursor: default;
+}
+.acc-field-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.35;
+}
+.acc-pwd-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.acc-pwd-wrap input {
+    padding-right: 34px;
+}
+.acc-pwd-toggle {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 26px;
+    height: 26px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+}
+.acc-pwd-toggle:hover {
+    color: var(--text-main);
+    background: var(--bg-main);
+}
+.acc-tls-row {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.acc-tls-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-main);
+    cursor: pointer;
+    margin: 0;
+}
+.acc-modal-footer {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+.alias-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 240px;
+    overflow-y: auto;
+}
+.alias-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--bg-main);
+    border: 1px solid var(--border);
+}
+.alias-row-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+    flex-wrap: wrap;
+}
+.alias-row-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-main);
+}
+.alias-row-email {
+    font-size: 12px;
+    color: var(--text-muted);
+    word-break: break-all;
+}
+.alias-row-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+@media (max-width: 560px) {
+    .acc-grid-2, .acc-grid-server {
+        grid-template-columns: 1fr;
+    }
+}
 .account-list {
     display: flex;
     flex-wrap: wrap;
@@ -5395,7 +5768,26 @@
         { key: 'last_week', label: '上周' },
         { key: 'earlier', label: '之前' }
     ];
-    const collapsedMailGroups = new Set();
+    const MAIL_COLLAPSED_GROUPS_KEY = 'uni_mail_collapsed_groups_v1';
+    const collapsedMailGroups = (() => {
+        const s = new Set();
+        try {
+            const raw = localStorage.getItem(MAIL_COLLAPSED_GROUPS_KEY);
+            if (raw) {
+                const arr = JSON.parse(raw);
+                const valid = new Set(MAIL_GROUP_DEFS.map(g => g.key));
+                if (Array.isArray(arr)) {
+                    arr.forEach(k => { if (valid.has(k)) s.add(k); });
+                }
+            }
+        } catch (_) {}
+        return s;
+    })();
+    function saveCollapsedMailGroups() {
+        try {
+            localStorage.setItem(MAIL_COLLAPSED_GROUPS_KEY, JSON.stringify(Array.from(collapsedMailGroups)));
+        } catch (_) {}
+    }
 
     function getMailTimeGroupKey(dateStr) {
         if (!dateStr) return 'earlier';
@@ -5430,6 +5822,7 @@
         } else {
             collapsedMailGroups.delete(groupKey);
         }
+        saveCollapsedMailGroups();
     }
 
     function toggleMailGroupSelect(groupKey, checked, ev) {
@@ -5519,8 +5912,28 @@
             const replyFwdIcons = (!isDraft && !email.is_sent)
                 ? `${email.is_replied ? '<span title="已回复" style="display:inline-flex;align-items:center;vertical-align:-2px;margin-right:4px;color:#22C55E;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg></span>' : ''}${email.is_forwarded ? '<span title="已转发" style="display:inline-flex;align-items:center;vertical-align:-2px;margin-right:4px;color:#0EA5E9;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 17 20 12 15 7"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/></svg></span>' : ''}`
                 : '';
+            let sentStatusBadge = '';
+            if (!isDraft && email.is_sent) {
+                window.__sentReadStatusMap = window.__sentReadStatusMap || {};
+                window.__sentReadStatusMap[email.id] = email;
+                const sum = email.recipient_read_summary || {};
+                const dets = Array.isArray(email.recipient_read_details) ? email.recipient_read_details : [];
+                const readR = Number(sum.read_count || 0);
+                const unreadR = Number(sum.unread_count || 0) + Number(sum.bounced_count || 0);
+                const bouncedR = Number(sum.bounced_count || 0);
+                const unknownR = Number(sum.unknown_count != null ? sum.unknown_count : Math.max(0, dets.length - readR - unreadR));
+                const tipLines = (dets.length
+                    ? dets.map(d => `${d.role === 'cc' ? '[抄送]' : '[收件]'} ${d.email}：${d.status_label}${d.read_at ? ' (' + d.read_at + ')' : ''}`).join('\n')
+                    : '暂无收件人回执信息') + '\n（点击查看逐人阅读状态详情）';
+                const parts = [
+                    `<span style="color:${readR > 0 ? '#059669' : '#94A3B8'};font-weight:${readR > 0 ? '600' : '500'};">已读${readR}</span>`,
+                    `<span style="color:${unreadR > 0 ? (bouncedR > 0 ? '#DC2626' : '#D97706') : '#94A3B8'};font-weight:${unreadR > 0 ? '600' : '500'};">未读${unreadR}</span>`,
+                    `<span style="color:#64748B;">未知${unknownR}</span>`,
+                ];
+                sentStatusBadge = `<div style="margin-top:3px;"><span onclick="event.stopPropagation(); openSentMailReadStatusFromList(${email.id})" title="${escapeHtml(tipLines)}" style="display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:999px;font-size:0.68rem;line-height:1.35;background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.28);cursor:pointer;">${parts.join('<span style="opacity:0.4;">·</span>')}</span></div>`;
+            }
             return `
-            <div class="mail-item ${email.is_read ? '' : 'unread'}" data-mail-id="${email.id}" data-from-addr="${escapeHtml(displayAddr)}" draggable="${(!isDraft && !isTrash) ? 'true' : 'false'}" ondragstart="handleMailDragStart(event, ${email.id})" ondragend="handleMailDragEnd(event)" onclick="${isDraft ? `openDraft(${email.id})` : `openEmail(${email.id})`}" oncontextmenu="openMailItemContextMenu(event, ${email.id}, ${isDraft ? 'true' : 'false'}, this.dataset.fromAddr)">
+            <div class="mail-item ${(email.is_read || email.is_sent || isDraft) ? '' : 'unread'}" data-mail-id="${email.id}" data-from-addr="${escapeHtml(displayAddr)}" draggable="${(!isDraft && !isTrash) ? 'true' : 'false'}" ondragstart="handleMailDragStart(event, ${email.id})" ondragend="handleMailDragEnd(event)" onclick="${isDraft ? `openDraft(${email.id})` : `openEmail(${email.id})`}" oncontextmenu="openMailItemContextMenu(event, ${email.id}, ${isDraft ? 'true' : 'false'}, this.dataset.fromAddr)">
                 <input type="checkbox" class="mail-checkbox" data-id="${email.id}" onclick="event.stopPropagation()">
                 <div class="mail-sender">
                     <div class="mail-avatar" style="background: ${avatarBg};" title="${escapeHtml(senderDisplay)}">${escapeHtml(avatarChar)}</div>
@@ -5532,6 +5945,7 @@
                             <span class="sender-email" title="${escapeHtml(displayAddr)}">${escapeHtml(displayAddr)}</span>
                             ${copyBtnHtml}
                         </div>
+                        ${sentStatusBadge}
                     </div>
                 </div>
                 <div style="min-width: 0; overflow: hidden;">
@@ -5616,6 +6030,8 @@
             menu.innerHTML = `
                 <button type="button" class="detail-att-menu-item" id="mailCtxDeleteBtn" style="color: #EF4444; font-weight: 500;" onclick="handleMailItemMenuAction('delete')">删除</button>
                 <button type="button" class="detail-att-menu-item" onclick="handleMailItemMenuAction('copy-id')">复制邮件ID</button>
+                <button type="button" class="detail-att-menu-item" onclick="handleMailItemMenuAction('copy-content')">复制邮件内容</button>
+                <button type="button" class="detail-att-menu-item" id="mailCtxEditAliasBtn" onclick="handleMailItemMenuAction('edit-alias')">设置邮箱显示名称</button>
                 <button type="button" class="detail-att-menu-item" id="mailCtxReplyAllBtn" onclick="handleMailItemMenuAction('reply-all')">全部回复</button>
                 <button type="button" class="detail-att-menu-item" id="mailCtxFilterSenderBtn" onclick="handleMailItemMenuAction('filter-sender')">只显示当前发件人</button>
             `;
@@ -5646,6 +6062,10 @@
         const filterSenderBtn = document.getElementById('mailCtxFilterSenderBtn');
         if (filterSenderBtn) {
             filterSenderBtn.style.display = (currentFolder === 'inbox' && !!pureFromAddr) ? 'block' : 'none';
+        }
+        const editAliasBtn = document.getElementById('mailCtxEditAliasBtn');
+        if (editAliasBtn) {
+            editAliasBtn.style.display = (!isDraft && !!pureFromAddr) ? 'block' : 'none';
         }
 
         menu.style.display = 'flex';
@@ -5713,11 +6133,85 @@
             } catch (err) {
                 if (typeof showToast === 'function') showToast('复制失败: ' + err.message, 'error');
             }
+        } else if (action === 'copy-content') {
+            try {
+                let emailObj = null;
+                if (!isDraft && typeof __mailDetailCache !== 'undefined' && __mailDetailCache.has(mailId)) {
+                    const c = __mailDetailCache.get(mailId);
+                    emailObj = c.email || c;
+                }
+                if (!emailObj) {
+                    const url = isDraft ? `/api/mail/draft/${mailId}` : `/api/mail/${mailId}`;
+                    const res = await fetch(url);
+                    const data = await res.json();
+                    emailObj = data.draft || data.email || data;
+                }
+                if (!emailObj) {
+                    if (typeof showToast === 'function') showToast('未获取到邮件内容', 'error');
+                    return;
+                }
+                const rawHtml = (emailObj.html_content || '').trim();
+                const rawText = (emailObj.content || '').trim();
+                let plainText = '';
+                if (rawHtml) {
+                    const tmp = document.createElement('div');
+                    tmp.innerHTML = rawHtml;
+                    tmp.querySelectorAll('script, style').forEach(el => el.remove());
+                    plainText = (tmp.innerText || tmp.textContent || '').trim();
+                } else {
+                    plainText = normalizePlainTextEmail(rawText);
+                }
+                if (!plainText && !rawHtml) {
+                    if (typeof showToast === 'function') showToast('该邮件没有可复制的正文内容', 'info');
+                    return;
+                }
+                let copied = false;
+                if (rawHtml && navigator.clipboard && navigator.clipboard.write && typeof ClipboardItem !== 'undefined') {
+                    try {
+                        await navigator.clipboard.write([
+                            new ClipboardItem({
+                                'text/html': new Blob([rawHtml], { type: 'text/html' }),
+                                'text/plain': new Blob([plainText || rawText], { type: 'text/plain' })
+                            })
+                        ]);
+                        copied = true;
+                    } catch (_) {}
+                }
+                if (!copied) {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(plainText || rawText);
+                    } else {
+                        const ta = document.createElement('textarea');
+                        ta.value = plainText || rawText;
+                        ta.style.position = 'fixed';
+                        ta.style.opacity = '0';
+                        document.body.appendChild(ta);
+                        ta.select();
+                        document.execCommand('copy');
+                        ta.remove();
+                    }
+                }
+                if (typeof showToast === 'function') showToast('已复制邮件内容', 'success');
+            } catch (err) {
+                if (typeof showToast === 'function') showToast('复制邮件内容失败: ' + err.message, 'error');
+            }
         } else if (action === 'reply-all') {
             if (isDraft) return;
             await openEmail(mailId);
             if (typeof replyAllEmail === 'function') {
                 replyAllEmail();
+            }
+        } else if (action === 'edit-alias') {
+            if (st.fromAddr) {
+                const rowItem = (typeof lastLoadedEmails !== 'undefined' && Array.isArray(lastLoadedEmails))
+                    ? lastLoadedEmails.find(x => String(x.id) === String(mailId))
+                    : null;
+                openContactAliasModal(
+                    st.fromAddr,
+                    rowItem ? (rowItem.from_name || '') : '',
+                    rowItem ? (rowItem.raw_from_name || '') : '',
+                    true
+                );
             }
         } else if (action === 'filter-sender') {
             const addr = (st.fromAddr || '').trim();
@@ -6307,6 +6801,9 @@
 
                             recordLastRefreshTime();
                             loadEmails();
+                            if (typeof window.refreshGlobalMailUnreadBadge === 'function') {
+                                window.refreshGlobalMailUnreadBadge();
+                            }
                             loadInboxCount();
                         }
                     } catch (err) {
@@ -6533,6 +7030,9 @@
 
                             recordLastRefreshTime();
                             loadEmails();
+                            if (typeof window.refreshGlobalMailUnreadBadge === 'function') {
+                                window.refreshGlobalMailUnreadBadge();
+                            }
                             loadInboxCount();
                             loadCustomFolders();
                         }
@@ -6728,7 +7228,13 @@
             mailItem.classList.add('selected');
         }
         if (wasUnread) {
-            fetch(`/api/mail/${id}/read`, { method: 'POST' });
+            fetch(`/api/mail/${id}/read`, { method: 'POST' })
+                .then(() => {
+                    if (typeof window.refreshGlobalMailUnreadBadge === 'function') {
+                        window.refreshGlobalMailUnreadBadge();
+                    }
+                })
+                .catch(() => {});
         }
 
         // 先立即展开右侧详情栏并用列表信息占位，消除体感延迟
@@ -6769,6 +7275,17 @@
             if (titleEl) titleEl.textContent = email.subject || '(无主题)';
             const fromDisplay = email.from_addr || '';
             document.getElementById('detailFrom').textContent = fromDisplay;
+            const fromNameEl = document.getElementById('detailFromName');
+            if (fromNameEl) {
+                const resolvedName = (email.from_name || '').trim();
+                if (resolvedName && resolvedName.toLowerCase() !== fromDisplay.trim().toLowerCase()) {
+                    fromNameEl.textContent = resolvedName;
+                    fromNameEl.style.display = 'inline';
+                } else {
+                    fromNameEl.textContent = '';
+                    fromNameEl.style.display = 'none';
+                }
+            }
             const avatarEl = document.getElementById('detailSenderAvatar');
             if (avatarEl) {
                 const nameSrc = (email.from_name || fromDisplay || 'M').replace(/^["'<\s]+/, '');
@@ -6792,6 +7309,7 @@
                 }
             }
             document.getElementById('detailTo').textContent = email.to_addr || '';
+            renderDetailReadStatusBar(email);
             document.getElementById('detailDate').textContent = formatDate(email.received_at || email.sent_at || email.created_at);
 
             // 抄送显示
@@ -6820,9 +7338,9 @@
                 bodyEl.classList.remove('plain-text');
                 renderHtmlInIframe(bodyEl, rawHtml);
             } else {
-                // 纯文本
+                // 纯文本：清洗 Outlook 风格双倍换行与多余空白行
                 bodyEl.classList.add('plain-text');
-                bodyEl.textContent = textContent.trim() || '(无内容)';
+                bodyEl.textContent = normalizePlainTextEmail(textContent) || '(无内容)';
             }
 
             // 渲染详情附件栏
@@ -7892,6 +8410,14 @@
     let undoSeconds = 5;          // 撤销时间（秒）
     let editingDraftId = null;    // 当前编辑的草稿ID
 
+    function setComposeSendButtonPending(isPending) {
+        const btn = document.querySelector('#composePanel .btn-send');
+        if (!btn) return;
+        btn.disabled = !!isPending;
+        btn.style.opacity = isPending ? '0.65' : '';
+        btn.style.cursor = isPending ? 'not-allowed' : '';
+    }
+
     async function sendEmail() {
         const to = document.getElementById('composeTo').value;
         const cc = document.getElementById('composeCc').value;
@@ -7901,16 +8427,16 @@
         const body = composeBodyEl.innerText || composeBodyEl.textContent;
 
         if (!to || !subject) {
-            alert('请填写收件人和主题');
+            showToast('请填写收件人和主题', 'warning');
             return;
         }
 
-        // 确认发送
-        if (!confirm(`确定发送邮件给 ${to} 吗？`)) {
+        if (pendingEmailData) {
+            showToast('当前已有邮件正在发送倒计时中，请先点击“立即发送”或“撤销”', 'warning');
             return;
         }
 
-        // 检查是否有附件
+        // 检查是否有附件（已自带底部撤销条，点击发送直接进入发送流程，不再弹确认框）
         const hasAttachments = selectedFiles && selectedFiles.length > 0;
 
         // 保存邮件数据（记录当前编辑的草稿 ID，失败时复用原草稿，成功后再删除）
@@ -7920,24 +8446,29 @@
             draftId: editingDraftId || null
         };
 
-        // 立即关闭面板（已在发送队列中，无需再自动转草稿）
-        closeComposePanel({ autoSaveDraft: false });
+        const waitSeconds = parseInt(undoSeconds, 10);
+        if (isNaN(waitSeconds) || waitSeconds <= 0) {
+            executeSendEmail();
+            return;
+        }
+
+        // 撤销倒计时期间保留写信窗口，仅锁定发送按钮防止重复提交
+        setComposeSendButtonPending(true);
 
         // 显示撤销提示
         showUndoToast();
     }
 
-    // 显示撤销提示
+    // 显示撤销提示（独立 ID，避免被普通 showToast 覆盖）
     function showUndoToast() {
-        // 移除已有的toast
-        const existingToast = document.getElementById('mailToast');
+        const existingToast = document.getElementById('mailUndoToast');
         if (existingToast) {
             existingToast.remove();
         }
 
         // 创建toast元素（固定在左下角，左侧放“立即发送”，右侧放“撤销”）
         const toast = document.createElement('div');
-        toast.id = 'mailToast';
+        toast.id = 'mailUndoToast';
         toast.style.cssText = `
             position: fixed;
             bottom: 24px;
@@ -7947,7 +8478,7 @@
             background: #2563EB;
             color: white;
             font-size: 13px;
-            z-index: 10000;
+            z-index: 10001;
             box-shadow: 0 10px 28px rgba(15, 23, 42, 0.28);
             animation: slideIn 0.25s ease;
             display: flex;
@@ -7989,38 +8520,100 @@
         executeSendEmail();
     }
 
-    // 撤销发送
-    function undoSendEmail() {
-        // 清除定时器
+    // 将已取消发送的邮件快照保存到草稿箱（用于写信窗已提前关闭后点撤销的场景）
+    async function savePendingDataAsDraft(data) {
+        if (!data) return false;
+        try {
+            let response;
+            if (data.hasAttachments && data.attachments && data.attachments.length > 0) {
+                const formData = new FormData();
+                formData.append('to', data.to || '');
+                formData.append('cc', data.cc || '');
+                formData.append('subject', data.subject || '');
+                formData.append('body', data.body || '');
+                formData.append('html_body', data.htmlBody || '');
+                if (data.draftId) formData.append('draft_id', String(data.draftId));
+                data.attachments.forEach(file => formData.append('attachments', file));
+                response = await fetch('/api/mail/draft-with-attachments', {
+                    method: 'POST',
+                    body: formData
+                });
+            } else {
+                response = await fetch('/api/mail/draft', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        to: data.to || '',
+                        cc: data.cc || '',
+                        subject: data.subject || '',
+                        body: data.body || '',
+                        html_body: data.htmlBody || '',
+                        draft_id: data.draftId || null
+                    })
+                });
+            }
+            const result = await response.json();
+            if (result.success) {
+                loadDraftCount();
+                if (currentFolder === 'draft') loadEmails();
+                return true;
+            }
+            return false;
+        } catch (err) {
+            console.error('Save cancelled email to draft error:', err);
+            return false;
+        }
+    }
+
+    // 撤销发送：取消定时发送、恢复按钮，并保存到草稿箱且提示
+    async function undoSendEmail() {
         if (sendTimeout) {
             clearInterval(sendTimeout);
             sendTimeout = null;
         }
 
-        // 清除待发送数据
+        const cancelledData = pendingEmailData;
         pendingEmailData = null;
+        setComposeSendButtonPending(false);
 
-        // 移除toast
-        const toast = document.getElementById('mailToast');
+        const toast = document.getElementById('mailUndoToast');
         if (toast) {
             toast.remove();
         }
 
-        // 显示撤销成功提示
-        showToast('已撤销发送', 'info');
+        const panel = document.getElementById('composePanel');
+        let saved = false;
+        if (panel && panel.classList.contains('active')) {
+            saved = await saveDraft({ closeAfter: false, silent: true, isAuto: true });
+        } else if (cancelledData) {
+            saved = await savePendingDataAsDraft(cancelledData);
+        }
+
+        if (saved) {
+            showToast('已撤销发送，邮件已保存到草稿箱', 'info');
+        } else {
+            showToast('已撤销发送', 'info');
+        }
     }
 
-    // 执行发送邮件
+    // 执行发送邮件（点击立即发送或倒计时结束时关闭写信窗并在后台发出）
     async function executeSendEmail() {
         if (!pendingEmailData) return;
 
         const { to, cc, subject, body, htmlBody, hasAttachments, attachments, draftId } = pendingEmailData;
         pendingEmailData = null; // 立即置空，防止连点“立即发送”导致重复发送
+        setComposeSendButtonPending(false);
 
         // 移除倒计时toast
-        const toast = document.getElementById('mailToast');
+        const toast = document.getElementById('mailUndoToast');
         if (toast) {
             toast.remove();
+        }
+
+        // 若写信面板仍处于打开状态，此刻再关闭面板
+        const panel = document.getElementById('composePanel');
+        if (panel && panel.classList.contains('active')) {
+            await closeComposePanel({ autoSaveDraft: false, fromSendExecute: true });
         }
 
         // 发送邮件
@@ -8087,7 +8680,10 @@
         pendingEmailData = null;
     }
 
-    // 判断新邮件面板是否有需要自动存为草稿的实际内容（纯空白或仅默认签名且未编辑时不建空草稿）
+    // 判断新邮件面板是否有需要自动存为草稿的实际改动（无论新邮件/回复/转发/草稿，未改动时不保存）
+    let composeInitialTo = '';
+    let composeInitialCc = '';
+    let composeInitialSubject = '';
     let composeInitialBodyHtml = '';
     let composeAutoSaveBusy = false;
 
@@ -8096,11 +8692,32 @@
         return !!(panel && panel.classList.contains('active'));
     }
 
+    let composeInitialAttCount = 0;
+
+    function _normalizeComposeBodyForDiff(html) {
+        return String(html || '')
+            .replace(/<br\s*\/?>/gi, '\n')
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/<[^>]+>/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
     function hasComposeDraftContent() {
         if (!isComposePanelActive()) return false;
         const subject = (document.getElementById('composeSubject')?.value || '').trim();
-        // 规则：没有标题时关闭/离开页面不自动转存草稿
-        if (!subject) return false;
+        const to = (document.getElementById('composeTo')?.value || '').trim();
+        const cc = (document.getElementById('composeCc')?.value || '').trim();
+        const curHtml = document.getElementById('composeBody')?.innerHTML || '';
+        const toChanged = to !== composeInitialTo;
+        const ccChanged = cc !== composeInitialCc;
+        const subjectChanged = subject !== composeInitialSubject;
+        const bodyChanged = _normalizeComposeBodyForDiff(curHtml) !== _normalizeComposeBodyForDiff(composeInitialBodyHtml);
+        const attChanged = (selectedFiles ? selectedFiles.length : 0) !== composeInitialAttCount;
+        // 规则1：相对打开时没有任何字段/正文/附件改动（含未修改的新邮件、回复、转发、草稿），不保存草稿
+        if (!toChanged && !ccChanged && !subjectChanged && !bodyChanged && !attChanged) return false;
+        // 规则2：若无收件人/抄送、无标题且正文与附件未改动，不保存草稿
+        if (!to && !cc && !subject && !bodyChanged && !attChanged) return false;
         return true;
     }
 
@@ -8118,6 +8735,13 @@
         const htmlBody = composeBodyEl.innerHTML;
         const body = composeBodyEl.innerText || composeBodyEl.textContent;
         const draftIdToReuse = editingDraftId || null;
+
+        if (!hasComposeDraftContent()) {
+            if (!silent && !isAuto) {
+                showToast('尚未填写收件人、标题或编辑内容，无需保存草稿', 'info');
+            }
+            return;
+        }
 
         try {
             let response;
@@ -8189,7 +8813,7 @@
                 document.getElementById('composeCc').value = draft.cc_addr || '';
                 const ccFieldEl = document.getElementById('ccField');
                 if (ccFieldEl) {
-                    ccFieldEl.classList.toggle('hidden', !(draft.cc_addr && draft.cc_addr.trim()));
+                    ccFieldEl.classList.remove('hidden');
                 }
                 document.getElementById('composeSubject').value = draft.subject || '';
                 if (draft.html_content && draft.html_content.trim()) {
@@ -8220,6 +8844,11 @@
 
                 // 记录是编辑草稿并更新初始内容快照
                 editingDraftId = draftId;
+                composeInitialTo = (document.getElementById('composeTo')?.value || '').trim();
+                composeInitialCc = (document.getElementById('composeCc')?.value || '').trim();
+                composeInitialSubject = (document.getElementById('composeSubject')?.value || '').trim();
+                composeInitialBodyHtml = document.getElementById('composeBody')?.innerHTML || '';
+                composeInitialAttCount = selectedFiles ? selectedFiles.length : 0;
                 composeInitialBodyHtml = document.getElementById('composeBody').innerHTML;
             }
         } catch (error) {
@@ -8454,6 +9083,52 @@
     }
 
     // Batch delete emails
+    async function markAllEmailsRead() {
+        let unreadCnt = 0;
+        try {
+            const r = await fetch('/api/mail/unread-count', { cache: 'no-store' });
+            const d = await r.json();
+            if (d && d.success) unreadCnt = Number(d.unread_count || 0);
+        } catch (_) {}
+
+        if (unreadCnt === 0) {
+            showToast('当前没有未读邮件', 'info');
+            if (typeof window.refreshGlobalMailUnreadBadge === 'function') {
+                window.refreshGlobalMailUnreadBadge();
+            }
+            return;
+        }
+        if (!confirm(`确定将全部 ${unreadCnt} 封未读收件箱邮件一键标记为已读吗？`)) {
+            return;
+        }
+        const btn = document.getElementById('markAllReadBtn');
+        if (btn) btn.disabled = true;
+        try {
+            const res = await fetch('/api/mail/mark-all-read', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({})
+            });
+            const data = await res.json();
+            if (data && data.success) {
+                document.querySelectorAll('.mail-item.unread').forEach(el => el.classList.remove('unread'));
+                showToast(`已将 ${data.updated_count || unreadCnt} 封邮件全部标记为已读`, 'success');
+                if (typeof window.refreshGlobalMailUnreadBadge === 'function') {
+                    window.refreshGlobalMailUnreadBadge();
+                }
+                if (typeof loadEmails === 'function') {
+                    loadEmails();
+                }
+            } else {
+                showToast((data && data.message) || '一键已读失败', 'error');
+            }
+        } catch (e) {
+            showToast('一键已读请求失败：' + e.message, 'error');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
     async function batchDeleteMails() {
         const checkboxes = document.querySelectorAll('.mail-checkbox:not(#selectAll):checked');
         const ids = Array.from(checkboxes)
@@ -9900,6 +10575,9 @@
         // Load accounts list
         await loadAccounts();
 
+        // Load customer email display-name aliases
+        await loadContactAliases();
+
         // Load folders and rules
         await loadFolderManagerData();
 
@@ -10081,23 +10759,28 @@
             return;
         }
 
-        container.innerHTML = accounts.map(account => `
+        container.innerHTML = accounts.map(account => {
+            const aid = String(account.account_id || account.id || '').replace(/'/g, "\\'");
+            const aname = escapeHtml(account.account_name || '未命名账户');
+            const anameJs = String(account.account_name || '未命名账户').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            return `
             <div class="account-item ${account.is_current ? 'current' : ''}">
                 <div class="account-info">
                     <div class="account-name">
-                        ${escapeHtml(account.account_name || '未命名账户')}
+                        ${aname}
                         ${account.is_current ? '<span class="account-current-badge">当前</span>' : ''}
                     </div>
                     <div class="account-email">${escapeHtml(account.username || '')}</div>
                 </div>
                 <div class="account-actions">
-                    ${!account.is_current ? `<button class="btn btn-switch" onclick="switchAccount(${account.id})">切换</button>` : ''}
-                    <button class="btn btn-edit" onclick="editAccount(${account.id})">编辑</button>
-                    <button class="btn btn-warning" onclick="clearAccountEmails(${account.id}, '${escapeHtml(account.account_name || '未命名账户')}')">清空邮件</button>
-                    <button class="btn btn-delete" onclick="deleteAccount(${account.id})">删除</button>
+                    ${!account.is_current ? `<button class="btn btn-switch" onclick="switchAccount('${aid}')">切换</button>` : ''}
+                    <button class="btn btn-edit" onclick="editAccount('${aid}')">编辑</button>
+                    <button class="btn btn-warning" onclick="clearAccountEmails('${aid}', '${anameJs}')">清空邮件</button>
+                    <button class="btn btn-delete" onclick="deleteAccount('${aid}')">删除</button>
                 </div>
             </div>
-        `).join('');
+        `;
+        }).join('');
     }
 
     // Save sync interval only
@@ -10780,68 +11463,101 @@
         }
     }
 
+    function toggleAccountPasswordVisibility() {
+        const input = document.getElementById('mailPassword');
+        if (!input) return;
+        input.type = input.type === 'password' ? 'text' : 'password';
+    }
+
     // Open add account modal
     function openAddAccountModal() {
         document.getElementById('editAccountId').value = '';
-        document.getElementById('accountModalTitle').textContent = '添加账户';
+        document.getElementById('accountModalTitle').textContent = '添加邮件账户';
+        const subEl = document.getElementById('accountModalSubtitle');
+        if (subEl) subEl.textContent = '配置 IMAP / SMTP 发信与收信参数，支持常见邮箱一键填充';
         document.getElementById('accountName').value = '';
         document.getElementById('mailType').value = '';
         document.getElementById('smtpServer').value = '';
-        document.getElementById('smtpPort').value = '587';
+        document.getElementById('smtpPort').value = '465';
         document.getElementById('imapServer').value = '';
         document.getElementById('imapPort').value = '993';
         document.getElementById('mailUsername').value = '';
-        document.getElementById('mailPassword').value = '';
+        const pwdEl = document.getElementById('mailPassword');
+        pwdEl.value = '';
+        pwdEl.type = 'password';
+        pwdEl.placeholder = '输入邮箱密码或授权码';
+        const pwdHint = document.getElementById('mailPasswordHint');
+        if (pwdHint) pwdHint.textContent = '企业邮箱或 QQ/163 邮箱请填写客户端授权码';
         document.getElementById('useTls').checked = true;
         openModal('accountModal');
+        setTimeout(() => document.getElementById('accountName')?.focus(), 60);
     }
 
     // Edit account
     async function editAccount(accountId) {
         try {
-            const response = await fetch(`/api/mail/account/${accountId}`);
+            const response = await fetch(`/api/mail/account/${encodeURIComponent(accountId)}`);
             if (response.ok) {
-                const account = await response.json();
-                document.getElementById('editAccountId').value = account.id;
-                document.getElementById('accountModalTitle').textContent = '编辑账户';
+                const payload = await response.json();
+                if (payload && payload.success === false) {
+                    showToast(payload.message || '加载账户信息失败', 'error');
+                    return;
+                }
+                const account = payload.config || payload;
+                document.getElementById('editAccountId').value = account.account_id || account.id || accountId;
+                document.getElementById('accountModalTitle').textContent = '编辑邮件账户';
+                const subEl = document.getElementById('accountModalSubtitle');
+                if (subEl) subEl.textContent = `正在修改 ${account.username || account.account_name || '邮件账户'} 的发件名称与服务器设置`;
                 document.getElementById('accountName').value = account.account_name || '';
                 document.getElementById('smtpServer').value = account.smtp_server || '';
-                document.getElementById('smtpPort').value = account.smtp_port || 587;
+                document.getElementById('smtpPort').value = account.smtp_port || 465;
                 document.getElementById('imapServer').value = account.imap_server || '';
                 document.getElementById('imapPort').value = account.imap_port || 993;
                 document.getElementById('mailUsername').value = account.username || '';
-                document.getElementById('mailPassword').value = ''; // 不显示密码
+                const pwdEl = document.getElementById('mailPassword');
+                pwdEl.value = ''; // 不回显密码
+                pwdEl.type = 'password';
+                pwdEl.placeholder = '留空则保持原密码不变';
+                const pwdHint = document.getElementById('mailPasswordHint');
+                if (pwdHint) pwdHint.textContent = '仅修改发件名称或端口时无需重复填写密码';
                 document.getElementById('useTls').checked = account.use_tls !== 0;
                 document.getElementById('mailType').value = ''; // 重置类型选择
                 openModal('accountModal');
             }
         } catch (error) {
-            alert('加载账户信息失败: ' + error.message);
+            showToast('加载账户信息失败: ' + error.message, 'error');
         }
     }
 
     // Save account (add or update)
     async function saveAccount() {
-        const accountId = document.getElementById('editAccountId').value;
+        const accountId = (document.getElementById('editAccountId').value || '').trim();
+        const username = (document.getElementById('mailUsername').value || '').trim();
+        const smtpServer = (document.getElementById('smtpServer').value || '').trim();
+        const imapServer = (document.getElementById('imapServer').value || '').trim();
+        if (!username || !smtpServer || !imapServer) {
+            showToast('请完整填写邮箱地址、SMTP 服务器和 IMAP 服务器', 'warning');
+            return;
+        }
         const config = {
-            account_name: document.getElementById('accountName').value || '新账户',
-            email: document.getElementById('mailUsername').value,
-            smtp_server: document.getElementById('smtpServer').value,
-            smtp_port: parseInt(document.getElementById('smtpPort').value) || 587,
-            imap_server: document.getElementById('imapServer').value,
-            imap_port: parseInt(document.getElementById('imapPort').value) || 993,
-            username: document.getElementById('mailUsername').value,
+            account_name: (document.getElementById('accountName').value || '').trim() || username.split('@')[0] || '新账户',
+            email: username,
+            smtp_server: smtpServer,
+            smtp_port: parseInt(document.getElementById('smtpPort').value, 10) || 465,
+            imap_server: imapServer,
+            imap_port: parseInt(document.getElementById('imapPort').value, 10) || 993,
+            username: username,
             password: document.getElementById('mailPassword').value,
             use_tls: document.getElementById('useTls').checked ? 1 : 0
         };
 
-        // 如果是更新操作，将 id 加入请求体
+        // 如果是更新操作，将字符串账户 ID 加入请求体
         if (accountId) {
-            config.id = parseInt(accountId);
+            config.id = accountId;
         }
 
         // 显示保存中状态
-        const saveBtn = document.querySelector('#accountModal .modal-footer button:last-child');
+        const saveBtn = document.getElementById('saveAccountBtn') || document.querySelector('#accountModal .modal-footer button:last-child');
         const originalText = saveBtn.textContent;
         saveBtn.textContent = '验证连接中...';
         saveBtn.disabled = true;
@@ -10857,17 +11573,161 @@
             const result = await response.json();
 
             if (result.success) {
-                alert(accountId ? '账户更新成功' : '账户添加成功');
+                showToast(accountId ? '账户更新成功' : '账户添加成功', 'success');
                 closeModal('accountModal');
                 await loadAccounts();
             } else {
-                alert('保存失败: ' + (result.message || '未知错误'));
+                showToast('保存失败: ' + (result.message || '未知错误'), 'error');
             }
         } catch (error) {
-            alert('保存失败: ' + error.message);
+            showToast('保存失败: ' + error.message, 'error');
         } finally {
             saveBtn.textContent = originalText;
             saveBtn.disabled = false;
+        }
+    }
+
+    // ============ 客户邮箱自定义显示名称 ============
+    let __contactAliasItems = [];
+
+    async function loadContactAliases() {
+        try {
+            const res = await fetch('/api/mail/contact-aliases');
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data.success) {
+                __contactAliasItems = Array.isArray(data.items) ? data.items : [];
+                renderContactAliasList();
+            }
+        } catch (err) {
+            console.error('Load contact aliases error:', err);
+        }
+    }
+
+    function renderContactAliasList() {
+        const listEl = document.getElementById('contactAliasList');
+        const countEl = document.getElementById('contactAliasCount');
+        if (!listEl) return;
+        const kw = ((document.getElementById('contactAliasSearch')?.value) || '').trim().toLowerCase();
+        const filtered = kw
+            ? __contactAliasItems.filter(it => it.email.toLowerCase().includes(kw) || (it.name || '').toLowerCase().includes(kw))
+            : __contactAliasItems;
+        if (countEl) countEl.textContent = `共 ${filtered.length} 条`;
+
+        if (filtered.length === 0) {
+            listEl.innerHTML = `<div style="padding: 14px; text-align: center; font-size: 12.5px; color: var(--text-muted); border: 1px dashed var(--border); border-radius: 8px;">${kw ? '未找到匹配的邮箱名称' : '尚未设置自定义客户邮箱名称，可在邮件列表右键或点右上角“+ 设置名称”添加'}</div>`;
+            return;
+        }
+        listEl.innerHTML = filtered.map(it => {
+            const safeEmail = escapeHtml(it.email);
+            const safeName = escapeHtml(it.name);
+            const jsEmail = it.email.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            const jsName = (it.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            return `
+                <div class="alias-row">
+                    <div class="alias-row-info">
+                        <span class="alias-row-name">${safeName}</span>
+                        <span class="alias-row-email">${safeEmail}</span>
+                    </div>
+                    <div class="alias-row-actions">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="openContactAliasModal('${jsEmail}', '${jsName}', '', true)">编辑</button>
+                        <button type="button" class="btn btn-secondary btn-sm" style="color: #EF4444;" onclick="deleteContactAlias('${jsEmail}')">删除</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function openContactAliasModal(email = '', currentName = '', rawName = '', lockEmail = false) {
+        const emailEl = document.getElementById('aliasEmailInput');
+        const nameEl = document.getElementById('aliasNameInput');
+        const rawHintEl = document.getElementById('aliasRawNameHint');
+        const clearBtn = document.getElementById('aliasClearBtn');
+        const titleEl = document.getElementById('contactAliasModalTitle');
+
+        const cleanEmail = (email || '').trim().toLowerCase();
+        const existing = __contactAliasItems.find(x => x.email === cleanEmail);
+        const initName = existing ? existing.name : (currentName || '').trim();
+
+        emailEl.value = cleanEmail;
+        emailEl.readOnly = !!(lockEmail && cleanEmail);
+        nameEl.value = initName;
+        if (titleEl) titleEl.textContent = cleanEmail ? '设置邮箱显示名称' : '新增客户邮箱名称';
+
+        if (rawHintEl) {
+            if (rawName && rawName.trim() && rawName.trim() !== initName) {
+                rawHintEl.textContent = `对方邮箱原始名称：${rawName.trim()}`;
+                rawHintEl.style.display = 'block';
+            } else {
+                rawHintEl.textContent = '';
+                rawHintEl.style.display = 'none';
+            }
+        }
+        if (clearBtn) {
+            clearBtn.style.display = (existing || (lockEmail && cleanEmail && initName)) ? 'inline-flex' : 'none';
+        }
+        openModal('contactAliasModal');
+        setTimeout(() => (cleanEmail ? nameEl : emailEl).focus(), 60);
+    }
+
+    function openContactAliasModalFromDetail(event) {
+        if (event) event.stopPropagation();
+        const em = window.currentEmailData;
+        if (!em || !em.from_addr) return;
+        const m = String(em.from_addr).match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+        const pureEmail = m ? m[0].toLowerCase() : String(em.from_addr).trim();
+        openContactAliasModal(pureEmail, em.from_name || '', em.raw_from_name || '', true);
+    }
+
+    async function saveContactAlias() {
+        const email = (document.getElementById('aliasEmailInput').value || '').trim();
+        const name = (document.getElementById('aliasNameInput').value || '').trim();
+        if (!email || !email.includes('@')) {
+            showToast('请输入有效的邮箱地址', 'warning');
+            return;
+        }
+        try {
+            const res = await fetch('/api/mail/contact-aliases', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, name })
+            });
+            const data = await res.json();
+            if (data.success) {
+                showToast(name ? `已将 ${data.email} 显示名称设为「${name}」` : `已恢复 ${data.email} 的默认显示名称`, 'success');
+                closeModal('contactAliasModal');
+                await loadContactAliases();
+                if (typeof loadEmails === 'function') loadEmails();
+                if (window.currentEmailData && currentMailId && typeof viewEmail === 'function') {
+                    viewEmail(currentMailId);
+                }
+            } else {
+                showToast(data.message || '保存失败', 'error');
+            }
+        } catch (err) {
+            showToast('保存失败: ' + err.message, 'error');
+        }
+    }
+
+    async function clearContactAliasFromModal() {
+        document.getElementById('aliasNameInput').value = '';
+        await saveContactAlias();
+    }
+
+    async function deleteContactAlias(email) {
+        if (!email) return;
+        try {
+            const res = await fetch(`/api/mail/contact-aliases?email=${encodeURIComponent(email)}`, { method: 'DELETE' });
+            const data = await res.json();
+            if (data.success) {
+                showToast(`已移除 ${email} 的自定义名称`, 'success');
+                await loadContactAliases();
+                if (typeof loadEmails === 'function') loadEmails();
+            } else {
+                showToast(data.message || '删除失败', 'error');
+            }
+        } catch (err) {
+            showToast('删除失败: ' + err.message, 'error');
         }
     }
 
@@ -11112,21 +11972,21 @@
 
         replyHtmlBody = '';  // 不再需要单独保存
 
-        // Show CC field if has value
+        // 抄送栏默认展开（点击「抄送」仍可手动收起）
         const ccField = document.getElementById('ccField');
-        if (cc && cc.trim()) {
-            ccField.classList.remove('hidden');
-        } else {
-            ccField.classList.add('hidden');
-        }
+        if (ccField) ccField.classList.remove('hidden');
 
         // Reset attachments & draft editing state
         editingDraftId = null;
         selectedFiles = [];
         updateAttachmentList();
 
-        // 记录打开时的初始正文快照（用于判断空白邮件关闭时是否需要转草稿）
+        // 记录打开时的初始全字段快照（用于判断未改动时不自动转存草稿）
+        composeInitialTo = (document.getElementById('composeTo')?.value || '').trim();
+        composeInitialCc = (document.getElementById('composeCc')?.value || '').trim();
+        composeInitialSubject = (document.getElementById('composeSubject')?.value || '').trim();
         composeInitialBodyHtml = composeBodyEl.innerHTML;
+        composeInitialAttCount = 0;
 
         // Reset minimized state
         isComposePanelMinimized = false;
@@ -11142,7 +12002,8 @@
     // Close compose panel（默认：手动关闭或按 Esc 时若有内容自动转存草稿；发送/手动存草稿/主动舍弃时传 autoSaveDraft: false）
     async function closeComposePanel(options = {}) {
         const opts = (options && typeof options === 'object' && !options.target) ? options : {};
-        const autoSaveDraft = opts.autoSaveDraft !== false;
+        const isClosingDuringSendCountdown = !!pendingEmailData && !opts.fromSendExecute;
+        const autoSaveDraft = opts.autoSaveDraft !== false && !isClosingDuringSendCountdown;
 
         if (autoSaveDraft && !composeAutoSaveBusy && hasComposeDraftContent()) {
             composeAutoSaveBusy = true;
@@ -11153,13 +12014,18 @@
             }
         }
 
+        setComposeSendButtonPending(false);
         const panel = document.getElementById('composePanel');
         panel.classList.remove('active');
         panel.classList.remove('minimized');
         selectedFiles = [];
         updateAttachmentList();
         editingDraftId = null;
+        composeInitialTo = '';
+        composeInitialCc = '';
+        composeInitialSubject = '';
         composeInitialBodyHtml = '';
+        composeInitialAttCount = 0;
         isComposePanelMinimized = false;
         replyHtmlBody = '';
 
@@ -11169,6 +12035,10 @@
         if (typeof selectComposeImg === 'function') selectComposeImg(null);
         if (typeof closeMailAddrSuggest === 'function') closeMailAddrSuggest();
         document.getElementById('composeBody').innerHTML = '';
+
+        if (isClosingDuringSendCountdown) {
+            showToast('写信窗口已关闭，邮件将继续在后台发送', 'info');
+        }
     }
 
     // 拦截点击其他页面导航/离开页面：新邮件打开且有内容时自动转存草稿后再跳转
@@ -11424,8 +12294,7 @@
     }
 
     function initMailAddressAutocomplete() {
-        bindMailAddrAutocomplete('composeTo');
-        bindMailAddrAutocomplete('composeCc');
+        // composeTo / composeCc 已统一由新版 initComposeRecipientAutocomplete 接管，避免双联想冲突产生多余邮箱
         bindMailAddrAutocomplete('aiReplyCc');
     }
 
@@ -11493,15 +12362,37 @@
         }
 
         container.innerHTML = selectedFiles.map((file, index) => `
-            <div class="attachment-item">
+            <div class="attachment-item" ondblclick="openComposeAttachment(${index})" title="双击打开：${escapeHtml(file.name)}" style="cursor: pointer;">
                 ${getAttachmentFileIcon(file.name)}
                 <span class="attachment-name">${escapeHtml(file.name)}</span>
                 <span class="attachment-size">${formatFileSize(file.size)}</span>
-                <button type="button" class="attachment-remove" onclick="removeAttachment(${index})" title="移除附件">×</button>
+                <button type="button" class="attachment-remove" onclick="event.stopPropagation(); removeAttachment(${index})" ondblclick="event.stopPropagation()" title="移除附件">×</button>
             </div>
         `).join('');
 
         if (attachmentsArea) attachmentsArea.classList.add('has-files');
+    }
+
+    async function openComposeAttachment(index) {
+        const file = selectedFiles && selectedFiles[index];
+        if (!file) return;
+        try {
+            const fd = new FormData();
+            fd.append('file', file, file.name);
+            const res = await fetch('/api/mail/compose/open-attachment', { method: 'POST', body: fd });
+            const d = await res.json();
+            if (d && d.success) {
+                return;
+            }
+        } catch (_) {}
+        // 兜底：若非本机环境，用浏览器临时 URL 打开
+        try {
+            const blobUrl = URL.createObjectURL(file);
+            window.open(blobUrl, '_blank');
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+        } catch (e) {
+            showToast('无法打开附件：' + e.message, 'error');
+        }
     }
 
     // Remove attachment
@@ -14194,10 +15085,17 @@ async function sendMarketingEmails() {
         const pos = typeof inp.selectionStart === 'number' ? inp.selectionStart : val.length;
         const before = val.slice(0, pos);
         const after = val.slice(pos);
-        const lastSep = Math.max(before.lastIndexOf(','), before.lastIndexOf('，'), before.lastIndexOf(';'));
+        // 支持空格、逗号、中文逗号、分号作为邮件分隔符
+        let lastSep = -1;
+        for (let i = before.length - 1; i >= 0; i--) {
+            if (/[\s,，;]/.test(before[i])) {
+                lastSep = i;
+                break;
+            }
+        }
         const prefix = lastSep >= 0 ? before.slice(0, lastSep + 1) : '';
         const token = (lastSep >= 0 ? before.slice(lastSep + 1) : before).trim();
-        const nextSepIdx = after.search(/[,，;]/);
+        const nextSepIdx = after.search(/[\s,，;]/);
         const suffix = nextSepIdx >= 0 ? after.slice(nextSepIdx) : '';
         return { prefix, token, suffix };
     }
@@ -14235,9 +15133,11 @@ async function sendMarketingEmails() {
             return;
         }
         const cleanPrefix = prefix ? prefix.replace(/\s*$/, ' ') : '';
-        const nextVal = cleanPrefix + item.email + (suffix ? suffix : ', ');
+        // 选中后自动在末尾添加 1 个空格，方便直接继续输入或联想下一封邮箱
+        const tail = suffix ? suffix : ' ';
+        const nextVal = cleanPrefix + item.email + tail;
         activeInput.value = nextVal;
-        const caret = (cleanPrefix + item.email + (suffix ? '' : ', ')).length;
+        const caret = (cleanPrefix + item.email + (suffix ? '' : ' ')).length;
         try { activeInput.setSelectionRange(caret, caret); } catch (_) {}
         activeInput.focus();
         hideBox();
@@ -14357,6 +15257,202 @@ async function sendMarketingEmails() {
     bindInput('composeTo');
     bindInput('composeCc');
 })();
+
+function normalizePlainTextEmail(raw) {
+    if (!raw) return '';
+    // 1. 统一换行符并去除纯空白行里的空格/制表符
+    let s = String(raw).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    s = s.replace(/^[ \t]+$/gm, '').trim();
+    if (!s) return '';
+
+    // 2. 合并被 Outlook 按 76 列折行的尖括号链接（如 <https://...\n...png>）
+    s = s.replace(/<(https?:\/\/[^>\n]+)\n([^>\n]+)>/gi, '<$1$2>');
+    // 3. 清理 Outlook 纯文本签名里残留的图片 URL 占位符（<https://...png/jpg/gif>）
+    s = s.replace(/<https?:\/\/[^>\s]+\.(?:png|jpe?g|gif|webp|bmp|svg)(?:\?[^>\s]*)?>/gi, '');
+    // 4. 清理重复的 <mailto:xxx> / <http://xxx> 尖括号标注
+    s = s.replace(/<mailto:([^>\s]+)>(?=\s*\1)/gi, '');
+    s = s.replace(/<https?:\/\/([^>\s]+)>(?=\s*\1)/gi, '');
+    s = s.replace(/^[ \t]+$/gm, '');
+    // 清理去掉图片占位符后行首残留的多余空格（保留分隔线）
+    s = s.replace(/^[ \t]{2,}(?=\S)/gm, '');
+
+    // 5. 检测 Outlook 风格「双倍换行」纯文本（行间为 \n\n，段落空行为 \n{3,}）
+    const totalBreaks = (s.match(/\n+/g) || []).length;
+    const doubleOrMoreBreaks = (s.match(/\n{2,}/g) || []).length;
+    const tripleOrMoreBreaks = (s.match(/\n{3,}/g) || []).length;
+    if (totalBreaks >= 4 && tripleOrMoreBreaks >= 2 && (doubleOrMoreBreaks / totalBreaks) >= 0.6) {
+        // 先用占位符保留真正的段落空行（>=3 个换行），再把双换行压成单换行，最后还原段落空行
+        s = s.replace(/\n{3,}/g, '\u0000PARA\u0000');
+        s = s.replace(/\n\n/g, '\n');
+        s = s.replace(/\u0000PARA\u0000/g, '\n\n');
+    } else {
+        // 普通纯文本：将 3 个及以上连续换行收敛为最多 1 个空行
+        s = s.replace(/\n{3,}/g, '\n\n');
+    }
+    return s.trim();
+}
+
+// ==================== 已发送邮件：阅读状态汇总条 & 逐人阅读状态弹窗 ====================
+let __mailReadStatusTab = 'all';
+
+function renderDetailReadStatusBar(email) {
+    const bar = document.getElementById('detailReadStatusBar');
+    const sumEl = document.getElementById('detailReadStatusSummary');
+    if (!bar || !sumEl) return;
+    if (!email || !email.is_sent) {
+        bar.style.display = 'none';
+        return;
+    }
+    const sum = email.recipient_read_summary || {};
+    const dets = Array.isArray(email.recipient_read_details) ? email.recipient_read_details : [];
+    const readN = Number(sum.read_count || 0);
+    const unreadN = Number(sum.unread_count || 0) + Number(sum.bounced_count || 0);
+    const unknownN = Number(sum.unknown_count != null ? sum.unknown_count : Math.max(0, dets.length - readN - unreadN));
+    sumEl.innerHTML =
+        `<span>已读 <strong style="color:${readN > 0 ? '#10b981' : 'inherit'};">${readN}</strong> 人</span>`
+        + `<span>未读 <strong style="color:${unreadN > 0 ? '#f59e0b' : 'inherit'};">${unreadN}</strong> 人</span>`
+        + `<span>未知 <strong>${unknownN}</strong> 人</span>`;
+    bar.style.display = 'flex';
+}
+
+function ensureMailReadStatusModal() {
+    let modal = document.getElementById('mailReadStatusModal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'mailReadStatusModal';
+    modal.style.cssText = 'display:none;position:fixed;inset:0;z-index:3500;background:rgba(15,23,42,0.45);align-items:center;justify-content:center;padding:1rem;';
+    modal.innerHTML = `
+      <div style="width:min(620px,94vw);max-height:80vh;display:flex;flex-direction:column;background:var(--card-bg,#ffffff);border:1px solid var(--border);border-radius:12px;box-shadow:0 20px 50px rgba(15,23,42,0.28);overflow:hidden;">
+        <div style="padding:0.9rem 1.2rem 0.6rem;display:flex;align-items:center;justify-content:space-between;">
+          <strong style="font-size:1rem;color:var(--text-main);">阅读状态</strong>
+          <div style="display:flex;align-items:center;gap:0.65rem;">
+            <button type="button" onclick="refreshMailReadStatusModal()" title="刷新阅读状态" style="background:transparent;border:none;cursor:pointer;color:var(--text-muted);padding:4px;display:inline-flex;align-items:center;">
+              <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            </button>
+            <button type="button" onclick="closeMailReadStatusModal()" title="关闭" style="background:transparent;border:none;cursor:pointer;color:var(--text-muted);font-size:1.25rem;line-height:1;padding:2px 4px;">×</button>
+          </div>
+        </div>
+        <div id="mailReadStatusTabs" style="display:flex;gap:1.35rem;padding:0 1.2rem;border-bottom:1px solid var(--border);font-size:0.86rem;"></div>
+        <div id="mailReadStatusList" style="padding:0.75rem 1.2rem 1.1rem;overflow-y:auto;display:flex;flex-direction:column;gap:0.7rem;min-height:180px;"></div>
+      </div>`;
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeMailReadStatusModal();
+    });
+    document.body.appendChild(modal);
+    return modal;
+}
+
+function openSentMailReadStatusFromList(mailId) {
+    const email = window.__sentReadStatusMap && window.__sentReadStatusMap[mailId];
+    if (!email) return;
+    window.currentEmailData = email;
+    openMailReadStatusModal('all');
+}
+
+function openMailReadStatusModal(tab = 'all') {
+    const email = window.currentEmailData;
+    if (!email || !email.is_sent) return;
+    __mailReadStatusTab = tab || 'all';
+    const modal = ensureMailReadStatusModal();
+    renderMailReadStatusModalContent(email);
+    modal.style.display = 'flex';
+}
+
+function closeMailReadStatusModal() {
+    const modal = document.getElementById('mailReadStatusModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function switchMailReadStatusTab(tab) {
+    __mailReadStatusTab = tab;
+    if (window.currentEmailData) renderMailReadStatusModalContent(window.currentEmailData);
+}
+
+async function refreshMailReadStatusModal() {
+    const email = window.currentEmailData;
+    if (!email || !email.id) return;
+    try {
+        const res = await fetch(`/api/mail/${email.id}`, { cache: 'no-store' });
+        const data = await res.json();
+        const fresh = data.email || data;
+        if (fresh && fresh.id) {
+            window.currentEmailData = fresh;
+            if (typeof cacheMailDetail === 'function') cacheMailDetail(fresh.id, data);
+            renderDetailReadStatusBar(fresh);
+            renderMailReadStatusModalContent(fresh);
+            showToast('阅读状态已刷新', 'info');
+        }
+    } catch (_) {}
+}
+
+function renderMailReadStatusModalContent(email) {
+    const tabsEl = document.getElementById('mailReadStatusTabs');
+    const listEl = document.getElementById('mailReadStatusList');
+    if (!tabsEl || !listEl) return;
+
+    const dets = Array.isArray(email.recipient_read_details) ? email.recipient_read_details : [];
+    const readItems = dets.filter(d => d.status === 'read' || d.status === 'replied');
+    const unreadItems = dets.filter(d => d.status === 'unread_receipt' || d.status === 'bounced');
+    const unknownItems = dets.filter(d => d.status === 'unknown' || !d.status);
+
+    const tabs = [
+        { key: 'all', label: `全部` },
+        { key: 'read', label: `已读(${readItems.length})` },
+        { key: 'unread', label: `未读(${unreadItems.length})` },
+        { key: 'unknown', label: `未知(${unknownItems.length})` },
+    ];
+    tabsEl.innerHTML = tabs.map(t => {
+        const act = t.key === __mailReadStatusTab;
+        return `<button type="button" onclick="switchMailReadStatusTab('${t.key}')" style="background:transparent;border:none;border-bottom:2px solid ${act ? '#3b82f6' : 'transparent'};padding:0.55rem 0.1rem;cursor:pointer;font-size:0.86rem;font-weight:${act ? '600' : '400'};color:${act ? '#3b82f6' : 'var(--text-muted)'};">${t.label}</button>`;
+    }).join('');
+
+    let shown = dets;
+    if (__mailReadStatusTab === 'read') shown = readItems;
+    else if (__mailReadStatusTab === 'unread') shown = unreadItems;
+    else if (__mailReadStatusTab === 'unknown') shown = unknownItems;
+
+    if (!shown.length) {
+        listEl.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:2.2rem 0;font-size:0.84rem;">当前分类暂无收件人</div>`;
+        return;
+    }
+
+    const palette = ['#06B6D4', '#6366F1', '#10B981', '#3B82F6', '#8B5CF6', '#14B8A6', '#F59E0B', '#EC4899'];
+    listEl.innerHTML = shown.map(d => {
+        const displayName = (d.name || d.email.split('@')[0] || '邮').trim();
+        const ch = Array.from(displayName)[0]?.toUpperCase() || '邮';
+        let h = 0;
+        for (let i = 0; i < d.email.length; i++) h = ((h << 5) - h + d.email.charCodeAt(i)) | 0;
+        const bg = palette[Math.abs(h) % palette.length];
+        const roleTag = d.role === 'cc' ? '<span style="font-size:0.68rem;padding:1px 5px;border-radius:4px;background:rgba(148,163,184,0.16);color:var(--text-muted);margin-left:6px;">抄送</span>' : '';
+        let stColor = '#64748B', rightTxt = '状态未知';
+        if (d.status === 'replied' || d.status === 'read') {
+            stColor = '#10B981';
+            rightTxt = d.status === 'replied' ? '邮件已被对方阅读（已回复）' : '邮件已被对方阅读';
+        } else if (d.status === 'bounced') {
+            stColor = '#EF4444';
+            rightTxt = '投递失败（已退信）';
+        } else if (d.status === 'unread_receipt') {
+            stColor = '#F59E0B';
+            rightTxt = '邮件暂未被对方阅读';
+        }
+        const timeStr = d.read_at ? `<div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">${escapeHtml(d.read_at)}</div>` : '';
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.8rem;padding:0.45rem 0.25rem;border-bottom:1px solid rgba(148,163,184,0.12);">
+            <div style="display:flex;align-items:center;gap:0.75rem;min-width:0;">
+              <div style="width:36px;height:36px;border-radius:50%;background:${bg};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.9rem;flex-shrink:0;">${escapeHtml(ch)}</div>
+              <div style="min-width:0;">
+                <div style="font-size:0.88rem;font-weight:600;color:var(--text-main);display:flex;align-items:center;">${escapeHtml(displayName)}${roleTag}</div>
+                <div style="font-size:0.78rem;color:var(--text-muted);word-break:break-all;">${escapeHtml(d.email)}</div>
+                <div style="font-size:0.76rem;color:${stColor};margin-top:2px;">${escapeHtml(d.status_label || rightTxt)}</div>
+              </div>
+            </div>
+            <div style="text-align:right;flex-shrink:0;">
+              <div style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(rightTxt)}</div>
+              ${timeStr}
+            </div>
+          </div>`;
+    }).join('');
+}
 
 // ==================== 发件箱过滤开发信开关 & 一键恢复收件箱联系人已发邮件 ====================
 let __restoreInboxSentTimer = null;
