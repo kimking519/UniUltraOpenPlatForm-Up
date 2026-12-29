@@ -4,8 +4,106 @@
 <style>
     .datacenter-container {
         display: flex;
-        height: calc(100vh - 156px);
+        height: calc(100vh - 206px);
     }
+
+    /* 顶部一级模式切换栏 */
+    .dc-top-switcher {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 0.75rem;
+        padding: 0.45rem 0.7rem;
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+    }
+    .dc-top-tabs { display: flex; gap: 6px; }
+    .dc-top-tab {
+        padding: 0.42rem 0.95rem;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 0.86rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.16s ease;
+    }
+    .dc-top-tab:hover { background: var(--bg-hover); color: var(--text-main); }
+    .dc-top-tab.active { background: var(--primary); color: #fff; }
+
+    /* 性能健康度面板 */
+    .perf-panel {
+        display: none;
+        flex-direction: column;
+        gap: 0.85rem;
+        height: calc(100vh - 206px);
+        overflow-y: auto;
+        padding-right: 4px;
+    }
+    .perf-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 0.95rem 1.1rem;
+    }
+    .perf-hero {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+    }
+    .perf-score-wrap { display: flex; align-items: center; gap: 1rem; }
+    .perf-score-ring {
+        width: 64px; height: 64px; border-radius: 50%;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        font-weight: 800; font-size: 1.35rem; line-height: 1;
+        border: 4px solid #10b981; color: #059669; background: rgba(16,185,129,0.08);
+        flex-shrink: 0;
+    }
+    .perf-score-ring.warning { border-color: #f59e0b; color: #d97706; background: rgba(245,158,11,0.1); }
+    .perf-score-ring.critical { border-color: #ef4444; color: #dc2626; background: rgba(239,68,68,0.1); }
+    .perf-score-ring small { font-size: 0.65rem; font-weight: 600; margin-top: 2px; opacity: 0.8; }
+    .perf-controls { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .perf-tips {
+        margin-top: 0.7rem; padding: 0.55rem 0.8rem; border-radius: 8px;
+        background: var(--bg-main); border: 1px solid var(--border);
+        font-size: 0.8rem; color: var(--text-main); line-height: 1.55;
+    }
+    .perf-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.8rem;
+    }
+    @media (max-width: 1100px) { .perf-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .perf-kpi {
+        background: var(--card-bg); border: 1px solid var(--border);
+        border-radius: var(--radius-lg); padding: 0.85rem 1rem;
+    }
+    .perf-kpi-label { font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px; display: flex; justify-content: space-between; }
+    .perf-kpi-val { font-size: 1.35rem; font-weight: 800; color: var(--text-main); line-height: 1.25; }
+    .perf-kpi-sub { font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; }
+    .perf-two-col {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.85rem;
+    }
+    @media (max-width: 1100px) { .perf-two-col { grid-template-columns: 1fr; } }
+    .perf-tbl { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .perf-tbl th, .perf-tbl td {
+        padding: 0.42rem 0.55rem; text-align: left;
+        border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    .perf-tbl th { color: var(--text-muted); font-weight: 600; background: var(--bg-main); }
+    .perf-badge {
+        display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 0.7rem; font-weight: 600;
+    }
+    .perf-badge.ok { background: rgba(16,185,129,0.14); color: #059669; }
+    .perf-badge.warn { background: rgba(245,158,11,0.16); color: #d97706; }
+    .perf-badge.bad { background: rgba(239,68,68,0.14); color: #dc2626; }
 
     .datacenter-sidebar {
         width: 280px;
@@ -479,7 +577,15 @@
     }
 </style>
 
-<div class="datacenter-container">
+<div class="dc-top-switcher">
+    <div class="dc-top-tabs">
+        <button type="button" class="dc-top-tab active" id="dcTabPerf" onclick="switchDatacenterMode('perf')">⚡ 系统性能健康度</button>
+        <button type="button" class="dc-top-tab" id="dcTabSql" onclick="switchDatacenterMode('sql')">SQL 数据工作台</button>
+    </div>
+    <div id="dcPerfQuickMeta" style="font-size:0.78rem;color:var(--text-muted);">低频轻量监控（&lt;0.1% CPU · 纯内存环形缓冲 · 零写库）</div>
+</div>
+
+<div class="datacenter-container" id="dcSqlPanel" style="display:none;">
     <!-- Left Sidebar -->
     <div class="datacenter-sidebar">
         <!-- Table List Section -->
@@ -1184,5 +1290,310 @@
             alert('导出失败: ' + error.message);
         }
     }
+</script>
+<!-- 系统性能健康度面板 -->
+<div class="perf-panel" id="dcPerfPanel">
+    <div class="perf-card">
+        <div class="perf-hero">
+            <div class="perf-score-wrap">
+                <div class="perf-score-ring" id="perfScoreRing">
+                    <span id="perfScoreVal">--</span>
+                    <small>健康分</small>
+                </div>
+                <div>
+                    <div style="font-size:1.02rem;font-weight:700;color:var(--text-main);" id="perfHealthTitle">正在加载系统性能健康度...</div>
+                    <div style="font-size:0.78rem;color:var(--text-muted);margin-top:3px;" id="perfSampleMeta">上次采样：--</div>
+                </div>
+            </div>
+            <div class="perf-controls">
+                <select id="perfIntervalSel" class="search-input" style="width:auto;margin:0;padding:0.35rem 0.6rem;font-size:0.8rem;" onchange="updatePerfConfig()">
+                    <option value="15">每 15 秒采样</option>
+                    <option value="30">每 30 秒采样</option>
+                    <option value="60">每 60 秒采样</option>
+                </select>
+                <button type="button" class="sql-btn secondary" id="perfToggleBtn" onclick="togglePerfMonitor()">暂停采集</button>
+                <button type="button" class="sql-btn primary" onclick="loadPerfSnapshot(true)">立即采样</button>
+                <button type="button" class="sql-btn secondary" style="color:#dc2626;" onclick="clearPerfData()">清空统计</button>
+            </div>
+        </div>
+        <div class="perf-tips" id="perfTipsBox">正在分析运行状态...</div>
+    </div>
+
+    <div class="perf-kpi-grid">
+        <div class="perf-kpi">
+            <div class="perf-kpi-label"><span>UniUltra.exe 进程树</span><span id="perfExeStatusBadge" class="perf-badge ok">--</span></div>
+            <div class="perf-kpi-val" id="perfExeMem">-- MB</div>
+            <div class="perf-kpi-sub" id="perfExeSub">CPU --% · 进程数 -- · 句柄 --</div>
+        </div>
+        <div class="perf-kpi">
+            <div class="perf-kpi-label"><span>ERP 后端 (main.py)</span><span id="perfSrvPid" style="font-family:monospace;">PID --</span></div>
+            <div class="perf-kpi-val" id="perfSrvMem">-- MB</div>
+            <div class="perf-kpi-sub" id="perfSrvSub">CPU --% · 线程 -- · 整机内存 --%</div>
+        </div>
+        <div class="perf-kpi">
+            <div class="perf-kpi-label"><span>前端主线程卡顿 (&gt;100ms)</span><span id="perfJankBadge" class="perf-badge ok">近10分 0</span></div>
+            <div class="perf-kpi-val" id="perfJankTotal">0 次</div>
+            <div class="perf-kpi-sub" id="perfJankSub">最大阻塞 --ms · 最卡页面 -</div>
+        </div>
+        <div class="perf-kpi">
+            <div class="perf-kpi-label"><span>后端慢接口 (&gt;500ms)</span><span id="perfSlowBadge" class="perf-badge ok">近10分 0</span></div>
+            <div class="perf-kpi-val" id="perfSlowTotal">0 次</div>
+            <div class="perf-kpi-sub" id="perfSlowSub">总请求 0 · 最慢 --ms</div>
+        </div>
+    </div>
+
+    <div class="perf-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+            <strong style="font-size:0.88rem;">内存占用趋势（最近 3 小时 · 原生 SVG 零依赖）</strong>
+            <div style="display:flex;gap:12px;font-size:0.75rem;color:var(--text-muted);">
+                <span><i style="display:inline-block;width:10px;height:3px;background:#4f46e5;vertical-align:middle;margin-right:4px;"></i>UniUltra.exe 总内存 (MB)</span>
+                <span><i style="display:inline-block;width:10px;height:3px;background:#10b981;vertical-align:middle;margin-right:4px;"></i>ERP 后端内存 (MB)</span>
+                <span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#ef4444;vertical-align:middle;margin-right:4px;"></i>卡顿脉冲</span>
+            </div>
+        </div>
+        <div id="perfTrendSvgWrap" style="width:100%;height:175px;"></div>
+    </div>
+
+    <div class="perf-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+            <strong style="font-size:0.88rem;">UniUltra.exe 进程树明细（主进程 + WebView2 内核子进程）</strong>
+            <span style="font-size:0.75rem;color:var(--text-muted);" id="perfExeUptime">运行时长：--</span>
+        </div>
+        <div style="overflow-x:auto;max-height:220px;overflow-y:auto;">
+            <table class="perf-tbl">
+                <thead><tr><th>PID</th><th>角色</th><th>进程名</th><th>内存 (MB)</th><th>CPU %</th><th>线程</th><th>句柄</th></tr></thead>
+                <tbody id="perfExeProcBody"><tr><td colspan="7" style="text-align:center;color:var(--text-muted);">加载中...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="perf-two-col">
+        <div class="perf-card">
+            <strong style="font-size:0.88rem;display:block;margin-bottom:0.5rem;">前端页面卡顿排行（PerformanceObserver Long Task）</strong>
+            <div style="overflow-x:auto;max-height:240px;overflow-y:auto;">
+                <table class="perf-tbl">
+                    <thead><tr><th>页面路径</th><th>总次数</th><th>严重(&gt;300ms)</th><th>最大阻塞</th><th>累计阻塞</th></tr></thead>
+                    <tbody id="perfJankPageBody"><tr><td colspan="5" style="text-align:center;color:var(--text-muted);">暂无卡顿记录</td></tr></tbody>
+                </table>
+            </div>
+            <div style="font-size:0.76rem;font-weight:600;color:var(--text-muted);margin:0.65rem 0 0.3rem;">最近卡顿明细</div>
+            <div style="overflow-x:auto;max-height:170px;overflow-y:auto;">
+                <table class="perf-tbl">
+                    <thead><tr><th>时间</th><th>页面</th><th>耗时</th><th>端</th></tr></thead>
+                    <tbody id="perfJankRecentBody"><tr><td colspan="4" style="text-align:center;color:var(--text-muted);">暂无</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="perf-card">
+            <strong style="font-size:0.88rem;display:block;margin-bottom:0.5rem;">后端慢接口排行（耗时 &ge; 500ms）</strong>
+            <div style="overflow-x:auto;max-height:240px;overflow-y:auto;">
+                <table class="perf-tbl">
+                    <thead><tr><th>接口</th><th>次数</th><th>最大耗时</th><th>平均耗时</th></tr></thead>
+                    <tbody id="perfSlowApiBody"><tr><td colspan="4" style="text-align:center;color:var(--text-muted);">暂无慢接口记录</td></tr></tbody>
+                </table>
+            </div>
+            <div style="font-size:0.76rem;font-weight:600;color:var(--text-muted);margin:0.65rem 0 0.3rem;">最近慢请求明细</div>
+            <div style="overflow-x:auto;max-height:170px;overflow-y:auto;">
+                <table class="perf-tbl">
+                    <thead><tr><th>时间</th><th>接口</th><th>状态</th><th>耗时</th></tr></thead>
+                    <tbody id="perfSlowRecentBody"><tr><td colspan="4" style="text-align:center;color:var(--text-muted);">暂无</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ==================== 数据中心模式切换 & 系统性能健康度 ====================
+    let dcCurrentMode = 'sql';
+    let perfPollTimer = null;
+    let perfEnabledState = true;
+
+    function pEsc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    function fmtUptime(sec) {
+        const s = Number(sec || 0);
+        if (!s) return '--';
+        const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+        return h > 0 ? `${h}小时${m}分` : `${m}分钟`;
+    }
+
+    function switchDatacenterMode(mode) {
+        dcCurrentMode = mode;
+        const sqlPanel = document.getElementById('dcSqlPanel');
+        const perfPanel = document.getElementById('dcPerfPanel');
+        document.getElementById('dcTabSql')?.classList.toggle('active', mode === 'sql');
+        document.getElementById('dcTabPerf')?.classList.toggle('active', mode === 'perf');
+        if (sqlPanel) sqlPanel.style.display = mode === 'sql' ? 'flex' : 'none';
+        if (perfPanel) perfPanel.style.display = mode === 'perf' ? 'flex' : 'none';
+
+        if (perfPollTimer) { clearInterval(perfPollTimer); perfPollTimer = null; }
+        if (mode === 'perf') {
+            loadPerfSnapshot(false);
+            perfPollTimer = setInterval(() => {
+                if (dcCurrentMode === 'perf' && !document.hidden) loadPerfSnapshot(false);
+            }, 10000);
+        }
+    }
+
+    function renderPerfTrendSvg(history) {
+        const wrap = document.getElementById('perfTrendSvgWrap');
+        if (!wrap) return;
+        const pts = Array.isArray(history) ? history : [];
+        if (pts.length < 2) {
+            wrap.innerHTML = '<div style="height:100%;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:0.82rem;">采样点积累中（至少需要 2 个点绘制趋势图）...</div>';
+            return;
+        }
+        const W = Math.max(520, wrap.clientWidth || 760);
+        const H = 170, padL = 46, padR = 14, padT = 14, padB = 24;
+        const iw = W - padL - padR, ih = H - padT - padB;
+        const maxVal = Math.max(200, ...pts.map(p => Math.max(Number(p.exe_mem_mb || 0), Number(p.srv_mem_mb || 0)))) * 1.15;
+        const xOf = i => padL + (iw * i) / Math.max(1, pts.length - 1);
+        const yOf = v => padT + ih - (ih * Math.min(maxVal, Number(v || 0))) / maxVal;
+
+        const exePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(i).toFixed(1)},${yOf(p.exe_mem_mb).toFixed(1)}`).join(' ');
+        const srvPath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(i).toFixed(1)},${yOf(p.srv_mem_mb).toFixed(1)}`).join(' ');
+        const gridY = [0, 0.5, 1].map(r => {
+            const val = Math.round(maxVal * r);
+            const y = yOf(val).toFixed(1);
+            return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(148,163,184,0.22)" stroke-dasharray="3,3"/>` +
+                   `<text x="${padL - 6}" y="${Number(y) + 3}" text-anchor="end" font-size="10" fill="#94a3b8">${val}</text>`;
+        }).join('');
+        const jankDots = pts.map((p, i) => Number(p.jank_1m || 0) > 0
+            ? `<circle cx="${xOf(i).toFixed(1)}" cy="${(padT + 6).toFixed(1)}" r="4" fill="#ef4444"><title>${p.ts} 卡顿 ${p.jank_1m} 次</title></circle>`
+            : '').join('');
+        const xLabels = [0, Math.floor(pts.length / 2), pts.length - 1].map(idx =>
+            `<text x="${xOf(idx).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="#94a3b8">${pts[idx].ts || ''}</text>`
+        ).join('');
+
+        wrap.innerHTML = `<svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+            ${gridY}
+            <path d="${exePath}" fill="none" stroke="#4f46e5" stroke-width="2"/>
+            <path d="${srvPath}" fill="none" stroke="#10b981" stroke-width="2"/>
+            ${jankDots}
+            ${xLabels}
+        </svg>`;
+    }
+
+    async function loadPerfSnapshot(force = false) {
+        try {
+            const r = await fetch(`/api/datacenter/perf/snapshot?force=${force ? 1 : 0}`, { cache: 'no-store' });
+            const d = await r.json();
+            if (!d || !d.success) return;
+
+            const h = d.health || {};
+            const ring = document.getElementById('perfScoreRing');
+            if (ring) {
+                ring.className = 'perf-score-ring' + (h.level === 'warning' ? ' warning' : (h.level === 'critical' ? ' critical' : ''));
+            }
+            document.getElementById('perfScoreVal').textContent = h.score ?? '--';
+            const titleMap = { healthy: '运行健康 · 状态流畅', warning: '轻度预警 · 建议关注资源或卡顿', critical: '高负载/卡顿告警 · 建议排查' };
+            document.getElementById('perfHealthTitle').textContent = titleMap[h.level] || '系统健康度';
+
+            const cfg = d.config || {};
+            perfEnabledState = !!cfg.enabled;
+            const toggleBtn = document.getElementById('perfToggleBtn');
+            if (toggleBtn) toggleBtn.textContent = perfEnabledState ? '暂停采集' : '恢复采集';
+            const ivSel = document.getElementById('perfIntervalSel');
+            if (ivSel && cfg.interval_sec) ivSel.value = String(cfg.interval_sec);
+            document.getElementById('perfSampleMeta').textContent =
+                `上次采样：${d.sampled_at || '--'} · 采集状态：${perfEnabledState ? `运行中（每 ${cfg.interval_sec || 15}s）` : '已暂停'}`;
+            document.getElementById('perfTipsBox').innerHTML = (h.tips || []).map(t => `• ${pEsc(t)}`).join('<br>');
+
+            const cli = d.client || {};
+            const exeBadge = document.getElementById('perfExeStatusBadge');
+            if (exeBadge) {
+                exeBadge.textContent = cli.running ? '运行中' : '未运行';
+                exeBadge.className = 'perf-badge ' + (cli.running ? 'ok' : 'warn');
+            }
+            document.getElementById('perfExeMem').textContent = cli.running ? `${cli.mem_mb || 0} MB` : '未检测到';
+            document.getElementById('perfExeSub').textContent = cli.running
+                ? `CPU ${cli.cpu_pct || 0}% · 进程数 ${cli.process_count || 0} · 句柄 ${cli.handles || 0}`
+                : '本机暂无 UniUltra.exe 进程';
+            document.getElementById('perfExeUptime').textContent = cli.running ? `运行时长：${fmtUptime(cli.uptime_sec)}` : '运行时长：--';
+
+            const srv = d.server || {};
+            const sys = d.system || {};
+            document.getElementById('perfSrvPid').textContent = `PID ${srv.pid || '--'}`;
+            document.getElementById('perfSrvMem').textContent = `${srv.mem_mb || 0} MB`;
+            document.getElementById('perfSrvSub').textContent = `CPU ${srv.cpu_pct || 0}% · 线程 ${srv.threads || 0} · 整机内存 ${sys.mem_pct || 0}% (${sys.mem_used_gb || 0}/${sys.mem_total_gb || 0}GB)`;
+
+            const jk = d.jank_summary || {};
+            document.getElementById('perfJankTotal').textContent = `${jk.total_count || 0} 次`;
+            const jkBadge = document.getElementById('perfJankBadge');
+            if (jkBadge) {
+                jkBadge.textContent = `近10分 ${jk.recent_10m_count || 0}（严重 ${jk.recent_10m_severe || 0}）`;
+                jkBadge.className = 'perf-badge ' + ((jk.recent_10m_severe || 0) >= 3 ? 'bad' : ((jk.recent_10m_count || 0) > 0 ? 'warn' : 'ok'));
+            }
+            document.getElementById('perfJankSub').textContent = `最大阻塞 ${jk.max_ms || 0}ms · 最卡页面 ${jk.top_page || '-'}`;
+
+            const sl = d.slow_api_summary || {};
+            document.getElementById('perfSlowTotal').textContent = `${sl.total_slow_count || 0} 次`;
+            const slBadge = document.getElementById('perfSlowBadge');
+            if (slBadge) {
+                slBadge.textContent = `近10分 ${sl.recent_10m_count || 0}`;
+                slBadge.className = 'perf-badge ' + ((sl.recent_10m_count || 0) >= 5 ? 'bad' : ((sl.recent_10m_count || 0) > 0 ? 'warn' : 'ok'));
+            }
+            document.getElementById('perfSlowSub').textContent = `总请求 ${sl.total_requests || 0} · 最慢 ${sl.max_ms || 0}ms`;
+
+            renderPerfTrendSvg(d.history || []);
+
+            const procs = cli.processes || [];
+            document.getElementById('perfExeProcBody').innerHTML = procs.length
+                ? procs.map(p => `<tr><td style="font-family:monospace;">${p.pid}</td><td>${pEsc(p.role)}</td><td>${pEsc(p.name)}</td><td><strong>${p.mem_mb}</strong></td><td>${p.cpu_pct}%</td><td>${p.threads}</td><td>${p.handles}</td></tr>`).join('')
+                : '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);">本机未检测到 UniUltra.exe 进程</td></tr>';
+
+            const byPage = jk.by_page || [];
+            document.getElementById('perfJankPageBody').innerHTML = byPage.length
+                ? byPage.map(x => `<tr><td style="font-family:monospace;">${pEsc(x.page)}</td><td>${x.count}</td><td style="color:${x.severe_count ? '#dc2626' : 'inherit'};font-weight:${x.severe_count ? 700 : 400};">${x.severe_count}</td><td>${x.max_ms}ms</td><td>${x.total_ms}ms</td></tr>`).join('')
+                : '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);">暂无前端卡顿记录，界面很流畅</td></tr>';
+
+            const rJanks = jk.recent_events || [];
+            document.getElementById('perfJankRecentBody').innerHTML = rJanks.length
+                ? rJanks.map(e => `<tr><td>${pEsc(e.ts)}</td><td style="font-family:monospace;">${pEsc(e.page)}</td><td><span class="perf-badge ${e.level === 'severe' ? 'bad' : 'warn'}">${e.duration_ms}ms</span></td><td>${pEsc(e.client)}</td></tr>`).join('')
+                : '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);">暂无</td></tr>';
+
+            const byApi = sl.by_endpoint || [];
+            document.getElementById('perfSlowApiBody').innerHTML = byApi.length
+                ? byApi.map(x => `<tr><td style="font-family:monospace;">${pEsc(x.endpoint)}</td><td>${x.count}</td><td>${x.max_ms}ms</td><td>${x.avg_ms}ms</td></tr>`).join('')
+                : '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);">暂无超过 500ms 的慢接口</td></tr>';
+
+            const rSlows = sl.recent_events || [];
+            document.getElementById('perfSlowRecentBody').innerHTML = rSlows.length
+                ? rSlows.map(r => `<tr><td>${pEsc(r.ts)}</td><td style="font-family:monospace;">${pEsc(r.method)} ${pEsc(r.path)}</td><td>${r.status}</td><td><span class="perf-badge ${r.duration_ms >= 1000 ? 'bad' : 'warn'}">${r.duration_ms}ms</span></td></tr>`).join('')
+                : '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);">暂无</td></tr>';
+        } catch (err) {
+            console.error('loadPerfSnapshot error:', err);
+        }
+    }
+
+    async function updatePerfConfig() {
+        const iv = parseInt(document.getElementById('perfIntervalSel')?.value || '15', 10);
+        await fetch('/api/datacenter/perf/config', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ interval_sec: iv })
+        });
+        loadPerfSnapshot(false);
+    }
+
+    async function togglePerfMonitor() {
+        await fetch('/api/datacenter/perf/config', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled: !perfEnabledState })
+        });
+        loadPerfSnapshot(false);
+    }
+
+    async function clearPerfData() {
+        if (!confirm('确定清空当前内存中的性能趋势、卡顿与慢接口统计吗？')) return;
+        await fetch('/api/datacenter/perf/clear', { method: 'POST' });
+        loadPerfSnapshot(true);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        switchDatacenterMode('perf');
+    });
 </script>
 {% endblock %}

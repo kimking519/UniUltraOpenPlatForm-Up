@@ -437,6 +437,11 @@
     const onlyFailedCb = document.getElementById('hc-only-failed-cb');
     const quoteDaysSel = document.getElementById('hc-quote-days');
 
+    const HC_ONLY_FAILED_KEY = 'uni_hc_only_failed_v1';
+    let savedOnlyFailed = false;
+    try { savedOnlyFailed = localStorage.getItem(HC_ONLY_FAILED_KEY) === '1'; } catch (_) {}
+    if (onlyFailedCb) onlyFailedCb.checked = savedOnlyFailed;
+
     const state = {
         runId: '',
         checkedAt: '',
@@ -445,7 +450,7 @@
         groups: [],
         cfg: { quote_days: 0 },
         activeGroup: 'all',
-        onlyFailed: false,
+        onlyFailed: savedOnlyFailed,
         keyState: {},
         running: false,
     };
@@ -1039,6 +1044,7 @@
     });
     onlyFailedCb.addEventListener('change', function () {
         state.onlyFailed = onlyFailedCb.checked;
+        try { localStorage.setItem(HC_ONLY_FAILED_KEY, state.onlyFailed ? '1' : '0'); } catch (_) {}
         if (state.onlyFailed) {
             Object.entries(state.keyState).forEach(([k, s]) => {
                 const c = state.checks.find(x => x.key === k);
