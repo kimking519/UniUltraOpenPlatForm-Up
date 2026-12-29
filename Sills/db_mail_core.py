@@ -192,8 +192,26 @@ def get_mail_list(page: int = 1, limit: int = 20, is_sent: int = 0,
         params = []
         count_params = []
     else:
-        query = f"SELECT {select_fields} FROM uni_mail m LEFT JOIN uni_cli c ON m.cli_id = c.cli_id WHERE m.is_sent = ? AND m.is_deleted = 0"
-        count_query = "SELECT COUNT(*) FROM uni_mail m WHERE m.is_sent = ? AND m.is_deleted = 0"
+        # 已发送：包含 is_sent=1 或 发件人为当前账户本人邮箱（确保自己给自己发的邮件无论先走 INBOX 还是 SMTP 均在已发送显示）
+        own_email = ""
+        if account_id is not None:
+            try:
+                from Sills.db_mail_account import get_mail_account_by_id
+                acc_info = get_mail_account_by_id(account_id)
+                if acc_info and acc_info.get("username"):
+                    own_email = str(acc_info.get("username")).strip().lower()
+            except Exception:
+                own_email = ""
+        if own_email:
+            sent_cond = "(m.is_sent = 1 OR LOWER(COALESCE(m.from_addr, '')) LIKE ?)"
+            params = [f"%{own_email}%"]
+            count_params = [f"%{own_email}%"]
+        else:
+            sent_cond = "m.is_sent = ?"
+            params = [is_sent]
+            count_params = [is_sent]
+        query = f"SELECT {select_fields} FROM uni_mail m LEFT JOIN uni_cli c ON m.cli_id = c.cli_id WHERE {sent_cond} AND m.is_deleted = 0 AND COALESCE(m.is_draft, 0) = 0"
+        count_query = f"SELECT COUNT(*) FROM uni_mail m WHERE {sent_cond} AND m.is_deleted = 0 AND COALESCE(m.is_draft, 0) = 0"
 
     # 用户隔离：按账户ID过滤
     if account_id is not None:
@@ -235,7 +253,10 @@ def get_mail_list(page: int = 1, limit: int = 20, is_sent: int = 0,
         query += cond
         count_query += cond
 
-    query += " ORDER BY m.received_at DESC, m.id DESC LIMIT ? OFFSET ?"
+    if is_sent == 1:
+        query += " ORDER BY COALESCE(m.sent_at, m.received_at, m.created_at) DESC, m.id DESC LIMIT ? OFFSET ?"
+    else:
+        query += " ORDER BY COALESCE(m.received_at, m.sent_at, m.created_at) DESC, m.id DESC LIMIT ? OFFSET ?"
     params.extend([limit, offset])
 
     with get_db_connection() as conn:
@@ -253,7 +274,9 @@ def get_mail_list(page: int = 1, limit: int = 20, is_sent: int = 0,
             items.append(item)
 
         if items:
+            _apply_contact_aliases_to_mails(conn, items)
             _annotate_inbox_reply_forward_flags(conn, [x for x in items if not x.get('is_sent')])
+            _annotate_sent_read_status(conn, [x for x in items if x.get('is_sent')])
 
     return {
         "items": items,
@@ -273,6 +296,18 @@ _EMAIL_ADDR_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
 def _normalize_mail_subject(subj: str) -> str:
     s = str(subj or "").strip()
     s = _SUBJ_PREFIX_RE.sub("", s).strip()
+    return re.sub(r"\s+", " ", s).lower()
+
+
+_RECEIPT_PREFIX_RE = re.compile(
+    r"^(?:\s*(?:read|not\s+read|읽음|읽지\s*않음|已读|未读|開封|未開封|讀取|未讀取|undeliverable|returned\s+mail|delivery\s+status\s+notification|系统退信|re|fwd?|回复|答复|转发|fw)\s*[:：\-]\s*)+",
+    re.IGNORECASE,
+)
+
+
+def _normalize_receipt_subject(subj: str) -> str:
+    s = str(subj or "").strip()
+    s = _RECEIPT_PREFIX_RE.sub("", s).strip()
     return re.sub(r"\s+", " ", s).lower()
 
 
@@ -342,8 +377,200 @@ def _annotate_inbox_reply_forward_flags(conn, items: List[Dict[str, Any]]) -> No
         pass
 
 
+def _annotate_sent_read_status(conn, items: List[Dict[str, Any]]) -> None:
+    """为已发送邮件批量计算逐收件人读取状态（零改表，关联收件箱回执/退信/回复与联系人姓名）。
+
+    每人状态：replied(已回复=已读) > read(已读回执) > bounced(已退信) > unread_receipt(未读回执) > unknown(状态未知)
+    """
+    for it in items:
+        it.setdefault("recipient_read_status", "sent")
+        it.setdefault("recipient_read_at", "")
+        it.setdefault("recipient_read_summary", {"total": 0, "read_count": 0, "unread_count": 0, "bounced_count": 0, "unknown_count": 0})
+        it.setdefault("recipient_read_details", [])
+    if not items:
+        return
+    try:
+        min_dt = None
+        indexed = []
+        all_recip_emails = set()
+        for it in items:
+            base = _normalize_receipt_subject(it.get("subject") or "")
+            dt = str(it.get("sent_at") or it.get("received_at") or it.get("created_at") or "")
+            if dt and (min_dt is None or dt < min_dt):
+                min_dt = dt
+            recip_list = []
+            seen_r = set()
+            for role, raw_str in (("to", it.get("to_addr") or ""), ("cc", it.get("cc_addr") or "")):
+                for m in _EMAIL_ADDR_RE.findall(str(raw_str)):
+                    em = m.strip().lower()
+                    if em and em not in seen_r:
+                        seen_r.add(em)
+                        recip_list.append((em, role))
+                        all_recip_emails.add(em)
+            indexed.append((it, base, dt, recip_list))
+        if not indexed:
+            return
+
+        # 批量查询收件人显示姓名（优先 ERP 自定义别名 > uni_contact > uni_cli > uni_mail.from_name）
+        name_map: Dict[str, str] = {}
+        if all_recip_emails:
+            try:
+                aliases_map = get_mail_contact_aliases(conn)
+                for em in all_recip_emails:
+                    if em in aliases_map and aliases_map[em]:
+                        name_map[em] = aliases_map[em]
+            except Exception:
+                pass
+            try:
+                placeholders = ",".join("?" * len(all_recip_emails))
+                em_list = list(all_recip_emails)
+                for r in conn.execute(
+                    f"SELECT LOWER(email), contact_name FROM uni_contact WHERE LOWER(email) IN ({placeholders}) AND COALESCE(contact_name, '') != ''",
+                    em_list,
+                ).fetchall():
+                    if r[0] and r[1] and r[0] not in name_map:
+                        name_map[r[0]] = str(r[1]).strip()
+                for r in conn.execute(
+                    f"SELECT LOWER(email), COALESCE(contact_name, cli_name) FROM uni_cli WHERE LOWER(email) IN ({placeholders})",
+                    em_list,
+                ).fetchall():
+                    if r[0] and r[1] and r[0] not in name_map:
+                        name_map[r[0]] = str(r[1]).strip()
+                for r in conn.execute(
+                    f"SELECT LOWER(from_addr), from_name FROM uni_mail WHERE LOWER(from_addr) IN ({placeholders}) AND COALESCE(from_name, '') != '' ORDER BY id DESC LIMIT 200",
+                    em_list,
+                ).fetchall():
+                    if r[0] and r[1] and r[0] not in name_map:
+                        name_map[r[0]] = str(r[1]).strip()
+            except Exception:
+                pass
+
+        if min_dt:
+            in_rows = conn.execute(
+                """
+                SELECT subject, from_addr, COALESCE(mail_type, 0) AS mail_type,
+                       COALESCE(original_recipient, '') AS original_recipient,
+                       COALESCE(received_at, created_at) AS ts
+                FROM uni_mail
+                WHERE COALESCE(is_sent, 0) = 0 AND COALESCE(is_deleted, 0) = 0
+                  AND COALESCE(is_draft, 0) = 0
+                  AND COALESCE(received_at, created_at) >= ?
+                """,
+                (min_dt,),
+            ).fetchall()
+        else:
+            in_rows = conn.execute(
+                """
+                SELECT subject, from_addr, COALESCE(mail_type, 0) AS mail_type,
+                       COALESCE(original_recipient, '') AS original_recipient,
+                       COALESCE(received_at, created_at) AS ts
+                FROM uni_mail
+                WHERE COALESCE(is_sent, 0) = 0 AND COALESCE(is_deleted, 0) = 0
+                  AND COALESCE(is_draft, 0) = 0
+                ORDER BY id DESC LIMIT 1000
+                """
+            ).fetchall()
+
+        by_base: Dict[str, List[tuple]] = {}
+        bounces_by_recip: Dict[str, List[str]] = {}
+        for ir in in_rows:
+            r_subj = str(ir["subject"] or "")
+            r_base = _normalize_receipt_subject(r_subj)
+            m_from = _EMAIL_ADDR_RE.search(str(ir["from_addr"] or ""))
+            from_em = m_from.group(0).lower() if m_from else ""
+            orig_em = str(ir["original_recipient"] or "").strip().lower()
+            mtype = int(ir["mail_type"] or 0)
+            r_ts = str(ir["ts"] or "")
+            if r_base:
+                by_base.setdefault(r_base, []).append((mtype, from_em, orig_em, r_ts))
+            if mtype == 3 and orig_em:
+                bounces_by_recip.setdefault(orig_em, []).append(r_ts)
+
+        prio = {"unknown": 0, "unread_receipt": 1, "bounced": 2, "read": 3, "replied": 4}
+        label_map = {
+            "replied": "邮件已被对方阅读（已回复）",
+            "read": "邮件已被对方阅读",
+            "unread_receipt": "邮件暂未被对方阅读",
+            "bounced": "邮件投递失败（已退信）",
+            "unknown": "状态未知（暂无回执或对方未开启回执）",
+        }
+
+        for it, base, dt, recip_list in indexed:
+            details = []
+            overall_st = "unknown"
+            overall_ts = ""
+            read_cnt = 0
+            unread_cnt = 0
+            bounced_cnt = 0
+            unknown_cnt = 0
+
+            base_events = by_base.get(base, []) if base else []
+            for em, role in recip_list:
+                r_st = "unknown"
+                r_ts = ""
+                for mtype, from_em, orig_em, ev_ts in base_events:
+                    if dt and ev_ts and ev_ts < dt:
+                        continue
+                    hit = (from_em == em) or (orig_em == em)
+                    if not hit:
+                        continue
+                    cand = ""
+                    if mtype == 1:
+                        cand = "read"
+                    elif mtype == 2:
+                        cand = "unread_receipt"
+                    elif mtype == 3:
+                        cand = "bounced"
+                    elif mtype == 0 and from_em == em:
+                        cand = "replied"
+                    if cand and prio[cand] > prio[r_st]:
+                        r_st = cand
+                        r_ts = ev_ts
+                if prio[r_st] < prio["bounced"]:
+                    for b_ts in bounces_by_recip.get(em, []):
+                        if not dt or not b_ts or b_ts >= dt:
+                            r_st = "bounced"
+                            r_ts = b_ts
+                            break
+
+                if r_st in ("replied", "read"):
+                    read_cnt += 1
+                elif r_st == "unread_receipt":
+                    unread_cnt += 1
+                elif r_st == "bounced":
+                    bounced_cnt += 1
+                else:
+                    unknown_cnt += 1
+
+                if prio[r_st] > prio[overall_st]:
+                    overall_st = r_st
+                    overall_ts = r_ts
+
+                details.append({
+                    "email": em,
+                    "name": name_map.get(em) or em.split("@", 1)[0],
+                    "role": role,
+                    "status": r_st,
+                    "status_label": label_map[r_st],
+                    "read_at": r_ts[:16] if r_ts else "",
+                })
+
+            it["recipient_read_status"] = "sent" if overall_st == "unknown" else overall_st
+            it["recipient_read_at"] = overall_ts[:16] if overall_ts else ""
+            it["recipient_read_summary"] = {
+                "total": len(details),
+                "read_count": read_cnt,
+                "unread_count": unread_cnt,
+                "bounced_count": bounced_cnt,
+                "unknown_count": unknown_cnt,
+            }
+            it["recipient_read_details"] = details
+    except Exception:
+        pass
+
+
 def get_mail_by_id(mail_id: int) -> Optional[Dict[str, Any]]:
-    """获取单封邮件详情（含关联客户信息）"""
+    """获取单封邮件详情（含关联客户信息与已发送逐人阅读状态）"""
     with get_db_connection() as conn:
         row = conn.execute(
             """
@@ -355,8 +582,122 @@ def get_mail_by_id(mail_id: int) -> Optional[Dict[str, Any]]:
             (mail_id,)
         ).fetchone()
         if row:
-            return dict(row)
+            item = dict(row)
+            _apply_contact_aliases_to_mails(conn, [item])
+            if item.get("is_sent"):
+                _annotate_sent_read_status(conn, [item])
+            return item
     return None
+
+
+# ============ 客户邮箱自定义显示名称（零改表，存 global_settings + 同步 uni_contact） ============
+
+def get_mail_contact_aliases(conn=None) -> Dict[str, str]:
+    """读取所有自定义的 邮箱 -> 显示名称 映射（key 统一小写）"""
+    import json
+    try:
+        if conn is not None:
+            row = conn.execute(
+                "SELECT value FROM global_settings WHERE key = 'mail_contact_aliases'"
+            ).fetchone()
+        else:
+            with get_db_connection() as c:
+                row = c.execute(
+                    "SELECT value FROM global_settings WHERE key = 'mail_contact_aliases'"
+                ).fetchone()
+        if row and row[0]:
+            raw = json.loads(row[0])
+            if isinstance(raw, dict):
+                return {
+                    str(k).strip().lower(): str(v).strip()
+                    for k, v in raw.items()
+                    if str(k).strip() and str(v).strip()
+                }
+    except Exception:
+        pass
+    return {}
+
+
+def set_mail_contact_alias(email_addr: str, display_name: str) -> Dict[str, Any]:
+    """新增/修改/清除某个邮箱的自定义显示名称；若 uni_contact 中存在该邮箱则同步更新 contact_name"""
+    import json
+    from datetime import datetime
+    m = _EMAIL_ADDR_RE.search(str(email_addr or ""))
+    em = (m.group(0) if m else str(email_addr or "")).strip().lower()
+    if not em or "@" not in em:
+        return {"success": False, "message": "请输入有效的邮箱地址"}
+    clean_name = str(display_name or "").strip()
+    now_iso = datetime.now().replace(microsecond=0).isoformat()
+
+    with get_db_connection() as conn:
+        aliases = get_mail_contact_aliases(conn)
+        if clean_name:
+            aliases[em] = clean_name
+            try:
+                conn.execute(
+                    "UPDATE uni_contact SET contact_name = ? WHERE LOWER(email) = ?",
+                    (clean_name, em),
+                )
+            except Exception:
+                pass
+        else:
+            aliases.pop(em, None)
+
+        conn.execute(
+            """
+            INSERT INTO global_settings (key, value, updated_at)
+            VALUES ('mail_contact_aliases', ?, ?)
+            ON CONFLICT(key) DO UPDATE SET
+                value = excluded.value,
+                updated_at = excluded.updated_at
+            """,
+            (json.dumps(aliases, ensure_ascii=False), now_iso),
+        )
+        conn.commit()
+    return {"success": True, "email": em, "name": clean_name, "aliases": aliases}
+
+
+def _apply_contact_aliases_to_mails(conn, items: List[Dict[str, Any]]) -> None:
+    """按优先级为邮件批量覆写展示名称：ERP自定义别名 > uni_contact.contact_name > 原邮件头 from_name"""
+    if not items:
+        return
+    try:
+        aliases = get_mail_contact_aliases(conn)
+        from_emails = set()
+        parsed_from = []
+        for it in items:
+            raw_fn = str(it.get("from_name") or "").strip()
+            it["raw_from_name"] = raw_fn
+            it["has_custom_alias"] = False
+            m = _EMAIL_ADDR_RE.search(str(it.get("from_addr") or ""))
+            em = m.group(0).lower() if m else ""
+            parsed_from.append((it, em))
+            if em and not it.get("is_sent"):
+                from_emails.add(em)
+
+        contact_map: Dict[str, str] = {}
+        if from_emails:
+            try:
+                placeholders = ",".join("?" * len(from_emails))
+                for r in conn.execute(
+                    f"SELECT LOWER(email), contact_name FROM uni_contact WHERE LOWER(email) IN ({placeholders}) AND COALESCE(contact_name, '') != ''",
+                    list(from_emails),
+                ).fetchall():
+                    if r[0] and r[1] and r[0] not in contact_map:
+                        contact_map[r[0]] = str(r[1]).strip()
+            except Exception:
+                pass
+
+        for it, em in parsed_from:
+            if not em:
+                continue
+            if em in aliases and aliases[em]:
+                it["from_name"] = aliases[em]
+                it["has_custom_alias"] = True
+            elif not it.get("is_sent") and em in contact_map:
+                it["from_name"] = contact_map[em]
+    except Exception:
+        pass
 
 
 def get_trash_list(page: int = 1, limit: int = 20, search: str = None, account_id: int = None,
@@ -407,7 +748,9 @@ def get_trash_list(page: int = 1, limit: int = 20, search: str = None, account_i
             items.append(item)
 
         if items:
+            _apply_contact_aliases_to_mails(conn, items)
             _annotate_inbox_reply_forward_flags(conn, [x for x in items if not x.get('is_sent')])
+            _annotate_sent_read_status(conn, [x for x in items if x.get('is_sent')])
 
     return {
         "items": items,
@@ -489,11 +832,14 @@ def save_email(mail_data: Dict[str, Any]) -> int:
             cli_map = build_send_mail_cli_map(conn)
             resolved_cli_id = cli_map.get(_extract_normalized_email(mail_data.get('from_addr')))
 
+        is_sent_val = int(mail_data.get('is_sent', 0) or 0)
+        is_read_val = int(mail_data.get('is_read', 1 if is_sent_val else 0) or 0)
+
         cursor = conn.execute("""
             INSERT INTO uni_mail (subject, from_addr, from_name, to_addr, cc_addr, content, html_content,
-                                  received_at, sent_at, is_sent, is_draft, message_id, sync_status, account_id,
+                                  received_at, sent_at, is_sent, is_draft, is_read, message_id, sync_status, account_id,
                                   imap_uid, imap_folder, folder_id, cli_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             RETURNING id
         """, (
             _clean_text(mail_data.get('subject')),
@@ -505,8 +851,9 @@ def save_email(mail_data: Dict[str, Any]) -> int:
             _clean_text(mail_data.get('html_content')),
             _clean_text(mail_data.get('received_at')),
             _clean_text(mail_data.get('sent_at')),
-            mail_data.get('is_sent', 0),
+            is_sent_val,
             mail_data.get('is_draft', 0),
+            is_read_val,
             _clean_text(message_id),
             _clean_text(mail_data.get('sync_status', 'completed')),
             mail_data.get('account_id'),
@@ -845,6 +1192,45 @@ def mark_email_read(mail_id: int) -> bool:
         return True
 
 
+def get_unread_inbox_count(account_id: Optional[int] = None) -> int:
+    """统计收件箱未读邮件总数（排除已发送、已删除、草稿与黑名单邮件）。"""
+    where = [
+        "COALESCE(is_sent, 0) = 0",
+        "COALESCE(is_deleted, 0) = 0",
+        "COALESCE(is_draft, 0) = 0",
+        "COALESCE(is_blacklisted, 0) = 0",
+        "COALESCE(is_read, 0) = 0",
+    ]
+    params: List[Any] = []
+    if account_id is not None:
+        where.append("account_id = ?")
+        params.append(account_id)
+    sql = f"SELECT COUNT(*) FROM uni_mail WHERE {' AND '.join(where)}"
+    with get_db_connection() as conn:
+        row = conn.execute(sql, params).fetchone()
+        return int(row[0] or 0) if row else 0
+
+
+def mark_all_emails_read(account_id: Optional[int] = None) -> int:
+    """一键将全部未读收件箱邮件标记为已读，返回更新条数。"""
+    where = [
+        "COALESCE(is_sent, 0) = 0",
+        "COALESCE(is_deleted, 0) = 0",
+        "COALESCE(is_draft, 0) = 0",
+        "COALESCE(is_blacklisted, 0) = 0",
+        "COALESCE(is_read, 0) = 0",
+    ]
+    params: List[Any] = []
+    if account_id is not None:
+        where.append("account_id = ?")
+        params.append(account_id)
+    sql = f"UPDATE uni_mail SET is_read = 1 WHERE {' AND '.join(where)}"
+    with get_db_connection() as conn:
+        cur = conn.execute(sql, params)
+        conn.commit()
+        return int(cur.rowcount or 0)
+
+
 # ============ 草稿箱功能 ============
 
 def save_draft(mail_data: Dict[str, Any]) -> int:
@@ -934,7 +1320,9 @@ def get_draft_list(page: int = 1, limit: int = 20, search: str = None, account_i
             items.append(item)
 
         if items:
+            _apply_contact_aliases_to_mails(conn, items)
             _annotate_inbox_reply_forward_flags(conn, [x for x in items if not x.get('is_sent')])
+            _annotate_sent_read_status(conn, [x for x in items if x.get('is_sent')])
 
     return {
         "items": items,
@@ -1725,6 +2113,52 @@ def suggest_customer_mail_recipients(
                         if em.lower().endswith("@" + dom):
                             _add(em, c_hint, str(lbl_hint).strip(), "history", 34)
 
+        # 5. 补充本人发信账号与 Unicorn 内部域名邮箱（便于抄送自己或同事）
+        try:
+            from Sills.db_mail_account import get_all_mail_accounts
+            for acc in (get_all_mail_accounts() or []):
+                uname = str(acc.get("username") or "").strip()
+                aname = str(acc.get("account_name") or "").strip() or "本人/内部账号"
+                for em in _EMAIL_ADDR_RE.findall(uname):
+                    _add(em, "Unicorn 内部", aname, "internal", 40)
+        except Exception:
+            pass
+        try:
+            u_like = "%unicorn%"
+            uni_rows = conn.execute(
+                """
+                SELECT from_addr, from_name, to_addr, cc_addr
+                FROM uni_mail
+                WHERE is_deleted = 0
+                  AND (LOWER(COALESCE(from_addr, '')) LIKE ?
+                    OR LOWER(COALESCE(to_addr, '')) LIKE ?
+                    OR LOWER(COALESCE(cc_addr, '')) LIKE ?)
+                ORDER BY id DESC LIMIT 120
+                """,
+                (u_like, u_like, u_like),
+            ).fetchall()
+            for r in uni_rows:
+                for addr_val, lbl_hint in ((r[0], r[1] or "Unicorn 内部邮箱"), (r[2], "Unicorn 内部邮箱"), (r[3], "Unicorn 内部抄送")):
+                    for em in _EMAIL_ADDR_RE.findall(str(addr_val or "")):
+                        dom_part = em.split("@", 1)[1].lower() if "@" in em else ""
+                        if "unicorn" in dom_part:
+                            _add(em, "Unicorn 内部", str(lbl_hint).strip(), "internal", 42)
+        except Exception:
+            pass
+
+    # 融合 ERP 自定义邮箱显示名称（覆盖默认标签，并支持按自定义名称搜索）
+    try:
+        aliases_map = get_mail_contact_aliases()
+        for em_key, item_obj in seen.items():
+            if em_key in aliases_map and aliases_map[em_key]:
+                item_obj["label"] = aliases_map[em_key]
+        if kw:
+            for em_key, alias_val in aliases_map.items():
+                if kw in em_key or kw in alias_val.lower():
+                    _add(em_key, "自定义名称", alias_val, "alias", 12)
+    except Exception:
+        pass
+
     # 若用户输入了关键字，按关键字进一步过滤（允许匹配邮箱、客户名或联系人标签）
     out = list(seen.values())
     if kw:
@@ -1736,8 +2170,6 @@ def suggest_customer_mail_recipients(
         if filtered:
             out = filtered
 
-    # 过滤掉自身发件箱邮箱
-    out = [x for x in out if not x["email"].endswith("@unicornsemi.com")]
     out.sort(key=lambda x: (x["_prio"], x["email"]))
     return [
         {

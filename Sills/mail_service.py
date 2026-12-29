@@ -731,6 +731,29 @@ class IMAPClient:
                     decoded_filename = self._decode_header(raw_filename) if raw_filename else ''
                     content_id = (part.get('Content-ID') or '').strip('<>')
 
+                    # 处理 Outlook TNEF (winmail.dat)：解包其中的真实 HTML 正文与附件
+                    if content_type == 'application/ms-tnef' or decoded_filename.lower() == 'winmail.dat':
+                        payload = part.get_payload(decode=True)
+                        if payload:
+                            tnef_res = self._extract_tnef_part(payload)
+                            if tnef_res and (tnef_res.get('html') or tnef_res.get('text') or tnef_res.get('attachments') or tnef_res.get('embedded_images')):
+                                if tnef_res.get('html') and not html_content:
+                                    html_content = tnef_res['html']
+                                if tnef_res.get('text') and not content:
+                                    content = tnef_res['text']
+                                if tnef_res.get('embedded_images'):
+                                    embedded_images.update(tnef_res['embedded_images'])
+                                if tnef_res.get('attachments'):
+                                    attachments.extend(tnef_res['attachments'])
+                                continue
+                            # 解析失败时回退保留原附件，避免丢数据
+                            attachments.append({
+                                'filename': decoded_filename or 'winmail.dat',
+                                'content_type': content_type or 'application/ms-tnef',
+                                'content': payload,
+                            })
+                        continue
+
                     is_attachment = (
                         'attachment' in content_disposition.lower()
                         or (bool(decoded_filename) and not (content_id and content_type.startswith('image/')))
@@ -793,6 +816,108 @@ class IMAPClient:
             print(f"Parse email error: {e}")
             return None
 
+    def _extract_tnef_part(self, payload: bytes) -> Optional[Dict[str, Any]]:
+        """解包 Outlook TNEF (winmail.dat) 中的 HTML 正文、纯文本、内嵌图片和真实附件"""
+        try:
+            import base64
+            import mimetypes
+            from tnefparse import TNEF
+
+            tnef = TNEF(payload)
+            html_out = ''
+            text_out = ''
+            embedded_images = {}
+            extracted_atts = []
+
+            def _decode_bytes_smart(raw_val) -> str:
+                if not raw_val:
+                    return ''
+                if isinstance(raw_val, str):
+                    return raw_val
+                for enc in ('utf-8', 'cp949', 'euc-kr', 'gbk', 'gb2312', 'latin1'):
+                    try:
+                        return raw_val.decode(enc)
+                    except (LookupError, UnicodeDecodeError):
+                        continue
+                return raw_val.decode('utf-8', errors='replace')
+
+            # 1. 优先读取 TNEF 直接携带的 htmlbody
+            if getattr(tnef, 'htmlbody', None):
+                html_out = _decode_bytes_smart(tnef.htmlbody)
+
+            # 2. 若无直接 htmlbody，则尝试从压缩 RTF 中反封装 HTML（Outlook 常见形式）
+            if not html_out and getattr(tnef, 'rtfbody', None):
+                rtf_bytes = tnef.rtfbody
+                if isinstance(rtf_bytes, str):
+                    rtf_bytes = rtf_bytes.encode('latin1', errors='ignore')
+                if rtf_bytes and not rtf_bytes.lstrip().startswith(b'{\\rtf'):
+                    try:
+                        import compressed_rtf
+                        rtf_bytes = compressed_rtf.decompress(rtf_bytes)
+                    except Exception:
+                        pass
+                if rtf_bytes and rtf_bytes.lstrip().startswith(b'{\\rtf'):
+                    try:
+                        from RTFDE.deencapsulate import DeEncapsulator
+                        de = DeEncapsulator(rtf_bytes)
+                        de.deencapsulate()
+                        if getattr(de, 'content_type', '') == 'html' and getattr(de, 'html', None):
+                            html_out = _decode_bytes_smart(de.html)
+                    except Exception as rtf_err:
+                        print(f"[TNEF] RTFDE deencapsulate warning: {rtf_err}")
+
+            # 3. 纯文本兜底
+            if getattr(tnef, 'body', None):
+                text_out = _decode_bytes_smart(tnef.body)
+
+            # 4. 提取真实附件与内嵌图片（兼容韩文/中文非 UTF-8 文件名）
+            for idx, att in enumerate(getattr(tnef, 'attachments', None) or [], 1):
+                data = getattr(att, 'data', None)
+                if data is None:
+                    continue
+                filename = ''
+                try:
+                    lf = att.long_filename()
+                    if lf:
+                        filename = lf if isinstance(lf, str) else _decode_bytes_smart(lf)
+                except Exception:
+                    pass
+                if not filename:
+                    raw_name = getattr(att, '_name', b'')
+                    filename = _decode_bytes_smart(raw_name).strip('\x00')
+                filename = (filename or f'attachment_{idx}').strip()
+                guessed_ct = mimetypes.guess_type(filename)[0] or 'application/octet-stream'
+
+                # 检查是否为内嵌图片（带 Content-ID）
+                cid = ''
+                try:
+                    for mp in getattr(att, 'mapi_attrs', None) or []:
+                        if getattr(mp, 'name', None) == 0x3712 and getattr(mp, 'data', None):
+                            cid = _decode_bytes_smart(mp.data).strip('<>\x00 ')
+                            break
+                except Exception:
+                    pass
+
+                if cid and guessed_ct.startswith('image/'):
+                    b64_data = base64.b64encode(data).decode('ascii')
+                    embedded_images[cid] = f"data:{guessed_ct};base64,{b64_data}"
+                else:
+                    extracted_atts.append({
+                        'filename': filename,
+                        'content_type': guessed_ct,
+                        'content': data,
+                    })
+
+            return {
+                'html': html_out,
+                'text': text_out,
+                'embedded_images': embedded_images,
+                'attachments': extracted_atts,
+            }
+        except Exception as e:
+            print(f"[TNEF] Parse winmail.dat failed: {e}")
+            return None
+
     def _decode_header(self, header: str) -> str:
         """解码邮件头"""
         if not header:
@@ -827,7 +952,7 @@ class IMAPClient:
 
 
 def _extract_recipient_emails(to: str, cc: str = None) -> List[str]:
-    """从收件人/抄送字符串中解析规范的纯邮箱地址列表（兼容未加引号含@的显示名、制表符、多地址与去重）"""
+    """从收件人/抄送字符串中解析规范的纯邮箱地址列表（支持逗号、分号、空格分隔及显示名去重）"""
     import re
     seen = set()
     result = []
@@ -840,20 +965,30 @@ def _extract_recipient_emails(to: str, cc: str = None) -> List[str]:
             token = part.strip()
             if not token:
                 continue
-            # 优先取尖括号 <email> 内的地址，否则用正则提取邮箱
-            angle_match = re.search(r'<([^<>]+@[^<>]+)>', token)
-            if angle_match:
-                email_addr = angle_match.group(1).strip()
-            else:
-                plain_match = re.search(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', token)
-                email_addr = plain_match.group(0).strip() if plain_match else ''
-            if not email_addr:
-                continue
-            key = email_addr.lower()
-            if key not in seen:
-                seen.add(key)
-                result.append(email_addr)
+            # 先提取所有尖括号 <email>，再从剩余文本中提取纯邮箱（兼顾显示名与空格分隔多邮箱）
+            angle_matches = re.findall(r'<([^<>]+@[^<>]+)>', token)
+            rem = re.sub(r'"[^"]*"', ' ', re.sub(r'<[^<>]+>', ' ', token))
+            plain_matches = re.findall(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', rem)
+            found = plain_matches + angle_matches
+            for addr in found:
+                email_addr = addr.strip()
+                if not email_addr:
+                    continue
+                key = email_addr.lower()
+                if key not in seen:
+                    seen.add(key)
+                    result.append(email_addr)
     return result
+
+
+def _format_from_header(account_name: str, username: str) -> str:
+    """将账户显示名与发件邮箱格式化为规范 RFC 5322 From 头（支持中/韩/英文）。"""
+    addr = str(username or "").strip()
+    name = str(account_name or "").strip()
+    if not name or name.lower() == addr.lower():
+        return addr
+    from email.utils import formataddr
+    return formataddr((name, addr), charset="utf-8")
 
 
 class SMTPClient:
@@ -922,7 +1057,7 @@ class SMTPClient:
 
         try:
             msg = MIMEMultipart('alternative')
-            msg['From'] = self.config['username']
+            msg['From'] = _format_from_header(self.config.get('account_name', ''), self.config['username'])
             to_list = _extract_recipient_emails(to)
             cc_list = _extract_recipient_emails(cc)
             recipients = _extract_recipient_emails(to, cc)
@@ -934,6 +1069,12 @@ class SMTPClient:
 
             if cc_list:
                 msg['Cc'] = ', '.join(cc_list)
+
+            # 请求标准已读回执（MDN）
+            sender_addr = str(self.config.get('username') or '').strip()
+            if '@' in sender_addr:
+                msg['Disposition-Notification-To'] = sender_addr
+                msg['Return-Receipt-To'] = sender_addr
 
             # 添加纯文本正文
             msg.attach(MIMEText(body, 'plain', 'utf-8'))
@@ -1872,16 +2013,26 @@ def send_email_now(to: str, subject: str, body: str,
                             (message_id,)
                         ).fetchone()
 
-                if not existing:
+                if existing:
+                    # 若自己给自己发时 INBOX 先同步入库，确保合并标记 is_sent=1 并补全 sent_at / from_name
+                    with get_db_connection() as conn:
+                        conn.execute(
+                            "UPDATE uni_mail SET is_sent = 1, sent_at = COALESCE(sent_at, ?), from_name = CASE WHEN COALESCE(from_name, '') = '' THEN ? ELSE from_name END WHERE id = ?",
+                            (datetime.now().isoformat(), smtp_client.config.get('account_name', ''), existing[0])
+                        )
+                        conn.commit()
+                else:
                     save_email({
                         'subject': subject,
                         'from_addr': smtp_client.config.get('username', ''),
+                        'from_name': smtp_client.config.get('account_name', ''),
                         'to_addr': to,
                         'cc_addr': cc,
                         'content': body,
                         'html_content': html_body,
                         'sent_at': datetime.now().isoformat(),
                         'is_sent': 1,
+                        'is_read': 1,
                         'message_id': message_id,
                         'sync_status': 'completed',
                         'account_id': smtp_client.config.get('account_id')  # 关联当前账户ID
@@ -1935,7 +2086,7 @@ def send_email_with_attachments(to: str, subject: str, body: str,
         else:
             msg = MIMEMultipart('alternative')
 
-        msg['From'] = config['username']
+        msg['From'] = _format_from_header(config.get('account_name', ''), config['username'])
         to_list = _extract_recipient_emails(to)
         cc_list = _extract_recipient_emails(cc)
         msg['To'] = ', '.join(to_list)
@@ -1943,6 +2094,12 @@ def send_email_with_attachments(to: str, subject: str, body: str,
 
         if cc_list:
             msg['Cc'] = ', '.join(cc_list)
+
+        # 请求标准已读回执（MDN）
+        sender_addr = str(config.get('username') or '').strip()
+        if '@' in sender_addr:
+            msg['Disposition-Notification-To'] = sender_addr
+            msg['Return-Receipt-To'] = sender_addr
 
         # 添加正文部分
         if attachments:
@@ -1998,16 +2155,25 @@ def send_email_with_attachments(to: str, subject: str, body: str,
                         (message_id,)
                     ).fetchone()
 
-            if not existing:
+            if existing:
+                with get_db_connection() as conn:
+                    conn.execute(
+                        "UPDATE uni_mail SET is_sent = 1, sent_at = COALESCE(sent_at, ?), from_name = CASE WHEN COALESCE(from_name, '') = '' THEN ? ELSE from_name END WHERE id = ?",
+                        (datetime.now().isoformat(), config.get('account_name', ''), existing[0])
+                    )
+                    conn.commit()
+            else:
                 save_email({
                     'subject': subject,
                     'from_addr': config.get('username', ''),
+                    'from_name': config.get('account_name', ''),
                     'to_addr': ', '.join(to_list) or to,
                     'cc_addr': ', '.join(cc_list) if cc_list else cc,
                     'content': body,
                     'html_content': html_body,
                     'sent_at': datetime.now().isoformat(),
                     'is_sent': 1,
+                    'is_read': 1,
                     'message_id': message_id,
                     'sync_status': 'completed',
                     'account_id': config.get('account_id'),
@@ -2028,3 +2194,64 @@ def send_email_with_attachments(to: str, subject: str, body: str,
 
     finally:
         smtp_client.disconnect()
+
+
+# ============ 后端全局定时增量收信守护线程 ============
+_AUTO_REFRESH_STOP_EVENT = threading.Event()
+_AUTO_REFRESH_THREAD: Optional[threading.Thread] = None
+
+
+def start_background_mail_refresh() -> bool:
+    """启动后端全局定时增量收信线程（复用邮件设置中的 sync_interval 分钟数，0=关闭）。"""
+    global _AUTO_REFRESH_THREAD
+    if _AUTO_REFRESH_THREAD and _AUTO_REFRESH_THREAD.is_alive():
+        return False
+    _AUTO_REFRESH_STOP_EVENT.clear()
+
+    def _loop():
+        # 启动后稍等 30 秒，避免与启动期初始化抢占资源
+        if _AUTO_REFRESH_STOP_EVENT.wait(30):
+            return
+        while not _AUTO_REFRESH_STOP_EVENT.is_set():
+            interval_min = 0
+            try:
+                from Sills.db_mail import get_sync_interval
+                interval_min = int(get_sync_interval() or 0)
+            except Exception:
+                interval_min = 0
+
+            if interval_min <= 0:
+                # 已关闭自动同步，每 60 秒重新检查设置是否重新开启
+                if _AUTO_REFRESH_STOP_EVENT.wait(60):
+                    break
+                continue
+
+            try:
+                cfg = get_mail_config()
+                if cfg and cfg.get("imap_server") and not is_syncing():
+                    res = refresh_emails()
+                    st = (res or {}).get("status", "")
+                    new_cnt = (res or {}).get("new_count", 0)
+                    if st == "completed" and new_cnt:
+                        print(f"[MailAutoRefresh] 后台增量同步完成，新增 {new_cnt} 封邮件")
+            except Exception as exc:
+                print(f"[MailAutoRefresh] 后台增量同步异常: {exc}")
+
+            # 分段等待，以便修改 sync_interval 或服务退出时能快速响应
+            wait_sec = max(60, interval_min * 60)
+            if _AUTO_REFRESH_STOP_EVENT.wait(wait_sec):
+                break
+
+    _AUTO_REFRESH_THREAD = threading.Thread(
+        target=_loop,
+        daemon=True,
+        name="mail_background_auto_refresh",
+    )
+    _AUTO_REFRESH_THREAD.start()
+    print("[MailAutoRefresh] 后端全局自动收信守护线程已启动")
+    return True
+
+
+def stop_background_mail_refresh() -> None:
+    """停止后端全局定时增量收信线程。"""
+    _AUTO_REFRESH_STOP_EVENT.set()

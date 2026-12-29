@@ -15,3 +15,6 @@ browserforge
 camoufox
 msgspec
 playwright
+tnefparse
+compressed-rtf
+RTFDE
