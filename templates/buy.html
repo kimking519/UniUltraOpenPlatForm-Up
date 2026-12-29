@@ -1,25 +1,29 @@
 {% extends "layout.html" %}
 {% block content %}
 <style>
+    .main-content > .container {
+        padding: 0.6rem 1rem 1rem !important;
+    }
     .page-header {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 1.5rem;
+        margin-bottom: 0.5rem;
         flex-wrap: wrap;
-        gap: 1rem;
+        gap: 0.55rem;
     }
     .page-header h1 {
-        font-size: 1.5rem;
+        font-size: 1.35rem;
         font-weight: 700;
         color: var(--text-main);
         display: flex;
         align-items: center;
-        gap: 0.5rem;
+        gap: 0.4rem;
+        margin: 0;
     }
     .page-header h1 svg {
-        width: 28px;
-        height: 28px;
+        width: 26px;
+        height: 26px;
         color: var(--primary);
     }
     .page-actions {
@@ -77,14 +81,14 @@
     .data-table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 0.6rem;
+        font-size: 0.8rem;
     }
 
     .data-table th {
         background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
-        padding: 0.4rem 0.5rem;
+        padding: 0.42rem 0.5rem;
         text-align: left;
-        font-size: 0.86rem;
+        font-size: 0.82rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.03em;
@@ -102,7 +106,8 @@
     }
 
     .data-table td {
-        padding: 0.35rem 0.4rem;
+        padding: 0.35rem 0.45rem;
+        font-size: 0.8rem;
         border-bottom: 1px solid #e2e8f0;
         border-right: 1px solid #e2e8f0;
     }
@@ -154,12 +159,15 @@
     }
     .header-filters input,
     .header-filters select {
-        padding: 0.4rem 0.6rem;
+        padding: 0.35rem 0.5rem;
         font-size: 0.8rem;
         border: 1px solid var(--border);
         border-radius: var(--radius);
         background: var(--card-bg);
         color: var(--text-main);
+    }
+    .header-filters .page-size-control {
+        font-size: 0.8rem;
     }
     .header-filters input[type="text"] { width: 140px; }
     .header-filters input[type="date"] { width: 120px; }
@@ -167,10 +175,10 @@
     .buy-vendor-select {
         width: 100%;
         min-width: 128px;
-        min-height: 32px;
-        padding: 4px 8px;
-        font-size: 13.5px;
-        line-height: 1.4;
+        min-height: 28px;
+        padding: 2px 7px;
+        font-size: 0.8rem;
+        line-height: 1.35;
         border: 1px solid var(--border, #cbd5e1);
         border-radius: 6px;
         background: #ffffff;
@@ -185,7 +193,11 @@
         border-color: #6366f1;
         box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
     }
-    .buy-vendor-select option { font-size: 14px; padding: 4px 6px; }
+    .buy-vendor-select option { font-size: 0.82rem; padding: 4px 6px; }
+    .status-nodes { gap: 0.55rem; }
+    .status-nodes .node { font-size: 0.72rem; gap: 0.15rem; }
+    .status-nodes .node input[type="checkbox"] { width: 15px; height: 15px; }
+    .pagination { font-size: 0.82rem; }
     [data-theme="dark"] .buy-vendor-select { background: #1e293b; color: #f1f5f9; border-color: #475569; }
     .page-actions-dropdown {
         margin-left: auto;
@@ -250,14 +262,14 @@
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        width: 230px;
-        height: 35px;
-        padding: 0 10px;
+        width: 220px;
+        height: 31px;
+        padding: 0 9px;
         border: 1px solid var(--border);
         border-radius: var(--radius);
         background: var(--card-bg-solid, #ffffff);
         color: var(--text-main);
-        font-size: 0.85rem;
+        font-size: 0.8rem;
         cursor: pointer;
         user-select: none;
         box-sizing: border-box;
@@ -319,9 +331,9 @@
         justify-content: space-between;
         gap: 6px;
         width: 100%;
-        min-height: 30px;
-        padding: 3px 8px;
-        font-size: 13px;
+        min-height: 28px;
+        padding: 2px 7px;
+        font-size: 0.8rem;
         line-height: 1.3;
         border: 1px solid var(--border, #cbd5e1);
         border-radius: 6px;
@@ -450,8 +462,7 @@
                             {% endfor %}
                         </select>
                     </td>
-                    <td id="addr-{{ item.buy_id }}" style="color: #666; max-width: 150px;">{{
-                        item.vendor_address }}</td>
+                    <td id="addr-{{ item.buy_id }}" title="{{ item.vendor_address or '' }}" style="color: #666; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ item.vendor_address }}</td>
                     <td>
                         <div class="status-nodes" style="font-size: 0.5rem;">
                             <div class="node {% if item.is_source_confirmed == 1 or item.is_source_confirmed == '1' %}active{% endif %}"
@@ -629,7 +640,11 @@
         const syncTriggerText = () => {
             if (sel) sel.dispatchEvent(new Event('vss:sync'));
         };
-        if (addrCell) addrCell.innerText = vendorAddresses[vid] || "";
+        if (addrCell) {
+            const newAddr = vendorAddresses[vid] || "";
+            addrCell.innerText = newAddr;
+            addrCell.title = newAddr;
+        }
         syncTriggerText();
 
         const formData = new FormData();
@@ -642,7 +657,7 @@
             const res = await resp.json();
             if (!res.success) {
                 if (sel) { sel.value = prevSavedVal; syncTriggerText(); }
-                if (addrCell) addrCell.innerText = oldAddr;
+                if (addrCell) { addrCell.innerText = oldAddr; addrCell.title = oldAddr; }
                 alert(res.message || '保存供应商失败');
             } else {
                 if (sel) sel.dataset.savedVendor = vid;
