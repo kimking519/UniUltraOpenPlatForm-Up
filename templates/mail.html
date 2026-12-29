@@ -71,9 +71,110 @@
 
     .mail-container {
         display: flex;
-        height: calc(100vh - 116px);
+        height: calc(100vh - 68px);
         width: 100%;
         font-size: calc(1rem - 1px);
+    }
+
+    .sidebar-sync-box {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-top: 0.45rem;
+        padding: 0.4rem 0.5rem;
+        border-radius: 8px;
+        background: var(--bg-main);
+        border: 1px solid var(--border);
+        overflow: hidden;
+        box-sizing: border-box;
+        max-width: 100%;
+    }
+    .sidebar-sync-box .sync-status {
+        padding: 0 !important;
+        border: none !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        height: auto !important;
+        min-height: 20px !important;
+        width: 100%;
+        max-width: 100%;
+        gap: 6px !important;
+        align-items: flex-start !important;
+        justify-content: flex-start;
+        white-space: normal !important;
+        box-sizing: border-box;
+    }
+    .sidebar-sync-box .sync-status-dot {
+        margin-top: 5px;
+    }
+    .sidebar-sync-box .sync-info-wrapper {
+        display: flex !important;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 3px;
+        flex: 1 1 0;
+        min-width: 0;
+        overflow: hidden;
+    }
+    .sidebar-sync-box .sync-detail-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 2px 5px;
+        font-size: 11.5px !important;
+        line-height: 1.35;
+        white-space: normal;
+        word-break: break-word;
+        min-width: 0;
+    }
+    .sidebar-sync-box .sync-progress-container {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        width: 100%;
+        min-width: 0;
+    }
+    .sidebar-sync-box .sync-progress-bar {
+        width: 52px;
+        flex-shrink: 0;
+    }
+    .sidebar-sync-box .sync-progress-text {
+        flex: 1 1 0;
+        min-width: 0;
+        max-width: none;
+        font-size: 11px !important;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .sidebar-sync-box .btn-cancel-sync {
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+        margin-top: 1px;
+    }
+    .sidebar-sync-box .last-refresh-pill {
+        padding: 0 !important;
+        border: none !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        font-size: 11px !important;
+        color: var(--text-muted) !important;
+        gap: 4px !important;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+    }
+    .sidebar-sync-box .last-refresh-pill > span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .sidebar-sync-box .last-refresh-pill svg {
+        width: 12px !important;
+        height: 12px !important;
+        flex-shrink: 0;
     }
 
     .mail-sidebar {
@@ -296,7 +397,7 @@
         align-items: center;
         gap: 0.7rem;
         padding: 0.64rem 0.8rem;
-        font-size: 0.9175rem;
+        font-size: 1.02rem;
         font-weight: 500;
         line-height: 1.3;
         border-radius: 10px;
@@ -679,7 +780,7 @@
 
     .mail-subject {
         color: #111827;
-        font-size: 0.9275rem;
+        font-size: 0.98rem;
         font-weight: 400;
         line-height: 1.4;
         white-space: nowrap;
@@ -694,7 +795,7 @@
     .mail-preview,
     .mail-item.unread .mail-preview {
         color: #94A3B8;
-        font-size: 0.8375rem;
+        font-size: 0.95rem;
         font-weight: 400 !important;
         line-height: 1.45;
         margin-top: 5px;
@@ -710,7 +811,7 @@
 
     .mail-date {
         color: var(--text-muted);
-        font-size: 0.8375rem;
+        font-size: 0.95rem;
         white-space: nowrap;
         text-align: right;
     }
@@ -2600,13 +2701,13 @@
         line-height: 1.58 !important;
     }
     .mail-group-header {
-        font-size: 0.8975rem !important;
+        font-size: 0.92rem !important;
     }
     .mail-list-att-chip {
         font-size: 0.8575rem !important;
     }
     .mail-customer-badge {
-        font-size: 11.5px !important;
+        font-size: 13.5px !important;
     }
     .detail-att-menu-item {
         font-size: 1.02rem !important;
@@ -3176,51 +3277,42 @@
     }
 </style>
 
-<div class="page-header">
-    <h1>
-        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-        </svg>
-        邮件中心
-    </h1>
-    <div class="mail-header-status-group">
-        <div class="sync-status" id="syncStatus">
-            <span class="sync-status-dot" aria-hidden="true"></span>
-            <div class="sync-info-wrapper">
-                <div class="sync-detail-row">
-                    <span id="syncText">就绪</span>
-                    <span id="syncDateRange"></span>
-                    <span id="syncEmailCount"></span>
-                </div>
-                <div class="sync-progress-container">
-                    <div class="sync-progress-bar" id="syncProgressBar">
-                        <div class="sync-progress-fill" id="syncProgressFill"></div>
-                    </div>
-                    <div class="sync-progress-text" id="syncProgressText"></div>
-                </div>
-            </div>
-            <button class="btn-cancel-sync" id="cancelSyncBtn" onclick="cancelSync()" style="display: none;" title="结束同步">
-                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-            </button>
-        </div>
-        <div class="last-refresh-pill">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-            </svg>
-            <span id="lastRefreshBadge" style="font-size: 11.5px; color: #475569; white-space: nowrap; font-variant-numeric: tabular-nums;">上次刷新: 暂无记录</span>
-        </div>
-    </div>
-</div>
-
 <div class="mail-container detail-closed">
     <!-- Sidebar -->
     <div class="mail-sidebar">
-        <div class="mail-sidebar-header" style="padding-bottom: 1rem; border-bottom: 1px solid var(--border);">
-            <div class="current-email" style="padding: 0.5rem 0; margin-bottom: 0.75rem; border-bottom: 1px solid var(--border);">
-                <div style="font-size: 0.6875rem; color: var(--text-muted); margin-bottom: 0.25rem;">当前邮箱</div>
+        <div class="mail-sidebar-header" style="padding-bottom: 0.75rem; border-bottom: 1px solid var(--border);">
+            <div class="current-email" style="padding: 0.25rem 0 0.55rem; margin-bottom: 0.65rem; border-bottom: 1px solid var(--border);">
+                <div style="font-size: 0.6875rem; color: var(--text-muted); margin-bottom: 0.2rem;">当前邮箱</div>
                 <div style="font-size: 0.7875rem; color: var(--text-main); font-weight: 500; word-break: break-all;">{{ current_email or '未配置' }}</div>
+                <div class="sidebar-sync-box">
+                    <div class="sync-status" id="syncStatus">
+                        <span class="sync-status-dot" aria-hidden="true"></span>
+                        <div class="sync-info-wrapper">
+                            <div class="sync-detail-row">
+                                <span id="syncText">就绪</span>
+                                <span id="syncDateRange"></span>
+                                <span id="syncEmailCount"></span>
+                            </div>
+                            <div class="sync-progress-container">
+                                <div class="sync-progress-bar" id="syncProgressBar">
+                                    <div class="sync-progress-fill" id="syncProgressFill"></div>
+                                </div>
+                                <div class="sync-progress-text" id="syncProgressText"></div>
+                            </div>
+                        </div>
+                        <button class="btn-cancel-sync" id="cancelSyncBtn" onclick="cancelSync()" style="display: none;" title="结束同步">
+                            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="last-refresh-pill">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <span id="lastRefreshBadge" style="font-size: 11px; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums;">上次刷新: 暂无记录</span>
+                    </div>
+                </div>
             </div>
             <button class="compose-btn" onclick="openComposePanel()">
                 <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -7324,6 +7416,7 @@
             document.getElementById('detailDate').textContent = previewDate;
             const bodyEl = document.getElementById('detailBody');
             if (bodyEl) {
+                if (typeof releaseDetailBodyMemory === 'function') releaseDetailBodyMemory();
                 bodyEl.classList.add('plain-text');
                 bodyEl.textContent = '正在加载邮件内容...';
             }
@@ -7716,13 +7809,38 @@
         if (box) box.classList.toggle('hidden');
     }
 
+    // 主动释放邮件详情 iframe 与大图 DOM 内存，防止 WebView2 连续看信后内存累积
+    function releaseDetailBodyMemory() {
+        const bodyEl = document.getElementById('detailBody');
+        if (!bodyEl) return;
+        try {
+            bodyEl.querySelectorAll('iframe').forEach((fr) => {
+                try {
+                    if (fr.contentWindow && fr.contentWindow.document) {
+                        fr.contentWindow.document.open();
+                        fr.contentWindow.document.write('');
+                        fr.contentWindow.document.close();
+                    }
+                } catch (_) {}
+                try { fr.removeAttribute('srcdoc'); fr.src = 'about:blank'; } catch (_) {}
+                fr.remove();
+            });
+            bodyEl.querySelectorAll('img').forEach((im) => {
+                try { im.removeAttribute('src'); } catch (_) {}
+            });
+            bodyEl.innerHTML = '';
+        } catch (_) {}
+    }
+
     // Close detail panel
     function closeDetailPanel() {
         closeDetailFindBar();
         if (typeof closeMailInquiryBox === 'function') closeMailInquiryBox();
+        releaseDetailBodyMemory();
         document.querySelector('.mail-container').classList.add('detail-closed');
         document.querySelectorAll('.mail-item.selected').forEach(el => el.classList.remove('selected'));
         currentMailId = null;
+        if (typeof currentEmail !== 'undefined') currentEmail = null;
     }
 
     // ==================== 邮件详情顶部「录入询价」（写入 uni_offer，布局与新增报价一致） ====================
