@@ -75,17 +75,17 @@ def register_mail_todo_tools(mcp: MCPServer, role: str = "readonly") -> None:
         page_size: int = 20,
         is_sent: int = 0,
         search: str = "",
-        account_id: Optional[int] = None,
+        account_id: Any = None,
         cli_id: str = "",
     ) -> dict[str, Any]:
-        """查询邮件列表（只读，返回元数据、关联客户信息与正文摘要，不含原始 HTML）。
+        """查询邮件列表（只读，返回元数据、关联客户信息、已发送邮件逐收件人读取状态摘要与正文摘要，不含原始 HTML）。
 
         Args:
             page: 页码，从 1 开始。
             page_size: 每页条数，默认 20，最大 100。
-            is_sent: 0=收件箱，1=发件箱。
+            is_sent: 0=收件箱，1=发件箱（发件箱自动附带 recipient_read_summary 含主送+抄送总人数与已读/未读/未知统计）。
             search: 搜索关键字（主题、发件人、收件人、正文等）。
-            account_id: 指定邮箱账户 ID（可选；不传时自动使用当前启用账户）。
+            account_id: 指定邮箱账户 ID（字符串或整数，可选；不传时自动使用当前启用账户）。
             cli_id: 按关联客户编号筛选（可选，如 C071）。
         """
         from Sills.db_mail_account import get_mail_config
@@ -138,6 +138,24 @@ def register_mail_todo_tools(mcp: MCPServer, role: str = "readonly") -> None:
         clean["content"] = truncate_text(text_body, MAIL_DETAIL_BODY_LEN)
         clean["has_html"] = bool(raw_html)
         return {"found": True, "mail": clean}
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS)
+    def mail_unread_count(account_id: Any = None) -> dict[str, Any]:
+        """查询收件箱未读邮件总数（只读，用于快速掌握新邮件待办）。
+
+        Args:
+            account_id: 指定邮箱账户 ID（可选；不传时自动使用当前启用账户）。
+        """
+        from Sills.db_mail_account import get_mail_config
+        from Sills.db_mail_core import get_unread_inbox_count
+
+        resolved_account_id = account_id
+        if resolved_account_id is None:
+            cfg = call_sills(get_mail_config)
+            if cfg:
+                resolved_account_id = cfg.get("account_id")
+        cnt = int(call_sills(get_unread_inbox_count, account_id=resolved_account_id) or 0)
+        return {"unread_count": cnt, "account_id": resolved_account_id}
 
     @mcp.tool(annotations=READ_ONLY_ANNOTATIONS)
     def todo_list(
@@ -316,9 +334,10 @@ def register_mail_todo_tools(mcp: MCPServer, role: str = "readonly") -> None:
             reply_to_mail_id: Optional[int] = None,
             cli_id: str = "",
             attachments: Optional[list[str]] = None,
+            include_signature: bool = True,
             actor_emp_id: str = "",
         ) -> dict[str, Any]:
-            """撰写邮件并仅保存到 ERP 邮件草稿箱（严禁直发，需由董事长在 ERP 网页端审核发送）。
+            """撰写邮件并仅保存到 ERP 邮件草稿箱（默认自动带入系统邮件签名与品牌卡片；严禁直发，需由董事长在 ERP 网页端审核发送）。
 
             Args:
                 to: 收件人邮箱（字符串或邮箱数组，必填）。
@@ -327,9 +346,10 @@ def register_mail_todo_tools(mcp: MCPServer, role: str = "readonly") -> None:
                 body_html: HTML 正文（与 body_text 至少填一项）。
                 cc: 抄送邮箱（字符串或邮箱数组，可选）。
                 account_id: 发件邮箱账户 ID（可选，不传则使用当前默认发件账户）。
-                reply_to_mail_id: 回复的原邮件 mail_id（可选，传入时自动附带原邮件引用上下文）。
+                reply_to_mail_id: 回复的原邮件 mail_id（可选，传入时自动附带原邮件引用上下文，签名插在正文后、引用前）。
                 cli_id: 关联客户编号（可选，写入审计快照便于追踪）。
                 attachments: 本地已存在的附件文件绝对路径列表（可选，如 PI/报价单文件路径）。
+                include_signature: 是否自动追加系统邮件签名（默认 True，防重复追加）。
                 actor_emp_id: 操作员工号（默认当前 AI 岗位工号）。
             """
             import html as html_lib
@@ -341,6 +361,7 @@ def register_mail_todo_tools(mcp: MCPServer, role: str = "readonly") -> None:
             from Sills.db_ai_governance import record_mcp_audit_log
             from Sills.db_mail_account import get_mail_config
             from Sills.db_mail_core import get_mail_by_id, save_draft
+            from Sills.db_mail_sync import append_signature_to_draft
 
             to_str = _normalize_addr_list(to)
             cc_str = _normalize_addr_list(cc)
@@ -363,6 +384,10 @@ def register_mail_todo_tools(mcp: MCPServer, role: str = "readonly") -> None:
                     + html_lib.escape(txt).replace("\r\n", "\n").replace("\n", "<br>")
                     + "</div>"
                 )
+
+            # 自动追加系统邮件签名（位于正文之后、原邮件引用之前）
+            if include_signature:
+                txt, htm = call_sills(append_signature_to_draft, txt, htm, True)
 
             # 若指定 reply_to_mail_id，自动挂接原邮件上下文引用
             if reply_to_mail_id:
@@ -472,9 +497,10 @@ def register_mail_todo_tools(mcp: MCPServer, role: str = "readonly") -> None:
             subject: Optional[str] = None,
             body_text: Optional[str] = None,
             body_html: Optional[str] = None,
+            include_signature: bool = True,
             actor_emp_id: str = "",
         ) -> dict[str, Any]:
-            """更新 ERP 邮件草稿箱中的既有草稿（仅修改草稿，不发送、不删除）。
+            """更新 ERP 邮件草稿箱中的既有草稿（重写正文时默认保留/补齐系统邮件签名，仅修改草稿，不发送、不删除）。
 
             Args:
                 draft_id: 草稿 ID（必填）。
@@ -483,12 +509,14 @@ def register_mail_todo_tools(mcp: MCPServer, role: str = "readonly") -> None:
                 subject: 新的邮件主题（可选）。
                 body_text: 新的纯文本正文（可选）。
                 body_html: 新的 HTML 正文（可选）。
+                include_signature: 更新正文时是否自动补齐系统邮件签名（默认 True，防重复追加）。
                 actor_emp_id: 操作员工号（默认当前 AI 岗位工号）。
             """
             import html as html_lib
 
             from Sills.db_ai_governance import record_mcp_audit_log
             from Sills.db_mail_core import get_draft_by_id, update_draft
+            from Sills.db_mail_sync import append_signature_to_draft
 
             did = int(draft_id)
             existing = call_sills(get_draft_by_id, did)
@@ -508,6 +536,8 @@ def register_mail_todo_tools(mcp: MCPServer, role: str = "readonly") -> None:
                 )
             elif body_html is not None and body_text is None:
                 new_txt = strip_html_tags(new_html)
+            if include_signature and (body_text is not None or body_html is not None):
+                new_txt, new_html = call_sills(append_signature_to_draft, new_txt, new_html, True)
 
             ok = call_sills(
                 update_draft,

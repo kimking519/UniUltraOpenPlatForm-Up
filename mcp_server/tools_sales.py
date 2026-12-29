@@ -107,13 +107,18 @@ def register_sales_tools(mcp: MCPServer, role: str = "readonly") -> None:
             start_date: 开始日期（YYYY-MM-DD）。
             end_date: 结束日期（YYYY-MM-DD）。
             cli_id: 客户编号筛选（如 C001）。
-            is_transferred: 是否已转客户订单（'1' 已转，'0' 未转，空字符串不限）。
+            is_transferred: 是否已转客户订单（'已转' 或 '1' 表示已转，'未转' 或 '0' 表示未转，空字符串不限）。
             status: 报价状态筛选。
         """
         from Sills.db_offer import get_offer_list
 
         p = clamp_page(page)
         ps = clamp_page_size(page_size)
+        norm_tr = (is_transferred or "").strip()
+        if norm_tr == "1":
+            norm_tr = "已转"
+        elif norm_tr == "0":
+            norm_tr = "未转"
         items, total = call_sills(
             get_offer_list,
             page=p,
@@ -122,7 +127,7 @@ def register_sales_tools(mcp: MCPServer, role: str = "readonly") -> None:
             start_date=start_date,
             end_date=end_date,
             cli_id=cli_id,
-            is_transferred=is_transferred,
+            is_transferred=norm_tr,
             status=status,
         )
         return make_paged_response(items, total, p, ps)
@@ -180,11 +185,11 @@ def register_sales_tools(mcp: MCPServer, role: str = "readonly") -> None:
         manager_id: str = "",
         customer_order_no: str = "",
     ) -> dict[str, Any]:
-        """查询单个客户订单完整详情（主表 + 报价明细 + 关联银行流水 + 附件列表，只读）。
+        """查询单个客户订单完整详情（主表含订单币种 currency 默认 KRW + 报价明细 + 关联银行流水 + 附件列表，只读）。
 
         Args:
             manager_id: 客户订单内部 ID（与 customer_order_no 二选一，优先使用）。
-            customer_order_no: 客户订单号（如 UNI2026020602）。
+            customer_order_no: 客户订单号（如 UNI-C001-2026122901 或旧格式 UNI2026020602）。
         """
         from Sills.db_bank_ledger import get_ledger_by_manager
         from Sills.db_order_manager import (
@@ -236,6 +241,7 @@ def register_sales_tools(mcp: MCPServer, role: str = "readonly") -> None:
         end_date: str = "",
         cli_id: str = "",
         is_shipped: str = "",
+        vendor_id: str = "",
     ) -> dict[str, Any]:
         """查询采购记录列表（只读）。
 
@@ -248,6 +254,7 @@ def register_sales_tools(mcp: MCPServer, role: str = "readonly") -> None:
             end_date: 结束日期（YYYY-MM-DD）。
             cli_id: 客户编号筛选。
             is_shipped: 是否已发货（'1' 已发货，'0' 未发货，空字符串不限）。
+            vendor_id: 供应商编号筛选（可选，如 V001）。
         """
         from Sills.db_buy import get_buy_list
 
@@ -263,6 +270,7 @@ def register_sales_tools(mcp: MCPServer, role: str = "readonly") -> None:
             end_date=end_date,
             cli_id=cli_id,
             is_shipped=is_shipped,
+            vendor_id=vendor_id,
         )
         return make_paged_response(items, total, p, ps)
 
@@ -360,6 +368,7 @@ def register_sales_tools(mcp: MCPServer, role: str = "readonly") -> None:
             emp_id: str = "",
         ) -> dict[str, Any]:
             """按 offer_id 回填/更新报价单（成本、报价、交期、D/C、状态、备注等），自动重算多币种与组合信息并写审计日志。
+            【锁定规则】：已转订单（is_transferred='已转' 或已关联 uni_order）的报价单仅允许修改 remark（备注）与 vendor_id（供应商），修改其他任何字段将被底层拦截拒绝。
 
             Args:
                 offer_id: 报价编号（必填）。

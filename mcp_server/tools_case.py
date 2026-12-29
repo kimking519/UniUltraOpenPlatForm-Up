@@ -235,10 +235,15 @@ def register_case_tools(mcp: MCPServer, role: str = "readonly") -> None:
     writable = role in ("ceo", "sales", "demand", "buyer", "finance", "fulfillment", "warehouse", "tracker", "marketing", "dev", "chairman", "full")
 
     @mcp.tool()
-    def case_list(case_type: str = "", stage: str = "", status: str = "active", search: str = "", limit: int = 30) -> dict[str, Any]:
-        """查询全生命周期跟单与非订单专项列表（只读）。"""
+    def case_list(case_type: str = "", stage: str = "", status: str = "", search: str = "", limit: int = 30) -> dict[str, Any]:
+        """查询全生命周期跟单与非订单专项列表（只读；status 为空返回全部，传 'active' 查活跃跟单，'pending_approval' 查待转区，'closed' 查已归档）。"""
         from Sills.db_case import list_cases
-        items = call_sills(list_cases, case_type=case_type, stage=stage, status=status, search=search, limit=limit)
+        norm_status = (status or "").strip()
+        items = call_sills(list_cases, case_type=case_type, stage=stage, status=norm_status, search=search, limit=limit)
+        if not items and norm_status == "active":
+            # 兜底：若活跃状态无记录时自动查全部非归档记录，避免漏查待转区
+            all_items = call_sills(list_cases, case_type=case_type, stage=stage, status="", search=search, limit=limit)
+            items = [x for x in all_items if str(x.get("status") or "") != "closed"]
         return {"count": len(items), "items": items}
 
     @mcp.tool()

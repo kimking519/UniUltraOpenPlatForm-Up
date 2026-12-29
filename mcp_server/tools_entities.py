@@ -21,19 +21,21 @@ def register_entity_tools(mcp: MCPServer) -> None:
         page: int = 1,
         page_size: int = 20,
         search_kw: str = "",
+        sort_by: str = "hot",
     ) -> dict[str, Any]:
-        """查询客户档案列表（只读）。
+        """查询客户档案列表（只读，默认按星标置顶 is_pinned + 业务热度排序）。
 
         Args:
             page: 页码，从 1 开始。
             page_size: 每页条数，默认 20，最大 100。
             search_kw: 关键字（客户编号、客户名称、联系人、邮箱等）。
+            sort_by: 排序方式（默认 'hot' 置顶+热度优先，可选 'id' / 'name'）。
         """
         from Sills.db_cli import get_cli_list
 
         p = clamp_page(page)
         ps = clamp_page_size(page_size)
-        items, total = call_sills(get_cli_list, page=p, page_size=ps, search_kw=search_kw)
+        items, total = call_sills(get_cli_list, page=p, page_size=ps, search_kw=search_kw, sort_by=sort_by)
         return make_paged_response(items, total, p, ps)
 
     @mcp.tool(annotations=READ_ONLY_ANNOTATIONS)
@@ -41,19 +43,27 @@ def register_entity_tools(mcp: MCPServer) -> None:
         page: int = 1,
         page_size: int = 20,
         search_kw: str = "",
+        blacklist: str = "",
     ) -> dict[str, Any]:
-        """查询供应商档案列表（只读）。
+        """查询供应商档案列表（只读，返回含 blacklist_flag / blacklist_reason 风控字段；推荐供应商前请避开黑名单）。
 
         Args:
             page: 页码，从 1 开始。
             page_size: 每页条数，默认 20，最大 100。
             search_kw: 关键字（供应商编号、名称、联系人、备注等）。
+            blacklist: 黑名单筛选（'1' 仅黑名单，'0' 仅正常非黑名单，空字符串不限）。
         """
         from Sills.db_vendor import get_vendor_list
 
         p = clamp_page(page)
         ps = clamp_page_size(page_size)
-        items, total = call_sills(get_vendor_list, page=p, page_size=ps, search_kw=search_kw)
+        items, total = call_sills(
+            get_vendor_list,
+            page=p,
+            page_size=ps,
+            search_kw=search_kw,
+            blacklist=blacklist,
+        )
         return make_paged_response(items, total, p, ps)
 
     @mcp.tool(annotations=READ_ONLY_ANNOTATIONS)
