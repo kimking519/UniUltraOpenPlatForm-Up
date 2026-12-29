@@ -134,6 +134,88 @@ def delete_operator_session(session_id: str) -> bool:
         return True
 
 
+def _normalize_user_images(images: Optional[list[Any]]) -> list[dict[str, Any]]:
+    """过滤并规范化前端传入的附件引用（支持图片与业务文件，仅保留真实存在于 uploads/ceo_chat/ 中的文件）。"""
+    if not images:
+        return []
+    from Sills.ceo_image_store import get_ceo_image_path, is_image_filename
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in images[:5]:
+        if isinstance(item, dict):
+            fn = str(item.get("filename") or "").strip()
+            name = str(item.get("name") or fn)[:100]
+            size = int(item.get("size") or 0)
+        else:
+            fn = str(item or "").strip()
+            name = fn[:100]
+            size = 0
+        if not fn or fn in seen:
+            continue
+        p = get_ceo_image_path(fn)
+        if not p:
+            continue
+        seen.add(fn)
+        is_img = is_image_filename(fn)
+        out.append({
+            "filename": fn,
+            "name": name,
+            "size": size or p.stat().st_size,
+            "is_image": is_img,
+            "url": f"/api/operator/{'image' if is_img else 'file'}/{fn}",
+            "abs_path": str(p),
+        })
+    return out
+
+
+def _build_cli_image_note(norm_images: list[dict[str, Any]]) -> str:
+    if not norm_images:
+        return ""
+    lines = ["\n【金董事长附带的附件文件（请务必先用内置文件/读图工具直接查看以下内容后再作答）】"]
+    for idx, im in enumerate(norm_images, 1):
+        kind = "图片" if im.get("is_image") else "文件"
+        lines.append(f"{idx}. [{kind}] {im['abs_path']}（原文件名：{im['name']}）")
+    return "\n".join(lines) + "\n"
+
+
+def _append_user_message_only(
+    session_id: str,
+    user_text: str,
+    engine_key: str,
+    mode: str,
+    user_images: Optional[list[dict[str, Any]]] = None,
+) -> None:
+    """在后台任务启动瞬间先落盘用户提问（确保切页/刷新绝不丢失用户消息）。"""
+    now = _now_str()
+    saved_imgs = [
+        {
+            "filename": im["filename"],
+            "name": im.get("name") or im["filename"],
+            "url": im["url"],
+            "size": int(im.get("size") or 0),
+            "is_image": bool(im.get("is_image", True)),
+        }
+        for im in (user_images or [])
+        if im.get("filename") and im.get("url")
+    ]
+    with _FILE_LOCK:
+        sessions = _load_sessions_unlocked()
+        for s in sessions:
+            if s.get("id") == session_id:
+                msgs = s.setdefault("messages", [])
+                u_msg: dict[str, Any] = {"role": "user", "content": user_text, "ts": now}
+                if saved_imgs:
+                    u_msg["images"] = saved_imgs
+                msgs.append(u_msg)
+                if (not s.get("title") or s.get("title") in ("新对话", "新指挥对话")) and (user_text.strip() or saved_imgs):
+                    s["title"] = (user_text.strip().splitlines()[0][:28] if user_text.strip() else f"[附件] {saved_imgs[0]['name'][:22]}")
+                s["engine_key"] = engine_key
+                s["mode"] = mode
+                s["updated_at"] = now
+                break
+        _save_sessions_unlocked(sessions)
+
+
 def _append_messages(
     session_id: str,
     user_text: str,
@@ -142,23 +224,46 @@ def _append_messages(
     engine_key: str,
     mode: str,
     cli_sid_update: Optional[tuple[str, str]] = None,
+    user_images: Optional[list[dict[str, Any]]] = None,
 ) -> None:
     now = _now_str()
+    saved_imgs = [
+        {
+            "filename": im["filename"],
+            "name": im.get("name") or im["filename"],
+            "url": im["url"],
+            "size": int(im.get("size") or 0),
+            "is_image": bool(im.get("is_image", True)),
+        }
+        for im in (user_images or [])
+        if im.get("filename") and im.get("url")
+    ]
     with _FILE_LOCK:
         sessions = _load_sessions_unlocked()
         for s in sessions:
             if s.get("id") == session_id:
                 msgs = s.setdefault("messages", [])
-                msgs.append({"role": "user", "content": user_text, "ts": now})
+                # 若启动任务时已提前落盘该条用户消息，则不重复写入
+                already_has_user = (
+                    bool(msgs)
+                    and msgs[-1].get("role") == "user"
+                    and str(msgs[-1].get("content") or "") == str(user_text)
+                )
+                if not already_has_user:
+                    u_msg: dict[str, Any] = {"role": "user", "content": user_text, "ts": now}
+                    if saved_imgs:
+                        u_msg["images"] = saved_imgs
+                    msgs.append(u_msg)
                 msgs.append({
                     "role": "assistant",
                     "content": assistant_text,
                     "tools": tool_events,
+                    "tool_events": tool_events,
                     "engine_key": engine_key,
                     "ts": now,
                 })
-                if (not s.get("title") or s.get("title") == "新对话") and user_text.strip():
-                    s["title"] = user_text.strip().splitlines()[0][:28]
+                if (not s.get("title") or s.get("title") in ("新对话", "新指挥对话")) and (user_text.strip() or saved_imgs):
+                    s["title"] = (user_text.strip().splitlines()[0][:28] if user_text.strip() else f"[附件] {saved_imgs[0]['name'][:22]}")
                 s["engine_key"] = engine_key
                 s["mode"] = mode
                 s["updated_at"] = now
@@ -289,6 +394,7 @@ def _stream_gemini_cli(
     session: dict[str, Any],
     user_text: str,
     mode: str,
+    images: Optional[list[dict[str, Any]]] = None,
 ) -> Generator[dict[str, Any], None, None]:
     gemini_bin = _find_gemini_bin()
     if not gemini_bin:
@@ -297,13 +403,14 @@ def _stream_gemini_cli(
 
     session_id = session["id"]
     prev_cli_sid = (session.get("cli_session_ids") or {}).get("gemini_cli")
+    img_note = _build_cli_image_note(images or [])
 
     # 首次会话带上角色边界提示，后续续轮直接传用户指令
     if prev_cli_sid:
-        prompt = op_memory.build_cli_followup_prompt(user_text)
+        prompt = op_memory.build_cli_followup_prompt(user_text + img_note)
     else:
         mode_note = "【当前为只读模式：禁止任何写操作，仅允许查询汇报】\n" if mode == "readonly" else ""
-        prompt = f"{op_memory.build_system_prompt(OPERATOR_SYSTEM_PROMPT + mode_note, user_text)}\n董事长指令：{user_text}"
+        prompt = f"{op_memory.build_system_prompt(OPERATOR_SYSTEM_PROMPT + mode_note, user_text)}\n董事长指令：{user_text}{img_note}"
 
     approval_mode = "plan" if mode == "readonly" else "yolo"
     cmd = [
@@ -390,6 +497,7 @@ def _stream_gemini_cli(
             engine_key="gemini_cli",
             mode=mode,
             cli_sid_update=("gemini_cli", captured_cli_sid) if captured_cli_sid else None,
+            user_images=images,
         )
         op_memory.schedule_post_turn_extract(user_text, final_text)
         yield {"type": "done", "elapsed_s": round(time.time() - t0, 1), "engine": "gemini_cli"}
@@ -408,6 +516,7 @@ def _stream_agy_cli(
     session: dict[str, Any],
     user_text: str,
     mode: str,
+    images: Optional[list[dict[str, Any]]] = None,
 ) -> Generator[dict[str, Any], None, None]:
     agy_bin = shutil.which("agy")
     if not agy_bin:
@@ -416,12 +525,13 @@ def _stream_agy_cli(
 
     session_id = session["id"]
     prev_conv_id = (session.get("cli_session_ids") or {}).get("agy_cli")
+    img_note = _build_cli_image_note(images or [])
 
     if prev_conv_id:
-        prompt = op_memory.build_cli_followup_prompt(user_text)
+        prompt = op_memory.build_cli_followup_prompt(user_text + img_note)
     else:
         mode_note = "【当前为只读模式：禁止任何写操作，仅允许查询汇报】\n" if mode == "readonly" else ""
-        prompt = f"{op_memory.build_system_prompt(OPERATOR_SYSTEM_PROMPT + mode_note, user_text)}\n请完成以下董事长指令（业务数据可调用 uniultra-erp MCP 工具，闲聊无需调用工具）：\n{user_text}"
+        prompt = f"{op_memory.build_system_prompt(OPERATOR_SYSTEM_PROMPT + mode_note, user_text)}\n请完成以下董事长指令（业务数据可调用 uniultra-erp MCP 工具，闲聊无需调用工具）：\n{user_text}{img_note}"
 
     cmd = [
         agy_bin,
@@ -548,6 +658,7 @@ def _stream_agy_cli(
             engine_key="agy_cli",
             mode=mode,
             cli_sid_update=("agy_cli", captured_conv_id) if captured_conv_id else None,
+            user_images=images,
         )
         op_memory.schedule_post_turn_extract(user_text, final_text)
         yield {"type": "done", "elapsed_s": round(time.time() - t0, 1), "engine": "agy_cli"}
@@ -641,6 +752,7 @@ def _stream_openai_compat_agent(
     user_text: str,
     engine_key: str,
     mode: str,
+    images: Optional[list[dict[str, Any]]] = None,
 ) -> Generator[dict[str, Any], None, None]:
     """Kimi / DeepSeek / 通义千问 / Gemini API 通过 OpenAI Function Calling 工具循环操作 ERP。"""
     acc = _find_saved_agent_by_key(engine_key)
@@ -679,7 +791,26 @@ def _stream_openai_compat_agent(
             if content_str.strip() in ("已完成处理。", "已完成执行（无文本输出）。"):
                 continue
             chat_messages.append({"role": m["role"], "content": content_str[:4000]})
-    chat_messages.append({"role": "user", "content": user_text})
+    if images:
+        from Sills.ceo_image_store import build_image_data_url, extract_file_text_preview
+        text_chunks = [user_text]
+        img_parts: list[dict[str, Any]] = []
+        for im in images:
+            if im.get("is_image", True):
+                data_url = build_image_data_url(im["filename"])
+                if data_url:
+                    img_parts.append({"type": "image_url", "image_url": {"url": data_url}})
+            else:
+                preview = extract_file_text_preview(im["filename"])
+                if preview:
+                    text_chunks.append(f"\n\n【附件文件：{im['name']}】\n{preview}")
+        combined_text = "".join(text_chunks)
+        if img_parts:
+            chat_messages.append({"role": "user", "content": [{"type": "text", "text": combined_text}, *img_parts]})
+        else:
+            chat_messages.append({"role": "user", "content": combined_text})
+    else:
+        chat_messages.append({"role": "user", "content": user_text})
 
     tool_events: list[dict[str, Any]] = []
     final_text = ""
@@ -753,7 +884,7 @@ def _stream_openai_compat_agent(
         return "", last_err or "模型未返回有效正文"
 
     try:
-        if _is_simple_chitchat(user_text):
+        if (not images) and _is_simple_chitchat(user_text):
             chitchat_msgs = [
                 {"role": "system", "content": op_memory.build_chitchat_prompt()}
             ]
@@ -915,6 +1046,7 @@ def _stream_openai_compat_agent(
             tool_events=tool_events,
             engine_key=engine_key,
             mode=mode,
+            user_images=images,
         )
         op_memory.schedule_post_turn_extract(user_text, final_text, account_id=str(acc.get("id") or ""))
         yield {"type": "done", "elapsed_s": round(time.time() - t0, 1), "engine": engine_key}
@@ -924,29 +1056,161 @@ def _stream_openai_compat_agent(
                 _ACTIVE_PROCS.pop(session_id, None)
 
 
+# ==================== 后台解耦任务运行器（切页不断线，Agent 继续执行并落盘） ====================
+_JOBS_LOCK = threading.RLock()
+_ACTIVE_JOBS: dict[str, dict[str, Any]] = {}
+
+
+def get_operator_job_status(session_id: str) -> dict[str, Any]:
+    """查询指定会话是否有正在后台执行的 Agent 任务。"""
+    with _JOBS_LOCK:
+        job = _ACTIVE_JOBS.get(session_id)
+        if not job:
+            return {"running": False}
+        return {
+            "running": job.get("status") == "running",
+            "status": job.get("status"),
+            "job_id": job.get("job_id"),
+            "started_at": job.get("started_at"),
+            "event_count": len(job.get("events") or []),
+            "user_text": job.get("user_text") or "",
+            "engine_key": job.get("engine_key") or "",
+        }
+
+
+def start_operator_job(
+    session_id: str,
+    user_text: str,
+    engine_key: str = "gemini_cli",
+    mode: str = "safe",
+    images: Optional[list[Any]] = None,
+) -> tuple[Optional[str], Optional[str]]:
+    """启动独立后台守护线程执行 Agent 对话；返回 (session_id, error_msg)。
+    前端断开 SSE 连接不会终止该后台线程，只有显式调用 stop_operator_chat() 才会中止。
+    """
+    norm_images = _normalize_user_images(images)
+    clean_text = (user_text or "").strip()
+    if not clean_text and not norm_images:
+        return None, "请输入指令内容或添加附件。"
+    if not clean_text and norm_images:
+        clean_text = "请查看并分析这些附件内容。"
+
+    session = get_operator_session(session_id)
+    if not session:
+        session = create_operator_session(engine_key=engine_key, mode=mode)
+    sid = session["id"]
+
+    # 1. 立即落盘用户提问，确保切页/刷新永不丢失
+    _append_user_message_only(sid, clean_text, engine_key, mode, user_images=norm_images)
+
+    # 2. 创建任务状态与条件变量
+    cond = threading.Condition()
+    job: dict[str, Any] = {
+        "job_id": uuid.uuid4().hex[:10],
+        "session_id": sid,
+        "user_text": clean_text,
+        "engine_key": engine_key,
+        "mode": mode,
+        "status": "running",
+        "started_at": time.time(),
+        "events": [{"type": "meta", "session_id": sid, "engine_key": engine_key, "mode": mode}],
+        "cond": cond,
+    }
+    with _JOBS_LOCK:
+        _ACTIVE_JOBS[sid] = job
+
+    def _emit(ev: dict[str, Any]) -> None:
+        with cond:
+            job["events"].append(ev)
+            cond.notify_all()
+
+    def _worker() -> None:
+        had_done = False
+        had_error = False
+        try:
+            if engine_key == "gemini_cli":
+                gen = _stream_gemini_cli(session, clean_text, mode, images=norm_images)
+            elif engine_key == "agy_cli":
+                gen = _stream_agy_cli(session, clean_text, mode, images=norm_images)
+            elif engine_key.startswith("agent:"):
+                gen = _stream_openai_compat_agent(session, clean_text, engine_key, mode, images=norm_images)
+            else:
+                _emit({"type": "error", "message": f"不支持的引擎标识: {engine_key}"})
+                had_error = True
+                gen = None
+
+            if gen is not None:
+                for ev in gen:
+                    if not isinstance(ev, dict):
+                        continue
+                    if ev.get("type") == "done":
+                        had_done = True
+                    elif ev.get("type") == "error":
+                        had_error = True
+                    _emit(ev)
+        except Exception as exc:
+            had_error = True
+            _emit({"type": "error", "message": f"后台执行异常：{exc}"})
+        finally:
+            with cond:
+                job["status"] = "error" if (had_error and not had_done) else "done"
+                if not had_done:
+                    job["events"].append({"type": "done", "elapsed_s": round(time.time() - job["started_at"], 1), "engine": engine_key})
+                cond.notify_all()
+
+    th = threading.Thread(target=_worker, daemon=True, name=f"ceo_job_{sid[:8]}")
+    th.start()
+    return sid, None
+
+
+def subscribe_operator_job(session_id: str, after: int = 0) -> Generator[dict[str, Any], None, None]:
+    """订阅后台 Agent 任务的实时事件流（支持切页回来后从 after=0 无缝续流）。
+    客户端断开连接时仅退出本订阅生成器，绝不影响后台 Agent 线程继续运行。
+    """
+    with _JOBS_LOCK:
+        job = _ACTIVE_JOBS.get(session_id)
+    if not job:
+        yield {"type": "done", "elapsed_s": 0, "idle": True}
+        return
+
+    cond: threading.Condition = job["cond"]
+    idx = max(0, int(after or 0))
+    while True:
+        with cond:
+            events = job["events"]
+            while idx >= len(events) and job["status"] == "running":
+                cond.wait(timeout=15.0)
+                if idx >= len(events) and job["status"] == "running":
+                    # 发送轻量心跳保持 SSE 连接活跃
+                    break
+            batch = list(events[idx:])
+            finished = job["status"] != "running" and (idx + len(batch)) >= len(events)
+        if not batch and not finished:
+            yield {"type": "ping"}
+            continue
+        for ev in batch:
+            idx += 1
+            yield ev
+        if finished:
+            break
+
+
 def stream_operator_chat(
     session_id: str,
     user_text: str,
     engine_key: str = "gemini_cli",
     mode: str = "safe",
+    images: Optional[list[Any]] = None,
 ) -> Generator[dict[str, Any], None, None]:
-    """统一流式入口：按 engine_key 自动路由到 Gemini CLI / AGY CLI / Kimi / DeepSeek / 通义 / Gemini API。"""
-    clean_text = (user_text or "").strip()
-    if not clean_text:
-        yield {"type": "error", "message": "请输入指令内容。"}
+    """统一流式入口：后台解耦启动 Agent 并返回事件订阅流（切页不断线）。"""
+    sid, err = start_operator_job(
+        session_id=session_id,
+        user_text=user_text,
+        engine_key=engine_key,
+        mode=mode,
+        images=images,
+    )
+    if err or not sid:
+        yield {"type": "error", "message": err or "启动对话失败"}
         return
-
-    session = get_operator_session(session_id)
-    if not session:
-        session = create_operator_session(engine_key=engine_key, mode=mode)
-
-    yield {"type": "meta", "session_id": session["id"], "engine_key": engine_key, "mode": mode}
-
-    if engine_key == "gemini_cli":
-        yield from _stream_gemini_cli(session, clean_text, mode)
-    elif engine_key == "agy_cli":
-        yield from _stream_agy_cli(session, clean_text, mode)
-    elif engine_key.startswith("agent:"):
-        yield from _stream_openai_compat_agent(session, clean_text, engine_key, mode)
-    else:
-        yield {"type": "error", "message": f"不支持的引擎标识: {engine_key}"}
+    yield from subscribe_operator_job(sid, after=0)
