@@ -1044,116 +1044,25 @@
             <option value="cost_gt_offer" {% if price_filter=='cost_gt_offer' %}selected{% endif %}>成本价大于报价(RMB)</option>
         </select>
     </div>
-    <div class="page-actions-group">
+    <div class="page-actions-group" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
     {% if current_user.rule == '3' or current_user.rule == '0' %}
-        <!-- 新增报价按钮 -->
-        <button class="btn btn-primary" onclick="toggleModal('addModal')" style="margin-right: 8px;">
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        <input type="hidden" id="priceIncreaseRatio" value="15">
+        <button class="btn btn-primary" onclick="toggleModal('addModal')" style="padding: 0.42rem 0.78rem; font-size: 0.82rem;">
+            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
             新增报价
         </button>
-        <!-- 加价控件 -->
-        <div class="price-increase-group">
-            <input type="number" id="priceIncreaseRatio" value="15" min="1" max="500" step="1" style="width: 70px; text-align: center;">
-            <span style="margin: 0 8px; color: #666;">%</span>
-            <button class="btn" onclick="batchPriceIncrease()" style="background: linear-gradient(135deg, #8B5CF6 0%, #A78BFA 100%); color: white;">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
-                </svg>
-                加价
-            </button>
-        </div>
-        <div class="page-actions-dropdown">
-            <button class="dropdown-toggle" onclick="toggleActionDropdown(this, event)" title="更多操作">
-                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                </svg>
-            </button>
-            <div class="dropdown-menu" onclick="if(event.target.closest('.dropdown-item')) this.classList.remove('show');">
-                <div class="offer-menu-grid">
-                    <!-- 第一列：核价与复制 -->
-                    <div class="offer-menu-section">
-                        <div class="offer-menu-title">核价与复制</div>
-                        {% if current_user.rule == '3' %}
-                        <button class="dropdown-item accent-green" onclick="openSpotBatchModal()" title="查询立创/云汉/圣禾堂国内现货，自动写入最优供应商、库存数量与成本单价">
-                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                            最优现货价
-                        </button>
-                        {% endif %}
-                        <button class="dropdown-item" onclick="copyKrwOffers()">
-                            <svg width="15" height="15" fill="none" stroke="#D97706" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                            韩元报价
-                        </button>
-                        <button class="dropdown-item" onclick="copyUsdOffers()">
-                            <svg width="15" height="15" fill="none" stroke="#059669" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                            美元报价
-                        </button>
-                        <button class="dropdown-item" onclick="batchCopyCombined()">
-                            <svg width="15" height="15" fill="none" stroke="#6366F1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                            复制组合
-                        </button>
-                    </div>
-
-                    <!-- 第二列：单据生成 -->
-                    <div class="offer-menu-section">
-                        <div class="offer-menu-title">单据生成</div>
-                        <button class="dropdown-item" onclick="generateKoquote()">
-                            <svg width="15" height="15" fill="none" stroke="#D97706" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                            Excel 报价单
-                        </button>
-                        <div class="offer-menu-pair" style="margin-top: 0.25rem;">
-                            <button class="dropdown-item" onclick="generatePI()">
-                                <svg width="14" height="14" fill="none" stroke="#2563EB" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                PI-KR
-                            </button>
-                            <button class="dropdown-item" onclick="generatePIUS()">
-                                <svg width="14" height="14" fill="none" stroke="#059669" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                PI-US
-                            </button>
-                        </div>
-                        <div class="offer-menu-pair" style="margin-top: 0.25rem;">
-                            <button class="dropdown-item" onclick="generateCIKR()">
-                                <svg width="14" height="14" fill="none" stroke="#7C3AED" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                CI-KR
-                            </button>
-                            <button class="dropdown-item" onclick="generateCIUS()">
-                                <svg width="14" height="14" fill="none" stroke="#DC2626" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                CI-US
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- 第三列：流转与数据 -->
-                    <div class="offer-menu-section">
-                        <div class="offer-menu-title">流转与数据</div>
-                        <button class="dropdown-item" onclick="batchToOrder()">
-                            <svg width="15" height="15" fill="none" stroke="#2563EB" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
-                            批量转客户订单
-                        </button>
-                        <button class="dropdown-item" onclick="openCaseFromOffers(event)">
-                            <svg width="15" height="15" fill="none" stroke="#7C3AED" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
-                            转入跟单 Case
-                        </button>
-                        <button class="dropdown-item" onclick="toggleModal('importModal')">
-                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                            批量导入
-                        </button>
-                        <button class="dropdown-item" onclick="exportAllOffers()" title="导出全部报价订单为 Excel（不受当前筛选和勾选影响）">
-                            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                            全量导出
-                        </button>
-                    </div>
-                </div>
-
-                {% if current_user.rule == '3' %}
-                <div class="offer-menu-footer">
-                    <button class="dropdown-item danger" onclick="batchDelete()">
-                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                        批量删除
-                    </button>
-                </div>
-                {% endif %}
-            </div>
-        </div>
+        <button class="btn" onclick="generateKoquote()" style="padding: 0.42rem 0.72rem; font-size: 0.82rem; border: 1px solid var(--border); background: var(--card-bg, #fff); color: var(--text-main);" title="生成选中报价的 Excel 报价单">
+            <svg width="14" height="14" fill="none" stroke="#D97706" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            Excel报价单
+        </button>
+        <button class="btn" onclick="toggleModal('importModal')" style="padding: 0.42rem 0.72rem; font-size: 0.82rem; border: 1px solid var(--border); background: var(--card-bg, #fff); color: var(--text-main);">
+            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            批量导入
+        </button>
+        <button class="btn" onclick="exportAllOffers()" style="padding: 0.42rem 0.72rem; font-size: 0.82rem; border: 1px solid var(--border); background: var(--card-bg, #fff); color: var(--text-main);" title="导出全部报价订单为 Excel">
+            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            全量导出
+        </button>
     {% endif %}
         <button type="button" class="fx-drawer-toggle-btn" id="fxDrawerToggleBtn" onclick="toggleOfferFxDrawer()" aria-expanded="false">
             <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1257,14 +1166,11 @@
                     <th>状态</th>
                     <th>已转</th>
                     <th>备注</th>
-                    {% if current_user.rule == '3' %}
-                    <th class="sticky-action-col">操作</th>
-                    {% endif %}
                 </tr>
             </thead>
             <tbody>
                 {% for row in items %}
-                <tr data-offer-id="{{ row.offer_id }}" data-offer-date="{{ row.offer_date }}" data-cli-id="{{ row.cli_id }}" data-created-at="{{ row.created_at }}">
+                <tr data-offer-id="{{ row.offer_id }}" data-offer-date="{{ row.offer_date }}" data-cli-id="{{ row.cli_id }}" data-cli-name="{{ row.cli_name or '' }}" data-combined-info="{{ row.combined_info or '' }}" data-created-at="{{ row.created_at }}" data-transferred="{{ '1' if (row.is_transferred == '已转' or row.customer_order_no) else '0' }}">
                     {% if current_user.rule == '3' %}
                     <td style="text-align: center;"><input type="checkbox" class="row-checkbox"
                             value="{{ row.offer_id }}"></td>
@@ -1338,43 +1244,19 @@
                             {{ row.status }}
                         </span>
                     </td>
-                    <td ondblclick="makeTransferredEditable(this, '{{ row.offer_id }}', '{{ row.is_transferred }}')">
+                    <td ondblclick="makeTransferredEditable(this, '{{ row.offer_id }}', '{{ row.is_transferred }}')" title="{{ '已转订单，禁止修改或删除' if (row.is_transferred == '已转' or row.customer_order_no) else '双击修改转单状态' }}">
                         <span class="badge {% if row.is_transferred == '已转' %}badge-success{% else %}badge-warning{% endif %}">
-                            {{ row.is_transferred }}
+                            {% if row.is_transferred == '已转' or row.customer_order_no %}🔒 {% endif %}{{ row.is_transferred }}
                         </span>
                     </td>
                     <td data-field="remark" ondblclick="makeRemarkEditable(this, '{{ row.offer_id }}')" title="{{ row.remark or '双击添加/修改备注' }}">
                         <span class="remark-text">{{ row.remark or '' }}</span>
                     </td>
 
-                    {% if current_user.rule == '3' %}
-                    <td class="sticky-action-col">
-                        <div style="display: flex; gap: 0.3rem;">
-                            <button class="btn" style="color: #8b5cf6; padding: 4px; font-size: 0.75rem; border-radius: 4px; border: 1px solid #8b5cf6; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;" title="一键转为任务（进入进行中）"
-                                data-cli-name="{{ row.cli_name or '' }}"
-                                data-combined-info="{{ row.combined_info or '' }}"
-                                onclick="convertOfferToTask(this)">
-                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                            </button>
-                            <button class="btn" style="color: #3b82f6; padding: 4px; font-size: 0.75rem; border-radius: 4px; border: 1px solid #3b82f6; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;" title="置顶"
-                                onclick="pinOffer('{{ row.offer_id }}')">
-                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18"/></svg>
-                            </button>
-                            <button class="btn" style="color: #10b981; padding: 4px; font-size: 0.75rem; border-radius: 4px; border: 1px solid #10b981; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;" title="转入客户订单"
-                                onclick="showCustomerOrderModalForOne('{{ row.offer_id }}')">
-                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
-                            </button>
-                            <button class="btn" style="color: #f59e0b; padding: 4px; font-size: 0.75rem; border-radius: 4px; border: 1px solid #f59e0b; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;" title="重插报价"
-                                onclick="duplicateOneOffer('{{ row.offer_id }}')">
-                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                            </button>
-                        </div>
-                    </td>
-                    {% endif %}
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="23" style="text-align: center; color: var(--secondary); padding: 2rem;">暂无报价记录，请添加新报价。
+                    <td colspan="22" style="text-align: center; color: var(--secondary); padding: 2rem;">暂无报价记录，请添加新报价。
                     </td>
                 </tr>
                 {% endfor %}
@@ -2791,7 +2673,28 @@
         return input;
     }
 
+    function isOfferRowLocked(elOrOfferId) {
+        if (!elOrOfferId) return false;
+        let tr = null;
+        if (typeof elOrOfferId === 'string') {
+            tr = document.querySelector(`tr[data-offer-id="${CSS.escape(elOrOfferId)}"]`);
+        } else if (elOrOfferId.closest) {
+            tr = elOrOfferId.closest('tr[data-offer-id]');
+        }
+        return !!(tr && tr.dataset.transferred === '1');
+    }
+
+    function guardOfferRowUnlocked(elOrOfferId, actionLabel = '修改', field = '') {
+        if (field === 'remark' || field === 'vendor_id') return true;
+        if (isOfferRowLocked(elOrOfferId)) {
+            alert(`该报价已转订单，仅允许修改备注和供应商，禁止${actionLabel}其他信息！`);
+            return false;
+        }
+        return true;
+    }
+
     async function makeEditableRmb(td, offer_id, field) {
+        if (!guardOfferRowUnlocked(td || offer_id, '修改')) return;
         const span = td.querySelector('span');
         const originalValue = (span ? span.innerText : td.innerText).trim();
 
@@ -2842,6 +2745,7 @@
     }
 
     function makeEditableSelect(td, offerId, field, currentId, optionsHtml) {
+        if (!guardOfferRowUnlocked(td || offerId, '修改', field)) return null;
         if (td.dataset.editing === '1') return null;
         td.dataset.editing = '1';
 
@@ -3089,6 +2993,7 @@
     }
 
     function makeEditable(td, offer_id, field, inputType = 'text') {
+        if (!guardOfferRowUnlocked(td || offer_id, '修改', field)) return;
         const isSpan = td.querySelector('span') !== null;
         const originalValue = (isSpan ? td.querySelector('span').innerText : td.innerText).trim();
         createFloatingEditor(td, {
@@ -3144,6 +3049,7 @@
     }
 
     async function makeEditablePrice(td, offer_id, field, currency) {
+        if (!guardOfferRowUnlocked(td || offer_id, '修改')) return;
         const span = td.querySelector('span');
         const originalValue = (span ? span.innerText : td.innerText).trim();
         const step = currency === 'KWR' ? '0.1' : (currency === 'JPY' ? '0.01' : '0.001');
@@ -3370,15 +3276,37 @@
             }
             checkboxes.slice(from, to + 1).forEach(cb => cb.checked = true);
             shouldClearRowSelection = false;
+            syncOfferSelectAll();
         } else {
             lastRowCheckbox = checkbox;
             shouldClearRowSelection = true;
         }
     });
 
+    function syncOfferSelectAll() {
+        const sa = document.getElementById('selectAll');
+        if (!sa) return;
+        const cbs = Array.from(document.querySelectorAll('.row-checkbox'));
+        const checkedCount = cbs.filter(cb => cb.checked).length;
+        sa.checked = cbs.length > 0 && checkedCount === cbs.length;
+        sa.indeterminate = checkedCount > 0 && checkedCount < cbs.length;
+    }
+
+    document.addEventListener('change', (e) => {
+        if (e.target && e.target.classList && e.target.classList.contains('row-checkbox')) {
+            syncOfferSelectAll();
+        }
+    });
+
     function toggleAll(source) {
-        const checkboxes = document.querySelectorAll('.row-checkbox');
-        checkboxes.forEach(cb => cb.checked = source.checked);
+        const checkboxes = Array.from(document.querySelectorAll('.row-checkbox'));
+        const anyChecked = checkboxes.some(cb => cb.checked);
+        const targetChecked = !anyChecked && checkboxes.length > 0;
+        checkboxes.forEach(cb => { cb.checked = targetChecked; });
+        if (source) {
+            source.checked = targetChecked;
+            source.indeterminate = false;
+        }
         lastRowCheckbox = null;
         shouldClearRowSelection = false;
     }
@@ -3480,99 +3408,236 @@
 
     let selectedOfferIds = [];
     let customerOrders = [];
+    let _coModalSelectedManagerId = '';
+    let _coModalCliList = [];
+    let _coModalDetectedCliName = '';
 
     function showCustomerOrderModalForOne(offerId) {
-        // 单条报价转客户订单
-        showCustomerOrderModal([offerId], null, null);
+        let detectedCli = '';
+        const cb = document.querySelector(`.row-checkbox[value="${offerId}"]`);
+        if (cb) {
+            const tr = cb.closest('tr');
+            detectedCli = (tr?.querySelector('td:nth-child(5)')?.textContent || '').trim();
+        }
+        showCustomerOrderModal([offerId], null, detectedCli || null);
     }
 
     async function showCustomerOrderModal(offerIds, cliId, cliName) {
         selectedOfferIds = offerIds;
+        _coModalSelectedManagerId = '';
+        _coModalDetectedCliName = (cliName || '').trim();
 
-        // 获取已有客户订单列表
+        const old = document.getElementById('customerOrderModal');
+        if (old) old.remove();
+
         try {
-            const response = await fetch('/api/order_manager/list?page_size=50');
-            const data = await response.json();
-            customerOrders = data.items || [];
+            const [omResp, cliResp] = await Promise.all([
+                fetch('/api/order_manager/list?page_size=100'),
+                _coModalCliList.length ? Promise.resolve(null) : fetch('/api/cli/list?page=1&page_size=500')
+            ]);
+            const omData = await omResp.json();
+            customerOrders = omData.items || [];
+            if (cliResp && cliResp.ok) {
+                const cd = await cliResp.json();
+                _coModalCliList = cd.items || cd.data || [];
+            }
         } catch (e) {
             customerOrders = [];
         }
 
-        // 创建弹窗HTML
-        let modalHtml = `
-            <div id="customerOrderModal" class="modal" style="display:flex; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:2000; align-items:center; justify-content:center;">
-                <div class="modal-content" style="background:white; border-radius:12px; max-width:600px; width:90%; max-height:80vh; overflow:auto;">
-                    <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid #e2e8f0;">
-                        <h3 style="margin:0; font-size:18px;">转入客户订单</h3>
-                        <button onclick="closeCustomerOrderModal()" style="background:none; border:none; font-size:24px; cursor:pointer;">&times;</button>
+        const normCli = _coModalDetectedCliName.toLowerCase();
+        // 同客户订单置顶排序
+        const sortedOrders = customerOrders.slice().sort((a, b) => {
+            const aMatch = normCli && String(a.cli_name || '').toLowerCase() === normCli ? 0 : 1;
+            const bMatch = normCli && String(b.cli_name || '').toLowerCase() === normCli ? 0 : 1;
+            return aMatch - bMatch;
+        });
+        const sameCliCount = normCli ? sortedOrders.filter(o => String(o.cli_name || '').toLowerCase() === normCli).length : 0;
+        const matchedCliObj = normCli
+            ? _coModalCliList.find(c => String(c.cli_name || '').toLowerCase() === normCli || String(c.cli_id || '').toLowerCase() === String(cliId || '').toLowerCase())
+            : null;
+        const todayStr = new Date().toISOString().slice(0, 10);
+
+        const escCo = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+
+        const listRowsHtml = sortedOrders.map(o => {
+            const isSame = normCli && String(o.cli_name || '').toLowerCase() === normCli;
+            const cur = o.currency || o.transaction_currency || 'KRW';
+            return `
+                <div class="co-order-item" data-mid="${escCo(o.manager_id)}" data-same="${isSame ? '1' : '0'}" data-search="${escCo((o.customer_order_no || '') + ' ' + (o.cli_name || '') + ' ' + cur).toLowerCase()}"
+                    onclick="pickCustomerOrderItem('${escCo(o.manager_id)}')"
+                    ondblclick="pickCustomerOrderItem('${escCo(o.manager_id)}'); confirmConvertToCustomerOrder();"
+                    style="padding:11px 14px; border-bottom:1px solid var(--border, #e2e8f0); cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:10px; transition:background 0.15s;">
+                    <div style="min-width:0; flex:1;">
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                            <span style="font-weight:600; color:var(--text-main, #0f172a); font-size:13.5px;">${escCo(o.customer_order_no)}</span>
+                            <span style="font-size:11px; padding:1px 6px; border-radius:4px; background:rgba(99,102,241,0.12); color:#4f46e5; font-weight:600;">${escCo(cur)}</span>
+                            ${isSame ? '<span style="font-size:11px; padding:1px 6px; border-radius:4px; background:rgba(16,185,129,0.14); color:#059669; font-weight:600;">同客户</span>' : ''}
+                        </div>
+                        <div style="font-size:12px; color:var(--text-muted, #64748b); margin-top:3px;">${escCo(o.cli_name || '-')} · ${escCo(o.order_date || '-')}</div>
                     </div>
-                    <div class="modal-body" style="padding:20px;">
-                        <p style="margin-bottom:16px; color:#64748b;">已选中 <strong>${offerIds.length}</strong> 条报价，请选择目标客户订单：</p>
-                        <div style="margin-bottom:16px;">
-                            <input type="text" id="searchCustomerOrder" placeholder="搜索客户订单号..." oninput="filterCustomerOrders()"
-                                style="width:100%; padding:10px 12px; border:1px solid #e2e8f0; border-radius:6px;">
+                    <div style="font-size:12px; color:var(--text-muted, #64748b); white-space:nowrap;">${o.model_count || 0} 型号</div>
+                </div>
+            `;
+        }).join('');
+
+        const cliOptionsHtml = _coModalCliList.map(c =>
+            `<option value="${escCo(c.cli_id)}" ${matchedCliObj && c.cli_id === matchedCliObj.cli_id ? 'selected' : ''}>${escCo(c.cli_id)} · ${escCo(c.cli_name)}</option>`
+        ).join('');
+
+        let modalHtml = `
+            <div id="customerOrderModal" onclick="if(event.target===this)closeCustomerOrderModal();"
+                style="display:flex; position:fixed; inset:0; width:100vw; height:100vh; background:rgba(15,23,42,0.36); backdrop-filter:blur(2px); z-index:2400; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
+                <div style="background:var(--card-bg, #ffffff); color:var(--text-main, #0f172a); border:1px solid var(--border, #e2e8f0); border-radius:14px; width:600px; max-width:94vw; max-height:86vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 24px 60px rgba(15,23,42,0.2);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:15px 20px; border-bottom:1px solid var(--border, #e2e8f0);">
+                        <div>
+                            <h3 style="margin:0; font-size:16px; font-weight:600;">转入客户订单</h3>
+                            <div style="font-size:12px; color:var(--text-muted, #64748b); margin-top:3px;">已选中 <strong>${offerIds.length}</strong> 条报价${_coModalDetectedCliName ? ` · 当前客户：<strong>${escCo(_coModalDetectedCliName)}</strong>` : ''}</div>
                         </div>
-                        <div id="customerOrderList" style="max-height:300px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:6px;">
-                            ${customerOrders.map(o => `
-                                <div class="customer-order-item" data-search="${o.customer_order_no} ${o.cli_name}"
-                                    onclick="selectCustomerOrder('${o.manager_id}')"
-                                    style="padding:12px 16px; border-bottom:1px solid #f1f5f9; cursor:pointer; display:flex; justify-content:space-between; align-items:center;"
-                                    onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='white'">
-                                    <div>
-                                        <div style="font-weight:500;">${o.customer_order_no}</div>
-                                        <div style="font-size:12px; color:#64748b;">${o.cli_name} · ${o.order_date}</div>
-                                    </div>
-                                    <div style="font-size:12px; color:#64748b;">${o.model_count || 0} 型号</div>
+                        <button type="button" onclick="closeCustomerOrderModal()" style="background:none; border:none; font-size:22px; line-height:1; color:var(--text-muted, #64748b); cursor:pointer;">&times;</button>
+                    </div>
+                    <div style="padding:16px 20px; overflow-y:auto; flex:0 1 auto;">
+                        <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap;">
+                            <input type="text" id="searchCustomerOrder" placeholder="搜索客户订单号 / 客户名 / 币种..." oninput="filterCustomerOrders()"
+                                style="flex:1; min-width:200px; height:36px; padding:0 12px; border:1px solid var(--border, #cbd5e1); border-radius:8px; background:var(--bg-main, #f8fafc); color:var(--text-main, #0f172a); font-size:13px;">
+                            ${sameCliCount > 0 ? `<label style="display:inline-flex; align-items:center; gap:5px; font-size:12.5px; color:var(--text-main, #334155); cursor:pointer; user-select:none;"><input type="checkbox" id="coOnlySameCli" checked onchange="filterCustomerOrders()"><span>仅看当前客户 (${sameCliCount})</span></label>` : ''}
+                        </div>
+                        <div id="customerOrderList" style="max-height:260px; overflow-y:auto; border:1px solid var(--border, #e2e8f0); border-radius:10px; background:var(--bg-main, #ffffff);">
+                            ${listRowsHtml || '<div style="padding:24px; text-align:center; color:var(--text-muted, #94a3b8); font-size:13px;">暂无已有客户订单，可在下方直接新建</div>'}
+                        </div>
+
+                        <div style="margin-top:14px; border:1px dashed var(--border, #cbd5e1); border-radius:10px; padding:10px 12px; background:var(--bg-main, #f8fafc);">
+                            <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="const b=document.getElementById('coQuickCreateBox'); b.style.display=b.style.display==='none'?'block':'none';">
+                                <span style="font-size:13px; font-weight:600; color:#2563eb;">+ 直接新建客户订单并转入</span>
+                                <span style="font-size:11.5px; color:var(--text-muted, #64748b);">点击展开/收起</span>
+                            </div>
+                            <div id="coQuickCreateBox" style="display:${sameCliCount === 0 ? 'block' : 'none'}; margin-top:10px;">
+                                <div style="display:grid; grid-template-columns:1fr 120px; gap:8px; margin-bottom:8px;">
+                                    <select id="coNewCliId" style="height:34px; padding:0 8px; border:1px solid var(--border, #cbd5e1); border-radius:6px; background:var(--card-bg, #fff); color:var(--text-main, #0f172a); font-size:12.5px;">
+                                        <option value="">请选择客户...</option>
+                                        ${cliOptionsHtml}
+                                    </select>
+                                    <select id="coNewCurrency" style="height:34px; padding:0 8px; border:1px solid var(--border, #cbd5e1); border-radius:6px; background:var(--card-bg, #fff); color:var(--text-main, #0f172a); font-size:12.5px;">
+                                        <option value="KRW" selected>KRW</option>
+                                        <option value="USD">USD</option>
+                                        <option value="RMB">RMB</option>
+                                        <option value="JPY">JPY</option>
+                                    </select>
                                 </div>
-                            `).join('')}
-                            ${customerOrders.length === 0 ? '<div style="padding:20px; text-align:center; color:#94a3b8;">暂无客户订单</div>' : ''}
+                                <div style="display:grid; grid-template-columns:1fr 130px auto; gap:8px;">
+                                    <input type="text" id="coNewOrderNo" placeholder="订单号留空自动生成 (UNI-客户编码-日期)" style="height:34px; padding:0 10px; border:1px solid var(--border, #cbd5e1); border-radius:6px; background:var(--card-bg, #fff); color:var(--text-main, #0f172a); font-size:12.5px;">
+                                    <input type="date" id="coNewOrderDate" value="${todayStr}" style="height:34px; padding:0 8px; border:1px solid var(--border, #cbd5e1); border-radius:6px; background:var(--card-bg, #fff); color:var(--text-main, #0f172a); font-size:12.5px;">
+                                    <button type="button" id="coQuickCreateBtn" onclick="quickCreateAndConvertOffer()" style="height:34px; padding:0 14px; border:none; border-radius:6px; background:#10b981; color:#fff; font-size:12.5px; font-weight:600; cursor:pointer; white-space:nowrap;">新建并转入</button>
+                                </div>
+                            </div>
                         </div>
-                        <div style="margin-top:16px; padding-top:16px; border-top:1px solid #e2e8f0;">
-                            <a href="/order_manager" target="_blank" style="color:#3b82f6; font-size:14px;">+ 新建客户订单</a>
-                        </div>
+                    </div>
+                    <div style="display:flex; justify-content:flex-end; gap:10px; padding:12px 20px; border-top:1px solid var(--border, #e2e8f0);">
+                        <button type="button" onclick="closeCustomerOrderModal()" style="height:34px; padding:0 16px; border:1px solid var(--border, #cbd5e1); border-radius:8px; background:transparent; color:var(--text-main, #334155); font-size:13px; cursor:pointer;">取消</button>
+                        <button type="button" id="coConfirmBtn" onclick="confirmConvertToCustomerOrder()" disabled style="height:34px; padding:0 18px; border:none; border-radius:8px; background:#2563eb; color:#fff; font-size:13px; font-weight:600; cursor:pointer; opacity:0.5;">确认转入所选订单</button>
                     </div>
                 </div>
             </div>
         `;
 
         document.body.insertAdjacentHTML('beforeend', modalHtml);
+        filterCustomerOrders();
     }
 
     function closeCustomerOrderModal() {
         const modal = document.getElementById('customerOrderModal');
         if (modal) modal.remove();
+        _coModalSelectedManagerId = '';
     }
 
     function filterCustomerOrders() {
-        const search = document.getElementById('searchCustomerOrder').value.toLowerCase();
-        const items = document.querySelectorAll('.customer-order-item');
+        const search = (document.getElementById('searchCustomerOrder')?.value || '').trim().toLowerCase();
+        const onlySame = !!document.getElementById('coOnlySameCli')?.checked;
+        const items = document.querySelectorAll('#customerOrderList .co-order-item');
         items.forEach(item => {
-            const text = item.getAttribute('data-search').toLowerCase();
-            item.style.display = text.includes(search) ? '' : 'none';
+            const text = item.getAttribute('data-search') || '';
+            const isSame = item.getAttribute('data-same') === '1';
+            const matchKw = !search || text.includes(search);
+            const matchCli = !onlySame || isSame;
+            item.style.display = (matchKw && matchCli) ? 'flex' : 'none';
         });
     }
 
-    async function selectCustomerOrder(managerId) {
-        if (!confirm('确定要将选中的报价转入此客户订单吗？')) return;
+    function pickCustomerOrderItem(managerId) {
+        _coModalSelectedManagerId = managerId;
+        document.querySelectorAll('#customerOrderList .co-order-item').forEach(el => {
+            const active = el.getAttribute('data-mid') === managerId;
+            el.style.background = active ? 'rgba(37, 99, 235, 0.1)' : '';
+            el.style.borderLeft = active ? '3px solid #2563eb' : '';
+        });
+        const btn = document.getElementById('coConfirmBtn');
+        if (btn) {
+            btn.disabled = !managerId;
+            btn.style.opacity = managerId ? '1' : '0.5';
+        }
+    }
 
+    async function confirmConvertToCustomerOrder() {
+        if (!_coModalSelectedManagerId) return;
+        const btn = document.getElementById('coConfirmBtn');
+        if (btn) { btn.disabled = true; btn.textContent = '转入中...'; }
         try {
             const response = await fetch('/api/order_manager/batch_convert_offers', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ offer_ids: selectedOfferIds, manager_id: managerId })
+                body: JSON.stringify({ offer_ids: selectedOfferIds, manager_id: _coModalSelectedManagerId })
             });
-
             const data = await response.json();
             if (data.success) {
-                alert(data.message);
                 closeCustomerOrderModal();
                 window.location.reload();
             } else {
-                alert('转换失败: ' + data.message);
+                alert('转换失败: ' + (data.message || '未知错误'));
+                if (btn) { btn.disabled = false; btn.textContent = '确认转入所选订单'; }
             }
         } catch (error) {
             console.error('Error:', error);
             alert('请求失败，请稍后重试');
+            if (btn) { btn.disabled = false; btn.textContent = '确认转入所选订单'; }
+        }
+    }
+
+    async function quickCreateAndConvertOffer() {
+        const cliId = (document.getElementById('coNewCliId')?.value || '').trim();
+        if (!cliId) { alert('请先选择客户'); return; }
+        const currency = (document.getElementById('coNewCurrency')?.value || 'KRW').trim();
+        const orderNo = (document.getElementById('coNewOrderNo')?.value || '').trim();
+        const orderDate = (document.getElementById('coNewOrderDate')?.value || '').trim();
+        const btn = document.getElementById('coQuickCreateBtn');
+        if (btn) { btn.disabled = true; btn.textContent = '处理中...'; }
+        try {
+            const r1 = await fetch('/api/order_manager/quick_create', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ cli_id: cliId, currency, customer_order_no: orderNo, order_date: orderDate })
+            });
+            const d1 = await r1.json();
+            if (!d1.success || !d1.manager_id) {
+                alert('创建客户订单失败: ' + (d1.message || '未知错误'));
+                if (btn) { btn.disabled = false; btn.textContent = '新建并转入'; }
+                return;
+            }
+            const r2 = await fetch('/api/order_manager/batch_convert_offers', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ offer_ids: selectedOfferIds, manager_id: d1.manager_id })
+            });
+            const d2 = await r2.json();
+            if (d2.success) {
+                closeCustomerOrderModal();
+                window.location.reload();
+            } else {
+                alert('订单已创建（' + d1.customer_order_no + '），但转入失败: ' + (d2.message || '未知错误'));
+                if (btn) { btn.disabled = false; btn.textContent = '新建并转入'; }
+            }
+        } catch (err) {
+            alert('请求失败: ' + err.message);
+            if (btn) { btn.disabled = false; btn.textContent = '新建并转入'; }
         }
     }
 
@@ -3903,6 +3968,7 @@
     }
 
     function makeTransferredEditable(element, id, currentValue) {
+        if (!guardOfferRowUnlocked(element || id, '修改')) return;
         if (element.querySelector('select')) return;
 
         const select = document.createElement('select');
@@ -3960,6 +4026,7 @@
     }
 
     function makeStatusEditable(element, id, currentValue) {
+        if (!guardOfferRowUnlocked(element || id, '修改')) return;
         if (element.querySelector('select')) return;
 
         const select = document.createElement('select');
@@ -4162,18 +4229,27 @@
         };
         const savedOnlyToday = localStorage.getItem(ONLY_TODAY_KEY) === '1';
         if (onlyTodayCb) {
-            // 通过链接带 search 参数跳转搜索报价时，不启用「只看今天」过滤，避免挡住历史报价
-            const fromSearchJump = !!new URLSearchParams(window.location.search).get('search');
-            onlyTodayCb.checked = fromSearchJump ? false : savedOnlyToday;
-            syncOnlyTodayStyle(fromSearchJump ? false : savedOnlyToday);
+            const urlParamsNow = new URLSearchParams(window.location.search);
+            const hasSearchParam = !!(urlParamsNow.get('search') || '').trim();
             const todayStr = getLocalTodayStr();
-            // 若已开启「只看今天」，但当前页面日期不是今天（如重新进入或跨天），立即同步为今天并刷新
-            if (!fromSearchJump && savedOnlyToday && (start_date !== todayStr || end_date !== todayStr)) {
-                document.getElementById('start_date').value = todayStr;
-                document.getElementById('end_date').value = todayStr;
-                applyFilters(1);
-                return;
+            const isUrlFilteredToday = (start_date === todayStr && end_date === todayStr);
+
+            if (hasSearchParam) {
+                // 带搜索词时：勾选状态与当前 URL 是否真在按今天筛选保持严格一致（不出现假未勾选/勾不掉）
+                onlyTodayCb.checked = isUrlFilteredToday;
+                syncOnlyTodayStyle(isUrlFilteredToday);
+            } else {
+                onlyTodayCb.checked = savedOnlyToday;
+                syncOnlyTodayStyle(savedOnlyToday);
+                // 若已开启「只看今天」，但当前页面日期不是今天（如重新进入或跨天），立即同步为今天并刷新
+                if (savedOnlyToday && !isUrlFilteredToday) {
+                    document.getElementById('start_date').value = todayStr;
+                    document.getElementById('end_date').value = todayStr;
+                    applyFilters(1);
+                    return;
+                }
             }
+
             onlyTodayCb.addEventListener('change', () => {
                 const checked = onlyTodayCb.checked;
                 localStorage.setItem(ONLY_TODAY_KEY, checked ? '1' : '0');
@@ -4190,10 +4266,43 @@
             });
         }
 
+        const triggerOfferSearch = () => {
+            const kw = (document.getElementById('search')?.value || '').trim();
+            const t = getLocalTodayStr();
+            const sEl = document.getElementById('start_date');
+            const eEl = document.getElementById('end_date');
+            if (kw) {
+                // 输入搜索词时，若当前日期是「只看今天」自动锁定的当天，自动放开日期限制以搜到全部历史报价
+                if ((onlyTodayCb && onlyTodayCb.checked) || (sEl && eEl && sEl.value === t && eEl.value === t && localStorage.getItem(ONLY_TODAY_KEY) === '1')) {
+                    if (sEl) sEl.value = '';
+                    if (eEl) eEl.value = '';
+                    if (onlyTodayCb) onlyTodayCb.checked = false;
+                    syncOnlyTodayStyle(false);
+                }
+            } else if (localStorage.getItem(ONLY_TODAY_KEY) === '1') {
+                // 清空搜索词后，若用户原本记住了「只看今天」，自动恢复当天筛选
+                if (sEl) sEl.value = t;
+                if (eEl) eEl.value = t;
+                if (onlyTodayCb) onlyTodayCb.checked = true;
+                syncOnlyTodayStyle(true);
+            }
+            applyFilters(1);
+        };
+
         // 为所有筛选控件添加 change 事件，自动提交
         ['search', 'start_date', 'end_date', 'cli_id', 'is_transferred', 'status', 'price_filter', 'page_size', 'has_customer_order'].forEach(id => {
             const el = document.getElementById(id);
             if (el) {
+                if (id === 'search') {
+                    el.addEventListener('change', triggerOfferSearch);
+                    el.addEventListener('keypress', (e) => {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            triggerOfferSearch();
+                        }
+                    });
+                    return;
+                }
                 el.addEventListener('change', () => {
                     // 用户手动修改日期为非今天时，自动取消「只看今天」避免冲突
                     if ((id === 'start_date' || id === 'end_date') && onlyTodayCb && onlyTodayCb.checked) {
@@ -4206,12 +4315,6 @@
                     }
                     applyFilters();
                 });
-                // 搜索框支持回车
-                if (id === 'search') {
-                    el.addEventListener('keypress', (e) => {
-                        if (e.key === 'Enter') applyFilters();
-                    });
-                }
             }
         });
     });
@@ -4579,6 +4682,7 @@
     // 应用筛选条件，跳转到指定页
     async function copyPrevOfferToRow(targetOfferId, sourceOfferId, latestPrice, latestDate) {
         if (!targetOfferId || !sourceOfferId) return;
+        if (!guardOfferRowUnlocked(targetOfferId, '修改')) return;
         const summary = [sourceOfferId, latestPrice, latestDate].filter(Boolean).join(' · ');
         if (!confirm(`确定用历史报价（${summary}）覆盖当前行吗？\n\n将覆盖报价型号/成本/报价/品牌/批号/交期/供应商/备注（不改当前行客户归属，不重新换算汇率）。`)) {
             return;
@@ -5349,6 +5453,232 @@
         tr.style.backgroundColor = 'rgba(16,185,129,0.10)';
         setTimeout(() => { tr.style.backgroundColor = ''; }, 1600);
     }
+    // ==================== 报价表格行右键多选菜单 ====================
+    (function initOfferRowContextMenu() {
+        const styleEl = document.createElement('style');
+        styleEl.textContent = `
+            .offer-ctx-menu {
+                position: fixed;
+                z-index: 9999;
+                min-width: 196px;
+                background: #ffffff;
+                color: #0f172a;
+                border: 1px solid #cbd5e1;
+                border-radius: 10px;
+                box-shadow: 0 14px 36px rgba(15, 23, 42, 0.2);
+                padding: 5px;
+                display: none;
+                flex-direction: column;
+                gap: 1px;
+                user-select: none;
+            }
+            [data-theme="dark"] .offer-ctx-menu {
+                background: #1e293b;
+                color: #f1f5f9;
+                border-color: #334155;
+                box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+            }
+            .offer-ctx-head {
+                font-size: 12px;
+                font-weight: 600;
+                color: #64748b;
+                padding: 4px 10px 5px;
+                border-bottom: 1px solid #e2e8f0;
+                margin-bottom: 3px;
+            }
+            [data-theme="dark"] .offer-ctx-head { color: #94a3b8; border-bottom-color: #334155; }
+            .offer-ctx-item {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                width: 100%;
+                padding: 6px 10px;
+                border: none;
+                background: transparent;
+                color: inherit;
+                font-size: 13.5px;
+                font-weight: 500;
+                border-radius: 6px;
+                cursor: pointer;
+                text-align: left;
+            }
+            .offer-ctx-item:hover { background: rgba(59, 130, 246, 0.1); color: #2563eb; }
+            [data-theme="dark"] .offer-ctx-item:hover { background: rgba(99, 102, 241, 0.22); color: #93c5fd; }
+            .offer-ctx-item.danger { color: #dc2626; }
+            .offer-ctx-item.danger:hover { background: rgba(239, 68, 68, 0.12); color: #dc2626; }
+            .offer-ctx-sep { height: 1px; background: #e2e8f0; margin: 4px 6px; }
+            [data-theme="dark"] .offer-ctx-sep { background: #334155; }
+        `;
+        document.head.appendChild(styleEl);
+
+        const menu = document.createElement('div');
+        menu.id = 'offerRowContextMenu';
+        menu.className = 'offer-ctx-menu';
+        menu.innerHTML = `
+            <div class="offer-ctx-head" id="offerCtxHead">已选 1 条报价</div>
+            <button type="button" class="offer-ctx-item" data-act="price-inc"><span>加价（默认15%）</span></button>
+            <button type="button" class="offer-ctx-item" data-act="pin"><span>置顶</span></button>
+            <button type="button" class="offer-ctx-item" data-act="reinsert"><span>重插报价</span></button>
+            <button type="button" class="offer-ctx-item" data-act="spot"><span>最优现货价</span></button>
+            <div class="offer-ctx-sep"></div>
+            <button type="button" class="offer-ctx-item" data-act="to-task"><span>转入任务</span></button>
+            <button type="button" class="offer-ctx-item" data-act="to-order"><span>转入客户订单</span></button>
+            <button type="button" class="offer-ctx-item" data-act="to-case"><span>转入跟单case</span></button>
+            <div class="offer-ctx-sep"></div>
+            <button type="button" class="offer-ctx-item" data-act="pi-kr"><span>导出KRW PI</span></button>
+            <button type="button" class="offer-ctx-item" data-act="pi-us"><span>导出USD PI</span></button>
+            <button type="button" class="offer-ctx-item" data-act="ci-kr"><span>导出KRW CI</span></button>
+            <button type="button" class="offer-ctx-item" data-act="ci-us"><span>导出USD CI</span></button>
+            <button type="button" class="offer-ctx-item" data-act="export-sel"><span>导出记录</span></button>
+            <div class="offer-ctx-sep"></div>
+            <button type="button" class="offer-ctx-item" data-act="copy-krw"><span>复制韩元报价</span></button>
+            <button type="button" class="offer-ctx-item" data-act="copy-usd"><span>复制美元报价</span></button>
+            <button type="button" class="offer-ctx-item" data-act="copy-comb"><span>复制组合</span></button>
+            <div class="offer-ctx-sep"></div>
+            <button type="button" class="offer-ctx-item danger" data-act="delete"><span>删除</span></button>
+        `;
+        document.body.appendChild(menu);
+
+        function hideMenu() { menu.style.display = 'none'; }
+
+        document.addEventListener('contextmenu', (e) => {
+            const tr = e.target.closest('tbody tr');
+            if (!tr) return;
+            const cb = tr.querySelector('.row-checkbox');
+            if (!cb) return;
+            e.preventDefault();
+            if (!cb.checked) {
+                document.querySelectorAll('.row-checkbox').forEach(x => { x.checked = false; });
+                cb.checked = true;
+                if (typeof syncOfferSelectAll === 'function') syncOfferSelectAll();
+            }
+            const cnt = document.querySelectorAll('.row-checkbox:checked').length;
+            const head = document.getElementById('offerCtxHead');
+            if (head) head.textContent = `已选 ${cnt} 条报价`;
+
+            menu.style.display = 'flex';
+            const mw = menu.offsetWidth || 200;
+            const mh = menu.offsetHeight || 420;
+            const left = Math.max(8, Math.min(e.clientX, window.innerWidth - mw - 8));
+            const top = Math.max(8, Math.min(e.clientY, window.innerHeight - mh - 8));
+            menu.style.left = left + 'px';
+            menu.style.top = top + 'px';
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#offerRowContextMenu')) hideMenu();
+        });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideMenu(); });
+        window.addEventListener('scroll', hideMenu, true);
+
+        async function runBatchPin() {
+            const ids = Array.from(document.querySelectorAll('.row-checkbox:checked')).map(c => c.value);
+            if (!ids.length) return;
+            if (ids.length === 1) { pinOffer(ids[0]); return; }
+            if (!confirm(`确定要将选中的 ${ids.length} 条报价置顶吗？`)) return;
+            let okCnt = 0;
+            for (const id of ids) {
+                const fd = new FormData();
+                fd.append('offer_id', id);
+                try {
+                    const r = await fetch('/api/offer/pin', { method: 'POST', body: fd });
+                    const d = await r.json();
+                    if (d.success) okCnt++;
+                } catch (_) {}
+            }
+            if (okCnt > 0) location.reload();
+        }
+
+        async function runBatchToTask() {
+            const cbs = Array.from(document.querySelectorAll('.row-checkbox:checked'));
+            if (!cbs.length) return;
+            let okCnt = 0;
+            for (const cb of cbs) {
+                const tr = cb.closest('tr');
+                if (!tr) continue;
+                let cliName = (tr.dataset.cliName || '').trim();
+                let combinedInfo = (tr.dataset.combinedInfo || '').trim();
+                const cliCell = tr.querySelector('td[ondblclick*="cli_id"] span');
+                if (cliCell && cliCell.textContent.trim()) cliName = cliCell.textContent.trim();
+                const combCell = tr.querySelector('td[data-field="combined_info"]');
+                if (combCell && combCell.firstChild && combCell.firstChild.nodeType === Node.TEXT_NODE) {
+                    const liveComb = combCell.firstChild.textContent.trim();
+                    if (liveComb) combinedInfo = liveComb;
+                }
+                const title = `${cliName}_询价_${combinedInfo}`.replace(/^_+/, '');
+                if (!title) continue;
+                try {
+                    const res = await fetch('/api/todo/add', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ title, status: '进行中' })
+                    });
+                    const d = await res.json();
+                    if (d.success) okCnt++;
+                } catch (_) {}
+            }
+            if (okCnt > 0 && typeof showToast === 'function') {
+                showToast(`已将 ${okCnt} 条报价转入任务（进行中）`, 'success');
+            }
+        }
+
+        menu.addEventListener('click', (e) => {
+            const item = e.target.closest('.offer-ctx-item');
+            if (!item) return;
+            e.stopPropagation();
+            const act = item.dataset.act;
+            hideMenu();
+            const selIds = Array.from(document.querySelectorAll('.row-checkbox:checked')).map(c => c.value);
+            if (!selIds.length) return;
+            setTimeout(async () => {
+                const lockedInSel = selIds.filter(id => isOfferRowLocked(id));
+                if (lockedInSel.length && ['price-inc', 'pin', 'spot', 'delete'].includes(act)) {
+                    alert(`以下报价已转订单，禁止修改或删除：\n${lockedInSel.slice(0, 10).join('、')}${lockedInSel.length > 10 ? ' 等' : ''}`);
+                    return;
+                }
+                if (act === 'price-inc') {
+                    const inp = prompt(`为选中的 ${selIds.length} 条报价按成本价加价，请输入加价比例（%）：`, '15');
+                    if (inp === null) return;
+                    const val = parseFloat(inp);
+                    if (isNaN(val) || val < 1 || val > 500) { alert('请输入有效的加价比例（1-500）'); return; }
+                    const hiddenRatio = document.getElementById('priceIncreaseRatio');
+                    if (hiddenRatio) hiddenRatio.value = String(val);
+                    batchPriceIncrease();
+                } else if (act === 'pin') {
+                    await runBatchPin();
+                } else if (act === 'reinsert') {
+                    if (selIds.length === 1) duplicateOneOffer(selIds[0]);
+                    else batchDuplicateOffers();
+                } else if (act === 'spot') {
+                    if (typeof openSpotBatchModal === 'function') openSpotBatchModal();
+                } else if (act === 'to-task') {
+                    await runBatchToTask();
+                } else if (act === 'to-order') {
+                    batchToOrder();
+                } else if (act === 'to-case') {
+                    if (typeof openCaseFromOffers === 'function') openCaseFromOffers(e);
+                } else if (act === 'pi-kr') {
+                    generatePI();
+                } else if (act === 'pi-us') {
+                    generatePIUS();
+                } else if (act === 'ci-kr') {
+                    generateCIKR();
+                } else if (act === 'ci-us') {
+                    generateCIUS();
+                } else if (act === 'export-sel') {
+                    exportSelectedOffers();
+                } else if (act === 'copy-krw') {
+                    copyKrwOffers();
+                } else if (act === 'copy-usd') {
+                    copyUsdOffers();
+                } else if (act === 'copy-comb') {
+                    batchCopyCombined();
+                } else if (act === 'delete') {
+                    batchDelete();
+                }
+            }, 20);
+        });
+    })();
 })();
 </script>
 

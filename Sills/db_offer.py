@@ -589,12 +589,45 @@ def get_offer_by_id(offer_id):
     return r
 
 
-def update_offer(offer_id, data, manual: bool = False):
-    """更新报价记录。汇率联动默认关闭（manual=False），只有手动改价入口显式传 manual=True 才触发跨币种换算，保证系统原因写入不改其它币种价格。"""
+def is_offer_transferred(offer_id, conn=None) -> bool:
+    """判定报价是否已转订单：uni_offer.is_transferred == '已转' 或 uni_order 中存在关联订单。"""
+    if not offer_id:
+        return False
+
+    def _check(c) -> bool:
+        row = c.execute(
+            "SELECT is_transferred FROM uni_offer WHERE offer_id = ?",
+            (offer_id,),
+        ).fetchone()
+        if row and str(row["is_transferred"] or "").strip() == "已转":
+            return True
+        ord_ref = c.execute(
+            "SELECT order_id FROM uni_order WHERE offer_id = ? LIMIT 1",
+            (offer_id,),
+        ).fetchone()
+        return ord_ref is not None
+
+    if conn is not None:
+        return _check(conn)
+    with get_db_connection() as c:
+        return _check(c)
+
+
+TRANSFERRED_EDITABLE_FIELDS = {"remark", "vendor_id"}
+
+
+def update_offer(offer_id, data, manual: bool = False, allow_transferred: bool = False):
+    """更新报价记录。汇率联动默认关闭（manual=False），只有手动改价入口显式传 manual=True 才触发跨币种换算，保证系统原因写入不改其它币种价格。
+    已转订单的报价默认仅允许修改备注(remark)和供应商(vendor_id)，禁止修改其他任何信息（除非内部系统回滚显式传入 allow_transferred=True）。"""
     try:
         data = dict(data or {})
         if 'emp_id' in data:
             del data['emp_id'] # Prevent changing owner post-creation
+
+        if not allow_transferred and is_offer_transferred(offer_id):
+            blocked = [k for k in data.keys() if k not in TRANSFERRED_EDITABLE_FIELDS]
+            if blocked:
+                return False, f"报价 {offer_id} 已转订单，仅允许修改备注和供应商，禁止修改其他信息"
 
         if manual:
             krw_val, usd_val, jpy_val = get_exchange_rates()
@@ -644,16 +677,11 @@ def update_offer(offer_id, data, manual: bool = False):
         return False, str(e)
 
 def delete_offer(offer_id):
-    """删除报价记录，如果被订单引用则拒绝删除"""
+    """删除报价记录，如果已转订单或被订单引用则拒绝删除"""
     try:
         with get_db_connection() as conn:
-            # 检查是否被订单引用
-            order_ref = conn.execute(
-                "SELECT order_id FROM uni_order WHERE offer_id = ? LIMIT 1",
-                (offer_id,)
-            ).fetchone()
-            if order_ref:
-                return False, f"删除失败：报价已被订单 {order_ref['order_id']} 引用，请先删除关联订单。"
+            if is_offer_transferred(offer_id, conn=conn):
+                return False, f"删除失败：报价 {offer_id} 已转订单，禁止删除。"
 
             conn.execute("DELETE FROM uni_offer WHERE offer_id = ?", (offer_id,))
             conn.commit()
@@ -667,6 +695,10 @@ def batch_delete_offer(offer_ids):
     if not offer_ids: return True, "无选中记录"
     try:
         with get_db_connection() as conn:
+            locked = [str(oid) for oid in offer_ids if is_offer_transferred(oid, conn=conn)]
+            if locked:
+                preview = "、".join(locked[:10]) + (" 等" if len(locked) > 10 else "")
+                return False, f"删除失败：以下报价已转订单，禁止删除（{preview}）。"
             placeholders = ','.join(['?'] * len(offer_ids))
             conn.execute(f"DELETE FROM uni_offer WHERE offer_id IN ({placeholders})", offer_ids)
             conn.commit()
@@ -700,6 +732,8 @@ def duplicate_offer(offer_id, emp_id):
 
             if not row:
                 return False, "报价不存在"
+            if is_offer_transferred(offer_id, conn=conn):
+                return False, f"报价 {offer_id} 已转订单，禁止置顶修改"
 
             data = dict(row)
 
@@ -1122,6 +1156,9 @@ def execute_update_today_cost(preview_list):
             if not _is_today(chk['created_at']):
                 errors.append(f"{item.get('mpn','?')}: 非当天录入记录，已跳过（历史数据不动）")
                 continue
+            if is_offer_transferred(offer_id, conn=conn):
+                errors.append(f"{item.get('mpn','?')} ({offer_id}): 已转订单，禁止修改")
+                continue
 
             set_parts = []
             params = []
@@ -1176,6 +1213,8 @@ def pin_offer_to_top(offer_id):
             ).fetchone()
             if not row:
                 return False, "报价不存在"
+            if is_offer_transferred(offer_id, conn=conn):
+                return False, f"报价 {offer_id} 已转订单，禁止置顶修改"
 
             conn.execute(
                 "UPDATE uni_offer SET offer_date = ?, created_at = ? WHERE offer_id = ?",
