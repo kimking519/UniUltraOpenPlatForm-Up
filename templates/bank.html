@@ -461,7 +461,7 @@
     <table class="bank-table" id="bankTable">
         <colgroup id="bankColgroup">
             <col><col><col><col><col><col><col><col><col><col>
-            <col><col><col><col><col><col><col><col><col>
+            <col><col><col><col><col><col><col><col>
         </colgroup>
         <thead>
             <tr>
@@ -483,11 +483,10 @@
                 <th>收款人备注名</th>
                 <th>附言</th>
                 <th>匹配状态</th>
-                <th>操作</th>
             </tr>
         </thead>
         <tbody id="transactionList">
-            <tr><td colspan="19" style="text-align: center; color: var(--text-muted);">加载中...</td></tr>
+            <tr><td colspan="18" style="text-align: center; color: var(--text-muted);">加载中...</td></tr>
         </tbody>
     </table>
 
@@ -575,12 +574,12 @@ function loadTransactions() {
             updateStats(data.items);
         })
         .catch(err => {
-            document.getElementById('transactionList').innerHTML = '<tr><td colspan="19" style="text-align: center; color: #EF4444;">加载失败</td></tr>';
+            document.getElementById('transactionList').innerHTML = '<tr><td colspan="18" style="text-align: center; color: #EF4444;">加载失败</td></tr>';
         });
 }
 
-const BANK_COL_STORAGE_KEY = 'bank_col_widths_v1';
-const BANK_DEFAULT_WIDTHS = [46, 132, 238, 238, 88, 180, 62, 116, 116, 160, 140, 160, 150, 130, 160, 130, 160, 100, 178];
+const BANK_COL_STORAGE_KEY = 'bank_col_widths_v2';
+const BANK_DEFAULT_WIDTHS = [46, 132, 238, 238, 88, 180, 62, 116, 116, 160, 140, 160, 150, 130, 160, 130, 160, 100];
 
 function applyBankColWidths(widths) {
     const table = document.getElementById('bankTable');
@@ -680,7 +679,7 @@ function resetFilters() {
 
 function renderTransactions(items) {
     if (!items.length) {
-        document.getElementById('transactionList').innerHTML = '<tr><td colspan="19" style="text-align: center; color: var(--text-muted);">暂无数据</td></tr>';
+        document.getElementById('transactionList').innerHTML = '<tr><td colspan="18" style="text-align: center; color: var(--text-muted);">暂无数据</td></tr>';
         return;
     }
 
@@ -690,7 +689,7 @@ function renderTransactions(items) {
         const statusText = tx.is_matched === 0 ? '未匹配' : (tx.is_matched === 2 ? '部分匹配' : '完全匹配');
         const isSelected = selectedTxIds.includes(tx.transaction_id);
 
-        html += `<tr>
+        html += `<tr data-tx-id="${tx.transaction_id}">
             <td class="checkbox-col"><input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleSelect('${tx.transaction_id}', ${tx.is_matched})"></td>
             <td>${tx.transaction_time ? tx.transaction_time.substring(0, 16) : '--'}</td>
             <td class="col-no-full">${tx.transaction_no ? escapeHtml(String(tx.transaction_no)) : '--'}</td>
@@ -709,11 +708,6 @@ function renderTransactions(items) {
             <td title="${tx.payee_remark_name || ''}">${tx.payee_remark_name ? (tx.payee_remark_name.length > 15 ? tx.payee_remark_name.substring(0, 15) + '...' : tx.payee_remark_name) : '--'}</td>
             <td title="${tx.remark_text || ''}">${tx.remark_text ? (tx.remark_text.length > 20 ? tx.remark_text.substring(0, 20) + '...' : tx.remark_text) : '--'}</td>
             <td><span class="matched-status ${statusClass}">${statusText}</span></td>
-            <td class="actions">
-                ${tx.is_matched !== 1 ? `<button class="btn-action primary" onclick="openLinkModal('${tx.transaction_id}', ${tx.transaction_amount}, '${tx.payer_name || ''}', '${tx.transaction_time || ''}')">关联</button>` : ''}
-                <button class="btn-action" onclick="viewDetail('${tx.transaction_id}')">详情</button>
-                ${tx.is_matched === 0 ? `<button class="btn-action danger" onclick="deleteTx('${tx.transaction_id}')">删除</button>` : ''}
-            </td>
         </tr>`;
     });
     document.getElementById('transactionList').innerHTML = html;
@@ -731,12 +725,22 @@ function toggleSelect(txId, isMatched) {
 
 function toggleSelectAll() {
     const selectAllCheckbox = document.getElementById('selectAll');
+    const anySelected = selectedTxIds.length > 0;
 
-    if (selectAllCheckbox.checked) {
-        // 勾选当前页所有流水
+    if (!anySelected && allTransactions.length > 0) {
+        // 当前未选中任何项时，勾选当前页所有流水
         selectedTxIds = allTransactions.map(tx => tx.transaction_id);
+        if (selectAllCheckbox) {
+            selectAllCheckbox.checked = true;
+            selectAllCheckbox.indeterminate = false;
+        }
     } else {
+        // 部分选中或全选状态下，点击清空选择
         selectedTxIds = [];
+        if (selectAllCheckbox) {
+            selectAllCheckbox.checked = false;
+            selectAllCheckbox.indeterminate = false;
+        }
     }
 
     // 重新渲染以更新checkbox状态
@@ -756,9 +760,13 @@ function updateSelectionUI() {
         info.textContent = '';
     }
 
-    // 更新全选checkbox状态
+    // 更新全选checkbox状态（支持部分选中横杠态）
     const totalCount = allTransactions.length;
-    document.getElementById('selectAll').checked = selectedTxIds.length === totalCount && totalCount > 0;
+    const sa = document.getElementById('selectAll');
+    if (sa) {
+        sa.checked = totalCount > 0 && selectedTxIds.length === totalCount;
+        sa.indeterminate = selectedTxIds.length > 0 && selectedTxIds.length < totalCount;
+    }
 }
 
 function batchDelete() {
@@ -1007,6 +1015,113 @@ function deleteTx(txId) {
         if (input) input.value = kw;
     }
     loadTransactions();
+})();
+
+// 右键菜单（支持单选关联/详情/删除及多选批量删除）
+(function initBankRowContextMenu() {
+    const style = document.createElement('style');
+    style.textContent = `
+        #bankRowContextMenu {
+            position: fixed; z-index: 10050; min-width: 170px;
+            background: var(--card-bg, #ffffff); color: var(--text-main, #0f172a);
+            border: 1px solid var(--border, #e2e8f0); border-radius: 10px;
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+            padding: 5px; display: none; user-select: none;
+            font-size: 0.88rem;
+        }
+        #bankRowContextMenu .ctx-header {
+            padding: 4px 10px 6px; font-size: 0.78rem; color: var(--text-muted, #64748b);
+            border-bottom: 1px solid var(--border, #e2e8f0); margin-bottom: 4px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        #bankRowContextMenu .ctx-item {
+            display: flex; align-items: center; gap: 8px;
+            padding: 7px 10px; border-radius: 6px; cursor: pointer;
+            transition: background 0.12s; white-space: nowrap;
+        }
+        #bankRowContextMenu .ctx-item:hover { background: rgba(99, 102, 241, 0.1); color: var(--primary, #4f46e5); }
+        #bankRowContextMenu .ctx-item.danger { color: #dc2626; }
+        #bankRowContextMenu .ctx-item.danger:hover { background: rgba(220, 38, 38, 0.1); color: #dc2626; }
+        #bankRowContextMenu .ctx-divider { height: 1px; background: var(--border, #e2e8f0); margin: 4px 2px; }
+    `;
+    document.head.appendChild(style);
+
+    const menu = document.createElement('div');
+    menu.id = 'bankRowContextMenu';
+    document.body.appendChild(menu);
+
+    let activeTx = null;
+
+    function hideMenu() { menu.style.display = 'none'; }
+
+    document.addEventListener('click', hideMenu);
+    document.addEventListener('scroll', hideMenu, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') hideMenu(); });
+
+    const tbody = document.getElementById('transactionList');
+    if (!tbody) return;
+
+    tbody.addEventListener('contextmenu', function (e) {
+        const tr = e.target.closest('tr[data-tx-id]');
+        if (!tr) return;
+        e.preventDefault();
+        const txId = tr.getAttribute('data-tx-id');
+        if (!txId) return;
+
+        if (!selectedTxIds.includes(txId)) {
+            selectedTxIds = [txId];
+            renderTransactions(allTransactions);
+            updateSelectionUI();
+        }
+        activeTx = allTransactions.find(t => String(t.transaction_id) === String(txId)) || null;
+        const count = selectedTxIds.length;
+        const isBatch = count > 1;
+
+        let itemsHtml = `<div class="ctx-header"><span>流水操作</span><span>已选 ${count} 条</span></div>`;
+        if (!isBatch && activeTx) {
+            if (activeTx.is_matched !== 1) {
+                itemsHtml += `<div class="ctx-item" data-act="link">🔗 关联订单</div>`;
+            }
+            itemsHtml += `<div class="ctx-item" data-act="detail">📋 查看详情</div>`;
+            itemsHtml += `<div class="ctx-divider"></div>`;
+            if (activeTx.is_matched === 0) {
+                itemsHtml += `<div class="ctx-item danger" data-act="delete-single">🗑️ 删除</div>`;
+            } else {
+                itemsHtml += `<div class="ctx-item danger" data-act="delete-batch">🗑️ 删除（解除关联）</div>`;
+            }
+        } else {
+            itemsHtml += `<div class="ctx-item danger" data-act="delete-batch">🗑️ 批量删除 (${count})</div>`;
+        }
+        menu.innerHTML = itemsHtml;
+
+        menu.style.display = 'block';
+        const mw = menu.offsetWidth || 180;
+        const mh = menu.offsetHeight || 160;
+        const left = Math.min(e.clientX, window.innerWidth - mw - 10);
+        const top = Math.min(e.clientY, window.innerHeight - mh - 10);
+        menu.style.left = Math.max(8, left) + 'px';
+        menu.style.top = Math.max(8, top) + 'px';
+    });
+
+    menu.addEventListener('click', function (e) {
+        const item = e.target.closest('.ctx-item');
+        if (!item) return;
+        e.stopPropagation();
+        const act = item.getAttribute('data-act');
+        const txSnap = activeTx;
+        hideMenu();
+        setTimeout(() => {
+            if (act === 'link' && txSnap) {
+                openLinkModal(txSnap.transaction_id, txSnap.transaction_amount, txSnap.payer_name || '', txSnap.transaction_time || '');
+            } else if (act === 'detail' && txSnap) {
+                viewDetail(txSnap.transaction_id);
+            } else if (act === 'delete-single' && txSnap) {
+                deleteTx(txSnap.transaction_id);
+            } else if (act === 'delete-batch') {
+                batchDelete();
+            }
+        }, 20);
+    });
 })();
 </script>
 {% endblock %}

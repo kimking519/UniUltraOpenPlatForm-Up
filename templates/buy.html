@@ -380,36 +380,16 @@
             <span style="white-space: nowrap;">条</span>
         </div>
     </div>
-    <!-- 按钮整合到加号下拉菜单 -->
-    <div class="page-actions-dropdown">
-        <button class="dropdown-toggle" onclick="toggleActionDropdown(this, event)" title="更多操作">
-            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-            </svg>
+    <!-- 顶部右侧全局操作按钮（行级操作已移至表格右键菜单） -->
+    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="showAddModal()" style="padding: 0.42rem 0.78rem; font-size: 0.82rem; display:inline-flex; align-items:center; gap:4px;">
+            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            新增采购记录
         </button>
-        <div class="dropdown-menu">
-            <button class="dropdown-item" onclick="showAddModal()">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                新增采购记录
-            </button>
-            <button class="dropdown-item" onclick="showImportModal()">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                批量导入
-            </button>
-            <button class="dropdown-item" onclick="batchExport()">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                批量导出 CSV
-            </button>
-            <button class="dropdown-item" onclick="batchMarkShipped()" style="color: #10B981;">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                批量标记发货
-            </button>
-            <div class="dropdown-divider"></div>
-            <button class="dropdown-item danger" onclick="batchDelete()">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                批量删除
-            </button>
-        </div>
+        <button class="btn" onclick="showImportModal()" style="padding: 0.42rem 0.72rem; font-size: 0.82rem; display:inline-flex; align-items:center; gap:4px; border:1px solid var(--border); background:var(--card-bg, #fff); color:var(--text-main);">
+            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            批量导入
+        </button>
     </div>
 </div>
 
@@ -436,7 +416,6 @@
                     <th>供应商</th>
                     <th>供应商地址</th>
                     <th>业务流程节点</th>
-                    <th>操作</th>
                 </tr>
             </thead>
             <tbody>
@@ -501,10 +480,6 @@
                                 <span>发货</span>
                             </div>
                         </div>
-                    </td>
-                    <td>
-                        <button class="btn" style="color: red; padding: 1px 4px; font-size: 0.55rem;"
-                            onclick="deleteBuy('{{ item.buy_id }}')">删除</button>
                     </td>
                 </tr>
                 {% endfor %}
@@ -726,8 +701,11 @@
             const label = o.label.toLowerCase();
             if (o.vid.toLowerCase().includes(q)) return true;
             if (label.includes(q) || label.includes(rawQ.trim().toLowerCase())) return true;
-            if (o.py && (o.py.includes(q) || o.initials.includes(q))) return true;
-            if (isSubseq(q, o.py) || isSubseq(q, o.initials)) return true;
+            const pyParts = (o.py || '').split(/\s+/).filter(Boolean);
+            const iniParts = (o.initials || '').split(/\s+/).filter(Boolean);
+            if (iniParts.some(p => p.includes(q))) return true;
+            if (pyParts.some(p => p.includes(q))) return true;
+            if (iniParts.some(p => isSubseq(q, p))) return true;
             if (isSubseq(q, label)) return true;
             return false;
         }
@@ -748,8 +726,13 @@
             const q = rawQ.trim().toLowerCase().replace(/\s+/g, '');
             const label = o.label.toLowerCase();
             if (label.includes(q) || o.vid.toLowerCase().includes(q)) return 0;
-            if ((o.py && o.py.includes(q)) || (o.initials && o.initials.includes(q))) return 1;
-            return 2;
+            const iniParts = (o.initials || '').split(/\s+/).filter(Boolean);
+            const pyParts = (o.py || '').split(/\s+/).filter(Boolean);
+            if (iniParts.some(p => p.startsWith(q))) return 1;
+            if (iniParts.some(p => p.includes(q))) return 2;
+            if (pyParts.some(p => p.startsWith(q))) return 3;
+            if (pyParts.some(p => p.includes(q))) return 4;
+            return 5;
         }
 
         function renderList() {
@@ -897,8 +880,11 @@
             const label = o.label.toLowerCase();
             if (o.vid.toLowerCase().includes(q)) return true;
             if (label.includes(rawQ.trim().toLowerCase())) return true;
-            if (o.py && (o.py.includes(q) || o.initials.includes(q))) return true;
-            if (isSubseq(q, o.py) || isSubseq(q, o.initials) || isSubseq(q, label)) return true;
+            const pyParts = (o.py || '').split(/\s+/).filter(Boolean);
+            const iniParts = (o.initials || '').split(/\s+/).filter(Boolean);
+            if (iniParts.some(p => p.includes(q))) return true;
+            if (pyParts.some(p => p.includes(q))) return true;
+            if (iniParts.some(p => isSubseq(q, p)) || isSubseq(q, label)) return true;
             return false;
         }
 
@@ -906,8 +892,13 @@
             const q = rawQ.trim().toLowerCase().replace(/\s+/g, '');
             const label = o.label.toLowerCase();
             if (label.includes(q) || o.vid.toLowerCase().includes(q)) return 0;
-            if ((o.py && o.py.includes(q)) || (o.initials && o.initials.includes(q))) return 1;
-            return 2;
+            const iniParts = (o.initials || '').split(/\s+/).filter(Boolean);
+            const pyParts = (o.py || '').split(/\s+/).filter(Boolean);
+            if (iniParts.some(p => p.startsWith(q))) return 1;
+            if (iniParts.some(p => p.includes(q))) return 2;
+            if (pyParts.some(p => p.startsWith(q))) return 3;
+            if (pyParts.some(p => p.includes(q))) return 4;
+            return 5;
         }
 
         function renderList() {
@@ -1084,8 +1075,31 @@
         window.location.href = `/buy?page=1&page_size=${size}&order_id=${ord}&cli_id=${cli}&is_shipped=${shipped}&search=${encodeURIComponent(search)}&start_date=${start}&end_date=${end}&vendor_id=${encodeURIComponent(vendor)}`;
     }
 
-    function toggleSelectAll(checked) {
-        document.querySelectorAll('.row-checkbox').forEach(cb => cb.checked = checked);
+    function syncBuySelectAll() {
+        const sa = document.getElementById('select_all');
+        if (!sa) return;
+        const cbs = Array.from(document.querySelectorAll('.row-checkbox'));
+        const checkedCount = cbs.filter(cb => cb.checked).length;
+        sa.checked = cbs.length > 0 && checkedCount === cbs.length;
+        sa.indeterminate = checkedCount > 0 && checkedCount < cbs.length;
+    }
+
+    document.addEventListener('change', function(e) {
+        if (e.target && e.target.classList && e.target.classList.contains('row-checkbox')) {
+            syncBuySelectAll();
+        }
+    });
+
+    function toggleSelectAll() {
+        const sa = document.getElementById('select_all');
+        const cbs = Array.from(document.querySelectorAll('.row-checkbox'));
+        const anyChecked = cbs.some(cb => cb.checked);
+        const targetChecked = !anyChecked && cbs.length > 0;
+        cbs.forEach(cb => { cb.checked = targetChecked; });
+        if (sa) {
+            sa.checked = targetChecked;
+            sa.indeterminate = false;
+        }
     }
 
     function getSelectedIds() {
@@ -1352,6 +1366,120 @@
             alert("删除失败: " + e.message);
         }
     }
+    async function batchExportExcel() {
+        const ids = Array.from(document.querySelectorAll('#buyTable tbody .row-checkbox:checked')).map(cb => cb.value);
+        if (!ids.length) { alert('请选择要导出的采购记录'); return; }
+        try {
+            const resp = await fetch('/api/buy/export_excel', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ids })
+            });
+            if (!resp.ok) {
+                const txt = await resp.text();
+                alert('导出失败: ' + txt);
+                return;
+            }
+            const blob = await resp.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `采购记录_${new Date().toISOString().slice(0, 10)}.xlsx`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        } catch (err) {
+            alert('导出 Excel 失败: ' + err.message);
+        }
+    }
+
+    // ==================== 采购表格行右键多选菜单 ====================
+    (function initBuyRowContextMenu() {
+        const styleEl = document.createElement('style');
+        styleEl.textContent = `
+            .buy-ctx-menu {
+                position: fixed; z-index: 9999; min-width: 170px;
+                background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1;
+                border-radius: 10px; box-shadow: 0 14px 36px rgba(15, 23, 42, 0.2);
+                padding: 5px; display: none; flex-direction: column; gap: 1px; user-select: none;
+            }
+            [data-theme="dark"] .buy-ctx-menu {
+                background: #1e293b; color: #f1f5f9; border-color: #334155;
+                box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+            }
+            .buy-ctx-head {
+                font-size: 12px; font-weight: 600; color: #64748b;
+                padding: 4px 10px 5px; border-bottom: 1px solid #e2e8f0; margin-bottom: 3px;
+            }
+            [data-theme="dark"] .buy-ctx-head { color: #94a3b8; border-bottom-color: #334155; }
+            .buy-ctx-item {
+                display: flex; align-items: center; width: 100%; padding: 6.5px 10px;
+                border: none; background: transparent; color: inherit; font-size: 13.5px;
+                font-weight: 500; border-radius: 6px; cursor: pointer; text-align: left;
+            }
+            .buy-ctx-item:hover { background: rgba(59, 130, 246, 0.1); color: #2563eb; }
+            [data-theme="dark"] .buy-ctx-item:hover { background: rgba(99, 102, 241, 0.22); color: #93c5fd; }
+            .buy-ctx-item.danger { color: #dc2626; }
+            .buy-ctx-item.danger:hover { background: rgba(239, 68, 68, 0.12); color: #dc2626; }
+            .buy-ctx-sep { height: 1px; background: #e2e8f0; margin: 4px 6px; }
+            [data-theme="dark"] .buy-ctx-sep { background: #334155; }
+        `;
+        document.head.appendChild(styleEl);
+
+        const menu = document.createElement('div');
+        menu.id = 'buyRowContextMenu';
+        menu.className = 'buy-ctx-menu';
+        menu.innerHTML = `
+            <div class="buy-ctx-head" id="buyCtxHead">已选 1 条采购</div>
+            <button type="button" class="buy-ctx-item" data-act="ship">标记发货</button>
+            <button type="button" class="buy-ctx-item" data-act="export-xlsx">导出记录 (Excel)</button>
+            <div class="buy-ctx-sep"></div>
+            <button type="button" class="buy-ctx-item danger" data-act="delete">删除</button>
+        `;
+        document.body.appendChild(menu);
+
+        function hideMenu() { menu.style.display = 'none'; }
+
+        document.addEventListener('contextmenu', (e) => {
+            const tr = e.target.closest('#buyTable tbody tr');
+            if (!tr) return;
+            const cb = tr.querySelector('.row-checkbox');
+            if (!cb) return;
+            e.preventDefault();
+            if (!cb.checked) {
+                document.querySelectorAll('#buyTable tbody .row-checkbox').forEach(x => { x.checked = false; });
+                cb.checked = true;
+                if (typeof syncBuySelectAll === 'function') syncBuySelectAll();
+            }
+            const cnt = document.querySelectorAll('#buyTable tbody .row-checkbox:checked').length;
+            const head = document.getElementById('buyCtxHead');
+            if (head) head.textContent = `已选 ${cnt} 条采购`;
+
+            menu.style.display = 'flex';
+            const mw = menu.offsetWidth || 170;
+            const mh = menu.offsetHeight || 160;
+            menu.style.left = Math.max(8, Math.min(e.clientX, window.innerWidth - mw - 8)) + 'px';
+            menu.style.top = Math.max(8, Math.min(e.clientY, window.innerHeight - mh - 8)) + 'px';
+        });
+
+        document.addEventListener('click', (e) => { if (!e.target.closest('#buyRowContextMenu')) hideMenu(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideMenu(); });
+        window.addEventListener('scroll', hideMenu, true);
+
+        menu.addEventListener('click', (e) => {
+            const item = e.target.closest('.buy-ctx-item');
+            if (!item) return;
+            e.stopPropagation();
+            const act = item.dataset.act;
+            hideMenu();
+            setTimeout(() => {
+                if (act === 'ship') batchMarkShipped();
+                else if (act === 'export-xlsx') batchExportExcel();
+                else if (act === 'delete') batchDelete();
+            }, 20);
+        });
+    })();
 </script>
 <script src="/static/column-drag.js"></script>
 <script>

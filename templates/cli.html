@@ -427,9 +427,6 @@
                     <th>电话</th>
                     <th>备注</th>
                     <th style="white-space: nowrap;">档案链接</th>
-                    {% if current_user.rule == '3' or current_user.rule == '0' %}
-                    <th class="sticky-action-col">操作</th>
-                    {% endif %}
                 </tr>
             </thead>
             <tbody>
@@ -481,16 +478,11 @@
                         <button type="button" class="btn btn-sm" style="padding: 2px 8px; font-size: 0.74rem; color: var(--text-muted); border: 1px dashed var(--border);" onclick="openCliProfileModal('{{ item.cli_id }}', '{{ item.cli_name | replace("'", "\\'") }}')">+ AI建档</button>
                         {% endif %}
                     </td>
-                    {% if current_user.rule == '3' or current_user.rule == '0' %}
-                    <td class="sticky-action-col">
-                        <button class="cli-del-btn" onclick="deleteCli('{{ item.cli_id }}')">删除</button>
-                    </td>
-                    {% endif %}
                 </tr>
                 {% endfor %}
                 {% if not items %}
                 <tr>
-                    <td colspan="{% if current_user.rule == '3' or current_user.rule == '0' %}20{% else %}18{% endif %}"
+                    <td colspan="{% if current_user.rule == '3' or current_user.rule == '0' %}19{% else %}18{% endif %}"
                         style="text-align: center; color: var(--secondary); padding: 1.5rem !important;">暂无数据</td>
                 </tr>
                 {% endif %}
@@ -815,8 +807,30 @@
         window.location.href = '/api/cli/export';
     }
 
+    function syncCliSelectAll() {
+        const sa = document.getElementById('selectAll');
+        if (!sa) return;
+        const cbs = Array.from(document.querySelectorAll('.row-checkbox'));
+        const checkedCount = cbs.filter(cb => cb.checked).length;
+        sa.checked = cbs.length > 0 && checkedCount === cbs.length;
+        sa.indeterminate = checkedCount > 0 && checkedCount < cbs.length;
+    }
+
+    document.addEventListener('change', function(e) {
+        if (e.target && e.target.classList && e.target.classList.contains('row-checkbox')) {
+            syncCliSelectAll();
+        }
+    });
+
     function toggleSelectAll(checkbox) {
-        document.querySelectorAll('.row-checkbox').forEach(cb => cb.checked = checkbox.checked);
+        const cbs = Array.from(document.querySelectorAll('.row-checkbox'));
+        const anyChecked = cbs.some(cb => cb.checked);
+        const targetChecked = !anyChecked && cbs.length > 0;
+        cbs.forEach(cb => { cb.checked = targetChecked; });
+        if (checkbox) {
+            checkbox.checked = targetChecked;
+            checkbox.indeterminate = false;
+        }
     }
 
     function batchDelete() {
