@@ -445,6 +445,8 @@ from routes.perf_health import create_perf_health_router
 app.include_router(create_perf_health_router(login_required))
 from routes.feishu import create_feishu_router
 app.include_router(create_feishu_router(login_required))
+from routes.doc_studio import create_doc_studio_router
+app.include_router(create_doc_studio_router(templates, login_required))
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request, current_user: dict = Depends(get_current_user)):
@@ -1467,10 +1469,10 @@ async def offer_page(request: Request, current_user: dict = Depends(login_requir
                         if not any(x['manager_id'] == mid for x in lst):
                             lst.append({'uno': uno, 'manager_id': mid})
     from Sills.base import get_paginated_list
+    from Sills.db_cli import get_cli_list
     vendor_data = get_paginated_list('uni_vendor', page=1, page_size=1000)
     vendor_list = vendor_data['items']
-    cli_data = get_paginated_list('uni_cli', page=1, page_size=1000)
-    cli_list = sorted(cli_data['items'], key=lambda x: x.get('cli_name', '').upper())
+    cli_list, _ = get_cli_list(page=1, page_size=1000)
     recent_client_list = get_recent_offer_clients()
     empty_customer_count = count_empty_customer_offers()
     return templates.TemplateResponse("offer.html", {
@@ -1914,6 +1916,19 @@ async def offer_pin_api(request: Request, current_user: dict = Depends(login_req
         return {"success": False, "message": "报价ID不能为空"}
     from Sills.db_offer import pin_offer_to_top
     success, msg = pin_offer_to_top(offer_id)
+    return {"success": success, "message": msg}
+
+@app.post("/api/offer/unpin")
+async def offer_unpin_api(request: Request, current_user: dict = Depends(login_required)):
+    """报价取消置顶：恢复置顶前的原始报价日期与录入时间，回到原位置"""
+    if current_user['rule'] != '3':
+        return {"success": False, "message": "仅管理员可取消置顶"}
+    data = await request.json()
+    offer_id = data.get('offer_id', '')
+    if not offer_id:
+        return {"success": False, "message": "报价ID不能为空"}
+    from Sills.db_offer import unpin_offer
+    success, msg = unpin_offer(offer_id)
     return {"success": success, "message": msg}
 
 @app.get("/api/offer/best-spot-progress")
@@ -2740,7 +2755,6 @@ async def order_manager_page(request: Request, current_user: dict = Depends(logi
     total_pages = (total + page_size - 1) // page_size
     from Sills.db_cli import get_cli_list
     cli_list, _ = get_cli_list(page=1, page_size=1000)
-    cli_list = sorted(cli_list, key=lambda x: x.get('cli_name', '').upper())
     response = templates.TemplateResponse("order_manager.html", {
         "request": request, "active_page": "order_manager", "current_user": current_user,
         "items": results, "total": total, "page": page, "page_size": page_size,
@@ -3074,7 +3088,6 @@ async def order_manager_detail_page(request: Request, manager_id: str, current_u
     from Sills.db_cli import get_cli_list
     from Sills.db_vendor import get_vendor_list
     cli_list, _ = get_cli_list(page=1, page_size=1000)
-    cli_list = sorted(cli_list, key=lambda x: x.get('cli_name', '').upper())
     vendors, _ = get_vendor_list(page=1, page_size=1000)
     from Sills.db_order_manager import resolve_order_currency, currency_price_field
     order_currency = resolve_order_currency(manager.get("currency") or manager.get("transaction_currency") or "KRW")
@@ -3219,7 +3232,6 @@ async def api_order_manager_pi_batch_parse(
     from Sills.pi_batch_importer import parse_pi_file_bytes
 
     cli_list, _ = get_cli_list(page=1, page_size=1000)
-    cli_list = sorted(cli_list, key=lambda x: str(x.get("cli_name") or "").upper())
     results = []
     for f in (files or [])[:30]:
         raw = await f.read()
@@ -3259,7 +3271,7 @@ async def api_order_manager_pi_batch_commit(
 
 @app.post("/api/order_manager/update")
 async def api_order_manager_update(manager_id: str = Form(...), field: str = Form(...), value: str = Form(...), current_user: dict = Depends(login_required)):
-    if field in ['shipping_fee', 'paid_amount']:
+    if field in ['shipping_fee', 'customer_shipping_fee', 'paid_amount']:
         try: value = float(value)
         except: return {"success": False, "message": "必须是数字"}
     if field in ['is_paid', 'is_finished']:
@@ -4838,7 +4850,7 @@ async def email_task_page(request: Request, current_user: dict = Depends(login_r
 
 
 @app.get("/api/mail/list")
-async def api_mail_list(
+def api_mail_list(
     folder: str = "inbox",
     page: int = 1,
     page_size: int = 20,
@@ -4847,7 +4859,7 @@ async def api_mail_list(
     include_content: bool = False,
     current_user: dict = Depends(login_required)
 ):
-    """获取邮件列表（用户隔离，支持按客户筛选与可选正文搜索）"""
+    """获取邮件列表（用户隔离，支持按客户筛选与可选正文搜索；线程池并发执行不阻塞主事件循环）"""
     # 限制每页数量在1-1000之间
     page_size = max(1, min(1000, page_size))
     is_sent = 1 if folder == "sent" else 0
@@ -4866,8 +4878,18 @@ async def api_mail_list(
     return result
 
 
+@app.get("/api/mail/folder-counts")
+def api_mail_folder_counts(current_user: dict = Depends(login_required)):
+    """一次查询返回回收站、草稿箱、黑名单、垃圾邮件数量（取代 4 次分页接口请求）。"""
+    from Sills.db_mail_core import get_mail_folder_counts
+    account = get_mail_config()
+    account_id = account.get('id') if account else None
+    counts = get_mail_folder_counts(account_id=account_id)
+    return {"success": True, **counts}
+
+
 @app.get("/api/mail/customers")
-async def api_mail_customers(current_user: dict = Depends(login_required)):
+def api_mail_customers(current_user: dict = Depends(login_required)):
     """获取收件箱客户筛选下拉选项（配置了 send_mail 的客户名称列表）"""
     from Sills.db_mail import get_mail_filter_customers
     return {"success": True, "items": get_mail_filter_customers()}
@@ -4889,9 +4911,7 @@ async def api_mail_send(
     request: Request,
     current_user: dict = Depends(login_required)
 ):
-    """发送邮件"""
-    from Sills.db_mail import get_signature
-
+    """发送邮件（严格所见即所得：前端编辑框已按需包含签名，后端不再强行二次追加签名）"""
     data = await request.json()
     to = data.get('to', '')
     subject = data.get('subject', '')
@@ -4902,19 +4922,6 @@ async def api_mail_send(
 
     if not to or not subject:
         return {"success": False, "message": "收件人和主题不能为空"}
-
-    # 追加签名（签名现在是HTML格式）
-    signature = get_signature()
-    if signature:
-        # 纯文本body：从HTML中提取纯文本（简单处理）
-        import re
-        plain_signature = re.sub(r'<[^>]+>', '', signature).replace('&nbsp;', ' ')
-        body = body + "\n\n" + plain_signature if body else plain_signature
-        # HTML body：直接追加HTML签名（空字符串也会进入else分支）
-        if html_body and html_body.strip():
-            html_body = html_body + "<br><br>" + signature
-        else:
-            html_body = signature
 
     result = send_email_now(to=to, subject=subject, body=body, html_body=html_body, cc=cc)
 
@@ -4958,9 +4965,7 @@ async def api_mail_send_with_attachments(
     request: Request,
     current_user: dict = Depends(login_required)
 ):
-    """发送带附件的邮件"""
-    from fastapi import UploadFile, File, Form
-    from Sills.db_mail import get_signature
+    """发送带附件的邮件（严格所见即所得：前端编辑框已按需包含签名，后端不再强行二次追加签名）"""
     import tempfile
     import os
 
@@ -4974,19 +4979,6 @@ async def api_mail_send_with_attachments(
 
     if not to or not subject:
         return {"success": False, "message": "收件人和主题不能为空"}
-
-    # 追加签名（签名现在是HTML格式）
-    signature = get_signature()
-    if signature:
-        # 纯文本body：从HTML中提取纯文本（简单处理）
-        import re
-        plain_signature = re.sub(r'<[^>]+>', '', signature).replace('&nbsp;', ' ')
-        body = body + "\n\n" + plain_signature if body else plain_signature
-        # HTML body：直接追加HTML签名（空字符串也会进入else分支）
-        if html_body and html_body.strip():
-            html_body = html_body + "<br><br>" + signature
-        else:
-            html_body = signature
 
     # 获取所有附件（使用getlist获取多个同名字段）
     attachments = []
@@ -5097,8 +5089,8 @@ async def api_mail_sync_new(current_user: dict = Depends(login_required)):
 
 
 @app.get("/api/mail/sync/status")
-async def api_mail_sync_status(current_user: dict = Depends(login_required)):
-    """获取同步状态和进度"""
+def api_mail_sync_status(current_user: dict = Depends(login_required)):
+    """获取同步状态和进度（线程池执行，不阻塞主事件循环）"""
     from Sills.db_mail_sync import get_last_refresh_at
     progress = get_sync_progress()
     account = get_mail_config()
@@ -5649,7 +5641,7 @@ async def api_mail_account_delete(
 # ==================== 邮件文件夹 API (必须在 /api/mail/{mail_id} 之前) ====================
 
 @app.get("/api/mail/folders")
-async def api_get_folders(current_user: dict = Depends(login_required)):
+def api_get_folders(current_user: dict = Depends(login_required)):
     """获取文件夹列表"""
     account = get_mail_config()
     account_id = account.get('id') if account else None
@@ -5792,7 +5784,7 @@ async def api_auto_classify(current_user: dict = Depends(login_required)):
 
 
 @app.get("/api/mail/folder/{folder_id}")
-async def api_get_mails_by_folder(
+def api_get_mails_by_folder(
     folder_id: int,
     page: int = 1,
     page_size: int = 20,
@@ -5810,7 +5802,7 @@ async def api_get_mails_by_folder(
 
 
 @app.get("/api/mail/trash")
-async def api_mail_trash_list(
+def api_mail_trash_list(
     page: int = 1,
     page_size: int = 20,
     search: str = None,
@@ -5851,7 +5843,7 @@ async def api_mail_clear_folder(request: Request, current_user: dict = Depends(l
 # ============ 草稿箱 API ============
 
 @app.get("/api/mail/draft")
-async def api_mail_draft_list(
+def api_mail_draft_list(
     page: int = 1,
     page_size: int = 20,
     search: str = None,
@@ -6094,7 +6086,7 @@ async def api_mail_delete_draft(draft_id: int, current_user: dict = Depends(logi
 # ============ 黑名单邮件箱 API ============
 
 @app.get("/api/mail/blacklisted")
-async def api_mail_blacklisted_list(
+def api_mail_blacklisted_list(
     page: int = 1,
     page_size: int = 20,
     search: str = None,
@@ -6111,7 +6103,7 @@ async def api_mail_blacklisted_list(
 
 
 @app.get("/api/mail/spam")
-async def api_mail_spam_list(
+def api_mail_spam_list(
     page: int = 1,
     page_size: int = 20,
     search: str = None,

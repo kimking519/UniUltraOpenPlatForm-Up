@@ -324,16 +324,66 @@ def register_case_tools(mcp: MCPServer, role: str = "readonly") -> None:
         return {"success": True, "case_id": case_id, "offer_ids": offer_ids, "summary": summary}
 
     @mcp.tool()
-    def case_generate_pi_ci(case_id: str, doc_type: str = "PI", note: str = "") -> dict[str, Any]:
-        """准备 PI 或 CI 单据核对清单并记录到跟单时间轴（供董事长复核后下载/发送）。"""
+    def case_generate_pi_ci(case_id: str, doc_type: str = "PI", currency: str = "", note: str = "") -> dict[str, Any]:
+        """调用 Unicorn Document Studio 生成尊享版 PI / CI / COC PDF 单据并归档至本地，同时记录到跟单时间轴。"""
         from Sills.db_case import append_case_event, get_case_detail
+        from Sills.doc_studio import generate_studio_pdf_headless, normalize_doc_mode
         c = call_sills(get_case_detail, case_id)
         if not c:
             return {"success": False, "message": f"未找到跟单 {case_id}"}
-        dtype = "CI" if str(doc_type or "").upper() == "CI" else "PI"
-        summary = f"已准备订单 {c.get('order_no') or '待绑定'} 的 {dtype} 单据核对清单。{note}".strip()
-        call_sills(append_case_event, case_id=case_id, event_type="doc_ready", title=f"准备 {dtype} 单据", content=summary, stage="发货" if dtype == "CI" else "下单", actor_role="agent")
-        return {"success": True, "case_id": case_id, "doc_type": dtype, "summary": summary}
+        dtype = normalize_doc_mode(doc_type, "PI")
+        if dtype not in ("PI", "CI", "COC"):
+            dtype = "PI"
+
+        manager_id = str(c.get("manager_id") or "").strip()
+        offer_ids = [str(x).strip() for x in (c.get("offer_ids") or []) if str(x).strip()]
+        pdf_result = None
+        studio_url = ""
+        try:
+            if manager_id:
+                studio_url = f"/doc-studio?mode={dtype}&source=order_manager&ids={manager_id}"
+                pdf_result = call_sills(
+                    generate_studio_pdf_headless,
+                    source="order_manager",
+                    ids=[manager_id],
+                    doc_mode=dtype,
+                    currency=(currency or None),
+                    attach_to_order=True,
+                )
+            elif offer_ids:
+                studio_url = f"/doc-studio?mode={dtype}&source=offer&ids={','.join(offer_ids)}"
+                pdf_result = call_sills(
+                    generate_studio_pdf_headless,
+                    source="offer",
+                    ids=offer_ids,
+                    doc_mode=dtype,
+                    currency=(currency or None),
+                    attach_to_order=False,
+                )
+        except Exception as e:
+            pdf_result = {"success": False, "error": str(e)}
+
+        if pdf_result and pdf_result.get("success"):
+            summary = f"已生成尊享版 {dtype} PDF（{pdf_result.get('file_name')}），归档路径：{pdf_result.get('pdf_path')}。{note}".strip()
+        else:
+            summary = f"已准备订单 {c.get('order_no') or '待绑定'} 的 {dtype} 单据核对清单。{note}".strip()
+        call_sills(
+            append_case_event,
+            case_id=case_id,
+            event_type="doc_ready",
+            title=f"生成 {dtype} 单据",
+            content=summary,
+            stage="发货" if dtype in ("CI", "COC") else "下单",
+            actor_role="agent",
+        )
+        return {
+            "success": True,
+            "case_id": case_id,
+            "doc_type": dtype,
+            "studio_url": studio_url,
+            "pdf_result": pdf_result,
+            "summary": summary,
+        }
 
     if role in ("finance", "chairman", "full"):
         @mcp.tool()

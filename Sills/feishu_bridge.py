@@ -309,6 +309,7 @@ def _build_feishu_card_v2(
     card: dict[str, Any] = {
         "schema": "2.0",
         "config": {
+            "width_mode": "fill",
             "wide_screen_mode": True,
             "update_multi": True,
         },
