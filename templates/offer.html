@@ -62,7 +62,17 @@
     #has_customer_order { width: 102px; }
     #status { width: 88px; }
     #price_filter { width: 96px; }
-    .header-filters .only-today-toggle { height: 29px; padding: 0 8px; font-size: 0.78rem; }
+    #quickDateRange { width: 92px; font-weight: 500; }
+    #quickDateRange.active {
+        border-color: #f59e0b;
+        background-color: rgba(245, 158, 11, 0.12);
+        color: #b45309;
+        font-weight: 600;
+    }
+    [data-theme="dark"] #quickDateRange.active {
+        background-color: rgba(245, 158, 11, 0.22);
+        color: #fcd34d;
+    }
     .page-actions-group {
         margin-left: auto;
         display: flex;
@@ -999,10 +1009,11 @@
     </h1>
     <!-- 筛选项放到标题右边 -->
     <div class="header-filters">
-        <label class="only-today-toggle" id="onlyTodayLabel" title="仅显示今天的报价订单（记住选择状态）">
-            <input type="checkbox" id="onlyTodayFilter">
-            <span>只看今天</span>
-        </label>
+        <select id="quickDateRange" title="快捷日期筛选（记住选择状态）">
+            <option value="">全部日期</option>
+            <option value="today">只看今天</option>
+            <option value="week">只看本周</option>
+        </select>
         <input type="text" id="search" placeholder="搜索型号、报价编号...">
         <input type="date" id="start_date" title="开始日期">
         <input type="date" id="end_date" title="结束日期">
@@ -4209,78 +4220,105 @@
         if (status) document.getElementById('status').value = status;
         if (page_size) document.getElementById('page_size').value = page_size;
 
-        // 恢复「只看今天」持久化记忆状态（默认不选，勾选后一直记住并自动对齐当天日期）
-        const ONLY_TODAY_KEY = 'offer_only_today_v1';
-        const getLocalTodayStr = () => {
-            const now = new Date();
-            const y = now.getFullYear();
-            const m = String(now.getMonth() + 1).padStart(2, '0');
-            const d = String(now.getDate()).padStart(2, '0');
+        // 恢复快捷日期筛选持久化记忆状态（全部日期 / 只看今天 / 只看本周）
+        const QUICK_DATE_KEY = 'offer_quick_date_range_v1';
+        const LEGACY_ONLY_TODAY_KEY = 'offer_only_today_v1';
+        const formatLocalDate = (dt) => {
+            const y = dt.getFullYear();
+            const m = String(dt.getMonth() + 1).padStart(2, '0');
+            const d = String(dt.getDate()).padStart(2, '0');
             return `${y}-${m}-${d}`;
         };
-        const onlyTodayCb = document.getElementById('onlyTodayFilter');
-        const onlyTodayLabel = document.getElementById('onlyTodayLabel');
-        const syncOnlyTodayStyle = (checked) => {
-            if (onlyTodayLabel) onlyTodayLabel.classList.toggle('active', !!checked);
+        const getQuickDateBounds = (mode) => {
+            const now = new Date();
+            if (mode === 'today') {
+                const t = formatLocalDate(now);
+                return [t, t];
+            }
+            if (mode === 'week') {
+                const dayOffset = (now.getDay() + 6) % 7; // 周一=0 .. 周日=6
+                const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOffset);
+                const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+                return [formatLocalDate(mon), formatLocalDate(sun)];
+            }
+            return ['', ''];
         };
-        const savedOnlyToday = localStorage.getItem(ONLY_TODAY_KEY) === '1';
-        if (onlyTodayCb) {
+        const detectQuickDateMode = (s, e) => {
+            if (!s && !e) return '';
+            const [tS, tE] = getQuickDateBounds('today');
+            if (s === tS && e === tE) return 'today';
+            const [wS, wE] = getQuickDateBounds('week');
+            if (s === wS && e === wE) return 'week';
+            return '';
+        };
+        const quickDateSel = document.getElementById('quickDateRange');
+        const syncQuickDateStyle = (mode) => {
+            if (quickDateSel) quickDateSel.classList.toggle('active', mode === 'today' || mode === 'week');
+        };
+        let savedQuickMode = localStorage.getItem(QUICK_DATE_KEY);
+        if (savedQuickMode === null && localStorage.getItem(LEGACY_ONLY_TODAY_KEY) === '1') {
+            savedQuickMode = 'today';
+            localStorage.setItem(QUICK_DATE_KEY, 'today');
+        }
+        if (savedQuickMode !== 'today' && savedQuickMode !== 'week') savedQuickMode = '';
+
+        if (quickDateSel) {
             const urlParamsNow = new URLSearchParams(window.location.search);
             const hasSearchParam = !!(urlParamsNow.get('search') || '').trim();
-            const todayStr = getLocalTodayStr();
-            const isUrlFilteredToday = (start_date === todayStr && end_date === todayStr);
+            const urlMatchedMode = detectQuickDateMode(start_date || '', end_date || '');
 
             if (hasSearchParam) {
-                // 带搜索词时：勾选状态与当前 URL 是否真在按今天筛选保持严格一致（不出现假未勾选/勾不掉）
-                onlyTodayCb.checked = isUrlFilteredToday;
-                syncOnlyTodayStyle(isUrlFilteredToday);
+                // 带搜索词时：下拉状态与当前 URL 日期筛选严格一致
+                quickDateSel.value = urlMatchedMode;
+                syncQuickDateStyle(urlMatchedMode);
             } else {
-                onlyTodayCb.checked = savedOnlyToday;
-                syncOnlyTodayStyle(savedOnlyToday);
-                // 若已开启「只看今天」，但当前页面日期不是今天（如重新进入或跨天），立即同步为今天并刷新
-                if (savedOnlyToday && !isUrlFilteredToday) {
-                    document.getElementById('start_date').value = todayStr;
-                    document.getElementById('end_date').value = todayStr;
-                    applyFilters(1);
-                    return;
+                quickDateSel.value = savedQuickMode;
+                syncQuickDateStyle(savedQuickMode);
+                if (savedQuickMode) {
+                    const [qS, qE] = getQuickDateBounds(savedQuickMode);
+                    if ((start_date || '') !== qS || (end_date || '') !== qE) {
+                        document.getElementById('start_date').value = qS;
+                        document.getElementById('end_date').value = qE;
+                        applyFilters(1);
+                        return;
+                    }
                 }
             }
 
-            onlyTodayCb.addEventListener('change', () => {
-                const checked = onlyTodayCb.checked;
-                localStorage.setItem(ONLY_TODAY_KEY, checked ? '1' : '0');
-                syncOnlyTodayStyle(checked);
-                if (checked) {
-                    const t = getLocalTodayStr();
-                    document.getElementById('start_date').value = t;
-                    document.getElementById('end_date').value = t;
-                } else {
-                    document.getElementById('start_date').value = '';
-                    document.getElementById('end_date').value = '';
-                }
+            quickDateSel.addEventListener('change', () => {
+                const mode = quickDateSel.value || '';
+                localStorage.setItem(QUICK_DATE_KEY, mode);
+                localStorage.setItem(LEGACY_ONLY_TODAY_KEY, mode === 'today' ? '1' : '0');
+                syncQuickDateStyle(mode);
+                const [qS, qE] = getQuickDateBounds(mode);
+                document.getElementById('start_date').value = qS;
+                document.getElementById('end_date').value = qE;
                 applyFilters(1);
             });
         }
 
         const triggerOfferSearch = () => {
             const kw = (document.getElementById('search')?.value || '').trim();
-            const t = getLocalTodayStr();
             const sEl = document.getElementById('start_date');
             const eEl = document.getElementById('end_date');
+            const savedModeNow = localStorage.getItem(QUICK_DATE_KEY) || '';
             if (kw) {
-                // 输入搜索词时，若当前日期是「只看今天」自动锁定的当天，自动放开日期限制以搜到全部历史报价
-                if ((onlyTodayCb && onlyTodayCb.checked) || (sEl && eEl && sEl.value === t && eEl.value === t && localStorage.getItem(ONLY_TODAY_KEY) === '1')) {
+                // 输入搜索词时，若当前日期是快捷范围自动锁定的，自动放开日期限制以搜到全部历史报价
+                const curMode = quickDateSel ? quickDateSel.value : '';
+                const matchedCur = detectQuickDateMode(sEl ? sEl.value : '', eEl ? eEl.value : '');
+                if (curMode || (savedModeNow && matchedCur === savedModeNow)) {
                     if (sEl) sEl.value = '';
                     if (eEl) eEl.value = '';
-                    if (onlyTodayCb) onlyTodayCb.checked = false;
-                    syncOnlyTodayStyle(false);
+                    if (quickDateSel) quickDateSel.value = '';
+                    syncQuickDateStyle('');
                 }
-            } else if (localStorage.getItem(ONLY_TODAY_KEY) === '1') {
-                // 清空搜索词后，若用户原本记住了「只看今天」，自动恢复当天筛选
-                if (sEl) sEl.value = t;
-                if (eEl) eEl.value = t;
-                if (onlyTodayCb) onlyTodayCb.checked = true;
-                syncOnlyTodayStyle(true);
+            } else if (savedModeNow === 'today' || savedModeNow === 'week') {
+                // 清空搜索词后，若用户原本记住了快捷范围，自动恢复筛选
+                const [qS, qE] = getQuickDateBounds(savedModeNow);
+                if (sEl) sEl.value = qS;
+                if (eEl) eEl.value = qE;
+                if (quickDateSel) quickDateSel.value = savedModeNow;
+                syncQuickDateStyle(savedModeNow);
             }
             applyFilters(1);
         };
@@ -4300,13 +4338,14 @@
                     return;
                 }
                 el.addEventListener('change', () => {
-                    // 用户手动修改日期为非今天时，自动取消「只看今天」避免冲突
-                    if ((id === 'start_date' || id === 'end_date') && onlyTodayCb && onlyTodayCb.checked) {
-                        const t = getLocalTodayStr();
-                        if (document.getElementById('start_date').value !== t || document.getElementById('end_date').value !== t) {
-                            onlyTodayCb.checked = false;
-                            localStorage.setItem(ONLY_TODAY_KEY, '0');
-                            syncOnlyTodayStyle(false);
+                    // 用户手动修改日期为其他区间时，自动切回「全部日期」避免冲突
+                    if ((id === 'start_date' || id === 'end_date') && quickDateSel && quickDateSel.value) {
+                        const [qS, qE] = getQuickDateBounds(quickDateSel.value);
+                        if (document.getElementById('start_date').value !== qS || document.getElementById('end_date').value !== qE) {
+                            quickDateSel.value = '';
+                            localStorage.setItem(QUICK_DATE_KEY, '');
+                            localStorage.setItem(LEGACY_ONLY_TODAY_KEY, '0');
+                            syncQuickDateStyle('');
                         }
                     }
                     applyFilters();
@@ -5529,6 +5568,7 @@
             <div class="offer-ctx-sep"></div>
             <button type="button" class="offer-ctx-item" data-act="copy-krw"><span>复制韩元报价</span></button>
             <button type="button" class="offer-ctx-item" data-act="copy-usd"><span>复制美元报价</span></button>
+            <button type="button" class="offer-ctx-item" data-act="copy-print"><span>复制打印信息</span></button>
             <button type="button" class="offer-ctx-item" data-act="copy-comb"><span>复制组合</span></button>
             <div class="offer-ctx-sep"></div>
             <button type="button" class="offer-ctx-item danger" data-act="delete"><span>删除</span></button>
@@ -5618,6 +5658,40 @@
             }
         }
 
+        async function copyPrintInfo() {
+            const cbs = Array.from(document.querySelectorAll('.row-checkbox:checked'));
+            if (!cbs.length) return;
+            const sep = '————————————————————————';
+            const blocks = cbs.map((cb, idx) => {
+                const tr = cb.closest('tr');
+                const mpnCell = tr ? tr.querySelector('td[data-field="quoted_mpn"]') : null;
+                const model = (mpnCell?.querySelector('.mpn-main-line span')?.textContent || mpnCell?.dataset?.mpn || '').trim();
+                const brandCell = tr ? (tr.querySelector('td[ondblclick*="quoted_brand"]') || tr.querySelector('td[data-field="quoted_brand"]')) : null;
+                const maker = (brandCell?.querySelector('span')?.textContent || brandCell?.textContent || '').trim();
+                const qtyCell = tr ? tr.querySelector('td[data-field="quoted_qty"]') : null;
+                const qty = (qtyCell?.querySelector('span')?.textContent || qtyCell?.textContent || '').trim();
+                return `Item:${idx + 1}\nModel:${model}\nMaker:${maker}\nQty(pcs):${qty}\n${sep}`;
+            });
+            const text = blocks.join('\n');
+            try {
+                await navigator.clipboard.writeText(text);
+            } catch (_) {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            }
+            if (typeof showToast === 'function') {
+                showToast(`已复制 ${cbs.length} 条打印信息到剪贴板`, 'success');
+            } else {
+                alert(`已复制 ${cbs.length} 条打印信息到剪贴板！`);
+            }
+        }
+
         menu.addEventListener('click', (e) => {
             const item = e.target.closest('.offer-ctx-item');
             if (!item) return;
@@ -5667,6 +5741,8 @@
                     copyKrwOffers();
                 } else if (act === 'copy-usd') {
                     copyUsdOffers();
+                } else if (act === 'copy-print') {
+                    await copyPrintInfo();
                 } else if (act === 'copy-comb') {
                     batchCopyCombined();
                 } else if (act === 'delete') {

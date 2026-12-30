@@ -1887,6 +1887,7 @@ function exportSelectedOrderManagers() {
         <button type="button" class="om-ctx-item" data-act="gen-pi">生成PI</button>
         <button type="button" class="om-ctx-item" data-act="gen-ci">生成CI</button>
         <div class="om-ctx-sep"></div>
+        <button type="button" class="om-ctx-item" data-act="copy-print">复制打印信息</button>
         <button type="button" class="om-ctx-item" data-act="export-sel">导出记录</button>
         <button type="button" class="om-ctx-item danger" data-act="delete">删除</button>
     `;
@@ -1924,6 +1925,57 @@ function exportSelectedOrderManagers() {
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideMenu(); });
     window.addEventListener('scroll', hideMenu, true);
 
+    async function copyOrderManagerPrintInfo() {
+        const ids = Array.from(document.querySelectorAll('#orderManagerTable tbody .row-checkbox:checked')).map(cb => cb.value).filter(Boolean);
+        if (!ids.length) {
+            alert('请先选择要复制打印信息的客户订单');
+            return;
+        }
+        try {
+            const results = await Promise.all(ids.map(async (id) => {
+                const res = await fetch(`/api/order_manager/${encodeURIComponent(id)}/orders`);
+                const data = await res.json();
+                return Array.isArray(data.orders) ? data.orders : [];
+            }));
+            const allItems = results.flat();
+            if (!allItems.length) {
+                alert('所选客户订单暂无关联报价明细');
+                return;
+            }
+            const sep = '————————————————————————';
+            const blocks = allItems.map((it, idx) => {
+                const model = String(it.quoted_mpn || it.inquiry_mpn || '').trim();
+                const maker = String(it.quoted_brand || it.inquiry_brand || '').trim();
+                const rawQty = (it.actual_qty !== null && it.actual_qty !== undefined && it.actual_qty !== '')
+                    ? it.actual_qty
+                    : (it.quoted_qty ?? it.inquiry_qty ?? '');
+                const qty = String(rawQty).trim();
+                return `Item:${idx + 1}\nModel:${model}\nMaker:${maker}\nQty(pcs):${qty}\n${sep}`;
+            });
+            const text = blocks.join('\n');
+            try {
+                await navigator.clipboard.writeText(text);
+            } catch (_) {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            }
+            if (typeof showToast === 'function') {
+                showToast(`已复制 ${allItems.length} 条打印信息到剪贴板`, 'success');
+            } else {
+                alert(`已复制 ${allItems.length} 条打印信息到剪贴板！`);
+            }
+        } catch (err) {
+            console.error('复制打印信息失败:', err);
+            alert('获取订单明细失败，请稍后重试');
+        }
+    }
+
     menu.addEventListener('click', (e) => {
         const item = e.target.closest('.om-ctx-item');
         if (!item) return;
@@ -1935,6 +1987,7 @@ function exportSelectedOrderManagers() {
             else if (act === 'to-buy') batchToPurchase();
             else if (act === 'gen-pi') batchGeneratePI();
             else if (act === 'gen-ci') batchGenerateCI();
+            else if (act === 'copy-print') copyOrderManagerPrintInfo();
             else if (act === 'export-sel') exportSelectedOrderManagers();
             else if (act === 'delete') batchDelete();
         }, 20);
