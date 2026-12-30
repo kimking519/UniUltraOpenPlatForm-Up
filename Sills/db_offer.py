@@ -613,12 +613,12 @@ def is_offer_transferred(offer_id, conn=None) -> bool:
         return _check(c)
 
 
-TRANSFERRED_EDITABLE_FIELDS = {"remark", "vendor_id"}
+TRANSFERRED_EDITABLE_FIELDS = {"remark", "vendor_id", "date_code", "delivery_date"}
 
 
 def update_offer(offer_id, data, manual: bool = False, allow_transferred: bool = False):
     """更新报价记录。汇率联动默认关闭（manual=False），只有手动改价入口显式传 manual=True 才触发跨币种换算，保证系统原因写入不改其它币种价格。
-    已转订单的报价默认仅允许修改备注(remark)和供应商(vendor_id)，禁止修改其他任何信息（除非内部系统回滚显式传入 allow_transferred=True）。"""
+    已转订单的报价默认仅允许修改备注(remark)、供应商(vendor_id)、批号(date_code)和交期(delivery_date)，禁止修改其他任何信息（除非内部系统回滚显式传入 allow_transferred=True）。"""
     try:
         data = dict(data or {})
         if 'emp_id' in data:
@@ -627,7 +627,7 @@ def update_offer(offer_id, data, manual: bool = False, allow_transferred: bool =
         if not allow_transferred and is_offer_transferred(offer_id):
             blocked = [k for k in data.keys() if k not in TRANSFERRED_EDITABLE_FIELDS]
             if blocked:
-                return False, f"报价 {offer_id} 已转订单，仅允许修改备注和供应商，禁止修改其他信息"
+                return False, f"报价 {offer_id} 已转订单，仅允许修改备注、供应商、批号和交期，禁止修改其他信息"
 
         if manual:
             krw_val, usd_val, jpy_val = get_exchange_rates()
@@ -1194,9 +1194,48 @@ def execute_update_today_cost(preview_list):
     return success_count, errors
 
 
+import json as _json
+import os as _os
+import threading as _threading
+
+_PIN_BACKUP_FILE = _os.path.join(
+    _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
+    "config",
+    "offer_pin_backup.json",
+)
+_PIN_BACKUP_LOCK = _threading.Lock()
+
+
+def _format_ts_for_backup(val):
+    if val is None:
+        return None
+    if isinstance(val, datetime):
+        return val.strftime("%Y-%m-%d %H:%M:%S.%f")
+    return str(val)
+
+
+def _load_pin_backups() -> dict:
+    if not _os.path.isfile(_PIN_BACKUP_FILE):
+        return {}
+    try:
+        with open(_PIN_BACKUP_FILE, "r", encoding="utf-8") as f:
+            data = _json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_pin_backups(data: dict) -> None:
+    _os.makedirs(_os.path.dirname(_PIN_BACKUP_FILE), exist_ok=True)
+    tmp_path = _PIN_BACKUP_FILE + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        _json.dump(data, f, ensure_ascii=False, indent=2)
+    _os.replace(tmp_path, _PIN_BACKUP_FILE)
+
+
 def pin_offer_to_top(offer_id):
-    """报价一键置顶：将报价日期和插入时间更新为当前时间，
-    利用列表排序（offer_date DESC, created_at DESC）使其排到最前。
+    """报价一键置顶：先备份原 offer_date 与 created_at 到 config/offer_pin_backup.json，
+    再将报价日期和插入时间更新为当前时间，利用列表排序（offer_date DESC, created_at DESC）排到最前。
 
     Args:
         offer_id: 报价ID
@@ -1208,7 +1247,7 @@ def pin_offer_to_top(offer_id):
         now = datetime.now()
         with get_db_connection() as conn:
             row = conn.execute(
-                "SELECT offer_id FROM uni_offer WHERE offer_id = ?",
+                "SELECT offer_id, offer_date, created_at FROM uni_offer WHERE offer_id = ?",
                 (offer_id,)
             ).fetchone()
             if not row:
@@ -1216,13 +1255,70 @@ def pin_offer_to_top(offer_id):
             if is_offer_transferred(offer_id, conn=conn):
                 return False, f"报价 {offer_id} 已转订单，禁止置顶修改"
 
+            orig_offer_date = row["offer_date"] if isinstance(row, dict) else row[1]
+            orig_created_at = row["created_at"] if isinstance(row, dict) else row[2]
+
+            with _PIN_BACKUP_LOCK:
+                backups = _load_pin_backups()
+                # 仅在首次置顶时记录原始时间，多次重复置顶保留最早那次置顶前的原位置
+                if str(offer_id) not in backups:
+                    backups[str(offer_id)] = {
+                        "offer_date": "" if orig_offer_date is None else str(orig_offer_date),
+                        "created_at": _format_ts_for_backup(orig_created_at),
+                        "pinned_at": now.strftime("%Y-%m-%d %H:%M:%S"),
+                    }
+                    _save_pin_backups(backups)
+
             conn.execute(
                 "UPDATE uni_offer SET offer_date = ?, created_at = ? WHERE offer_id = ?",
-                (now.strftime("%Y-%m-%d"), now.strftime("%Y-%m-%d %H:%M:%S"), offer_id)
+                (now.strftime("%Y-%m-%d"), now.strftime("%Y-%m-%d %H:%M:%S.%f"), offer_id)
             )
             conn.commit()
 
         return True, "已置顶"
+    except Exception as e:
+        return False, f"数据库错误: {str(e)}"
+
+
+def unpin_offer(offer_id):
+    """取消置顶：从 config/offer_pin_backup.json 恢复置顶前的 offer_date 与 created_at，回到原位置。"""
+    try:
+        key = str(offer_id)
+        with _PIN_BACKUP_LOCK:
+            backups = _load_pin_backups()
+            orig = backups.get(key)
+        if not orig:
+            return False, f"报价 {offer_id} 未找到置顶前的位置记录（仅支持取消本次改造后置顶的报价）"
+
+        with get_db_connection() as conn:
+            row = conn.execute(
+                "SELECT offer_id FROM uni_offer WHERE offer_id = ?",
+                (offer_id,)
+            ).fetchone()
+            if not row:
+                return False, "报价不存在"
+
+            orig_date = orig.get("offer_date")
+            orig_created = orig.get("created_at")
+            if orig_created is not None:
+                conn.execute(
+                    "UPDATE uni_offer SET offer_date = ?, created_at = ? WHERE offer_id = ?",
+                    (orig_date, orig_created, offer_id)
+                )
+            else:
+                conn.execute(
+                    "UPDATE uni_offer SET offer_date = ? WHERE offer_id = ?",
+                    (orig_date, offer_id)
+                )
+            conn.commit()
+
+        with _PIN_BACKUP_LOCK:
+            backups = _load_pin_backups()
+            if key in backups:
+                del backups[key]
+                _save_pin_backups(backups)
+
+        return True, "已取消置顶，恢复至原位置"
     except Exception as e:
         return False, f"数据库错误: {str(e)}"
 

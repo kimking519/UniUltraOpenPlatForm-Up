@@ -2692,9 +2692,9 @@
     }
 
     function guardOfferRowUnlocked(elOrOfferId, actionLabel = '修改', field = '') {
-        if (field === 'remark' || field === 'vendor_id') return true;
+        if (['remark', 'vendor_id', 'date_code', 'delivery_date'].includes(field)) return true;
         if (isOfferRowLocked(elOrOfferId)) {
-            alert(`该报价已转订单，仅允许修改备注和供应商，禁止${actionLabel}其他信息！`);
+            alert(`该报价已转订单，仅允许修改备注、供应商、批号和交期，禁止${actionLabel}其他信息！`);
             return false;
         }
         return true;
@@ -3247,6 +3247,21 @@
                 .then(data => {
                     if (data.success) window.location.reload();
                     else alert('置顶失败: ' + data.message);
+                });
+        }
+    }
+
+    function unpinOffer(offer_id) {
+        if (confirm(`确定要取消报价 ${offer_id} 的置顶并恢复至置顶前位置吗？`)) {
+            fetch('/api/offer/unpin', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ offer_id: offer_id })
+            })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) window.location.reload();
+                    else alert('取消置顶失败: ' + data.message);
                 });
         }
     }
@@ -3810,133 +3825,27 @@
         }
     }
 
-    // 生成PI-KR
-    async function generatePI() {
-        const selected = Array.from(document.querySelectorAll('.row-checkbox:checked')).map(cb => cb.value);
+    // 打开 Document Studio 预览并导出单据（多选自动汇总为同一份 PDF）
+    function openOfferDocStudio(mode, currency) {
+        const selected = Array.from(document.querySelectorAll('.row-checkbox:checked')).map(cb => cb.value).filter(Boolean);
         if (selected.length === 0) {
-            alert('请先选择要生成PI的报价记录');
+            alert(`请先选择要生成 ${mode} 的报价记录`);
             return;
         }
-
-        if (!confirm(`确定要为选中的 ${selected.length} 条报价生成PI-KR吗？`)) return;
-
-        try {
-            const response = await fetch('/api/offer/generate_pi', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ offer_ids: selected })
-            });
-
-            const data = await response.json();
-            if (data.success) {
-                const excelPath = data.excel_path || '';
-                const dirPath = excelPath.substring(0, Math.max(excelPath.lastIndexOf('\\'), excelPath.lastIndexOf('/')));
-                if (dirPath) navigator.clipboard.writeText(dirPath);
-                alert(`✅ PI-KR生成成功！\n文件路径: ${excelPath}\n发票号: ${data.invoice_no}\n客户: ${data.cli_name}\n条数: ${data.count}\n\n📂 路径已复制到剪贴板`);
-            } else {
-                alert('生成失败: ' + data.message);
-            }
-        } catch (error) {
-            console.error('Error:', error);
-            alert('请求失败，请稍后重试');
-        }
+        const params = new URLSearchParams({
+            mode: mode,
+            source: 'offer',
+            ids: selected.join(',')
+        });
+        if (currency) params.set('currency', currency);
+        window.open(`/doc-studio?${params.toString()}`, '_blank');
     }
 
-    // 生成PI-US
-    async function generatePIUS() {
-        const selected = Array.from(document.querySelectorAll('.row-checkbox:checked')).map(cb => cb.value);
-        if (selected.length === 0) {
-            alert('请先选择要生成PI-US的报价记录');
-            return;
-        }
-
-        if (!confirm(`确定要为选中的 ${selected.length} 条报价生成PI-US吗？`)) return;
-
-        try {
-            const response = await fetch('/api/offer/generate_pi_us', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ offer_ids: selected })
-            });
-
-            const data = await response.json();
-            if (data.success) {
-                const excelPath = data.excel_path || '';
-                const dirPath = excelPath.substring(0, Math.max(excelPath.lastIndexOf('\\'), excelPath.lastIndexOf('/')));
-                if (dirPath) navigator.clipboard.writeText(dirPath);
-                alert(`✅ PI-US生成成功！\n文件路径: ${excelPath}\n发票号: ${data.invoice_no}\n客户: ${data.cli_name}\n条数: ${data.count}\n\n📂 路径已复制到剪贴板`);
-            } else {
-                alert('生成失败: ' + data.message);
-            }
-        } catch (error) {
-            console.error('Error:', error);
-            alert('请求失败，请稍后重试');
-        }
-    }
-
-    // 生成CI-KR
-    async function generateCIKR() {
-        const selected = Array.from(document.querySelectorAll('.row-checkbox:checked')).map(cb => cb.value);
-        if (selected.length === 0) {
-            alert('请先选择要生成CI-KR的报价记录');
-            return;
-        }
-
-        if (!confirm(`确定要为选中的 ${selected.length} 条报价生成CI-KR吗？`)) return;
-
-        try {
-            const response = await fetch('/api/offer/generate_ci_kr', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ offer_ids: selected })
-            });
-
-            const data = await response.json();
-            if (data.success) {
-                const excelPath = data.excel_path || '';
-                const dirPath = excelPath.substring(0, Math.max(excelPath.lastIndexOf('\\'), excelPath.lastIndexOf('/')));
-                if (dirPath) navigator.clipboard.writeText(dirPath);
-                alert(`✅ CI-KR生成成功！\n文件路径: ${excelPath}\n发票号: ${data.invoice_no}\n客户: ${data.cli_name}\n条数: ${data.count}\n\n📂 路径已复制到剪贴板`);
-            } else {
-                alert('生成失败: ' + data.message);
-            }
-        } catch (error) {
-            console.error('Error:', error);
-            alert('请求失败，请稍后重试');
-        }
-    }
-
-    // 生成CI-US
-    async function generateCIUS() {
-        const selected = Array.from(document.querySelectorAll('.row-checkbox:checked')).map(cb => cb.value);
-        if (selected.length === 0) {
-            alert('请先选择要生成CI-US的报价记录');
-            return;
-        }
-
-        if (!confirm(`确定要为选中的 ${selected.length} 条报价生成CI-US吗？`)) return;
-
-        try {
-            const response = await fetch('/api/offer/generate_ci_us', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ offer_ids: selected })
-            });
-
-            const data = await response.json();
-            if (data.success) {
-                const excelPath = data.excel_path || '';
-                const dirPath = excelPath.substring(0, Math.max(excelPath.lastIndexOf('\\'), excelPath.lastIndexOf('/')));
-                if (dirPath) navigator.clipboard.writeText(dirPath);
-                alert(`✅ CI-US生成成功！\n文件路径: ${excelPath}\n发票号: ${data.invoice_no}\n客户: ${data.cli_name}\n条数: ${data.count}\n\n📂 路径已复制到剪贴板`);
-            } else {
-                alert('生成失败: ' + data.message);
-            }
-        } catch (error) {
-            console.error('Error:', error);
-            alert('请求失败，请稍后重试');
-        }
-    }
+    function generatePI() { openOfferDocStudio('PI', 'KRW'); }
+    function generatePIUS() { openOfferDocStudio('PI', 'USD'); }
+    function generateCIKR() { openOfferDocStudio('CI', 'KRW'); }
+    function generateCIUS() { openOfferDocStudio('CI', 'USD'); }
+    function generateCOC() { openOfferDocStudio('COC', ''); }
 
     // 按比例加价：新报价RMB = 成本价 × (1 + 比例%)，然后自动更新KWR和USD
     async function batchPriceIncrease() {
@@ -5553,6 +5462,7 @@
             <div class="offer-ctx-head" id="offerCtxHead">已选 1 条报价</div>
             <button type="button" class="offer-ctx-item" data-act="price-inc"><span>加价（默认15%）</span></button>
             <button type="button" class="offer-ctx-item" data-act="pin"><span>置顶</span></button>
+            <button type="button" class="offer-ctx-item" data-act="unpin"><span>取消置顶</span></button>
             <button type="button" class="offer-ctx-item" data-act="reinsert"><span>重插报价</span></button>
             <button type="button" class="offer-ctx-item" data-act="spot"><span>最优现货价</span></button>
             <div class="offer-ctx-sep"></div>
@@ -5560,10 +5470,11 @@
             <button type="button" class="offer-ctx-item" data-act="to-order"><span>转入客户订单</span></button>
             <button type="button" class="offer-ctx-item" data-act="to-case"><span>转入跟单case</span></button>
             <div class="offer-ctx-sep"></div>
-            <button type="button" class="offer-ctx-item" data-act="pi-kr"><span>导出KRW PI</span></button>
-            <button type="button" class="offer-ctx-item" data-act="pi-us"><span>导出USD PI</span></button>
-            <button type="button" class="offer-ctx-item" data-act="ci-kr"><span>导出KRW CI</span></button>
-            <button type="button" class="offer-ctx-item" data-act="ci-us"><span>导出USD CI</span></button>
+            <button type="button" class="offer-ctx-item" data-act="pi-kr"><span>生成 PI (KRW)</span></button>
+            <button type="button" class="offer-ctx-item" data-act="pi-us"><span>生成 PI (USD)</span></button>
+            <button type="button" class="offer-ctx-item" data-act="ci-kr"><span>生成 CI (KRW)</span></button>
+            <button type="button" class="offer-ctx-item" data-act="ci-us"><span>生成 CI (USD)</span></button>
+            <button type="button" class="offer-ctx-item" data-act="coc"><span>生成 COC 合格证</span></button>
             <button type="button" class="offer-ctx-item" data-act="export-sel"><span>导出记录</span></button>
             <div class="offer-ctx-sep"></div>
             <button type="button" class="offer-ctx-item" data-act="copy-krw"><span>复制韩元报价</span></button>
@@ -5613,15 +5524,43 @@
             if (ids.length === 1) { pinOffer(ids[0]); return; }
             if (!confirm(`确定要将选中的 ${ids.length} 条报价置顶吗？`)) return;
             let okCnt = 0;
+            const errs = [];
             for (const id of ids) {
-                const fd = new FormData();
-                fd.append('offer_id', id);
                 try {
-                    const r = await fetch('/api/offer/pin', { method: 'POST', body: fd });
+                    const r = await fetch('/api/offer/pin', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ offer_id: id })
+                    });
                     const d = await r.json();
                     if (d.success) okCnt++;
+                    else if (d.message) errs.push(d.message);
                 } catch (_) {}
             }
+            if (errs.length && okCnt === 0) alert('置顶失败：\n' + errs.slice(0, 5).join('\n'));
+            if (okCnt > 0) location.reload();
+        }
+
+        async function runBatchUnpin() {
+            const ids = Array.from(document.querySelectorAll('.row-checkbox:checked')).map(c => c.value);
+            if (!ids.length) return;
+            if (ids.length === 1) { unpinOffer(ids[0]); return; }
+            if (!confirm(`确定要取消选中的 ${ids.length} 条报价的置顶并恢复至原位置吗？`)) return;
+            let okCnt = 0;
+            const errs = [];
+            for (const id of ids) {
+                try {
+                    const r = await fetch('/api/offer/unpin', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ offer_id: id })
+                    });
+                    const d = await r.json();
+                    if (d.success) okCnt++;
+                    else if (d.message) errs.push(d.message);
+                } catch (_) {}
+            }
+            if (errs.length) alert(`已取消置顶 ${okCnt} 条，以下未能取消：\n` + errs.slice(0, 5).join('\n'));
             if (okCnt > 0) location.reload();
         }
 
@@ -5716,6 +5655,8 @@
                     batchPriceIncrease();
                 } else if (act === 'pin') {
                     await runBatchPin();
+                } else if (act === 'unpin') {
+                    await runBatchUnpin();
                 } else if (act === 'reinsert') {
                     if (selIds.length === 1) duplicateOneOffer(selIds[0]);
                     else batchDuplicateOffers();
@@ -5735,6 +5676,8 @@
                     generateCIKR();
                 } else if (act === 'ci-us') {
                     generateCIUS();
+                } else if (act === 'coc') {
+                    generateCOC();
                 } else if (act === 'export-sel') {
                     exportSelectedOffers();
                 } else if (act === 'copy-krw') {

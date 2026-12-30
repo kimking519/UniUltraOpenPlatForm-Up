@@ -45,10 +45,10 @@ async def offer_page(
         cli_id=cli_id, is_transferred=query_is_transferred
     )
     total_pages = (total + page_size - 1) // page_size
+    from Sills.db_cli import get_cli_list
     vendor_data = get_paginated_list('uni_vendor', page=1, page_size=1000)
     vendor_list = vendor_data['items']
-    cli_data = get_paginated_list('uni_cli', page=1, page_size=1000)
-    cli_list = sorted(cli_data['items'], key=lambda x: x.get('cli_name', ''))
+    cli_list, _ = get_cli_list(page=1, page_size=1000)
 
     return templates.TemplateResponse("offer.html", {
         "request": request,
