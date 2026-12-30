@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ page_title }}</title>
+<link rel="stylesheet" href="/static/css/doc_studio.css">
+</head>
+<body>
+
+<!-- Top Minimal Stitch Toolbar (Screen Only) -->
+<header class="topbar no-print">
+  <div class="topbar-inner">
+    <div class="brand-pill">
+      <div class="brand-left">
+        <strong>UNICORN STUDIO</strong>
+        <span class="erp-badge hidden" id="erp-source-badge">ERP</span>
+      </div>
+      <div class="seg-group" title="切换单据模板">
+        <button class="seg-btn active-gold" id="btn-mode-PI" onclick="setDocMode('PI')">PI</button>
+        <button class="seg-btn" id="btn-mode-CI" onclick="setDocMode('CI')">CI</button>
+        <button class="seg-btn" id="btn-mode-COC" onclick="setDocMode('COC')">COC</button>
+        <button class="seg-btn" id="btn-mode-PO_STRICT" onclick="setDocMode('PO_STRICT')">PO · 原装强风控</button>
+        <button class="seg-btn" id="btn-mode-PO_STANDARD" onclick="setDocMode('PO_STANDARD')">PO · 原装平衡版</button>
+        <button class="seg-btn" id="btn-mode-PO_REFURB" onclick="setDocMode('PO_REFURB')">PO · 翻新专项版</button>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="seg-group" id="curr-switcher" title="切换币种（直接使用 ERP 页面对应币种报价，不自动汇率换算）">
+        <button class="seg-btn active" id="btn-krw" onclick="setCurrency('KRW')">KRW</button>
+        <button class="seg-btn" id="btn-usd" onclick="setCurrency('USD')">USD</button>
+      </div>
+      <button class="btn" onclick="addRow()">+ Add Row</button>
+      <label class="chop-ctrl" id="logo-ctrl" title="调整左上角公司 Logo 大小（自动永久记忆，国内合同不显示 Logo）">
+        <span>Logo</span>
+        <input type="range" id="logo-size" min="120" max="380" value="260" oninput="updateLogoSize(this.value)">
+        <span id="logo-size-val">自动</span>
+        <button type="button" class="chop-reset" onclick="resetLogoSize()" title="恢复自动对齐公司名宽度">Auto</button>
+      </label>
+      <button class="btn btn-gold-line" id="btn-chop" onclick="toggleChop()">Chop: ON</button>
+      <label class="chop-ctrl" title="调整印章大小（可溢出边框，拖动印章可自由定位）">
+        <span>Chop</span>
+        <input type="range" id="chop-size" min="90" max="340" value="185" oninput="updateChopSize(this.value)">
+        <span id="chop-size-val">185px</span>
+        <button type="button" class="chop-reset" onclick="resetChopPos()" title="重置印章位置与大小">Reset</button>
+      </label>
+      <div class="controls-right">
+        <label class="attach-chk hidden" id="attach-order-wrap" title="导出 PDF 后同步挂载为该客户订单的附件">
+          <input type="checkbox" id="chk-attach-order" checked>
+          <span>同步存为订单附件</span>
+        </label>
+        <button class="btn hidden" id="btn-reset-erp" onclick="resetToErpData()" title="重新载入 ERP 原始数据">还原</button>
+        <button class="btn" onclick="window.print()" title="调用系统打印对话框">打印</button>
+        <button class="btn btn-primary" id="btn-export-pdf" onclick="exportPdfToServer()">导出 PDF 并归档</button>
+        <button class="btn hidden" id="btn-confirm-ship-draft" onclick="confirmCiAndCreateShippingDraft()" style="background:#1E3FE8;border-color:#1E3FE8;color:#FFFFFF;" title="按当前修改后的 CI 生成 PDF，并自动附带到韩语发货通知草稿">确认 CI 并生成发货草稿</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="workspace">
+  <div class="studio-banner-wrap no-print" id="studio-banner-wrap"></div>
+
+  <article class="a4-sheet">
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- 1. HARMONIZED EXECUTIVE LETTERHEAD (SHARED ACROSS ALL 6 MODES)    -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="doc-header">
+      <div class="seller-block">
+        <!-- 仅香港单据(PI/CI/COC)显示 Logo；国内采购合同(PO)自动隐藏 -->
+        <img id="seller-logo-hk" class="seller-logo-full" src="/static/images/doc_studio/unicorn_logo.png" alt="UNICORN Technology Logo">
+        <!-- HK Entity Details (PI / CI / COC) -->
+        <div class="seller-details" id="hdr-hk">
+          <div class="seller-name" contenteditable="true">HONG KONG UNICORN TECHNOLOGY LIMITED</div>
+          <div class="seller-addr" contenteditable="true">UNIT 05, 12/F, THE CLOUD, NO.111 TUNG CHAU STREET, TAI KOK TSUI, KOWLOON, HONG KONG</div>
+          <div class="seller-contact" contenteditable="true">
+            Contact: <strong>Joy Kim</strong><span class="sep">|</span><a href="mailto:joy@unicornsemi.com">joy@unicornsemi.com</a><span class="sep">|</span>(+86) 177-2781-0735
+          </div>
+        </div>
+        <!-- SZ Entity Details (PO x3 — 纯中文国内抬头，不含香港 Logo) -->
+        <div class="seller-details sz-letterhead hidden" id="hdr-sz">
+          <div class="seller-name" contenteditable="true">深圳市优尼肯电子有限公司</div>
+          <div class="seller-addr" contenteditable="true">深圳市龙岗区布吉街道龙珠社区京南路16号金百信综合楼C栋C408</div>
+          <div class="seller-contact" contenteditable="true">
+            统一社会信用代码：<strong>91440300MAE2M94637</strong><span class="sep">|</span>电话：17727810735<span class="sep">|</span>QQ：962722173
+          </div>
+        </div>
+      </div>
+
+      <div class="pi-meta-wrap">
+        <div>
+          <h2 class="doc-title" id="doc-title" contenteditable="true">PROFORMA INVOICE</h2>
+          <div class="doc-subtitle-badge hidden" id="doc-subtitle-badge" contenteditable="true">原装正品 · 强风控版</div>
+        </div>
+
+        <!-- PI / CI Meta Box -->
+        <div class="meta-card tabular" id="meta-pi-ci">
+          <div class="meta-row">
+            <span class="k">Invoice No.</span>
+            <span class="v" id="pi-no" contenteditable="true">UNI2026123001</span>
+          </div>
+          <div class="meta-row">
+            <span class="k" id="meta-date-lbl">Date</span>
+            <span class="v" id="pi-date" contenteditable="true">2026-12-30</span>
+          </div>
+          <div class="meta-row" id="meta-row-validity">
+            <span class="k">Validity</span>
+            <span class="v" contenteditable="true">3 Days</span>
+          </div>
+          <div class="meta-row hidden" id="meta-row-origin">
+            <span class="k">Country of Origin</span>
+            <span class="v" contenteditable="true">CHINA</span>
+          </div>
+          <div class="meta-row">
+            <span class="k">Currency</span>
+            <span class="v curr" id="meta-curr">KRW</span>
+          </div>
+        </div>
+
+        <!-- COC Meta Box -->
+        <div class="meta-card tabular hidden" id="meta-coc">
+          <div class="meta-row">
+            <span class="k">COC No.</span>
+            <span class="v" id="coc-no" contenteditable="true">#UNIWO2026123001</span>
+          </div>
+          <div class="meta-row">
+            <span class="k">Issue Date</span>
+            <span class="v" id="coc-date" contenteditable="true">2026-12-30</span>
+          </div>
+          <div class="meta-row">
+            <span class="k">Invoice / Packing No.</span>
+            <span class="v" id="coc-inv-no" contenteditable="true">UNI2026123001</span>
+          </div>
+          <div class="meta-row">
+            <span class="k">Revision</span>
+            <span class="v curr" contenteditable="true">Rev. A</span>
+          </div>
+        </div>
+
+        <!-- PO Meta Box -->
+        <div class="meta-card tabular hidden" id="meta-po">
+          <div class="meta-row">
+            <span class="k">合同编号</span>
+            <span class="v" id="po-no" contenteditable="true">UNI2026123001</span>
+          </div>
+          <div class="meta-row">
+            <span class="k">签订日期</span>
+            <span class="v" id="po-date" contenteditable="true">2026-12-30</span>
+          </div>
+          <div class="meta-row">
+            <span class="k">货币单位</span>
+            <span class="v curr" contenteditable="true">人民币 (RMB)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- VIEW A: PI & CI BODY                                              -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div id="view-pi-ci">
+      <!-- 2A. PI Cards -->
+      <section class="cards-grid" id="pi-cards">
+        <div class="info-card">
+          <div class="card-head">
+            <span class="title">Bill To / Consignee</span>
+            <span class="tag">Buyer Details</span>
+          </div>
+          <div class="buyer-company" id="pi-buyer-company" contenteditable="true">TAEJU CO., LTD.</div>
+          <div class="kv-grid">
+            <span class="k">Contact</span>
+            <span class="v" id="pi-buyer-contact" contenteditable="true">Donghyun Kim</span>
+            <span class="k">Email</span>
+            <span class="v" id="pi-buyer-email" contenteditable="true">kdh@taeju.net</span>
+            <span class="k">Phone</span>
+            <span class="v tabular" id="pi-buyer-phone" contenteditable="true">+82) 010-4168-7778</span>
+            <span class="k">Address</span>
+            <span class="v" id="pi-buyer-addr" contenteditable="true">908, 301, 397, Seokcheon-ro, Bucheon-si, Gyeonggi-do, Republic of Korea</span>
+          </div>
+        </div>
+
+        <div class="info-card">
+          <div class="card-head">
+            <span class="title">Commercial Summary</span>
+            <span class="tag">Key Terms</span>
+          </div>
+          <div class="summary-list">
+            <div class="sum-item">
+              <span class="k">Trade Terms</span>
+              <span class="v" contenteditable="true">DAP Buyer's Designated Address</span>
+            </div>
+            <div class="sum-item">
+              <span class="k">Payment</span>
+              <span class="v" contenteditable="true">100% Pre-payment (T/T)</span>
+            </div>
+            <div class="sum-item">
+              <span class="k">Warranty</span>
+              <span class="v" contenteditable="true">1-Year Form / Fit / Function &amp; Authenticity</span>
+            </div>
+            <div class="sum-item">
+              <span class="k">Order Policy</span>
+              <span class="v" contenteditable="true">NCNR · Hong Kong SAR Law</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2B. CI Cards -->
+      <section class="cards-grid cards-grid-equal hidden" id="ci-cards">
+        <div class="info-card">
+          <div class="card-head">
+            <span class="title">Shipper Information</span>
+            <span class="tag">Exporter</span>
+          </div>
+          <div class="buyer-company" contenteditable="true">HONG KONG UNICORN TECHNOLOGY LIMITED</div>
+          <div class="kv-grid">
+            <span class="k">Contact</span>
+            <span class="v" contenteditable="true">Joy Kim</span>
+            <span class="k">Tel</span>
+            <span class="v tabular" contenteditable="true">+86 177-2781-0735</span>
+            <span class="k">Address</span>
+            <span class="v" contenteditable="true">UNIT 05, 12/F, THE CLOUD, NO.111 TUNG CHAU STREET, TAI KOK TSUI, KOWLOON, HONG KONG</span>
+          </div>
+        </div>
+
+        <div class="info-card">
+          <div class="card-head">
+            <span class="title">Consignee Information</span>
+            <span class="tag">Importer</span>
+          </div>
+          <div class="buyer-company" id="ci-buyer-company" contenteditable="true">TAEJU CO., LTD.</div>
+          <div class="kv-grid">
+            <span class="k">Contact</span>
+            <span class="v" id="ci-buyer-contact" contenteditable="true">Donghyun Kim</span>
+            <span class="k">Country</span>
+            <span class="v" id="ci-buyer-country" contenteditable="true">Republic of Korea</span>
+            <span class="k">Tel</span>
+            <span class="v tabular" id="ci-buyer-phone" contenteditable="true">+82) 010-4168-7778</span>
+            <span class="k">Address</span>
+            <span class="v" id="ci-buyer-addr" contenteditable="true">908, 301, 397, Seokcheon-ro, Bucheon-si, Gyeonggi-do, Republic of Korea</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3A. PI Line-Items Table -->
+      <section class="items-section" id="pi-table-wrap">
+        <table class="items-table tabular">
+          <thead>
+            <tr>
+              <th class="col-center" style="width:30px;">#</th>
+              <th style="width:23%;">Part No.</th>
+              <th style="width:14%;">Manufacturer</th>
+              <th style="width:13%;">D/C</th>
+              <th class="col-right" style="width:11%;">Qty (EA)</th>
+              <th class="col-center" style="width:11%;">L/T</th>
+              <th class="col-right" style="width:13%;" id="pi-th-unit">Unit Price (KRW)</th>
+              <th class="col-right" style="width:15%;" id="pi-th-total">Total (KRW)</th>
+              <th class="no-print col-center" style="width:22px;"></th>
+            </tr>
+          </thead>
+          <tbody id="pi-items-body">
+            <tr>
+              <td class="col-center row-idx">1</td>
+              <td class="part-no" contenteditable="true">TLP3109A(TP,F)</td>
+              <td contenteditable="true">TOSHIBA</td>
+              <td contenteditable="true">Within 4 years</td>
+              <td class="col-right cell-qty" contenteditable="true" oninput="recalc()">2,500</td>
+              <td class="col-center" contenteditable="true">1-3 days</td>
+              <td class="col-right cell-price" contenteditable="true" oninput="onPriceInput(this)">4,050</td>
+              <td class="col-right part-no cell-total">10,125,000</td>
+              <td class="no-print col-center"><button class="row-del" title="Remove row" onclick="removeRow(this)">×</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 3B. CI Line-Items Table -->
+      <section class="items-section hidden" id="ci-table-wrap">
+        <table class="items-table tabular">
+          <thead>
+            <tr>
+              <th class="col-center" style="width:32px;">NO.</th>
+              <th style="width:22%;">Description of Goods</th>
+              <th style="width:24%;">Part No.</th>
+              <th class="col-center" style="width:14%;">HS Code</th>
+              <th class="col-right" style="width:11%;">Qty (PCS)</th>
+              <th class="col-right" style="width:13%;" id="ci-th-unit">Unit Price (KRW)</th>
+              <th class="col-right" style="width:14%;" id="ci-th-total">Total (KRW)</th>
+              <th class="no-print col-center" style="width:22px;"></th>
+            </tr>
+          </thead>
+          <tbody id="ci-items-body">
+            <tr>
+              <td class="col-center row-idx">1</td>
+              <td contenteditable="true">Integrated Circuit (IC)</td>
+              <td class="part-no" contenteditable="true">TSX-3225 24.0000MF10Z-C3</td>
+              <td class="col-center" contenteditable="true">8542399000</td>
+              <td class="col-right cell-qty" contenteditable="true" oninput="recalc()">2,000</td>
+              <td class="col-right cell-price" contenteditable="true" oninput="onPriceInput(this)">176</td>
+              <td class="col-right part-no cell-total">352,000</td>
+              <td class="no-print col-center"><button class="row-del" title="Remove row" onclick="removeRow(this)">×</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- Totals Block (PI / CI) -->
+      <div class="totals-wrap">
+        <div class="totals-panel tabular">
+          <div class="tot-sub-row hidden" id="ci-total-qty-row">
+            <span class="lbl">TOTAL QTY</span>
+            <span class="val" id="ci-total-qty">2,000 PCS</span>
+          </div>
+          <div class="tot-sub-row">
+            <span class="lbl">SHIPPING FEE</span>
+            <span class="val" id="shipping-fee" contenteditable="true" oninput="onPriceInput(this)">0</span>
+          </div>
+          <div class="total-grand-row">
+            <span class="lbl" id="grand-total-lbl">TOTAL AMOUNT</span>
+            <span class="val" id="grand-total">KRW 0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Split Grid (PI / CI) -->
+      <section class="bank-sig-grid">
+        <div class="bank-card" id="pi-bank-card">
+          <div class="sec-label">
+            <span>Payment Method — Bank Transfer</span>
+            <span style="color:var(--gold);font-size:8.3px;" id="bank-tag">KRW LOCAL ACCOUNT (KOREA)</span>
+          </div>
+          <table class="bank-table tabular" id="bank-table-body"></table>
+        </div>
+
+        <div class="bank-card hidden" id="ci-decl-card">
+          <div class="sec-label">
+            <span>Customs &amp; Export Declaration</span>
+            <span style="color:var(--gold);font-size:8.3px;">FOR CUSTOMS CLEARANCE</span>
+          </div>
+          <p class="ci-decl-text" contenteditable="true">
+            We hereby certify that the electronic components described in this Commercial Invoice are true and correct in description, quantity, unit value, and Country of Origin, and are exported in full compliance with applicable customs regulations.
+          </p>
+          <table class="bank-table tabular" style="margin-top:6px;">
+            <tr>
+              <td class="bk">Trade Terms</td>
+              <td class="bv strong" contenteditable="true">DAP Consignee's Designated Address</td>
+            </tr>
+            <tr>
+              <td class="bk">Packing</td>
+              <td class="bv" contenteditable="true">Standard Anti-Static Export Carton</td>
+            </tr>
+          </table>
+        </div>
+
+        <div class="sig-card">
+          <div class="sec-label" style="border-bottom-color:var(--line);margin-bottom:2px;">
+            <span id="sig-card-title">Authorized Chop</span>
+          </div>
+          <div class="chop-stage">
+            <img id="chop-img-pici" class="chop-img" src="/static/images/doc_studio/hk_chop.png" alt="Authorized Signature &amp; Company Chop">
+            <div id="chop-ph-pici" class="chop-placeholder">For &amp; on behalf of<br>HK Unicorn Tech</div>
+          </div>
+          <div class="sig-foot">
+            <span id="sig-foot-lbl">Authorized Signature</span>
+            <span contenteditable="true">HK SAR</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Single-Column Ordered Terms & Conditions (PI Only) -->
+      <section class="terms-section" id="pi-terms">
+        <div class="terms-title">Terms &amp; Conditions</div>
+        <div class="terms-list">
+          <p id="clause-1" contenteditable="true"><strong>1. Currency:</strong> KRW (Contact us for HK bank details if paying in USD).</p>
+          <p contenteditable="true"><strong>2. Trade Terms:</strong> DAP Buyer's Designated Address (Excludes import clearance, duties &amp; local VAT/taxes).</p>
+          <p contenteditable="true"><strong>3. Payment &amp; Validity:</strong> 100% Pre-payment (Valid 3 days; stock subject to prior sale).</p>
+          <p contenteditable="true"><strong>4. Warranty &amp; Claims:</strong> 1-year warranty from delivery for Form, Fit, and Function of unused/unsoldered parts against defects and authenticity; Seller's total liability is strictly capped at defective parts' invoice value, excluding indirect/consequential damages. Written claims with proof are due within 7 days (visual/qty) or 30 days (functionality) of receipt. Claims between Day 31 and 1 year apply strictly to authenticity and require a mutually agreed third-party test report (with Seller's original labels/traceability intact) within 30 days of notice. Buyer bears all testing and round-trip shipping costs if returned parts test good.</p>
+          <p contenteditable="true"><strong>5. Acceptance:</strong> Payment, signed/stamped PI, or receipt of goods constitutes full acceptance of these terms, superseding any conflicting Buyer PO terms.</p>
+          <p contenteditable="true"><strong>6. Cancellation &amp; RMA:</strong> Orders are NCNR, except for verified Clause 4 defects or dispatch delays over 21 business days. Any refund, replacement, or Credit Note requires prior written RMA and full physical return of all claimed parts (including desoldered parts and remaining stock). Unauthorized returns will be rejected at Buyer's expense.</p>
+          <p contenteditable="true"><strong>7. Lead Time:</strong> Estimated dispatch excludes customs inspection, flight consolidation, or force majeure.</p>
+          <p contenteditable="true"><strong>8. Governing Law:</strong> Governed by Hong Kong SAR law; disputes shall be resolved exclusively in Hong Kong.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- VIEW B: CERTIFICATE OF CONFORMANCE (COC — PURE ENGLISH, 1-PAGE)   -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div id="view-coc" class="hidden">
+      <section class="coc-customer-strip">
+        <div class="coc-field">
+          <span class="k">Customer</span>
+          <span class="v" id="coc-customer" contenteditable="true">TAEJU CO., LTD.</span>
+        </div>
+        <div class="coc-field">
+          <span class="k">Customer PO No.</span>
+          <span class="v" id="coc-po-no" contenteditable="true">-</span>
+        </div>
+        <div class="coc-field">
+          <span class="k">Document Type</span>
+          <span class="v" style="color:var(--sapphire);" contenteditable="true">Electronic Components</span>
+        </div>
+      </section>
+
+      <section class="items-section">
+        <div class="section-bar-title">
+          <span>1. Product Information</span>
+          <span class="sub">VERIFIED LOT &amp; TRACEABILITY</span>
+        </div>
+        <table class="items-table tabular">
+          <thead>
+            <tr>
+              <th class="col-center" style="width:28px;">#</th>
+              <th style="width:22%;">Part No.</th>
+              <th style="width:30%;">Description</th>
+              <th style="width:15%;">Manufacturer</th>
+              <th class="col-right" style="width:9%;">Qty</th>
+              <th class="col-center" style="width:12%;">Lot / Batch No.</th>
+              <th class="col-center" style="width:10%;">Date Code</th>
+              <th class="no-print col-center" style="width:22px;"></th>
+            </tr>
+          </thead>
+          <tbody id="coc-items-body">
+            <tr>
+              <td class="col-center row-idx">1</td>
+              <td class="part-no" contenteditable="true">RJMG201826230ER</td>
+              <td contenteditable="true">RJMAG 1X1, 1000 BASE-T, WITH LED</td>
+              <td contenteditable="true">Amphenol</td>
+              <td class="col-right" contenteditable="true">9</td>
+              <td class="col-center" contenteditable="true">-</td>
+              <td class="col-center" contenteditable="true">25+</td>
+              <td class="no-print col-center"><button class="row-del" title="Remove row" onclick="removeRow(this)">×</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="coc-box">
+        <div class="section-bar-title" style="margin-bottom:6px;">
+          <span>2. Declaration of Conformance</span>
+          <span class="sub" style="color:var(--gold);">COMPLIANCE STANDARDS</span>
+        </div>
+        <p class="coc-statement" contenteditable="true">
+          Hong Kong Unicorn Technology Limited hereby certifies that the electronic component(s) listed above, as supplied under the referenced order, have been inspected / tested and conform to the original component manufacturer's (OCM) published specifications and the following applicable standards:
+        </p>
+        <div class="coc-checks">
+          <label class="coc-check-item"><input type="checkbox" checked> <span>RoHS 2.0 (2011/65/EU &amp; amendment 2015/863/EU)</span></label>
+          <label class="coc-check-item"><input type="checkbox" checked> <span>REACH Regulation (EC) No. 1907/2006</span></label>
+          <label class="coc-check-item"><input type="checkbox" checked> <span>Halogen-Free (IEC 61249-2-21)</span></label>
+          <label class="coc-check-item"><input type="checkbox" checked> <span>Conflict Minerals Free (per OECD guidance)</span></label>
+          <label class="coc-check-item"><input type="checkbox" checked> <span>Original / Genuine Product — Not Counterfeit or Refurbished</span></label>
+          <label class="coc-check-item"><input type="checkbox"> <span>Other: <span class="coc-other-line" contenteditable="true"></span></span></label>
+        </div>
+      </section>
+
+      <section class="coc-notes">
+        <div class="section-bar-title" style="margin-bottom:4px;">
+          <span>3. Inspection &amp; Storage Notes</span>
+          <span class="sub">QUALITY ASSURANCE</span>
+        </div>
+        <p contenteditable="true">
+          Incoming quality control (IQC) sampling was performed in accordance with ANSI/ASQ Z1.4 (or equivalent). Components were stored under controlled temperature/humidity conditions prior to shipment.
+        </p>
+      </section>
+
+      <section class="coc-auth-grid">
+        <div class="sig-card">
+          <div class="sec-label" style="border-bottom-color:var(--line);margin-bottom:2px;">
+            <span>4. Authorized Signature</span>
+            <span style="color:var(--gold);font-size:8.2px;">SIGNATORY</span>
+          </div>
+          <div class="chop-stage" style="min-height:72px;">
+            <img class="coc-sig-img" src="/static/images/doc_studio/ceo_signature.png" alt="Authorized Signature">
+          </div>
+          <div class="sig-foot">
+            <span contenteditable="true">JIN ZHENG / CEO</span>
+            <span id="coc-sig-date" contenteditable="true">Date: 2026-12-30</span>
+          </div>
+        </div>
+
+        <div class="sig-card">
+          <div class="sec-label" style="border-bottom-color:var(--line);margin-bottom:2px;">
+            <span>Company Chop / Stamp</span>
+            <span style="color:var(--gold);font-size:8.2px;">HK SAR</span>
+          </div>
+          <div class="chop-stage" style="min-height:72px;">
+            <img id="chop-img-coc" class="chop-img" src="/static/images/doc_studio/hk_chop.png" alt="Company Chop">
+            <div id="chop-ph-coc" class="chop-placeholder">For &amp; on behalf of<br>HK Unicorn Tech</div>
+          </div>
+          <div class="sig-foot">
+            <span>Hong Kong Unicorn Technology Limited</span>
+            <span>OFFICIAL STAMP</span>
+          </div>
+        </div>
+      </section>
+
+      <p class="coc-disclaimer" contenteditable="true">
+        Original manufacturer / verified supplier. Warranty &amp; Claims are subject to Seller's Proforma Invoice (PI) terms.
+      </p>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- VIEW C: DOMESTIC PURCHASE CONTRACTS (3 VERSIONS — CHINESE)        -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div id="view-po" class="hidden">
+      <section class="cards-grid cards-grid-equal">
+        <div class="info-card">
+          <div class="card-head">
+            <span class="title">需（甲）方 · 采购方</span>
+            <span class="tag">BUYER</span>
+          </div>
+          <div class="buyer-company" contenteditable="true">深圳市优尼肯电子有限公司</div>
+          <div class="kv-grid kv-grid-cn">
+            <span class="k">信用代码</span>
+            <span class="v tabular" contenteditable="true">91440300MAE2M94637</span>
+            <span class="k">联系人员</span>
+            <span class="v" contenteditable="true">金征（电话：17727810735 | QQ：962722173）</span>
+          </div>
+        </div>
+
+        <div class="info-card">
+          <div class="card-head">
+            <span class="title">供（乙）方 · 供应商</span>
+            <span class="tag">SUPPLIER</span>
+          </div>
+          <div class="buyer-company" id="po-vendor-company" contenteditable="true">深圳市华达微电子有限公司</div>
+          <div class="kv-grid kv-grid-cn">
+            <span class="k">信用代码</span>
+            <span class="v tabular" id="po-vendor-credit" contenteditable="true">914403xxxx</span>
+            <span class="k">对接方式</span>
+            <span class="v" id="po-vendor-contact-summary" contenteditable="true">业务QQ / 微信（详见下方签章栏）</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="items-section">
+        <div class="section-bar-title">
+          <span>一、经供需双方同意，成交以下产品</span>
+          <span class="sub">货币单位：人民币（RMB）</span>
+        </div>
+        <table class="items-table tabular">
+          <thead>
+            <tr>
+              <th style="width:18%;">规格型号</th>
+              <th style="width:11%;">品牌</th>
+              <th class="col-center" style="width:8%;">批次</th>
+              <th class="col-right" style="width:10%;">数量 (Pcs)</th>
+              <th class="col-center" style="width:11%;">交期</th>
+              <th class="col-right" style="width:9%;">单价 (¥)</th>
+              <th class="col-right" style="width:11%;">金额 (¥)</th>
+              <th style="width:22%;">备注</th>
+              <th class="no-print col-center" style="width:22px;"></th>
+            </tr>
+          </thead>
+          <tbody id="po-items-body">
+            <tr>
+              <td class="part-no" contenteditable="true">1.5SMC300A</td>
+              <td contenteditable="true">BOURNS</td>
+              <td class="col-center" contenteditable="true">25+</td>
+              <td class="col-right cell-qty" contenteditable="true" oninput="recalc()">2,500</td>
+              <td class="col-center" contenteditable="true">1-3 工作日</td>
+              <td class="col-right cell-price" contenteditable="true" oninput="recalc()">0.7</td>
+              <td class="col-right part-no cell-total">1,750.00</td>
+              <td class="po-remark-cell" contenteditable="true"></td>
+              <td class="no-print col-center"><button class="row-del" title="删除行" onclick="removeRow(this)">×</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <div class="totals-wrap" style="margin-top:6px;">
+        <div class="totals-panel tabular" style="min-width:260px;">
+          <div class="total-grand-row">
+            <span class="lbl">总金额合计 (RMB)</span>
+            <span class="val" id="po-grand-total">¥ 1,750.00</span>
+          </div>
+        </div>
+      </div>
+
+      <section class="po-clauses">
+        <div class="po-clause-block">
+          <div class="po-clause-head">二、质量要求、技术标准、供方对质量负责的条件和期限：</div>
+          <div class="po-clause-body" id="po-sec2-body"></div>
+        </div>
+
+        <div class="po-clause-block">
+          <div class="po-clause-head">三、结算方式及指定收款账户：</div>
+          <div class="po-clause-body"><p id="po-sec3-body" contenteditable="true"></p></div>
+        </div>
+
+        <div class="po-clause-block">
+          <div class="po-clause-head">四、解决合同纠纷方式：</div>
+          <div class="po-clause-body"><p id="po-sec4-body" contenteditable="true"></p></div>
+        </div>
+
+        <div class="po-clause-block">
+          <div class="po-clause-head">五、其他约定事项：</div>
+          <div class="po-clause-body" id="po-sec5-body"></div>
+        </div>
+      </section>
+
+      <section class="po-sig-grid">
+        <div class="po-sig-card">
+          <div class="card-head">
+            <span class="title">甲方签章 · 需方</span>
+            <span class="tag">深圳市优尼肯电子</span>
+          </div>
+          <div class="kv-grid kv-grid-cn" style="font-size:9.8px;">
+            <span class="k">甲方名称</span>
+            <span class="v" style="font-weight:700;color:var(--navy);" contenteditable="true">深圳市优尼肯电子有限公司</span>
+            <span class="k">信用代码</span>
+            <span class="v tabular" contenteditable="true">91440300MAE2M94637</span>
+            <span class="k">办公地址</span>
+            <span class="v" contenteditable="true">深圳市龙岗区布吉街道龙珠社区京南路16号金百信综合楼C栋C408</span>
+            <span class="k">绑定QQ</span>
+            <span class="v tabular" contenteditable="true">962722173</span>
+            <span class="k">联系电话</span>
+            <span class="v tabular" contenteditable="true">17727810735</span>
+            <span class="k">签署人</span>
+            <span class="v" style="font-weight:700;" contenteditable="true">金征</span>
+          </div>
+          <div class="po-seal-anchor">
+            <img id="chop-img-po" class="po-seal-img" src="/static/images/doc_studio/sz_contract_seal.png" alt="深圳市优尼肯电子有限公司 合同专用章">
+          </div>
+        </div>
+
+        <div class="po-sig-card party-b">
+          <div class="card-head">
+            <span class="title">乙方签章 · 供方</span>
+            <span class="tag">请填写真实主体信息并盖章</span>
+          </div>
+          <div class="kv-grid kv-grid-cn" style="font-size:9.8px;">
+            <span class="k">乙方名称</span>
+            <span class="v" id="po-sig-vendor-company" style="font-weight:700;color:var(--navy);" contenteditable="true">深圳市华达微电子有限公司</span>
+            <span class="k">信用代码</span>
+            <span class="v tabular" id="po-sig-vendor-credit" contenteditable="true">914403xxxx</span>
+            <span class="k">办公地址</span>
+            <span class="v" id="po-sig-vendor-addr" contenteditable="true">&nbsp;</span>
+            <span class="k">绑定业务QQ</span>
+            <span class="v tabular" id="po-sig-vendor-qq" contenteditable="true">&nbsp;</span>
+            <span class="k">手机/微信</span>
+            <span class="v tabular" id="po-sig-vendor-phone" contenteditable="true">&nbsp;</span>
+            <span class="k">经办/签署人</span>
+            <span class="v" id="po-sig-vendor-contact" contenteditable="true">&nbsp;</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="doc-footer">
+      <span id="footer-left">THANK YOU FOR YOUR BUSINESS!</span>
+      <span><span class="gold">●</span>&nbsp; WWW.UNICORNSEMI.COM</span>
+    </footer>
+  </article>
+</main>
+
+<script>
+  window.__STUDIO_PAYLOAD__ = {{ initial_payload_json | safe }};
+</script>
+<script src="/static/js/doc_studio.js"></script>
+</body>
+</html>
