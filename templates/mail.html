@@ -5963,11 +5963,54 @@
 
         // 渲染单封邮件行 HTML
         const renderSingleMailRow = (email) => {
+            const isSentRow = !isDraft && (!!email.is_sent || currentFolder === 'sent');
             const customerText = (!isDraft && email.cli_id) ? formatMailCustomerDisplay(email) : '';
             const customerBadgeHtml = customerText
                 ? `<span class="mail-customer-badge" title="${escapeHtml(customerText)}">${escapeHtml(customerText)}</span>`
                 : '';
-            const displayAddr = (isDraft ? (email.to_addr || '') : (email.from_addr || '')).trim();
+
+            let displayAddr = (isDraft ? (email.to_addr || '') : (email.from_addr || '')).trim();
+            let senderDisplay = isDraft
+                ? (email.to_addr ? '草稿收件人' : '未填写收件人')
+                : ((email.from_name || '').trim() || (displayAddr || '').split('@')[0] || '邮');
+            let extraRecipBadgeHtml = '';
+            let displayAddrTitle = displayAddr;
+            let senderDisplayTitle = senderDisplay;
+
+            if (isSentRow) {
+                const dets = Array.isArray(email.recipient_read_details) ? email.recipient_read_details : [];
+                const toDets = dets.filter(d => d && d.role === 'to');
+                const primary = toDets[0] || dets[0] || null;
+                if (primary && primary.email) {
+                    displayAddr = String(primary.email).trim();
+                    senderDisplay = String(primary.name || '').trim() || displayAddr.split('@')[0] || '收件人';
+                } else {
+                    const rawToList = String(email.to_addr || '')
+                        .split(/[,;](?=(?:[^"]*"[^"]*")*[^"]*$)/)
+                        .map(s => s.trim())
+                        .filter(Boolean);
+                    const firstRaw = rawToList[0] || '';
+                    const mEmail = firstRaw.match(/[\w.-]+@[\w.-]+\.\w+/);
+                    displayAddr = mEmail ? mEmail[0].trim() : firstRaw;
+                    const rawName = firstRaw.replace(/<[^>]*>/g, '').replace(/"/g, '').trim();
+                    senderDisplay = (rawName && rawName !== displayAddr)
+                        ? rawName
+                        : ((displayAddr || '').split('@')[0] || '收件人');
+                }
+                const allRecipLines = dets.length
+                    ? dets.map(d => `${d.role === 'cc' ? '[抄送]' : '[收件]'} ${d.name && d.name !== d.email ? `${d.name} <${d.email}>` : d.email}`)
+                    : (displayAddr ? [`[收件] ${displayAddr}`] : []);
+                if (allRecipLines.length > 1) {
+                    const fullTip = allRecipLines.join('\n');
+                    senderDisplayTitle = fullTip;
+                    displayAddrTitle = fullTip;
+                    extraRecipBadgeHtml = `<span title="${escapeHtml(fullTip)}" style="margin-left:4px;padding:0 5px;border-radius:999px;font-size:0.7rem;font-weight:600;line-height:1.4;color:var(--primary,#6366F1);background:rgba(99,102,241,0.12);flex-shrink:0;">+${allRecipLines.length - 1}</span>`;
+                } else {
+                    senderDisplayTitle = senderDisplay;
+                    displayAddrTitle = displayAddr;
+                }
+            }
+
             const copyBtnHtml = displayAddr
                 ? `<button type="button" class="mail-copy-btn" data-copy-email="${escapeHtml(displayAddr)}" onclick="copyEmailAddress(this.dataset.copyEmail, event)" title="一键复制邮箱">复制</button>`
                 : '';
@@ -5982,9 +6025,6 @@
                 const moreHtml = atts.length > maxShow ? `<span class="mail-list-att-more">+${atts.length - maxShow}</span>` : '';
                 listAttsHtml = `<div class="mail-list-attachments">${chips}${moreHtml}</div>`;
             }
-            const senderDisplay = isDraft
-                ? (email.to_addr ? '草稿收件人' : '未填写收件人')
-                : ((email.from_name || '').trim() || (displayAddr || '').split('@')[0] || '邮');
             const avatarRaw = senderDisplay.replace(/^["'\s【\[（(]+/, '').trim();
             const avatarChar = (avatarRaw ? Array.from(avatarRaw)[0] : '邮').toUpperCase();
             const avatarPalette = ['#6366F1', '#06B6D4', '#10B981', '#3B82F6', '#8B5CF6', '#14B8A6', '#F59E0B', '#EC4899'];
@@ -5998,7 +6038,7 @@
                 ? `${email.is_replied ? '<span title="已回复" style="display:inline-flex;align-items:center;vertical-align:-2px;margin-right:4px;color:#22C55E;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg></span>' : ''}${email.is_forwarded ? '<span title="已转发" style="display:inline-flex;align-items:center;vertical-align:-2px;margin-right:4px;color:#0EA5E9;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 17 20 12 15 7"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/></svg></span>' : ''}`
                 : '';
             let sentStatusBadge = '';
-            if (!isDraft && email.is_sent) {
+            if (isSentRow) {
                 window.__sentReadStatusMap = window.__sentReadStatusMap || {};
                 window.__sentReadStatusMap[email.id] = email;
                 const sum = email.recipient_read_summary || {};
@@ -6024,10 +6064,10 @@
                     <div class="mail-avatar" style="background: ${avatarBg};" title="${escapeHtml(senderDisplay)}">${escapeHtml(avatarChar)}</div>
                     <div class="mail-sender-info">
                         <div class="sender-name">
-                            <span class="sender-name-text" title="${escapeHtml(senderDisplay)}">${escapeHtml(senderDisplay)}</span>
+                            <span class="sender-name-text" title="${escapeHtml(senderDisplayTitle)}">${escapeHtml(senderDisplay)}</span>${extraRecipBadgeHtml}
                         </div>
                         <div class="sender-email-row">
-                            <span class="sender-email" title="${escapeHtml(displayAddr)}">${escapeHtml(displayAddr)}</span>
+                            <span class="sender-email" title="${escapeHtml(displayAddrTitle)}">${escapeHtml(displayAddr)}</span>
                             ${copyBtnHtml}
                         </div>
                         ${sentStatusBadge}
@@ -9455,40 +9495,53 @@
             return match ? match[0].toLowerCase() : String(str || '').trim().toLowerCase();
         }
 
-        // 全部回复：收件人 = 原发件人 + 其他收件人（严格排除自己与重复项）
-        // 抄送 = 原抄送人（排除自己）
+        // 全部回复：收件人只放原发件人，其余收件人 + 原抄送人均放入 CC（排除自己与重复项）
+        // （若对“自己发出的邮件”点全部回复，则保留原收件人在 To、原抄送人在 CC）
         const fromEmail = extractEmail(from);
-        const myEmails = new Set(Array.isArray(window.myAccountEmails) ? window.myAccountEmails : []);
+        const myEmails = new Set((Array.isArray(window.myAccountEmails) ? window.myAccountEmails : []).map(e => String(e || '').trim().toLowerCase()).filter(Boolean));
         const splitAddrs = (str) => String(str || '')
             .split(/[,;](?=(?:[^"]*"[^"]*")*[^"]*$)/)
             .map(s => s.trim())
             .filter(Boolean);
 
         const toList = [];
+        const ccList = [];
         const seen = new Set();
-        if (from) {
-            toList.push(from);
-            if (fromEmail) seen.add(fromEmail);
-        }
-        if (to && myEmails.size > 0) {
+        const isSelfSent = !!(fromEmail && myEmails.has(fromEmail));
+
+        if (!isSelfSent) {
+            if (from) {
+                toList.push(from);
+                if (fromEmail) seen.add(fromEmail);
+            }
+            // 原邮件的其他收件人 + 原抄送人全部放入 CC
+            [...splitAddrs(to), ...splitAddrs(originalCc)].forEach(addr => {
+                const em = extractEmail(addr);
+                if (!em || seen.has(em) || myEmails.has(em)) return;
+                seen.add(em);
+                ccList.push(addr);
+            });
+        } else {
             splitAddrs(to).forEach(addr => {
                 const em = extractEmail(addr);
                 if (!em || seen.has(em) || myEmails.has(em)) return;
                 seen.add(em);
                 toList.push(addr);
             });
-        }
-        const allTo = toList.join(', ');
-
-        const filteredCc = splitAddrs(originalCc)
-            .filter(addr => {
+            splitAddrs(originalCc).forEach(addr => {
                 const em = extractEmail(addr);
-                return em && !myEmails.has(em) && !seen.has(em);
-            })
-            .join(', ');
+                if (!em || seen.has(em) || myEmails.has(em)) return;
+                seen.add(em);
+                ccList.push(addr);
+            });
+        }
+
+        const allTo = toList.join(', ');
+        const filteredCc = ccList.join(', ');
+        const reSubject = subject.toLowerCase().startsWith('re:') ? subject : ('Re: ' + subject);
 
         const quoted = getCurrentQuotedOriginalEmail(to, originalCc, subject);
-        openComposePanel(allTo, 'Re: ' + subject, quoted.text, filteredCc, quoted.html);
+        openComposePanel(allTo, reSubject, quoted.text, filteredCc, quoted.html);
     }
 
     // 转发
@@ -10062,8 +10115,8 @@
             const hasContentSlot = cachedSignature.includes('内容');
             const hasSalutationSlot = /公司名\s*姓\+职位/.test(cachedSignature);
             const hasGreetingComma = /[，,]\s*안녕하세요/.test(cachedSignature);
-            const introAnchorRe = /(홍콩유니콘테크[^<]{0,40}입니다\.?\s*<\/span>\s*<\/div>)/i;
-            const closingAnchorRe = /(<div[^>]*>\s*<span[^>]*>\s*추가로\s*문의\s*사항이)/i;
+            const introAnchorRe = /(홍콩유니콘테크[^<]{0,40}입니다\.?(?:\s*<\/(?:font|span|b|strong|em|i)>)*\s*<\/div>)/i;
+            const closingAnchorRe = /(<div[^>]*>(?:\s*<(?:span|font|b|strong|em|i)[^>]*>)*\s*추가로\s*문의\s*사항이)/i;
             const hasImplicitBodySlot = introAnchorRe.test(cachedSignature) || closingAnchorRe.test(cachedSignature);
 
             if (hasContentSlot || hasSalutationSlot || hasGreetingComma || hasImplicitBodySlot) {
