@@ -182,6 +182,13 @@ async def lifespan(app: FastAPI):
     except Exception as _pe:
         print(f"[Startup] 启动性能健康度监控失败: {_pe}")
 
+    # 若已配置并启用飞书机器人，则自动拉起官方 WebSocket 长连接
+    try:
+        from Sills.feishu_bridge import auto_start_feishu_bridge_if_enabled
+        auto_start_feishu_bridge_if_enabled()
+    except Exception as _fe:
+        print(f"[Startup] 自动启动飞书机器人失败: {_fe}")
+
     yield
     # Shutdown
     try:
@@ -436,6 +443,8 @@ from routes.marketing_mail import create_marketing_mail_router
 app.include_router(create_marketing_mail_router(login_required))
 from routes.perf_health import create_perf_health_router
 app.include_router(create_perf_health_router(login_required))
+from routes.feishu import create_feishu_router
+app.include_router(create_feishu_router(login_required))
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request, current_user: dict = Depends(get_current_user)):
@@ -1615,15 +1624,15 @@ async def get_cached_exchange_rates_api(current_user: dict = Depends(get_current
     }
 
 @app.get("/api/exchange/fetch_latest")
-async def fetch_latest_exchange_rates_api(current_user: dict = Depends(login_required)):
-    """从网络获取实时汇率并返回"""
+def fetch_latest_exchange_rates_api(current_user: dict = Depends(login_required)):
+    """从网络获取实时汇率并返回（同步 def 由 FastAPI 线程池执行，不阻塞主事件循环）"""
     from Sills.exchange_fetcher import get_realtime_rates_with_suggested
     result = get_realtime_rates_with_suggested()
     return result
 
 @app.post("/api/exchange/save_latest")
-async def save_latest_exchange_rates_api(current_user: dict = Depends(login_required)):
-    """从网络获取实时汇率并保存到数据库"""
+def save_latest_exchange_rates_api(current_user: dict = Depends(login_required)):
+    """从网络获取实时汇率并保存到数据库（同步 def 由 FastAPI 线程池执行，不阻塞主事件循环）"""
     from Sills.exchange_fetcher import fetch_exchange_rates_from_api, save_exchange_rates_to_db
 
     success, rates = fetch_exchange_rates_from_api()
@@ -6800,7 +6809,7 @@ async def api_mail_ai_reply_suggest(mail_id: int, request: Request, current_user
         "现在业务员刚点开「AI 回复」，请先根据当前邮件、与该联系人的历史往来记录以及系统邮件签名，"
         "用**简洁清晰的中文**提出一份可直接编辑修改的回复要点建议（供业务员审核和补充具体价格/交期后再生成正式外语邮件）。\n"
         "要求：\n"
-        "1. `suggestion`：用简洁自然的中文分条列出建议回复的核心业务要点（2~4条，像真实外贸业务员的思路，例如：感谢来信并确认收到的型号与数量、说明正在核价与核实标签并将尽快发正式报价单、简明询问客户目标交期或标签要求）。不要使用`【待填】`之类的占位符，也不要写内部风控话术，绝不编造未给出的具体价格或库存数字。\n"
+        "1. `suggestion`：严格遵循「**简单明了、先总结后详细、礼貌得体、不卑不亢**」四原则，用简洁自然的中文列出建议回复要点：第一条先给出一句礼貌且明确的核心结论/回复摘要，随后 1~3 条分点列出具体细节（例如：确认型号与数量、核价/交期安排、需客户确认的事项），语气平等专业、不卑不亢。不要使用`【待填】`之类的占位符，也不要写内部风控话术，绝不编造未给出的具体价格或库存数字。\n"
         "2. `detected_salutation`：综合历史已发送邮件中的称呼习惯与对方来信落款，推断出最恰当的对方称呼（如 `에스아이티 강이사님`、`창세이노베이션 윤재환 팀장님`、`アークテイク 小浜様`、`John`），不要带 `안녕하세요` 或逗号。\n"
         "3. `detected_language`：判断最终正式邮件应使用的语言（韩语 / 日语 / 英语 / 中文）。\n"
         "4. `style_note`：一句话简述你从历史对话与签名里识别到的称呼/固定语句习惯（没有历史记录则说明依据当前邮件与签名）。\n"
@@ -6919,7 +6928,11 @@ async def api_mail_ai_reply_draft(mail_id: int, request: Request, current_user: 
         f"当前系统配置的真实邮件签名模板如下：\n```\n{sig_block}\n```\n"
         f"{slot_rule}\n"
         "3. 语言严格与原邮件正文及历史往来语言保持一致（韩语/日语/英语/中文），若用户修改意见明确指定语言则以用户为准。**当目标语言为韩语、日语或英语时，正文中严禁出现任何中文字符（包括中文标点`【】`）以及`【待填】`、`[待填]`、`TBD`等占位符！** 若要点中存在未填写具体数值的项目，请自然改写为地道商务表达（如“确认后尽快发正式报价单”或礼貌请对方确认），绝不把占位符直出。\n"
-        "4. 语气简洁自然地道，像真实外贸业务员给客户回信，不要罗嗦，也不要暴露公司内部审核/风控话术；严格忠实用户提供的回复要点、价格/数量/交期等事实，绝不编造未提及的数据或承诺。\n"
+        "4. **写邮件四大核心原则（必须严格遵守）**：\n"
+        "   - **简单明了**：短句直达重点，剔除多余铺垫与废话，让收件人一眼看懂；\n"
+        "   - **先总结后详细**：正文开头第一句先给出明确的核心结论或回复摘要，然后再分条或分段展开具体细节（型号、价格、数量、交期、后续安排等）；\n"
+        "   - **礼貌得体**：使用目标语言地道的商务敬语，语气专业、尊重对方；\n"
+        "   - **不卑不亢**：以平等互利的合作伙伴姿态沟通，既不傲慢生硬，也不过度谦卑讨好，展现自身专业度与供应链底气；不暴露公司内部审核/风控话术；严格忠实用户提供的回复要点与事实，绝不编造未提及的数据或承诺。\n"
         "5. 严格返回合法 JSON 对象（不要加多余解释），格式如下：\n"
         '{"subject": "回复邮件标题", "salutation": "对方称呼", "body": "核心业务正文（纯文本用\\n换行）", "note": "一句话说明本版要点/修改点"}'
     )
