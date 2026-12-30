@@ -157,80 +157,73 @@ class ColumnDragger {
 
         try {
             const savedIds = JSON.parse(savedOrder);
-            console.log('[Drag] Restoring order:', savedIds);
-
             const headerRow = this.table.querySelector('thead tr');
             const tbody = this.table.querySelector('tbody');
+            if (!headerRow || !tbody) return;
 
-            // 获取所有列（包括不可拖拽的）
-            const allThs = Array.from(headerRow.querySelectorAll('th'));
-            const allDraggable = allThs.filter(th => th.getAttribute('draggable') === 'true');
+            const allThs = Array.from(headerRow.children);
+            const draggableIndices = [];
+            const idToOrigIdx = new Map();
+            allThs.forEach((th, idx) => {
+                if (th.getAttribute('draggable') === 'true') {
+                    draggableIndices.push(idx);
+                    idToOrigIdx.set(th.getAttribute('data-col-id'), idx);
+                }
+            });
 
-            if (savedIds.length !== allDraggable.length) {
-                console.log('[Drag] Order mismatch, clearing');
+            if (savedIds.length !== draggableIndices.length) {
                 localStorage.removeItem(this.storageKey);
                 return;
             }
 
-            // 按保存的顺序逐个移动列
-            for (let newPos = 0; newPos < savedIds.length; newPos++) {
-                const targetId = savedIds[newPos];
-
-                // 每次重新获取当前DOM状态
-                const currentThs = Array.from(headerRow.querySelectorAll('th'));
-                const currentPos = currentThs.findIndex(th => th.getAttribute('data-col-id') === targetId);
-
-                // 找到目标位置应该放哪个元素（按savedIds顺序，newPos位置）
-                // 需要找到当前在newPos位置的draggable元素
-                let actualTargetIndex = -1;
-                let draggableCount = 0;
-                currentThs.forEach((th, i) => {
-                    if (th.getAttribute('draggable') === 'true') {
-                        if (draggableCount === newPos) {
-                            actualTargetIndex = i;
-                        }
-                        draggableCount++;
-                    }
-                });
-
-                if (currentPos !== actualTargetIndex && currentPos !== -1 && actualTargetIndex !== -1) {
-                    // 需要移动
-                    const fromTh = currentThs[currentPos];
-                    const toTh = currentThs[actualTargetIndex];
-
-                    // 先交换表体
-                    const rows = tbody.querySelectorAll('tr');
-                    rows.forEach(row => {
-                        const cells = Array.from(row.querySelectorAll('td'));
-                        if (cells.length === 1 && cells[0].hasAttribute('colspan')) return;
-
-                        if (cells.length > currentPos && cells.length > actualTargetIndex) {
-                            const fromCell = cells[currentPos];
-                            const toCell = cells[actualTargetIndex];
-
-                            if (fromCell && toCell) {
-                                if (currentPos < actualTargetIndex) {
-                                    toCell.parentNode.insertBefore(fromCell, toCell.nextSibling);
-                                } else {
-                                    toCell.parentNode.insertBefore(fromCell, toCell);
-                                }
-                            }
-                        }
-                    });
-
-                    // 再交换表头
-                    if (currentPos < actualTargetIndex) {
-                        toTh.parentNode.insertBefore(fromTh, toTh.nextSibling);
-                    } else {
-                        toTh.parentNode.insertBefore(fromTh, toTh);
-                    }
-
-                    console.log(`[Drag] Moved ${targetId} from ${currentPos} to ${actualTargetIndex}`);
+            // 先在内存中计算最终列索引映射，零 DOM 读取/回流
+            const finalIdxMap = allThs.map((_, idx) => idx);
+            for (let i = 0; i < savedIds.length; i++) {
+                const origIdx = idToOrigIdx.get(savedIds[i]);
+                if (origIdx === undefined) {
+                    localStorage.removeItem(this.storageKey);
+                    return;
                 }
+                finalIdxMap[draggableIndices[i]] = origIdx;
             }
 
-            console.log('[Drag] Order restored successfully');
+            // 若当前顺序已与目标一致，直接跳过（0 DOM 操作）
+            let changed = false;
+            for (let i = 0; i < finalIdxMap.length; i++) {
+                if (finalIdxMap[i] !== i) {
+                    changed = true;
+                    break;
+                }
+            }
+            if (!changed) return;
 
+            // 一次性重排表头
+            const thFrag = document.createDocumentFragment();
+            for (let i = 0; i < finalIdxMap.length; i++) {
+                thFrag.appendChild(allThs[finalIdxMap[i]]);
+            }
+            headerRow.appendChild(thFrag);
+
+            // 将 tbody 暂时脱离文档树后单次遍历重排所有行，避免上万次活 DOM 回流
+            const parent = tbody.parentNode;
+            const nextSib = tbody.nextSibling;
+            if (parent) parent.removeChild(tbody);
+
+            const colCount = finalIdxMap.length;
+            const rows = tbody.rows;
+            for (let r = 0; r < rows.length; r++) {
+                const row = rows[r];
+                const cells = Array.from(row.children);
+                if (cells.length === 1 && cells[0].hasAttribute('colspan')) continue;
+                if (cells.length < colCount) continue;
+                const rowFrag = document.createDocumentFragment();
+                for (let c = 0; c < colCount; c++) {
+                    rowFrag.appendChild(cells[finalIdxMap[c]]);
+                }
+                row.appendChild(rowFrag);
+            }
+
+            if (parent) parent.insertBefore(tbody, nextSib);
         } catch (e) {
             console.error('[Drag] Restore failed:', e);
             localStorage.removeItem(this.storageKey);

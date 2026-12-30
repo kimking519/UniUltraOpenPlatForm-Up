@@ -331,18 +331,34 @@ def start_perf_monitor() -> None:
         th.start()
 
 
+# 依赖外网 HTTP / IMAP / SMTP / LLM 响应的接口不计入本地慢接口告警
+_EXTERNAL_IO_PREFIXES = (
+    "/api/exchange/save_latest",
+    "/api/exchange/fetch_latest",
+    "/api/mail/sync",
+    "/api/mail/refresh",
+    "/api/mail/send",
+    "/api/operator/chat",
+    "/api/operator/sessions/",
+    "/api/offer/spot-price",
+    "/api/vendor/ocr",
+)
+
+
 def record_request_timing(method: str, path: str, status_code: int, duration_ms: float) -> None:
-    """记录请求总次数，并对 >= 500ms 的慢接口写入内存环形缓冲（纳秒级常规路径开销）。"""
+    """记录请求总次数，并对 >= 500ms 的本地慢接口写入内存环形缓冲（纳秒级常规路径开销）。"""
     global _TOTAL_REQUESTS, _TOTAL_SLOW_REQUESTS
+    p = str(path or "/")
+    is_ext = p.startswith(_EXTERNAL_IO_PREFIXES)
     with _LOCK:
         _TOTAL_REQUESTS += 1
-        if duration_ms >= 500.0:
+        if duration_ms >= 500.0 and not is_ext:
             _TOTAL_SLOW_REQUESTS += 1
             _SLOW_REQUESTS.append({
                 "ts": _now_full(),
                 "epoch": time.time(),
                 "method": str(method or "GET")[:10],
-                "path": str(path or "/")[:120],
+                "path": p[:120],
                 "status": int(status_code or 0),
                 "duration_ms": round(float(duration_ms), 1),
             })
