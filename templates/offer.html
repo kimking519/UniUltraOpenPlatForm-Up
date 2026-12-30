@@ -3825,11 +3825,30 @@
         }
     }
 
-    // 打开 Document Studio 预览并导出单据（多选自动汇总为同一份 PDF）
+    // 打开 Document Studio 预览并导出单据（多选自动汇总为同一份 PDF；禁止跨客户合并）
     function openOfferDocStudio(mode, currency) {
-        const selected = Array.from(document.querySelectorAll('.row-checkbox:checked')).map(cb => cb.value).filter(Boolean);
+        const checkedBoxes = Array.from(document.querySelectorAll('.row-checkbox:checked'));
+        const selected = checkedBoxes.map(cb => cb.value).filter(Boolean);
         if (selected.length === 0) {
             alert(`请先选择要生成 ${mode} 的报价记录`);
+            return;
+        }
+        const cliMap = new Map();
+        let hasEmptyCli = false;
+        checkedBoxes.forEach(cb => {
+            const tr = cb.closest('tr');
+            const cid = String(tr?.dataset?.cliId || '').trim();
+            const cname = String(tr?.dataset?.cliName || '').trim() || cid || '未知客户';
+            if (!cid) {
+                hasEmptyCli = true;
+            } else if (!cliMap.has(cid)) {
+                cliMap.set(cid, cname);
+            }
+        });
+        if (cliMap.size > 1 || (cliMap.size >= 1 && hasEmptyCli)) {
+            const names = Array.from(cliMap.values());
+            if (hasEmptyCli) names.push('未关联客户');
+            alert(`不同客户的型号不能合并生成 ${mode}！\n当前已勾选 ${names.length} 个客户：${names.join('、')}\n\n请只勾选同一客户的报价记录。`);
             return;
         }
         const params = new URLSearchParams({

@@ -1488,9 +1488,29 @@
         window.addEventListener('scroll', hideMenu, true);
 
         function openBuyContractStudio(mode) {
-            const ids = Array.from(document.querySelectorAll('#buyTable tbody .row-checkbox:checked')).map(cb => cb.value).filter(Boolean);
+            const checkedBoxes = Array.from(document.querySelectorAll('#buyTable tbody .row-checkbox:checked'));
+            const ids = checkedBoxes.map(cb => cb.value).filter(Boolean);
             if (!ids.length) {
                 alert('请先选择要生成国内采购合同的采购记录');
+                return;
+            }
+            const vendorMap = new Map();
+            let hasEmptyVendor = false;
+            checkedBoxes.forEach(cb => {
+                const tr = cb.closest('tr');
+                const sel = tr ? tr.querySelector('select.buy-vendor-select') : null;
+                const vid = String(sel ? sel.value : '').trim();
+                const optText = (sel && sel.selectedIndex >= 0) ? String(sel.options[sel.selectedIndex].textContent || '').trim() : '';
+                if (!vid) {
+                    hasEmptyVendor = true;
+                } else if (!vendorMap.has(vid)) {
+                    vendorMap.set(vid, optText || vid);
+                }
+            });
+            if (vendorMap.size > 1 || (vendorMap.size >= 1 && hasEmptyVendor)) {
+                const names = Array.from(vendorMap.values());
+                if (hasEmptyVendor) names.push('未选择供应商');
+                alert(`不同供应商的采购记录不能合并生成国内采购合同！\n当前已勾选 ${names.length} 家供应商：${names.join('、')}\n\n请只勾选同一供应商的采购记录。`);
                 return;
             }
             const params = new URLSearchParams({

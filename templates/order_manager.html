@@ -706,7 +706,7 @@
             </thead>
             <tbody>
                 {% for item in items %}
-                <tr data-id="{{ item.manager_id }}">
+                <tr data-id="{{ item.manager_id }}" data-cli-id="{{ item.cli_id or '' }}" data-cli-name="{{ item.cli_name or '' }}" data-tracking-no="{{ (item.tracking_no or '')|trim }}" data-order-no="{{ item.customer_order_no or '' }}">
                     <td><input type="checkbox" class="row-checkbox" value="{{ item.manager_id }}"></td>
                     <td>{{ (item.order_date or '').replace('/', '-') }}</td>
                     <td>
@@ -1272,12 +1272,65 @@ async function batchGeneratePiCi(type) {
     }
 }
 
+function validateSingleOrderClient(checkboxes, actionLabel) {
+    const cliMap = new Map();
+    let hasEmptyCli = false;
+    Array.from(checkboxes || []).forEach(cb => {
+        const tr = cb.closest('tr');
+        const cid = String(tr?.dataset?.cliId || '').trim();
+        const cname = String(tr?.dataset?.cliName || '').trim() || cid || '未知客户';
+        if (!cid) {
+            hasEmptyCli = true;
+        } else if (!cliMap.has(cid)) {
+            cliMap.set(cid, cname);
+        }
+    });
+    if (cliMap.size > 1 || (cliMap.size >= 1 && hasEmptyCli)) {
+        const names = Array.from(cliMap.values());
+        if (hasEmptyCli) names.push('未关联客户');
+        alert(`不同客户的订单不能合并生成 ${actionLabel}！\n当前已勾选 ${names.length} 个客户：${names.join('、')}\n\n请只勾选同一客户的订单。`);
+        return false;
+    }
+    return true;
+}
+
+function validateSameOrderTrackingNo(checkboxes) {
+    const list = Array.from(checkboxes || []);
+    if (list.length <= 1) return true;
+    const distinctTrackings = new Set();
+    let hasEmpty = false;
+    const details = [];
+    list.forEach(cb => {
+        const tr = cb.closest('tr');
+        const orderNo = String(tr?.dataset?.orderNo || cb.value || '-').trim();
+        const tn = String(tr?.dataset?.trackingNo || '').trim();
+        if (!tn) {
+            hasEmpty = true;
+            details.push(`${orderNo}: 未填写`);
+        } else {
+            distinctTrackings.add(tn.toUpperCase());
+            details.push(`${orderNo}: ${tn}`);
+        }
+    });
+    if (hasEmpty || distinctTrackings.size > 1) {
+        alert(`合并生成发货通知草稿仅限同一个客户且快递号完全一致的订单！\n\n当前所选订单快递号不一致或未填写：\n${details.join('\n')}\n\n请核对订单快递编号后再操作。`);
+        return false;
+    }
+    return true;
+}
+
 function openOrderManagerDocStudio(mode) {
     const checkboxes = document.querySelectorAll('#orderManagerTable tbody .row-checkbox:checked');
     if (checkboxes.length === 0) {
         alert(`请先选择要生成 ${mode} 的客户订单`);
         return;
     }
+    if (mode === 'PI' && checkboxes.length > 1) {
+        alert('客户订单管理中 PI 不支持批量选择生成，请只勾选 1 个客户订单。');
+        return;
+    }
+    const labelMap = { PI: 'PI', CI: 'CI', COC: '合格证 (COC)' };
+    if (!validateSingleOrderClient(checkboxes, labelMap[mode] || mode)) return;
     const ids = Array.from(checkboxes).map(cb => cb.value).filter(Boolean);
     const params = new URLSearchParams({
         mode: mode,
@@ -1925,11 +1978,14 @@ function exportSelectedOrderManagers() {
     }
 
     function createShippingNoticeKrwDraft() {
-        const ids = Array.from(document.querySelectorAll('#orderManagerTable tbody .row-checkbox:checked')).map(cb => cb.value).filter(Boolean);
+        const checkboxes = document.querySelectorAll('#orderManagerTable tbody .row-checkbox:checked');
+        const ids = Array.from(checkboxes).map(cb => cb.value).filter(Boolean);
         if (!ids.length) {
             alert('请先选择要通知发货的客户订单');
             return;
         }
+        if (!validateSingleOrderClient(checkboxes, '通知发货草稿')) return;
+        if (!validateSameOrderTrackingNo(checkboxes)) return;
         // 先在单据工作台预览并修改 KRW 版 CI，确认后再一键生成 PDF 并挂载到韩语发货草稿附件
         const params = new URLSearchParams({
             mode: 'CI',
