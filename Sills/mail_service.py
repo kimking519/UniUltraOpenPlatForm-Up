@@ -9,9 +9,15 @@ import imaplib
 # 增加 IMAP 行长度限制，避免大量UID时 "got more than 1000000 bytes" 错误
 imaplib._MAXLINE = 10 * 1024 * 1024  # 10MB
 
+import base64
+import gc
+import os
+import re
 import smtplib
+import time
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from email.mime.image import MIMEImage
 from email.header import decode_header
 from email.utils import parseaddr
 import email
@@ -28,6 +34,182 @@ from Sills.db_mail import (
 
 # 全局取消同步标志（使用线程锁保证线程安全）
 _cancel_sync_flag = threading.Event()
+
+
+_STATIC_IMAGES_ROOT = os.path.abspath(
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "images")
+)
+
+
+def _build_html_mime_part(html_body: str):
+    """将 HTML 中的 /static/images/... 与 data:image/...;base64,... 自动转为标准 MIME CID 内嵌图片，
+    确保 Outlook / Naver / Gmail / Apple Mail 等客户端 100% 清晰显示品牌图标。
+    """
+    if not html_body:
+        return MIMEText("", "html", "utf-8")
+
+    inline_parts: list[MIMEImage] = []
+    cid_cache: dict[str, str] = {}
+
+    def _register_image(cache_key: str, raw_bytes: bytes, subtype: str, filename: str) -> str:
+        if cache_key in cid_cache:
+            return cid_cache[cache_key]
+        idx = len(inline_parts) + 1
+        cid = f"unicorn_inline_{idx}_{uuid.uuid4().hex[:8]}@unicornsemi.com"
+        norm_sub = "jpeg" if subtype.lower() in ("jpg", "jpeg") else (subtype.lower() or "png")
+        img_part = MIMEImage(raw_bytes, _subtype=norm_sub)
+        img_part.add_header("Content-ID", f"<{cid}>")
+        img_part.add_header("Content-Disposition", "inline", filename=filename)
+        inline_parts.append(img_part)
+        cid_cache[cache_key] = cid
+        return cid
+
+    def _replace_src(match: re.Match) -> str:
+        prefix, src_val, quote = match.group(1), match.group(2), match.group(3)
+        raw_src = src_val.strip()
+
+        # 1) 本地 /static/images/... 静态图片
+        m_static = re.match(
+            r"^(?:https?://(?:127\.0\.0\.1|localhost)(?::\d+)?)?/static/images/([^?#]+)",
+            raw_src,
+            flags=re.IGNORECASE,
+        )
+        if m_static:
+            rel = m_static.group(1).replace("/", os.sep)
+            full_path = os.path.abspath(os.path.join(_STATIC_IMAGES_ROOT, rel))
+            try:
+                if os.path.commonpath([full_path, _STATIC_IMAGES_ROOT]) == _STATIC_IMAGES_ROOT and os.path.isfile(full_path):
+                    ext = os.path.splitext(full_path)[1].lstrip(".").lower() or "png"
+                    with open(full_path, "rb") as f:
+                        cid = _register_image(f"file:{full_path}", f.read(), ext, os.path.basename(full_path))
+                    return f"{prefix}cid:{cid}{quote}"
+            except Exception:
+                return match.group(0)
+
+        # 2) 内联 data:image/...;base64,... 图片
+        m_data = re.match(r"^data:image/([a-zA-Z0-9+.-]+);base64,([A-Za-z0-9+/=\s]+)$", raw_src)
+        if m_data:
+            subtype = m_data.group(1).lower()
+            try:
+                raw_bytes = base64.b64decode(re.sub(r"\s+", "", m_data.group(2)))
+                ext = "jpg" if subtype in ("jpg", "jpeg") else subtype
+                cid = _register_image(f"data:{hash(raw_bytes)}", raw_bytes, subtype, f"inline_{len(inline_parts) + 1}.{ext}")
+                return f"{prefix}cid:{cid}{quote}"
+            except Exception:
+                return match.group(0)
+
+        return match.group(0)
+
+    rewritten_html = re.sub(
+        r"""(<img\b[^>]*?\bsrc\s*=\s*["'])([^"']+)(["'])""",
+        _replace_src,
+        html_body,
+        flags=re.IGNORECASE,
+    )
+
+    if not inline_parts:
+        return MIMEText(rewritten_html, "html", "utf-8")
+
+    related = MIMEMultipart("related")
+    related.attach(MIMEText(rewritten_html, "html", "utf-8"))
+    for img_part in inline_parts:
+        related.attach(img_part)
+    return related
+
+
+_SYNC_MICRO_BATCH_MAX_COUNT = 8
+_SYNC_MICRO_BATCH_MAX_BYTES = 3 * 1024 * 1024      # 单批原始邮件体上限 3MB
+_SYNC_LARGE_EMAIL_BYTES = 2 * 1024 * 1024          # >= 2MB 的带大附件邮件单独流式拉取
+_SYNC_DEFAULT_EST_EMAIL_BYTES = 256 * 1024         # 服务器未返回大小时的保守估算 256KB
+
+
+def plan_size_aware_batches(
+    uids: List[int],
+    size_map: Dict[int, int],
+    max_count: int = _SYNC_MICRO_BATCH_MAX_COUNT,
+    max_bytes: int = _SYNC_MICRO_BATCH_MAX_BYTES,
+    large_threshold: int = _SYNC_LARGE_EMAIL_BYTES,
+) -> List[List[int]]:
+    """方案 A（默认稳妥）：按 RFC822.SIZE 切分自适应微批次。
+    - 普通小邮件：单批最多 max_count 封且总字节 <= max_bytes；
+    - 大附件邮件（>= large_threshold）：单封独立成批，解析落盘后立即释放内存，避免内存峰值与 GIL 长时间阻塞。
+    """
+    batches: List[List[int]] = []
+    cur_batch: List[int] = []
+    cur_bytes = 0
+
+    for uid in uids:
+        sz = int(size_map.get(uid, _SYNC_DEFAULT_EST_EMAIL_BYTES) or _SYNC_DEFAULT_EST_EMAIL_BYTES)
+        if sz >= large_threshold:
+            if cur_batch:
+                batches.append(cur_batch)
+                cur_batch = []
+                cur_bytes = 0
+            batches.append([uid])
+            continue
+
+        if cur_batch and (len(cur_batch) >= max_count or cur_bytes + sz > max_bytes):
+            batches.append(cur_batch)
+            cur_batch = []
+            cur_bytes = 0
+
+        cur_batch.append(uid)
+        cur_bytes += sz
+
+    if cur_batch:
+        batches.append(cur_batch)
+    return batches
+
+
+def _make_blacklist_checker(account_id: Any):
+    """同步开始前一次性加载黑名单到内存集合，替代逐封邮件查库。"""
+    from Sills.db_mail_blacklist import get_blacklist_list, _extract_pure_email
+
+    try:
+        rows = get_blacklist_list(account_id)
+        bl_set = {
+            str(r.get("email_addr") or "").strip().lower()
+            for r in (rows or [])
+            if str(r.get("email_addr") or "").strip()
+        }
+    except Exception:
+        bl_set = set()
+
+    def _check(email_addr: str) -> bool:
+        if not bl_set or not email_addr:
+            return False
+        pure = _extract_pure_email(email_addr)
+        return bool(pure and pure in bl_set)
+
+    return _check
+
+
+class _ThrottledProgress:
+    """进度写库节流器：同步高峰期至少间隔 min_interval 秒才写一次数据库，大幅减少锁竞争。"""
+
+    def __init__(self, min_interval: float = 0.5):
+        self.min_interval = min_interval
+        self._last_ts = 0.0
+
+    def update(self, current: int, total: int, message: str, force: bool = False, **kwargs):
+        now = time.monotonic()
+        if force or (now - self._last_ts) >= self.min_interval:
+            self._last_ts = now
+            update_sync_progress(current, total, message, **kwargs)
+
+
+def _release_email_buffers(emails: List[Dict[str, Any]]) -> None:
+    """落盘后主动清空邮件正文与附件二进制缓冲，协助及时回收内存。"""
+    for e in emails:
+        atts = e.get("attachments")
+        if isinstance(atts, list):
+            for a in atts:
+                if isinstance(a, dict) and "content" in a:
+                    a["content"] = None
+            atts.clear()
+        e.pop("html_content", None)
+        e.pop("content", None)
+    emails.clear()
 
 
 def request_cancel_sync():
@@ -557,72 +739,118 @@ class IMAPClient:
             print(f"[Mail] 获取新UID失败: {e}")
             return []
 
-    def fetch_emails_by_uid(self, folder: str, uids: List[int]) -> List[Dict[str, Any]]:
-        """
-        根据UID列表获取邮件
+    def fetch_uid_sizes(self, folder: str, uids: List[int]) -> Dict[int, int]:
+        """批量轻量探测邮件大小（仅拉 UID + RFC822.SIZE，不拉正文与附件），用于自适应分批。"""
+        if not self.client or not uids:
+            return {}
+        sizes: Dict[int, int] = {}
+        try:
+            status, _ = self.client.select(folder)
+            if status != 'OK':
+                return sizes
+            chunk_size = 200
+            for i in range(0, len(uids), chunk_size):
+                chunk = uids[i:i + chunk_size]
+                uid_range = ','.join(str(u) for u in chunk)
+                st, data = self.client.uid('fetch', uid_range, '(UID RFC822.SIZE)')
+                if st != 'OK' or not data:
+                    continue
+                for entry in data:
+                    raw = entry[0] if isinstance(entry, tuple) else entry
+                    if not raw:
+                        continue
+                    text = raw.decode('latin1', errors='ignore') if isinstance(raw, bytes) else str(raw)
+                    m_uid = re.search(r'UID\s+(\d+)', text)
+                    m_sz = re.search(r'RFC822\.SIZE\s+(\d+)', text)
+                    if m_uid and m_sz:
+                        sizes[int(m_uid.group(1))] = int(m_sz.group(1))
+        except Exception as e:
+            print(f"[Mail] 探测邮件大小失败（回退默认分批）: {e}")
+        return sizes
 
-        Args:
-            folder: 邮箱文件夹
-            uids: UID列表
-
-        Returns:
-            邮件数据列表
-        """
+    def iter_fetch_emails_by_uid(
+        self,
+        folder: str,
+        uids: List[int],
+        max_batch_count: int = _SYNC_MICRO_BATCH_MAX_COUNT,
+        max_batch_bytes: int = _SYNC_MICRO_BATCH_MAX_BYTES,
+        yield_sleep: float = 0.015,
+    ):
+        """方案 A 流式微批次拉取：按大小动态分批，逐批解析产出并主动让出 Python GIL，避免大附件阻塞主界面。"""
         if not self.client:
             raise ConnectionError("Not connected to IMAP server")
-
         if not uids:
-            return []
-
-        emails = []
+            return
 
         try:
-            status, data = self.client.select(folder)
+            status, _ = self.client.select(folder)
             if status != 'OK':
                 print(f"[Mail] 无法选择文件夹 '{folder}'")
-                return emails
+                return
 
-            # 批量获取邮件（每批50封）
-            batch_size = 50
-            for i in range(0, len(uids), batch_size):
-                batch_uids = uids[i:i + batch_size]
-                # 构建UID范围
+            size_map = self.fetch_uid_sizes(folder, uids)
+            batches = plan_size_aware_batches(
+                uids,
+                size_map,
+                max_count=max_batch_count,
+                max_bytes=max_batch_bytes,
+            )
+
+            for batch_uids in batches:
+                if is_sync_cancelled():
+                    return
                 uid_range = ','.join(str(uid) for uid in batch_uids)
-
-                # 使用UID FETCH命令（同时获取服务器到达时间 INTERNALDATE）
                 status, msg_data = self.client.uid('fetch', uid_range, '(UID INTERNALDATE RFC822)')
-                if status != 'OK':
+                if status != 'OK' or not msg_data:
                     continue
 
-                # 解析返回的邮件数据
-                j = 0
-                while j < len(msg_data):
-                    item = msg_data[j]
+                batch_emails: List[Dict[str, Any]] = []
+                for idx, item in enumerate(msg_data):
+                    if is_sync_cancelled():
+                        return
                     if isinstance(item, tuple) and len(item) >= 2:
                         raw_email = item[1]
-                        # 解析UID与服务器到达时间 INTERNALDATE
+                        raw_len = len(raw_email) if isinstance(raw_email, (bytes, bytearray)) else 0
                         response_bytes = item[0] if isinstance(item[0], bytes) else str(item[0]).encode('latin1', errors='ignore')
                         response = response_bytes.decode('latin1', errors='ignore')
-                        import re
                         uid_match = re.search(r'UID (\d+)', response)
                         uid = int(uid_match.group(1)) if uid_match else None
                         internal_iso = self._parse_internaldate(response_bytes)
 
                         email_data = self._parse_email(raw_email, internaldate=internal_iso)
+                        # 尽快释放原始大字节引用
+                        raw_email = None
+                        msg_data[idx] = None
                         if email_data:
                             email_data['folder'] = folder
                             email_data['imap_uid'] = uid
-                            emails.append(email_data)
-                    j += 1
+                            batch_emails.append(email_data)
+                        # 大附件邮件解析后主动让出 GIL，保证 FastAPI HTTP 请求零卡顿
+                        if raw_len >= 512 * 1024:
+                            time.sleep(yield_sleep)
 
-            print(f"[Mail] 根据UID获取到 {len(emails)} 封邮件")
-            return emails
-
+                del msg_data
+                if batch_emails:
+                    yield batch_emails
+                time.sleep(yield_sleep)
         except Exception as e:
-            print(f"[Mail] 根据UID获取邮件失败: {e}")
+            print(f"[Mail] 流式获取邮件失败: {e}")
             import traceback
             traceback.print_exc()
-            return emails
+
+    def fetch_emails_by_uid(self, folder: str, uids: List[int]) -> List[Dict[str, Any]]:
+        """
+        根据UID列表获取邮件（兼容旧调用：底层已改为按大小自适应微批次拉取并让出 GIL）
+        """
+        if not self.client:
+            raise ConnectionError("Not connected to IMAP server")
+        if not uids:
+            return []
+        emails: List[Dict[str, Any]] = []
+        for batch in self.iter_fetch_emails_by_uid(folder, uids):
+            emails.extend(batch)
+        print(f"[Mail] 根据UID获取到 {len(emails)} 封邮件")
+        return emails
 
     @staticmethod
     def _parse_internaldate(resp_bytes) -> Optional[str]:
@@ -1079,9 +1307,9 @@ class SMTPClient:
             # 添加纯文本正文
             msg.attach(MIMEText(body, 'plain', 'utf-8'))
 
-            # 添加 HTML 正文
+            # 添加 HTML 正文（自动将本地/data URI 图片转为标准 MIME CID 内嵌）
             if html_body:
-                msg.attach(MIMEText(html_body, 'html', 'utf-8'))
+                msg.attach(_build_html_mime_part(html_body))
 
             if not msg.get('Message-ID'):
                 from email.utils import make_msgid
@@ -1313,12 +1541,13 @@ def sync_inbox(background_tasks=None) -> Dict[str, Any]:
         print(f"[Mail] 总计 {grand_total_new} 封新邮件待同步")
         update_sync_progress(10, 100, f"共发现 {grand_total_new} 封新邮件", total_emails=grand_total_new)
 
-        # 第二遍：流式处理 - 逐文件夹处理，避免内存累积
-        fetch_batch_size = 500  # IMAP 每批获取数量
+        # 第二遍：流式微批次处理（方案 A：按大小自适应分批，边拉边存边释放，不霸占 GIL 与内存）
+        from Sills.db_mail import batch_save_emails, batch_record_synced_uids
+        progress_writer = _ThrottledProgress(min_interval=0.5)
+        is_blacklisted_addr = _make_blacklist_checker(current_account_id)
 
         for folder_name, is_sent, is_draft, folder_label, local_folder_id in folders_to_sync:
             try:
-                # 重新获取此文件夹的UID（流式处理，不保留）
                 server_uids = imap_client.get_uid_list(
                     folder=folder_name,
                     days=sync_days,
@@ -1330,10 +1559,8 @@ def sync_inbox(background_tasks=None) -> Dict[str, Any]:
                 local_uids = get_local_uids(folder_name, current_account_id)
                 new_uids = [uid for uid in server_uids if uid not in local_uids]
 
-                # 释放内存
                 del server_uids
                 del local_uids
-                gc.collect()
 
                 if not new_uids:
                     continue
@@ -1352,7 +1579,6 @@ def sync_inbox(background_tasks=None) -> Dict[str, Any]:
                             if wl:
                                 matched_u, skipped_u = filter_sent_uids_by_whitelist(imap_client, folder_name, new_uids, wl)
                                 if skipped_u:
-                                    from Sills.db_mail import batch_record_synced_uids
                                     batch_record_synced_uids(current_account_id, [(u, folder_name) for u in skipped_u])
                                     print(f"[Mail] 发件箱白名单过滤：命中 {len(matched_u)} 封，跳过开发信 {len(skipped_u)} 封")
                                 new_uids = matched_u
@@ -1361,26 +1587,14 @@ def sync_inbox(background_tasks=None) -> Dict[str, Any]:
                     if not new_uids:
                         continue
 
-                # 分批获取邮件
-                for batch_start in range(0, len(new_uids), fetch_batch_size):
-                    batch_uids = new_uids[batch_start:batch_start + fetch_batch_size]
-
-                    # 检查取消
+                # 按大小自适应微批次流式拉取并立即落库释放
+                for emails in imap_client.iter_fetch_emails_by_uid(folder_name, new_uids):
                     if is_sync_cancelled():
                         update_sync_progress(0, 100, "同步已取消")
                         return {"status": "cancelled", "message": "同步已取消"}
 
-                    update_sync_progress(
-                        int(10 + (total_processed / grand_total_new) * 85) if grand_total_new > 0 else 50,
-                        100,
-                        f"获取{folder_label}邮件 {total_processed + 1}-{min(total_processed + fetch_batch_size, grand_total_new)}/{grand_total_new}",
-                        synced_emails=total_processed
-                    )
-
-                    # 获取一批邮件
-                    emails = imap_client.fetch_emails_by_uid(folder_name, batch_uids)
-
-                    # 为每封邮件添加元数据
+                    to_save = []
+                    uid_folder_pairs = []
                     for email_data in emails:
                         email_data['is_sent'] = is_sent
                         email_data['is_draft'] = is_draft
@@ -1389,37 +1603,29 @@ def sync_inbox(background_tasks=None) -> Dict[str, Any]:
                         email_data['account_id'] = current_account_id
                         if local_folder_id:
                             email_data['folder_id'] = local_folder_id
+                        if email_data.get('imap_uid'):
+                            uid_folder_pairs.append((email_data['imap_uid'], folder_name))
+                        if not is_sent and not is_draft and is_blacklisted_addr(email_data.get('from_addr', '')):
+                            continue
+                        to_save.append(email_data)
 
-                    # 批量保存邮件（一次事务，更高效）
-                    from Sills.db_mail import batch_save_emails, batch_record_synced_uids
-                    saved_in_batch = batch_save_emails(emails)
-                    total_saved += saved_in_batch
+                    if to_save:
+                        total_saved += batch_save_emails(to_save)
                     total_processed += len(emails)
 
-                    # 记录已同步的 UID
-                    if emails:
-                        uid_folder_pairs = [(e.get('imap_uid'), e.get('imap_folder')) for e in emails if e.get('imap_uid')]
-                        if uid_folder_pairs:
-                            batch_record_synced_uids(current_account_id, uid_folder_pairs)
+                    if uid_folder_pairs:
+                        batch_record_synced_uids(current_account_id, uid_folder_pairs)
 
-                    # 更新进度
                     percent = int(10 + (total_processed / grand_total_new) * 85) if grand_total_new > 0 else 50
-                    update_sync_progress(
+                    progress_writer.update(
                         percent, 100,
                         f"同步{folder_label} {total_processed}/{grand_total_new}",
-                        synced_emails=total_processed
+                        synced_emails=total_processed,
                     )
 
-                    # 释放内存
-                    emails.clear()
-                    del emails
-                    del batch_uids
-                    gc.collect()
+                    _release_email_buffers(emails)
+                    del to_save, emails
 
-                    # 批次间暂停，让系统喘息
-                    time.sleep(pause_seconds)
-
-                # 文件夹处理完毕，释放UID列表
                 del new_uids
                 gc.collect()
 
@@ -1627,65 +1833,54 @@ def sync_new_emails(background_tasks=None) -> Dict[str, Any]:
 
             print(f"[Mail] 同步 {folder_label} 的 {len(uids)} 封邮件...")
 
-            # 批量获取邮件
-            batch_uids = []
-            for uid in uids:
-                batch_uids.append(uid)
+            is_blacklisted_addr = _make_blacklist_checker(current_account_id)
+            progress_writer = _ThrottledProgress(min_interval=0.5)
 
-            # 使用 fetch_emails_by_uid 批量获取
-            emails = imap_client.fetch_emails_by_uid(folder_name, batch_uids)
-
-            # 收集已同步的UID用于记录
-            synced_uid_pairs = []
-
-            for email_data in emails:
-                # 检查取消
+            for emails in imap_client.iter_fetch_emails_by_uid(folder_name, uids):
                 if is_sync_cancelled():
                     update_sync_progress(0, 100, "同步已取消")
                     imap_client.disconnect()
                     return {"status": "cancelled", "message": "同步已取消", "new_count": total_saved}
 
-                email_data['is_sent'] = is_sent
-                email_data['is_draft'] = is_draft
-                email_data['folder_label'] = folder_label
-                email_data['imap_folder'] = folder_name
-                email_data['account_id'] = current_account_id
-                if local_folder_id:
-                    email_data['folder_id'] = local_folder_id
+                synced_uid_pairs = []
+                for email_data in emails:
+                    if is_sync_cancelled():
+                        update_sync_progress(0, 100, "同步已取消")
+                        imap_client.disconnect()
+                        return {"status": "cancelled", "message": "同步已取消", "new_count": total_saved}
 
-                # 检查服务器黑名单：发件人在黑名单中的收件直接拒收（不入库，但记录UID避免重复拉取）
-                from Sills.db_mail import is_in_blacklist
-                if not is_sent and not is_draft and is_in_blacklist(email_data.get('from_addr', ''), current_account_id):
+                    email_data['is_sent'] = is_sent
+                    email_data['is_draft'] = is_draft
+                    email_data['folder_label'] = folder_label
+                    email_data['imap_folder'] = folder_name
+                    email_data['account_id'] = current_account_id
+                    if local_folder_id:
+                        email_data['folder_id'] = local_folder_id
+
+                    if not is_sent and not is_draft and is_blacklisted_addr(email_data.get('from_addr', '')):
+                        processed_count += 1
+                        if email_data.get('imap_uid'):
+                            synced_uid_pairs.append((email_data['imap_uid'], folder_name))
+                        continue
+
+                    save_email(email_data)
+                    total_saved += 1
                     processed_count += 1
+
                     if email_data.get('imap_uid'):
                         synced_uid_pairs.append((email_data['imap_uid'], folder_name))
-                    continue
 
-                # 保存邮件
-                save_email(email_data)
-                total_saved += 1
-                processed_count += 1
+                if synced_uid_pairs:
+                    batch_record_synced_uids(current_account_id, synced_uid_pairs)
 
-                # 收集UID用于记录
-                if email_data.get('imap_uid'):
-                    synced_uid_pairs.append((email_data['imap_uid'], folder_name))
-
-                # 更新进度
                 percent = int(30 + (processed_count / grand_total_emails) * 65)
-                update_sync_progress(
+                progress_writer.update(
                     percent, 100,
                     f"{folder_label} {processed_count}/{grand_total_emails}",
-                    synced_emails=processed_count
+                    synced_emails=processed_count,
                 )
-
-            # 批量记录已同步的UID
-            if synced_uid_pairs:
-                batch_record_synced_uids(current_account_id, synced_uid_pairs)
-
-            # 分批暂停
-            if len(uids) >= batch_size:
-                print(f"[Mail] 批次完成，暂停 {pause_seconds} 秒...")
-                time.sleep(pause_seconds)
+                _release_email_buffers(emails)
+                del emails
 
         update_sync_progress(95, 100, "断开连接...")
         imap_client.disconnect()
@@ -1857,6 +2052,8 @@ def refresh_emails(background_tasks=None) -> Dict[str, Any]:
             uids_by_folder[(folder_name, is_sent, is_draft, folder_label, local_folder_id)].append(uid)
 
         processed_count = 0
+        is_blacklisted_addr = _make_blacklist_checker(current_account_id)
+        progress_writer = _ThrottledProgress(min_interval=0.5)
 
         for (folder_name, is_sent, is_draft, folder_label, local_folder_id), uids in uids_by_folder.items():
             if is_sync_cancelled():
@@ -1889,15 +2086,12 @@ def refresh_emails(background_tasks=None) -> Dict[str, Any]:
                 if not uids:
                     continue
 
-            batch_size = 50
-            for i in range(0, len(uids), batch_size):
+            # 方案 A：按邮件大小自适应微批次拉取（普通 ≤8 封/≤3MB，大附件单封拉取），落盘即释放内存
+            for emails in imap_client.iter_fetch_emails_by_uid(folder_name, uids):
                 if is_sync_cancelled():
                     update_sync_progress(0, 100, "同步已取消")
                     imap_client.disconnect()
                     return {"status": "cancelled", "message": "同步已取消"}
-
-                batch_uids = uids[i:i + batch_size]
-                emails = imap_client.fetch_emails_by_uid(folder_name, batch_uids)
 
                 synced_uid_pairs = []
                 max_batch_uid = 0
@@ -1910,9 +2104,8 @@ def refresh_emails(background_tasks=None) -> Dict[str, Any]:
                     if local_folder_id:
                         email_data['folder_id'] = local_folder_id
 
-                    # 检查服务器黑名单：发件人在黑名单中的收件直接拒收（不入库，但记录UID推进水位）
-                    from Sills.db_mail import is_in_blacklist
-                    if not is_sent and not is_draft and is_in_blacklist(email_data.get('from_addr', ''), current_account_id):
+                    # 内存黑名单 O(1) 校验：发件人在黑名单中的收件直接拒收（不入库，但推进 UID 水位）
+                    if not is_sent and not is_draft and is_blacklisted_addr(email_data.get('from_addr', '')):
                         processed_count += 1
                         uid_val = email_data.get('imap_uid')
                         if uid_val:
@@ -1943,9 +2136,10 @@ def refresh_emails(background_tasks=None) -> Dict[str, Any]:
                         update_folder_last_uid(current_account_id, folder_name, max_batch_uid)
 
                 percent = int(30 + (processed_count / grand_total) * 65)
-                update_sync_progress(percent, 100, f"同步中 {processed_count}/{grand_total}", synced_emails=processed_count)
+                progress_writer.update(percent, 100, f"同步中 {processed_count}/{grand_total}", synced_emails=processed_count)
 
-                time.sleep(0.1)
+                _release_email_buffers(emails)
+                del emails
 
         imap_client.disconnect()
         set_last_refresh_at(current_account_id, refresh_started_at)
@@ -2107,13 +2301,13 @@ def send_email_with_attachments(to: str, subject: str, body: str,
             text_part = MIMEMultipart('alternative')
             text_part.attach(MIMEText(body, 'plain', 'utf-8'))
             if html_body:
-                text_part.attach(MIMEText(html_body, 'html', 'utf-8'))
+                text_part.attach(_build_html_mime_part(html_body))
             msg.attach(text_part)
         else:
             # 无附件直接添加正文
             msg.attach(MIMEText(body, 'plain', 'utf-8'))
             if html_body:
-                msg.attach(MIMEText(html_body, 'html', 'utf-8'))
+                msg.attach(_build_html_mime_part(html_body))
 
         # 添加附件
         if attachments:
