@@ -3887,31 +3887,37 @@
                             <!-- 已移除发送时间段限制，任意时间均可发送 -->
                             <div id="taskEditorContainer" style="border: 1px solid var(--border); border-radius: var(--radius); background: var(--card-bg); overflow: hidden;">
                                 <!-- 富文本工具栏 -->
-                                <div id="taskEditorToolbar" style="display: flex; gap: 5px; padding: 5px; background: var(--bg-main); border-bottom: 1px solid var(--border); flex-wrap: wrap;">
-                                    <button type="button" onclick="EmailTaskEditor.execCmd('bold')" title="加粗" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-weight: bold;">B</button>
-                                    <button type="button" onclick="EmailTaskEditor.execCmd('italic')" title="斜体" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-style: italic;">I</button>
-                                    <button type="button" onclick="EmailTaskEditor.execCmd('underline')" title="下划线" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; text-decoration: underline;">U</button>
-                                    <select onchange="EmailTaskEditor.execCmd('fontSize', this.value); this.value='';" style="padding: 2px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">
-                                        <option value="">字号</option>
-                                        <option value="1">小</option>
-                                        <option value="3">正常</option>
-                                        <option value="5">大</option>
-                                        <option value="7">超大</option>
-                                    </select>
-                                    <input type="color" id="taskTextColor" onchange="EmailTaskEditor.execCmd('foreColor', this.value)" title="文字颜色" style="width: 24px; height: 24px; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; padding: 0;">
-                                    <button type="button" onclick="EmailTaskEditor.insertLink()" title="插入链接" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">🔗</button>
-                                    <button type="button" onclick="EmailTaskEditor.insertImage()" title="插入图片" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">🖼️</button>
-                                    <button type="button" onclick="EmailTaskEditor.execCmd('insertUnorderedList')" title="无序列表" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">•</button>
-                                    <button type="button" onclick="EmailTaskEditor.execCmd('insertOrderedList')" title="有序列表" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">1.</button>
-                                    <button type="button" onclick="EmailTaskEditor.execCmd('removeFormat')" title="清除格式" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">✕</button>
-                                    <span style="margin-left: 10px; border-left: 1px solid var(--border); padding-left: 10px;">
-                                        <button type="button" onclick="EmailTaskEditor.insertPlaceholder('{公司名}')">+公司名</button>
-                                        <button type="button" onclick="EmailTaskEditor.insertSignature()">+签名</button>
-                                        <button type="button" onclick="EmailTaskEditor.preview()">预览</button>
+                                <div id="taskEditorToolbar" style="display: flex; gap: 5px; padding: 5px; background: var(--bg-main); border-bottom: 1px solid var(--border); flex-wrap: wrap; align-items: center;">
+                                    <div id="mailTaskVisualControls" style="display: flex; gap: 5px; flex-wrap: wrap; align-items: center;">
+                                        <button type="button" onclick="EmailTaskEditor.execCmd('bold')" title="加粗" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-weight: bold;">B</button>
+                                        <button type="button" onclick="EmailTaskEditor.execCmd('italic')" title="斜体" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-style: italic;">I</button>
+                                        <button type="button" onclick="EmailTaskEditor.execCmd('underline')" title="下划线" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; text-decoration: underline;">U</button>
+                                        <select onchange="EmailTaskEditor.execCmd('fontSize', this.value); this.value='';" style="padding: 2px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">
+                                            <option value="">字号</option>
+                                            <option value="1">小</option>
+                                            <option value="3">正常</option>
+                                            <option value="5">大</option>
+                                            <option value="7">超大</option>
+                                        </select>
+                                        <input type="color" id="taskTextColor" onchange="EmailTaskEditor.execCmd('foreColor', this.value)" title="文字颜色" style="width: 24px; height: 24px; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; padding: 0;">
+                                        <button type="button" onclick="EmailTaskEditor.insertLink()" title="插入链接" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">🔗</button>
+                                        <button type="button" onclick="EmailTaskEditor.insertImage()" title="插入图片" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">🖼️</button>
+                                        <button type="button" onclick="EmailTaskEditor.execCmd('insertUnorderedList')" title="无序列表" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">•</button>
+                                        <button type="button" onclick="EmailTaskEditor.execCmd('insertOrderedList')" title="有序列表" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">1.</button>
+                                        <button type="button" onclick="EmailTaskEditor.execCmd('removeFormat')" title="清除格式" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer;">✕</button>
+                                    </div>
+                                    <span id="mailTaskHtmlModeHint" style="display: none; font-size: 12px; color: var(--text-muted); white-space: nowrap;">HTML 源码模式（支持粘贴完整 HTML 代码与内联样式，直接创建任务不改写源码）</span>
+                                    <span style="margin-left: 6px; border-left: 1px solid var(--border); padding-left: 8px; display: inline-flex; gap: 4px; align-items: center;">
+                                        <button type="button" onclick="EmailTaskEditor.insertPlaceholder('{公司名}')" style="padding: 2px 7px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px;">+公司名</button>
+                                        <button type="button" onclick="EmailTaskEditor.insertSignature()" style="padding: 2px 7px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px;">+签名</button>
+                                        <button type="button" onclick="EmailTaskEditor.preview()" style="padding: 2px 7px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px;">预览</button>
                                     </span>
+                                    <div style="flex: 1;"></div>
+                                    <button type="button" id="mailTaskHtmlModeBtn" onclick="EmailTaskEditor.toggleHtmlMode()" title="切换 HTML 代码 / 可视化编辑模式" style="height: 26px; padding: 0 9px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0;">&lt;/&gt; HTML</button>
                                 </div>
                                 <!-- HTML编辑区域 -->
                                 <div id="taskBody" contenteditable="true" placeholder="邮件内容（支持HTML格式和{公司名}占位符）..." style="width: 100%; min-height: 200px; padding: 10px; border: none; background: var(--bg-main); color: var(--text-main); resize: vertical; font-family: inherit; overflow-y: auto; outline: none; line-height: 1.6;"></div>
+                                <textarea id="taskBodyHtml" spellcheck="false" placeholder="在此粘贴或编写完整 HTML 邮件代码（支持内联样式、&lt;table&gt; 与 {公司名} 占位符）..." style="display: none; width: 100%; box-sizing: border-box; min-height: 240px; padding: 10px; border: none; background: var(--bg-main); color: var(--text-main); resize: vertical; font-family: 'Cascadia Code', 'Fira Code', Consolas, 'Courier New', monospace; font-size: 12px; line-height: 1.55; outline: none; overflow-y: auto; white-space: pre-wrap; word-break: break-all;"></textarea>
                             </div>
                             <div style="display: flex; justify-content: space-between; align-items: center;">
                                 <span style="font-size: 11px; color: var(--text-muted);">日发送上限: 1800封 | 固定CC: jinzheng519@163.com</span>
@@ -4377,8 +4383,9 @@
             <div class="attachment-list" id="attachmentList"></div>
             <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('fileInput').click()" style="padding: 3px 10px; font-size: 0.7775rem; flex-shrink: 0;">+ 添加附件</button>
         </div>
-        <!-- 单行富文本工具栏（统一 SVG 图标风格） -->
+        <!-- 单行富文本工具栏（统一 SVG 图标风格 + HTML源码模式切换） -->
         <div class="compose-toolbar compose-toolbar-single">
+            <div id="composeVisualControls" style="display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap;">
             <button type="button" class="compose-tb-btn" onclick="applyComposeQuickFormat()" title="将选中文字一键设为 Arial + 13px" style="width: auto; padding: 0 9px; font-size: 12px; font-weight: 600; color: #2563eb; background: rgba(59,130,246,0.08); border-color: rgba(59,130,246,0.25);">一键格式</button>
             <select id="composeFontFamily" class="compose-tb-select" onchange="applyComposeFontFamily(this.value)" title="字体">
                 <option value="">字体</option>
@@ -4453,9 +4460,14 @@
             <button type="button" class="compose-tb-btn" onclick="execComposeCmd('removeFormat')" title="清除选中格式">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h11M10 7l-3 10M15 13l5 5M20 13l-5 5"/></svg>
             </button>
+            </div>
+            <span id="composeHtmlModeHint" style="display: none; font-size: 12px; color: var(--text-muted); white-space: nowrap;">HTML 源码模式（支持粘贴完整 HTML 代码与内联样式，发送/存草稿原样保留不改写）</span>
+            <div style="flex: 1;"></div>
+            <button type="button" id="composeHtmlModeBtn" class="compose-tb-btn" onclick="toggleComposeHtmlMode()" title="切换 HTML 代码 / 可视化编辑模式" style="width: auto; padding: 0 10px; font-size: 12px; font-weight: 600; white-space: nowrap; flex-shrink: 0;">&lt;/&gt; HTML</button>
         </div>
         <div class="compose-body-wrapper" style="flex: 1; display: flex; flex-direction: column; position: relative;">
             <div id="composeBody" contenteditable="true" placeholder="邮件内容..." style="flex: 1; min-height: 200px; padding: 0.75rem; border: none; background: var(--card-bg, #ffffff); color: var(--text-main, #000000); font-family: arial; font-size: 12px; line-height: 1.5; overflow-y: auto; outline: none;"></div>
+            <textarea id="composeBodyHtml" spellcheck="false" placeholder="在此粘贴或编写完整 HTML 邮件代码，例如：&lt;table&gt;...&lt;/table&gt; 或 &lt;div style=&quot;font-family:Arial;font-size:13px;&quot;&gt;...&lt;/div&gt;" style="display: none; flex: 1; width: 100%; box-sizing: border-box; min-height: 200px; padding: 0.75rem; border: none; background: var(--card-bg, #ffffff); color: var(--text-main, #000000); font-family: 'Cascadia Code', 'Fira Code', Consolas, 'Courier New', monospace; font-size: 12px; line-height: 1.55; overflow-y: auto; outline: none; resize: none; white-space: pre-wrap; word-break: break-all;"></textarea>
             <div id="composeSelOverlay" aria-hidden="true"></div>
             <div id="composeImgResizer" role="toolbar" aria-label="图片大小调整">
                 <button type="button" onclick="resizeSelectedComposeImg(-0.15)" title="缩小图片">−</button>
@@ -8706,13 +8718,89 @@
         btn.style.cursor = isPending ? 'not-allowed' : '';
     }
 
+    let __composeHtmlMode = false;
+
+    function _extractPlainTextFromHtml(html) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = String(html || '');
+        return (tmp.innerText || tmp.textContent || '').trim();
+    }
+
+    function getComposeBodyHtml() {
+        if (__composeHtmlMode) {
+            return document.getElementById('composeBodyHtml')?.value || '';
+        }
+        return document.getElementById('composeBody')?.innerHTML || '';
+    }
+
+    function getComposeBodyPlainText() {
+        if (__composeHtmlMode) {
+            return _extractPlainTextFromHtml(document.getElementById('composeBodyHtml')?.value || '');
+        }
+        const el = document.getElementById('composeBody');
+        return el ? (el.innerText || el.textContent || '') : '';
+    }
+
+    function setComposeBodyHtml(html) {
+        const val = String(html || '');
+        const visualEl = document.getElementById('composeBody');
+        const htmlEl = document.getElementById('composeBodyHtml');
+        if (visualEl) visualEl.innerHTML = val;
+        if (htmlEl) htmlEl.value = val;
+    }
+
+    function toggleComposeHtmlMode(forceHtml) {
+        const visualEl = document.getElementById('composeBody');
+        const htmlEl = document.getElementById('composeBodyHtml');
+        const visualCtrls = document.getElementById('composeVisualControls');
+        const htmlHint = document.getElementById('composeHtmlModeHint');
+        const btn = document.getElementById('composeHtmlModeBtn');
+        if (!visualEl || !htmlEl) return;
+
+        const nextMode = typeof forceHtml === 'boolean' ? forceHtml : !__composeHtmlMode;
+        if (nextMode === __composeHtmlMode) return;
+
+        if (nextMode) {
+            // 可视化 -> HTML 源码模式
+            if (typeof selectComposeImg === 'function') selectComposeImg(null);
+            if (typeof clearSavedComposeHighlight === 'function') clearSavedComposeHighlight();
+            htmlEl.value = visualEl.innerHTML;
+            visualEl.style.display = 'none';
+            htmlEl.style.display = 'block';
+            if (visualCtrls) visualCtrls.style.display = 'none';
+            if (htmlHint) htmlHint.style.display = 'inline';
+            if (btn) {
+                btn.textContent = '可视化预览';
+                btn.style.background = 'var(--primary, #4f46e5)';
+                btn.style.color = '#ffffff';
+                btn.style.borderColor = 'var(--primary, #4f46e5)';
+            }
+            __composeHtmlMode = true;
+            htmlEl.focus();
+        } else {
+            // HTML 源码模式 -> 可视化预览
+            visualEl.innerHTML = htmlEl.value;
+            htmlEl.style.display = 'none';
+            visualEl.style.display = 'block';
+            if (visualCtrls) visualCtrls.style.display = 'inline-flex';
+            if (htmlHint) htmlHint.style.display = 'none';
+            if (btn) {
+                btn.textContent = '</> HTML';
+                btn.style.background = '';
+                btn.style.color = '';
+                btn.style.borderColor = '';
+            }
+            __composeHtmlMode = false;
+            visualEl.focus();
+        }
+    }
+
     async function sendEmail() {
         const to = document.getElementById('composeTo').value;
         const cc = document.getElementById('composeCc').value;
         const subject = document.getElementById('composeSubject').value;
-        const composeBodyEl = document.getElementById('composeBody');
-        const htmlBody = composeBodyEl.innerHTML;
-        const body = composeBodyEl.innerText || composeBodyEl.textContent;
+        const htmlBody = getComposeBodyHtml();
+        const body = getComposeBodyPlainText();
 
         if (!to || !subject) {
             showToast('请填写收件人和主题', 'warning');
@@ -8996,11 +9084,13 @@
         const subject = (document.getElementById('composeSubject')?.value || '').trim();
         const to = (document.getElementById('composeTo')?.value || '').trim();
         const cc = (document.getElementById('composeCc')?.value || '').trim();
-        const curHtml = document.getElementById('composeBody')?.innerHTML || '';
+        const curHtml = getComposeBodyHtml();
         const toChanged = to !== composeInitialTo;
         const ccChanged = cc !== composeInitialCc;
         const subjectChanged = subject !== composeInitialSubject;
-        const bodyChanged = _normalizeComposeBodyForDiff(curHtml) !== _normalizeComposeBodyForDiff(composeInitialBodyHtml);
+        const bodyChanged = __composeHtmlMode
+            ? (curHtml.trim() !== String(composeInitialBodyHtml || '').trim())
+            : (_normalizeComposeBodyForDiff(curHtml) !== _normalizeComposeBodyForDiff(composeInitialBodyHtml));
         const attChanged = (selectedFiles ? selectedFiles.length : 0) !== composeInitialAttCount;
         // 规则1：相对打开时没有任何字段/正文/附件改动（含未修改的新邮件、回复、转发、草稿），不保存草稿
         if (!toChanged && !ccChanged && !subjectChanged && !bodyChanged && !attChanged) return false;
@@ -9019,9 +9109,8 @@
         const to = document.getElementById('composeTo').value;
         const cc = document.getElementById('composeCc').value;
         const subject = document.getElementById('composeSubject').value;
-        const composeBodyEl = document.getElementById('composeBody');
-        const htmlBody = composeBodyEl.innerHTML;
-        const body = composeBodyEl.innerText || composeBodyEl.textContent;
+        const htmlBody = getComposeBodyHtml();
+        const body = getComposeBodyPlainText();
         const draftIdToReuse = editingDraftId || null;
 
         if (!hasComposeDraftContent()) {
@@ -9105,9 +9194,9 @@
                 }
                 document.getElementById('composeSubject').value = draft.subject || '';
                 if (draft.html_content && draft.html_content.trim()) {
-                    document.getElementById('composeBody').innerHTML = draft.html_content;
+                    setComposeBodyHtml(draft.html_content);
                 } else {
-                    document.getElementById('composeBody').innerHTML = buildSignatureStyledHtml(draft.content || '', false);
+                    setComposeBodyHtml(buildSignatureStyledHtml(draft.content || '', false));
                 }
 
                 // 恢复草稿附件到 selectedFiles
@@ -9135,9 +9224,8 @@
                 composeInitialTo = (document.getElementById('composeTo')?.value || '').trim();
                 composeInitialCc = (document.getElementById('composeCc')?.value || '').trim();
                 composeInitialSubject = (document.getElementById('composeSubject')?.value || '').trim();
-                composeInitialBodyHtml = document.getElementById('composeBody')?.innerHTML || '';
+                composeInitialBodyHtml = getComposeBodyHtml();
                 composeInitialAttCount = selectedFiles ? selectedFiles.length : 0;
-                composeInitialBodyHtml = document.getElementById('composeBody').innerHTML;
             }
         } catch (error) {
             console.error('Open draft error:', error);
@@ -10723,8 +10811,7 @@
         // Wait a bit for the panel to open
         setTimeout(() => {
             // Insert the suggested reply at the beginning of the compose body
-            const composeBody = document.getElementById('composeBody');
-            const currentContent = composeBody.innerHTML || '';
+            const currentContent = getComposeBodyHtml();
 
             // Escape HTML and convert newlines to <br>
             const escapedSuggestion = suggestion
@@ -10734,7 +10821,7 @@
                 .replace(/\n/g, '<br>');
             const suggestionHtml = `<div style="margin-bottom: 15px;">${escapedSuggestion}</div>`;
 
-            composeBody.innerHTML = suggestionHtml + currentContent;
+            setComposeBodyHtml(suggestionHtml + currentContent);
             showToast('已插入回复建议', 'success');
         }, 100);
     }
@@ -12262,7 +12349,9 @@
             content = cachedSignature || '';
         }
 
-        composeBodyEl.innerHTML = content;
+        // 重置为可视化模式并同步双区内容
+        toggleComposeHtmlMode(false);
+        setComposeBodyHtml(content);
 
         // 回复/转发邮件时滚动到顶部
         if (htmlBody && htmlBody.trim()) {
@@ -12341,7 +12430,8 @@
         clearSavedComposeHighlight();
         if (typeof selectComposeImg === 'function') selectComposeImg(null);
         if (typeof closeMailAddrSuggest === 'function') closeMailAddrSuggest();
-        document.getElementById('composeBody').innerHTML = '';
+        toggleComposeHtmlMode(false);
+        setComposeBodyHtml('');
 
         if (isClosingDuringSendCountdown) {
             showToast('写信窗口已关闭，邮件将继续在后台发送', 'info');
@@ -12387,9 +12477,8 @@
                 const to = document.getElementById('composeTo')?.value || '';
                 const cc = document.getElementById('composeCc')?.value || '';
                 const subject = document.getElementById('composeSubject')?.value || '';
-                const composeBodyEl = document.getElementById('composeBody');
-                const htmlBody = composeBodyEl?.innerHTML || '';
-                const body = composeBodyEl?.innerText || composeBodyEl?.textContent || '';
+                const htmlBody = getComposeBodyHtml();
+                const body = getComposeBodyPlainText();
                 fetch('/api/mail/draft', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -13573,16 +13662,17 @@
             const groupSelect = document.getElementById('taskGroups');
             const groupIds = Array.from(groupSelect.selectedOptions).map(o => o.value);
             const subject = document.getElementById('taskSubject').value.trim();
-            // 获取HTML内容（现在是contenteditable div）
-            const bodyEl = document.getElementById('taskBody');
-            const body = bodyEl.innerHTML.trim();
+            // 获取HTML内容（兼容可视化与HTML源码模式，源码模式原样提交不改写）
+            const body = EmailTaskEditor.getBodyHtml().trim();
+            const bodyText = body.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+            const hasRichHtml = /<(img|table|svg|hr|iframe|a\b)/i.test(body);
             // 已移除发送时间段限制，任意时间均可发送
 
             if (!taskName) { alert('请输入任务名称'); return; }
             if (!accountId) { alert('请选择发件人账号'); return; }
             if (groupIds.length === 0) { alert('请选择至少一个联系人组'); return; }
             if (!subject) { alert('请输入邮件主题'); return; }
-            if (!body) { alert('请输入邮件内容'); return; }
+            if (!bodyText && !hasRichHtml) { alert('请输入邮件内容'); return; }
 
             // 已移除"有任务在跑时禁止创建"的检查 (2026-06-19)
 
@@ -13604,7 +13694,8 @@
                     // 清空表单
                     document.getElementById('taskName').value = '';
                     document.getElementById('taskSubject').value = '';
-                    document.getElementById('taskBody').value = '';
+                    EmailTaskEditor.toggleHtmlMode(false);
+                    EmailTaskEditor.setBodyHtml('');
                     this.loadActiveTask();
                     this.loadTaskHistory();
                 } else {
@@ -13898,10 +13989,80 @@
         }
     };
 
-    // EmailTaskEditor - 邮件编辑器辅助
+    // EmailTaskEditor - 邮件编辑器辅助（支持可视化 / HTML 源码切换）
     const EmailTaskEditor = {
+        htmlMode: false,
+
+        getBodyHtml() {
+            if (this.htmlMode) {
+                return document.getElementById('taskBodyHtml')?.value || '';
+            }
+            return document.getElementById('taskBody')?.innerHTML || '';
+        },
+
+        setBodyHtml(html) {
+            const val = String(html || '');
+            const vEl = document.getElementById('taskBody');
+            const hEl = document.getElementById('taskBodyHtml');
+            if (vEl) vEl.innerHTML = val;
+            if (hEl) hEl.value = val;
+        },
+
+        toggleHtmlMode(forceHtml) {
+            const visualEl = document.getElementById('taskBody');
+            const htmlEl = document.getElementById('taskBodyHtml');
+            const visualCtrls = document.getElementById('mailTaskVisualControls');
+            const htmlHint = document.getElementById('mailTaskHtmlModeHint');
+            const btn = document.getElementById('mailTaskHtmlModeBtn');
+            if (!visualEl || !htmlEl) return;
+
+            const nextMode = typeof forceHtml === 'boolean' ? forceHtml : !this.htmlMode;
+            if (nextMode === this.htmlMode) return;
+
+            if (nextMode) {
+                htmlEl.value = visualEl.innerHTML;
+                visualEl.style.display = 'none';
+                htmlEl.style.display = 'block';
+                if (visualCtrls) visualCtrls.style.display = 'none';
+                if (htmlHint) htmlHint.style.display = 'inline';
+                if (btn) {
+                    btn.textContent = '可视化预览';
+                    btn.style.background = 'var(--primary, #4f46e5)';
+                    btn.style.color = '#ffffff';
+                    btn.style.borderColor = 'var(--primary, #4f46e5)';
+                }
+                this.htmlMode = true;
+                htmlEl.focus();
+            } else {
+                visualEl.innerHTML = htmlEl.value;
+                htmlEl.style.display = 'none';
+                visualEl.style.display = 'block';
+                if (visualCtrls) visualCtrls.style.display = 'flex';
+                if (htmlHint) htmlHint.style.display = 'none';
+                if (btn) {
+                    btn.textContent = '</> HTML';
+                    btn.style.background = 'var(--bg-main)';
+                    btn.style.color = 'var(--text-main)';
+                    btn.style.borderColor = 'var(--border)';
+                }
+                this.htmlMode = false;
+                visualEl.focus();
+            }
+        },
+
+        _insertAtTextarea(textarea, text) {
+            if (!textarea) return;
+            const start = textarea.selectionStart ?? textarea.value.length;
+            const end = textarea.selectionEnd ?? textarea.value.length;
+            textarea.value = textarea.value.slice(0, start) + text + textarea.value.slice(end);
+            const pos = start + text.length;
+            textarea.focus();
+            textarea.setSelectionRange(pos, pos);
+        },
+
         // 富文本编辑命令
         execCmd(command, value = null) {
+            if (this.htmlMode) return;
             document.getElementById('taskBody').focus();
             document.execCommand(command, false, value);
         },
@@ -13923,6 +14084,10 @@
         },
 
         insertPlaceholder(text) {
+            if (this.htmlMode) {
+                this._insertAtTextarea(document.getElementById('taskBodyHtml'), text);
+                return;
+            }
             const editor = document.getElementById('taskBody');
             editor.focus();
             // 使用execCommand插入文本
@@ -13937,6 +14102,12 @@
                     const data = await response.json();
                     const signature = data.signature || '';
                     if (signature) {
+                        if (this.htmlMode) {
+                            const htmlEl = document.getElementById('taskBodyHtml');
+                            const prefix = htmlEl && htmlEl.value ? '\n<br><br>\n' : '';
+                            this._insertAtTextarea(htmlEl, prefix + signature);
+                            return;
+                        }
                         const editor = document.getElementById('taskBody');
                         editor.focus();
                         // 在末尾插入签名
@@ -13957,7 +14128,7 @@
 
         preview() {
             const subject = document.getElementById('taskSubject').value;
-            const bodyHtml = document.getElementById('taskBody').innerHTML;
+            const bodyHtml = this.getBodyHtml();
             // 创建预览弹窗
             const previewId = 'emailPreviewOverlay_' + Date.now();
             const previewHtml = `
