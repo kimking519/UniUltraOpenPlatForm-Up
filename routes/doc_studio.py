@@ -48,15 +48,36 @@ def create_doc_studio_router(templates, login_required):
         curr = currency.strip().upper() if currency else None
         src = (source or "blank").strip().lower()
 
-        if src == "offer" and id_list:
-            payload = build_doc_payload_from_offers(id_list, doc_type=norm_mode, currency=curr)
-        elif src == "order_manager" and id_list:
-            payload = build_doc_payload_from_managers(id_list, doc_type=norm_mode, currency=curr)
-        elif src == "buy" and id_list:
-            po_mode = norm_mode if norm_mode.startswith("PO_") else "PO_STANDARD"
-            payload = build_po_payload_from_buys(id_list, po_variant=po_mode)
-        else:
-            payload = build_empty_payload(doc_type=norm_mode, currency=curr or "KRW")
+        try:
+            if src == "offer" and id_list:
+                payload = build_doc_payload_from_offers(id_list, doc_type=norm_mode, currency=curr)
+            elif src == "order_manager" and id_list:
+                payload = build_doc_payload_from_managers(
+                    id_list,
+                    doc_type=norm_mode,
+                    currency=curr,
+                    ship_notice=ship_notice,
+                )
+            elif src == "buy" and id_list:
+                po_mode = norm_mode if norm_mode.startswith("PO_") else "PO_STANDARD"
+                payload = build_po_payload_from_buys(id_list, po_variant=po_mode)
+            else:
+                payload = build_empty_payload(doc_type=norm_mode, currency=curr or "KRW")
+        except ValueError as e:
+            from html import escape as _html_esc
+            msg = _html_esc(str(e))
+            err_html = f"""<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>无法生成单据</title>
+<style>
+  body{{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F1F5F9;font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:#0F172A;}}
+  .card{{max-width:520px;background:#fff;border:1px solid #FECACA;border-top:4px solid #DC2626;border-radius:10px;padding:28px 32px;box-shadow:0 12px 32px rgba(15,23,42,.08);}}
+  h2{{margin:0 0 12px;font-size:18px;color:#B91C1C;}}
+  p{{margin:0 0 20px;font-size:14px;line-height:1.7;color:#334155;}}
+  button{{padding:8px 18px;border:none;border-radius:6px;background:#0F172A;color:#fff;font-size:13.5px;cursor:pointer;}}
+  button:hover{{background:#1E293B;}}
+</style></head>
+<body><div class="card"><h2>无法生成单据</h2><p>{msg}</p><button onclick="window.close()">关闭窗口</button></div></body></html>"""
+            return HTMLResponse(content=err_html, status_code=400)
 
         if ship_notice:
             payload["ship_notice"] = ship_notice.strip().lower()
@@ -103,6 +124,7 @@ def create_doc_studio_router(templates, login_required):
         entity_name = str(data.get("entity_name") or "Unknown")
         doc_no = str(data.get("doc_no") or "")
         date_str = str(data.get("date") or "")
+        currency = str(data.get("currency") or "KRW").strip().upper()
         attach_to_order = bool(data.get("attach_to_order"))
         attach_manager_ids = data.get("manager_ids") if attach_to_order else None
 
@@ -115,6 +137,7 @@ def create_doc_studio_router(templates, login_required):
                 doc_no=doc_no,
                 date_str=date_str,
                 attach_manager_ids=attach_manager_ids,
+                currency=currency,
             )
             pdf_path = res["pdf_path"]
             return {
@@ -162,11 +185,14 @@ def create_doc_studio_router(templates, login_required):
         path = str(data.get("path") or "").strip()
         if not path or not _is_under_archive_root(path, AUTO_ARCHIVE_ROOT):
             return {"success": False, "message": "无效的归档路径"}
-        if os.path.isfile(path):
-            subprocess.Popen(["explorer", f"/select,{os.path.abspath(path)}"])
+        norm_path = os.path.normpath(os.path.abspath(path)).replace('"', "")
+        if os.path.isfile(norm_path):
+            # Windows explorer.exe 要求 /select, 在引号外；传入 list 时若路径含空格（如 PROFORMA INVOICE_...）
+            # Python list2cmdline 会把 "/select,..." 整体加引号，导致 explorer 回退打开「文档」目录
+            subprocess.Popen(f'explorer.exe /select,"{norm_path}"')
             return {"success": True}
-        if os.path.isdir(path):
-            subprocess.Popen(["explorer", os.path.abspath(path)])
+        if os.path.isdir(norm_path):
+            subprocess.Popen(["explorer.exe", norm_path])
             return {"success": True}
         return {"success": False, "message": "目录或文件不存在"}
 
@@ -190,9 +216,22 @@ def create_doc_studio_router(templates, login_required):
         entity_name = str(data.get("entity_name") or "Unknown")
         doc_no = str(data.get("doc_no") or "")
         date_str = str(data.get("date") or "")
+        currency = str(data.get("currency") or "KRW").strip().upper()
         attach_to_order = bool(data.get("attach_to_order"))
 
         def _run() -> dict:
+            from Sills.db_order_manager import get_manager_by_id
+            from Sills.shipping_mail import validate_shipping_notice_managers
+
+            selected_mgrs = []
+            for mid in manager_ids:
+                mgr = get_manager_by_id(str(mid).strip())
+                if mgr:
+                    selected_mgrs.append(mgr)
+            err_msg = validate_shipping_notice_managers(selected_mgrs)
+            if err_msg:
+                return {"success": False, "message": err_msg}
+
             ci_pdf_path = ""
             ci_file_name = ""
             ci_size = 0
@@ -205,6 +244,7 @@ def create_doc_studio_router(templates, login_required):
                     doc_no=doc_no,
                     date_str=date_str,
                     attach_manager_ids=manager_ids if attach_to_order else None,
+                    currency=currency,
                 )
                 ci_pdf_path = exp.get("pdf_path") or ""
                 ci_file_name = exp.get("file_name") or ""
