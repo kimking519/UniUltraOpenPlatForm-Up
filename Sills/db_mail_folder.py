@@ -424,7 +424,7 @@ def get_mails_by_folder(folder_id: int, page: int = 1, limit: int = 20,
     count_params = [folder_id]
 
     # 列表视图只查询必要字段，避免加载大字段
-    select_fields = "id, subject, from_addr, from_name, to_addr, received_at, sent_at, is_sent, is_read, message_id, account_id, folder_id, created_at, LEFT(COALESCE(content, ''), 4000) AS content_preview"
+    select_fields = "id, subject, from_addr, from_name, to_addr, received_at, sent_at, is_sent, is_read, message_id, account_id, folder_id, created_at, LEFT(COALESCE(content, ''), 1000) AS content_preview"
 
     query = f"SELECT {select_fields} FROM uni_mail WHERE folder_id = ? AND is_sent = 0 AND is_deleted = 0"
     count_query = "SELECT COUNT(*) FROM uni_mail WHERE folder_id = ? AND is_sent = 0 AND is_deleted = 0"

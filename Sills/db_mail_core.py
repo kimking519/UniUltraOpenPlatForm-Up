@@ -181,7 +181,7 @@ def get_mail_list(page: int = 1, limit: int = 20, is_sent: int = 0,
     select_fields = (
         "m.id, m.subject, m.from_addr, m.from_name, m.to_addr, m.cc_addr, m.received_at, m.sent_at, "
         "m.is_sent, m.is_read, m.message_id, m.account_id, m.folder_id, m.cli_id, "
-        "LEFT(COALESCE(m.content, ''), 4000) AS content_preview, "
+        "LEFT(COALESCE(m.content, ''), 1000) AS content_preview, "
         "COALESCE(c.cli_name, '') AS cli_name, COALESCE(c.cli_full_name, '') AS cli_full_name"
     )
 
@@ -713,7 +713,7 @@ def get_trash_list(page: int = 1, limit: int = 20, search: str = None, account_i
     count_params = []
 
     # 列表视图只查询必要字段，避免加载大字段
-    select_fields = "id, subject, from_addr, from_name, to_addr, received_at, sent_at, is_sent, is_read, message_id, account_id, folder_id, deleted_at, LEFT(COALESCE(content, ''), 4000) AS content_preview"
+    select_fields = "id, subject, from_addr, from_name, to_addr, received_at, sent_at, is_sent, is_read, message_id, account_id, folder_id, deleted_at, LEFT(COALESCE(content, ''), 1000) AS content_preview"
 
     query = f"SELECT {select_fields} FROM uni_mail WHERE is_deleted = 1"
     count_query = "SELECT COUNT(*) FROM uni_mail WHERE is_deleted = 1"
@@ -1303,6 +1303,47 @@ def save_draft(mail_data: Dict[str, Any]) -> int:
         return cursor.lastrowid
 
 
+def get_mail_folder_counts(account_id: int = None) -> Dict[str, int]:
+    """单条 SQL 一次聚合返回草稿箱、回收站、黑名单、垃圾邮件四个文件夹数量，避免切换文件夹触发 4 次完整分页查询。"""
+    from Sills.db_mail_folder import get_or_create_spam_folder
+
+    spam_folder_id = get_or_create_spam_folder(account_id)
+    with get_db_connection() as conn:
+        if account_id is not None:
+            row = conn.execute(
+                """
+                SELECT
+                    SUM(CASE WHEN is_deleted = 1 THEN 1 ELSE 0 END) AS trash_cnt,
+                    SUM(CASE WHEN is_draft = 1 AND is_deleted = 0 AND account_id = ? THEN 1 ELSE 0 END) AS draft_cnt,
+                    SUM(CASE WHEN is_blacklisted = 1 AND is_deleted = 0 AND account_id = ? THEN 1 ELSE 0 END) AS black_cnt,
+                    SUM(CASE WHEN folder_id = ? AND is_deleted = 0 THEN 1 ELSE 0 END) AS spam_cnt
+                FROM uni_mail
+                """,
+                (account_id, account_id, spam_folder_id),
+            ).fetchone()
+        else:
+            row = conn.execute(
+                """
+                SELECT
+                    SUM(CASE WHEN is_deleted = 1 THEN 1 ELSE 0 END) AS trash_cnt,
+                    SUM(CASE WHEN is_draft = 1 AND is_deleted = 0 THEN 1 ELSE 0 END) AS draft_cnt,
+                    SUM(CASE WHEN is_blacklisted = 1 AND is_deleted = 0 THEN 1 ELSE 0 END) AS black_cnt,
+                    SUM(CASE WHEN folder_id = ? AND is_deleted = 0 THEN 1 ELSE 0 END) AS spam_cnt
+                FROM uni_mail
+                """,
+                (spam_folder_id,),
+            ).fetchone()
+    if not row:
+        return {"trash": 0, "draft": 0, "blacklisted": 0, "spam": 0}
+    d = dict(row)
+    return {
+        "trash": int(d.get("trash_cnt") or 0),
+        "draft": int(d.get("draft_cnt") or 0),
+        "blacklisted": int(d.get("black_cnt") or 0),
+        "spam": int(d.get("spam_cnt") or 0),
+    }
+
+
 def get_draft_list(page: int = 1, limit: int = 20, search: str = None, account_id: int = None,
                    include_content: bool = False) -> Dict[str, Any]:
     """
@@ -1313,7 +1354,7 @@ def get_draft_list(page: int = 1, limit: int = 20, search: str = None, account_i
     count_params = []
 
     # 列表视图只查询必要字段，避免加载大字段
-    select_fields = "id, subject, from_addr, from_name, to_addr, received_at, sent_at, is_sent, is_read, message_id, account_id, folder_id, created_at, LEFT(COALESCE(content, ''), 4000) AS content_preview"
+    select_fields = "id, subject, from_addr, from_name, to_addr, received_at, sent_at, is_sent, is_read, message_id, account_id, folder_id, created_at, LEFT(COALESCE(content, ''), 1000) AS content_preview"
 
     query = f"SELECT {select_fields} FROM uni_mail WHERE is_draft = 1 AND is_deleted = 0"
     count_query = "SELECT COUNT(*) FROM uni_mail WHERE is_draft = 1 AND is_deleted = 0"

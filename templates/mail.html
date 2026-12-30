@@ -1402,6 +1402,9 @@
         height: auto;
         cursor: pointer;
     }
+    #composeBody a[href] {
+        cursor: pointer;
+    }
     #composeBody img.compose-img-selected {
         outline: 2px solid #3b82f6;
         outline-offset: 2px;
@@ -5117,15 +5120,36 @@
             pageSizeSelect.value = String(pageSize);
         }
 
+        let initialDraftId = null;
+        try {
+            const urlDraftId = new URLSearchParams(window.location.search).get('draft_id');
+            if (urlDraftId && /^\d+$/.test(urlDraftId)) {
+                initialDraftId = parseInt(urlDraftId, 10);
+            }
+        } catch (e) {}
+
         loadInboxCount();
         loadMailCustomerOptions();
-        loadEmails();
+        if (initialDraftId) {
+            // 直接以草稿箱为初始文件夹，避免先多拉一次收件箱再切草稿箱
+            currentFolder = 'draft';
+            document.querySelectorAll('.folder-item').forEach(el => el.classList.remove('active'));
+            const draftEl = document.querySelector('[data-folder="draft"]');
+            if (draftEl) draftEl.classList.add('active');
+            if (typeof updateClearFolderButton === 'function') updateClearFolderButton();
+            loadEmails({ fromSwitch: true });
+            setTimeout(() => {
+                if (typeof openDraft === 'function') openDraft(initialDraftId);
+            }, 120);
+        } else {
+            loadEmails();
+        }
+        loadFolderCounts();
         loadClients();
         loadOrders();
         loadSettings();
         loadCustomFolders(); // 加载自定义文件夹
         checkSyncProgress(); // 恢复同步进度
-        loadSpamCount(); // 加载垃圾邮件计数
         initComposePanelDrag();
         initComposePanelResize();
         initDragDropAttachments();
@@ -5139,6 +5163,24 @@
                 if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                     e.preventDefault();
                     if (typeof sendEmail === 'function') sendEmail();
+                }
+            });
+        }
+
+        // 草稿/写信富文本编辑区支持直接左键单击超链接打开网页（不污染邮件 HTML；按住 Alt+单击可编辑链接文字）
+        const composeBodyLinkEl = document.getElementById('composeBody');
+        if (composeBodyLinkEl) {
+            composeBodyLinkEl.addEventListener('click', (e) => {
+                if (e.altKey) return;
+                const sel = window.getSelection && window.getSelection();
+                if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
+                const a = e.target.closest('a[href]');
+                if (!a) return;
+                const href = (a.getAttribute('href') || '').trim();
+                if (/^(https?:\/\/|mailto:)/i.test(href)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    window.open(href, '_blank', 'noopener');
                 }
             });
         }
@@ -5733,115 +5775,128 @@
         return full || name || '';
     }
 
-    // Load emails
-    async function loadEmails() {
+    // 邮件列表切换性能优化：AbortController 防竞态 + 文件夹首屏缓存(0ms秒切) + 单请求聚合徽标计数
+    let _mailLoadController = null;
+    let _mailLoadSeq = 0;
+    const _mailFolderListCache = new Map();
+    let _folderCountsTimer = null;
+
+    function _setFolderBadgeCount(id, count) {
+        const badge = document.getElementById(id);
+        if (!badge) return;
+        const n = Number(count || 0);
+        if (n > 0) {
+            badge.textContent = n > 99 ? '99+' : String(n);
+            badge.style.display = 'inline';
+        } else {
+            badge.style.display = 'none';
+        }
+    }
+
+    function _updateCurrentFolderBadgeFromList(folder, totalCount, hasFilter) {
+        if (hasFilter) return;
+        if (folder === 'trash') _setFolderBadgeCount('trashBadge', totalCount);
+        else if (folder === 'draft') _setFolderBadgeCount('draftBadge', totalCount);
+        else if (folder === 'blacklisted') _setFolderBadgeCount('blacklistedBadge', totalCount);
+        else if (folder === 'spam') _setFolderBadgeCount('spamBadge', totalCount);
+    }
+
+    // Load emails（支持中止上一次未完成切换、缓存秒显并后台静默刷新）
+    async function loadEmails(options = {}) {
         const folder = currentFolder; // 'inbox', 'sent', 'draft', 'spam', 'blacklisted', or 'trash'
-        const search = document.getElementById('searchInput').value;
+        const search = (document.getElementById('searchInput')?.value || '').trim();
         const contentParam = mailIncludeContent ? '&include_content=true' : '';
+        const cliFilter = (folder === 'inbox' && selectedCliId) ? selectedCliId : '';
+        const cacheKey = `${folder}|p=${currentPage}|ps=${pageSize}|q=${search}|cli=${cliFilter}|ic=${mailIncludeContent ? 1 : 0}`;
+        const hasFilter = Boolean(search || cliFilter);
+
+        if (_mailLoadController) {
+            try { _mailLoadController.abort(); } catch (_) {}
+        }
+        const controller = new AbortController();
+        _mailLoadController = controller;
+        const mySeq = ++_mailLoadSeq;
+
+        // 命中缓存时立即 0ms 渲染（随后仍静默拉最新数据无缝刷新），未命中切换时立即给轻量加载态
+        const cached = !options.skipCache ? _mailFolderListCache.get(cacheKey) : null;
+        if (cached && options.fromSwitch) {
+            renderEmailList(cached.items || [], folder === 'trash', folder === 'draft', folder === 'blacklisted', folder === 'spam');
+            renderPagination(cached);
+            updateBadge(cached.total_count);
+            _updateCurrentFolderBadgeFromList(folder, cached.total_count, hasFilter);
+        } else if (options.fromSwitch) {
+            const listEl = document.getElementById('mailList');
+            if (listEl) {
+                listEl.innerHTML = `<div class="mail-empty" style="padding: 3rem 1rem; color: var(--text-muted);"><p style="margin:0;font-size:0.92rem;">正在加载${escapeHtml(getCurrentFolderLabel())}...</p></div>`;
+            }
+        }
+
+        let url = '';
+        if (folder === 'trash') {
+            url = `/api/mail/trash?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}${contentParam}`;
+        } else if (folder === 'draft') {
+            url = `/api/mail/draft?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}${contentParam}`;
+        } else if (folder === 'blacklisted') {
+            url = `/api/mail/blacklisted?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}${contentParam}`;
+        } else if (folder === 'spam') {
+            url = `/api/mail/spam?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}${contentParam}`;
+        } else {
+            const cliParam = cliFilter ? '&cli_id=' + encodeURIComponent(cliFilter) : '';
+            url = `/api/mail/list?folder=${folder}&page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}${cliParam}${contentParam}`;
+        }
 
         try {
-            let data;
-            if (folder === 'trash') {
-                // 加载回收站邮件
-                const response = await fetch(`/api/mail/trash?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}${contentParam}`);
-                data = await response.json();
-            } else if (folder === 'draft') {
-                // 加载草稿箱
-                const response = await fetch(`/api/mail/draft?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}${contentParam}`);
-                data = await response.json();
-            } else if (folder === 'blacklisted') {
-                // 加载黑名单邮件箱
-                const response = await fetch(`/api/mail/blacklisted?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}${contentParam}`);
-                data = await response.json();
-            } else if (folder === 'spam') {
-                // 加载垃圾邮件
-                const response = await fetch(`/api/mail/spam?page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}${contentParam}`);
-                data = await response.json();
-            } else {
-                const cliParam = (folder === 'inbox' && selectedCliId) ? '&cli_id=' + encodeURIComponent(selectedCliId) : '';
-                const response = await fetch(`/api/mail/list?folder=${folder}&page=${currentPage}&page_size=${pageSize}${search ? '&search=' + encodeURIComponent(search) : ''}${cliParam}${contentParam}`);
-                data = await response.json();
+            const response = await fetch(url, { signal: controller.signal });
+            const data = await response.json();
+            if (mySeq !== _mailLoadSeq || currentFolder !== folder) return;
+
+            if (!hasFilter && currentPage === 1) {
+                _mailFolderListCache.set(cacheKey, data);
+                if (_mailFolderListCache.size > 16) {
+                    const firstKey = _mailFolderListCache.keys().next().value;
+                    _mailFolderListCache.delete(firstKey);
+                }
             }
 
-            renderEmailList(data.items, folder === 'trash', folder === 'draft', folder === 'blacklisted', folder === 'spam');
+            renderEmailList(data.items || [], folder === 'trash', folder === 'draft', folder === 'blacklisted', folder === 'spam');
             renderPagination(data);
             updateBadge(data.total_count);
-            loadTrashCount();
-            loadDraftCount();
-            loadBlacklistedCount();
-            loadSpamCount();
+            _updateCurrentFolderBadgeFromList(folder, data.total_count, hasFilter);
         } catch (error) {
+            if (error && error.name === 'AbortError') return;
             console.error('Load emails error:', error);
         }
     }
 
-    // Load trash count
-    async function loadTrashCount() {
+    // 单请求一次刷新回收站/草稿箱/黑名单/垃圾邮件全部徽标（合并 120ms 防抖，杜绝 4 连发）
+    async function loadFolderCountsNow() {
         try {
-            const response = await fetch('/api/mail/trash?page=1&page_size=1');
+            const response = await fetch('/api/mail/folder-counts');
             const data = await response.json();
-            const badge = document.getElementById('trashBadge');
-            if (data.total_count > 0) {
-                badge.textContent = data.total_count > 99 ? '99+' : data.total_count;
-                badge.style.display = 'inline';
-            } else {
-                badge.style.display = 'none';
+            if (data && data.success) {
+                _setFolderBadgeCount('trashBadge', data.trash);
+                _setFolderBadgeCount('draftBadge', data.draft);
+                _setFolderBadgeCount('blacklistedBadge', data.blacklisted);
+                _setFolderBadgeCount('spamBadge', data.spam);
             }
         } catch (error) {
-            console.error('Load trash count error:', error);
+            console.error('Load folder counts error:', error);
         }
     }
 
-    // Load draft count
-    async function loadDraftCount() {
-        try {
-            const response = await fetch('/api/mail/draft?page=1&page_size=1');
-            const data = await response.json();
-            const badge = document.getElementById('draftBadge');
-            if (data.total_count > 0) {
-                badge.textContent = data.total_count > 99 ? '99+' : data.total_count;
-                badge.style.display = 'inline';
-            } else {
-                badge.style.display = 'none';
-            }
-        } catch (error) {
-            console.error('Load draft count error:', error);
-        }
+    function loadFolderCounts() {
+        if (_folderCountsTimer) clearTimeout(_folderCountsTimer);
+        _folderCountsTimer = setTimeout(() => {
+            _folderCountsTimer = null;
+            loadFolderCountsNow();
+        }, 100);
     }
 
-    // Load blacklisted count
-    async function loadBlacklistedCount() {
-        try {
-            const response = await fetch('/api/mail/blacklisted?page=1&page_size=1');
-            const data = await response.json();
-            const badge = document.getElementById('blacklistedBadge');
-            if (data.total_count > 0) {
-                badge.textContent = data.total_count > 99 ? '99+' : data.total_count;
-                badge.style.display = 'inline';
-            } else {
-                badge.style.display = 'none';
-            }
-        } catch (error) {
-            console.error('Load blacklisted count error:', error);
-        }
-    }
-
-    // Load spam count
-    async function loadSpamCount() {
-        try {
-            const response = await fetch('/api/mail/spam?page=1&page_size=1');
-            const data = await response.json();
-            const badge = document.getElementById('spamBadge');
-            if (data.total_count > 0) {
-                badge.textContent = data.total_count > 99 ? '99+' : data.total_count;
-                badge.style.display = 'inline';
-            } else {
-                badge.style.display = 'none';
-            }
-        } catch (error) {
-            console.error('Load spam count error:', error);
-        }
-    }
+    // 保留旧函数名兼容全页所有调用方，自动合并为 1 次聚合计数请求
+    function loadTrashCount() { loadFolderCounts(); }
+    function loadDraftCount() { loadFolderCounts(); }
+    function loadBlacklistedCount() { loadFolderCounts(); }
+    function loadSpamCount() { loadFolderCounts(); }
 
     // ============ 邮件时间分组（今日 / 这周 / 上周 / 之前） ============
     const MAIL_GROUP_DEFS = [
@@ -6655,7 +6710,7 @@
         if (activeEl) activeEl.classList.add('active');
 
         updateClearFolderButton();
-        loadEmails();
+        loadEmails({ fromSwitch: true });
     }
 
     // Go to page
@@ -15574,18 +15629,18 @@ function ensureMailReadStatusModal() {
     modal.id = 'mailReadStatusModal';
     modal.style.cssText = 'display:none;position:fixed;inset:0;z-index:3500;background:rgba(15,23,42,0.45);align-items:center;justify-content:center;padding:1rem;';
     modal.innerHTML = `
-      <div style="width:min(620px,94vw);max-height:80vh;display:flex;flex-direction:column;background:var(--card-bg,#ffffff);border:1px solid var(--border);border-radius:12px;box-shadow:0 20px 50px rgba(15,23,42,0.28);overflow:hidden;">
-        <div style="padding:0.9rem 1.2rem 0.6rem;display:flex;align-items:center;justify-content:space-between;">
-          <strong style="font-size:1rem;color:var(--text-main);">阅读状态</strong>
+      <div style="width:min(620px,94vw);max-height:80vh;display:flex;flex-direction:column;background:#ffffff;color:#0f172a;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 20px 50px rgba(15,23,42,0.28);overflow:hidden;">
+        <div style="padding:0.9rem 1.2rem 0.6rem;display:flex;align-items:center;justify-content:space-between;background:#ffffff;">
+          <strong style="font-size:1rem;color:#0f172a;">阅读状态</strong>
           <div style="display:flex;align-items:center;gap:0.65rem;">
-            <button type="button" onclick="refreshMailReadStatusModal()" title="刷新阅读状态" style="background:transparent;border:none;cursor:pointer;color:var(--text-muted);padding:4px;display:inline-flex;align-items:center;">
+            <button type="button" onclick="refreshMailReadStatusModal()" title="刷新阅读状态" style="background:transparent;border:none;cursor:pointer;color:#64748b;padding:4px;display:inline-flex;align-items:center;">
               <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
             </button>
-            <button type="button" onclick="closeMailReadStatusModal()" title="关闭" style="background:transparent;border:none;cursor:pointer;color:var(--text-muted);font-size:1.25rem;line-height:1;padding:2px 4px;">×</button>
+            <button type="button" onclick="closeMailReadStatusModal()" title="关闭" style="background:transparent;border:none;cursor:pointer;color:#64748b;font-size:1.25rem;line-height:1;padding:2px 4px;">×</button>
           </div>
         </div>
-        <div id="mailReadStatusTabs" style="display:flex;gap:1.35rem;padding:0 1.2rem;border-bottom:1px solid var(--border);font-size:0.86rem;"></div>
-        <div id="mailReadStatusList" style="padding:0.75rem 1.2rem 1.1rem;overflow-y:auto;display:flex;flex-direction:column;gap:0.7rem;min-height:180px;"></div>
+        <div id="mailReadStatusTabs" style="display:flex;gap:1.35rem;padding:0 1.2rem;border-bottom:1px solid #e2e8f0;background:#ffffff;font-size:0.86rem;"></div>
+        <div id="mailReadStatusList" style="padding:0.75rem 1.2rem 1.1rem;overflow-y:auto;display:flex;flex-direction:column;gap:0.7rem;min-height:180px;background:#ffffff;"></div>
       </div>`;
     modal.addEventListener('click', (e) => {
         if (e.target === modal) closeMailReadStatusModal();
@@ -15655,7 +15710,7 @@ function renderMailReadStatusModalContent(email) {
     ];
     tabsEl.innerHTML = tabs.map(t => {
         const act = t.key === __mailReadStatusTab;
-        return `<button type="button" onclick="switchMailReadStatusTab('${t.key}')" style="background:transparent;border:none;border-bottom:2px solid ${act ? '#3b82f6' : 'transparent'};padding:0.55rem 0.1rem;cursor:pointer;font-size:0.86rem;font-weight:${act ? '600' : '400'};color:${act ? '#3b82f6' : 'var(--text-muted)'};">${t.label}</button>`;
+        return `<button type="button" onclick="switchMailReadStatusTab('${t.key}')" style="background:transparent;border:none;border-bottom:2px solid ${act ? '#3b82f6' : 'transparent'};padding:0.55rem 0.1rem;cursor:pointer;font-size:0.86rem;font-weight:${act ? '600' : '400'};color:${act ? '#3b82f6' : '#64748b'};">${t.label}</button>`;
     }).join('');
 
     let shown = dets;
@@ -15664,7 +15719,7 @@ function renderMailReadStatusModalContent(email) {
     else if (__mailReadStatusTab === 'unknown') shown = unknownItems;
 
     if (!shown.length) {
-        listEl.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:2.2rem 0;font-size:0.84rem;">当前分类暂无收件人</div>`;
+        listEl.innerHTML = `<div style="text-align:center;color:#64748b;padding:2.2rem 0;font-size:0.84rem;">当前分类暂无收件人</div>`;
         return;
     }
 
@@ -15675,7 +15730,7 @@ function renderMailReadStatusModalContent(email) {
         let h = 0;
         for (let i = 0; i < d.email.length; i++) h = ((h << 5) - h + d.email.charCodeAt(i)) | 0;
         const bg = palette[Math.abs(h) % palette.length];
-        const roleTag = d.role === 'cc' ? '<span style="font-size:0.68rem;padding:1px 5px;border-radius:4px;background:rgba(148,163,184,0.16);color:var(--text-muted);margin-left:6px;">抄送</span>' : '';
+        const roleTag = d.role === 'cc' ? '<span style="font-size:0.68rem;padding:1px 5px;border-radius:4px;background:#f1f5f9;color:#475569;margin-left:6px;">抄送</span>' : '';
         let stColor = '#64748B', rightTxt = '状态未知';
         if (d.status === 'replied' || d.status === 'read') {
             stColor = '#10B981';
@@ -15687,19 +15742,19 @@ function renderMailReadStatusModalContent(email) {
             stColor = '#F59E0B';
             rightTxt = '邮件暂未被对方阅读';
         }
-        const timeStr = d.read_at ? `<div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">${escapeHtml(d.read_at)}</div>` : '';
+        const timeStr = d.read_at ? `<div style="font-size:0.72rem;color:#64748b;margin-top:2px;">${escapeHtml(d.read_at)}</div>` : '';
         return `
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.8rem;padding:0.45rem 0.25rem;border-bottom:1px solid rgba(148,163,184,0.12);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.8rem;padding:0.45rem 0.25rem;border-bottom:1px solid #f1f5f9;">
             <div style="display:flex;align-items:center;gap:0.75rem;min-width:0;">
               <div style="width:36px;height:36px;border-radius:50%;background:${bg};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.9rem;flex-shrink:0;">${escapeHtml(ch)}</div>
               <div style="min-width:0;">
-                <div style="font-size:0.88rem;font-weight:600;color:var(--text-main);display:flex;align-items:center;">${escapeHtml(displayName)}${roleTag}</div>
-                <div style="font-size:0.78rem;color:var(--text-muted);word-break:break-all;">${escapeHtml(d.email)}</div>
+                <div style="font-size:0.88rem;font-weight:600;color:#0f172a;display:flex;align-items:center;">${escapeHtml(displayName)}${roleTag}</div>
+                <div style="font-size:0.78rem;color:#64748b;word-break:break-all;">${escapeHtml(d.email)}</div>
                 <div style="font-size:0.76rem;color:${stColor};margin-top:2px;">${escapeHtml(d.status_label || rightTxt)}</div>
               </div>
             </div>
             <div style="text-align:right;flex-shrink:0;">
-              <div style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(rightTxt)}</div>
+              <div style="font-size:0.8rem;color:#475569;">${escapeHtml(rightTxt)}</div>
               ${timeStr}
             </div>
           </div>`;
