@@ -646,7 +646,8 @@
   display: none; align-items: center; justify-content: center; padding: 16px;
 }
 .ceo-settings-card {
-  width: 420px; max-width: 94vw; background: var(--card-bg, #fff); color: var(--text-main, #0f172a);
+  width: 520px; max-width: 94vw; max-height: 90vh; display: flex; flex-direction: column;
+  background: var(--card-bg, #fff); color: var(--text-main, #0f172a);
   border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 20px 50px rgba(15,23,42,0.22);
   overflow: hidden;
 }
@@ -654,7 +655,7 @@
   display: flex; align-items: center; justify-content: space-between;
   padding: 14px 18px; border-bottom: 1px solid var(--border);
 }
-.ceo-settings-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; font-size: 0.86rem; }
+.ceo-settings-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; font-size: 0.86rem; overflow-y: auto; max-height: 74vh; }
 .ceo-settings-foot {
   display: flex; justify-content: flex-end; gap: 8px;
   padding: 12px 18px; border-top: 1px solid var(--border); background: var(--bg-main);
@@ -912,6 +913,48 @@
           <div id="ceoImgStatsText" style="font-size:0.76rem;color:var(--text-muted);margin-top:2px;">加载中...</div>
         </div>
         <button type="button" class="cc-btn sm" id="ceoImgCleanupBtn" onclick="cleanupCeoImagesNow()">立即清理过期</button>
+      </div>
+
+      <div style="border-top:1px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <strong style="font-size:0.88rem;">🤖 飞书机器人（官方长连接）</strong>
+            <span id="feishuStatusBadge" style="font-size:0.72rem;padding:2px 8px;border-radius:999px;background:rgba(148,163,184,0.16);color:var(--text-muted);font-weight:600;">未启动</span>
+          </div>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;cursor:pointer;user-select:none;">
+            <input type="checkbox" id="feishuEnabledCb">
+            <span>启用长连接</span>
+          </label>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div>
+            <label style="display:block;font-size:0.76rem;font-weight:600;margin-bottom:4px;">App ID</label>
+            <input type="text" id="feishuAppId" class="cc-input" placeholder="cli_xxxxxxxxxx" style="width:100%;">
+          </div>
+          <div>
+            <label style="display:block;font-size:0.76rem;font-weight:600;margin-bottom:4px;">App Secret</label>
+            <input type="password" id="feishuAppSecret" class="cc-input" placeholder="留空或保留掩码不修改" style="width:100%;">
+          </div>
+        </div>
+
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+            <label style="font-size:0.76rem;font-weight:600;">董事长 OpenID 白名单（仅响应白名单消息）</label>
+            <button type="button" class="cc-btn sm" id="feishuBindLatestBtn" onclick="bindLatestFeishuUser()" title="先在飞书给机器人发一句话，再点此一键绑定">一键绑定最近消息</button>
+          </div>
+          <input type="text" id="feishuAllowedOpenIds" class="cc-input" placeholder="ou_xxxxxxxx（多个用逗号分隔）" style="width:100%;">
+          <div id="feishuStatusDetail" style="font-size:0.73rem;color:var(--text-muted);margin-top:4px;line-height:1.45;">
+            无需公网域名：保存并启用后，再去飞书后台「事件与回调」选择「使用长连接接收事件」并订阅 im.message.receive_v1 即可。
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="cc-btn sm primary" id="feishuTestConnBtn" onclick="testFeishuConnection()">⚡ 一键测试连通性</button>
+          <button type="button" class="cc-btn sm" id="feishuReconnectBtn" onclick="reconnectFeishuBot()">重新连接</button>
+          <button type="button" class="cc-btn sm" id="feishuTestPushBtn" onclick="testFeishuPush()">发送测试主动推送</button>
+        </div>
+        <div id="feishuTestResult" style="display:none;padding:8px 10px;border-radius:8px;font-size:0.76rem;line-height:1.55;white-space:pre-line;border:1px solid var(--border);background:var(--bg-main);"></div>
       </div>
     </div>
     <div class="ceo-settings-foot">
@@ -1244,6 +1287,6 @@
   </div>
 </div>
 
-<script src="/static/js/case_ceo_chat.js?v=20261226k"></script>
+<script src="/static/js/case_ceo_chat.js?v=20261230a"></script>
 <script src="/static/js/case_center.js?v=20261226k"></script>
 {% endblock %}

@@ -355,6 +355,48 @@
     }
   }
 
+  function renderFeishuSettingsState(cfg, st) {
+    const enabledCb = document.getElementById('feishuEnabledCb');
+    const appIdEl = document.getElementById('feishuAppId');
+    const secretEl = document.getElementById('feishuAppSecret');
+    const openIdsEl = document.getElementById('feishuAllowedOpenIds');
+    const badgeEl = document.getElementById('feishuStatusBadge');
+    const detailEl = document.getElementById('feishuStatusDetail');
+    if (cfg) {
+      if (enabledCb) enabledCb.checked = !!cfg.enabled;
+      if (appIdEl) appIdEl.value = cfg.app_id || '';
+      if (secretEl) secretEl.value = cfg.has_secret ? (cfg.app_secret_masked || '********') : '';
+      if (openIdsEl) openIdsEl.value = Array.isArray(cfg.allowed_open_ids) ? cfg.allowed_open_ids.join(', ') : '';
+    }
+    if (st && badgeEl) {
+      const s = st.status || 'stopped';
+      const labelMap = { running: '在线监听中', connecting: '连接中...', error: '连接异常', stopped: '未启动' };
+      const bgMap = {
+        running: 'rgba(16,185,129,0.16)',
+        connecting: 'rgba(245,158,11,0.16)',
+        error: 'rgba(239,68,68,0.16)',
+        stopped: 'rgba(148,163,184,0.16)',
+      };
+      const colorMap = { running: '#059669', connecting: '#d97706', error: '#dc2626', stopped: 'var(--text-muted)' };
+      badgeEl.textContent = labelMap[s] || s;
+      badgeEl.style.background = bgMap[s] || bgMap.stopped;
+      badgeEl.style.color = colorMap[s] || colorMap.stopped;
+    }
+    if (st && detailEl) {
+      const parts = [];
+      if (st.message) parts.push(`状态：${st.message}`);
+      if (st.connected_at) parts.push(`连接时间：${st.connected_at}`);
+      if (st.msg_received_count || st.msg_sent_count) {
+        parts.push(`收 ${st.msg_received_count || 0} / 发 ${st.msg_sent_count || 0}`);
+      }
+      if (st.last_seen_open_id) parts.push(`最近消息 OpenID：${st.last_seen_open_id}`);
+      if (st.last_error) parts.push(`最近错误：${st.last_error}`);
+      detailEl.textContent = parts.length
+        ? parts.join(' · ')
+        : '无需公网域名：保存并启用后，再去飞书后台「事件与回调」选择「使用长连接接收事件」并订阅 im.message.receive_v1 即可。';
+    }
+  }
+
   window.openCeoSettingsModal = async function () {
     const modal = document.getElementById('ceoSettingsModal');
     if (!modal) return;
@@ -362,12 +404,21 @@
     const statsEl = document.getElementById('ceoImgStatsText');
     if (statsEl) statsEl.textContent = '加载中...';
     try {
-      const r = await fetch('/api/operator/settings');
-      const d = await r.json();
+      const [r1, r2] = await Promise.all([
+        fetch('/api/operator/settings'),
+        fetch('/api/feishu/config').catch(() => null),
+      ]);
+      const d = await r1.json();
       if (d.success) {
         const sel = document.getElementById('ceoImgRetentionSel');
         if (sel) sel.value = String(d.retention_days ?? 30);
         if (statsEl) statsEl.textContent = `共 ${d.count || 0} 个附件，占用 ${d.total_mb || 0} MB`;
+      }
+      if (r2) {
+        const fd = await r2.json();
+        if (fd && fd.success) {
+          renderFeishuSettingsState(fd.config, fd.status);
+        }
       }
     } catch (e) {
       if (statsEl) statsEl.textContent = '加载失败';
@@ -383,23 +434,134 @@
     const sel = document.getElementById('ceoImgRetentionSel');
     const btn = document.getElementById('ceoSettingsSaveBtn');
     const days = parseInt(sel?.value ?? '30', 10);
+    const feishuPayload = {
+      enabled: !!document.getElementById('feishuEnabledCb')?.checked,
+      app_id: (document.getElementById('feishuAppId')?.value || '').trim(),
+      app_secret: (document.getElementById('feishuAppSecret')?.value || '').trim(),
+      allowed_open_ids: (document.getElementById('feishuAllowedOpenIds')?.value || '').trim(),
+    };
     if (btn) btn.disabled = true;
     try {
-      const r = await fetch('/api/operator/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ retention_days: days }),
-      });
-      const d = await r.json();
-      if (d.success) {
+      const [r1, r2] = await Promise.all([
+        fetch('/api/operator/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ retention_days: days }),
+        }),
+        fetch('/api/feishu/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(feishuPayload),
+        }),
+      ]);
+      const d1 = await r1.json();
+      const d2 = await r2.json();
+      if (d2 && d2.success) {
+        renderFeishuSettingsState(d2.config, d2.status);
+      }
+      if (d1.success && d2.success) {
         closeCeoSettingsModal();
       } else {
-        alert(d.message || '保存失败');
+        alert((!d1.success ? d1.message : '') || (!d2.success ? d2.message : '') || '保存失败');
       }
     } catch (e) {
       alert('保存失败：' + e.message);
     } finally {
       if (btn) btn.disabled = false;
+    }
+  };
+
+  function showFeishuFeedback(text, isError) {
+    const box = document.getElementById('feishuTestResult');
+    if (!box) return;
+    box.style.display = 'block';
+    box.textContent = text || '';
+    if (isError) {
+      box.style.borderColor = 'rgba(239,68,68,0.45)';
+      box.style.background = 'rgba(239,68,68,0.08)';
+      box.style.color = '#dc2626';
+    } else {
+      box.style.borderColor = 'rgba(16,185,129,0.45)';
+      box.style.background = 'rgba(16,185,129,0.08)';
+      box.style.color = '#047857';
+    }
+  }
+
+  window.testFeishuConnection = async function () {
+    const btn = document.getElementById('feishuTestConnBtn');
+    const appId = (document.getElementById('feishuAppId')?.value || '').trim();
+    const appSecret = (document.getElementById('feishuAppSecret')?.value || '').trim();
+    if (btn) { btn.disabled = true; btn.textContent = '测试中...'; }
+    showFeishuFeedback('正在校验飞书凭证与机器人状态...', false);
+    try {
+      const r = await fetch('/api/feishu/test-conn', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ app_id: appId, app_secret: appSecret }),
+      });
+      const d = await r.json();
+      if (d.status) renderFeishuSettingsState(null, d.status);
+      showFeishuFeedback(d.message || (d.success ? '连通性测试通过' : '测试失败'), !d.success);
+    } catch (e) {
+      showFeishuFeedback('测试请求失败：' + e.message, true);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '⚡ 一键测试连通性'; }
+    }
+  };
+
+  window.bindLatestFeishuUser = async function () {
+    const btn = document.getElementById('feishuBindLatestBtn');
+    if (btn) btn.disabled = true;
+    try {
+      const r = await fetch('/api/feishu/bind-latest', { method: 'POST' });
+      const d = await r.json();
+      if (d.success) {
+        renderFeishuSettingsState(d.config, d.status);
+        showFeishuFeedback('✅ ' + (d.message || '绑定成功'), false);
+      } else {
+        showFeishuFeedback('❌ ' + (d.message || '绑定失败'), true);
+      }
+    } catch (e) {
+      showFeishuFeedback('❌ 绑定失败：' + e.message, true);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  };
+
+  window.reconnectFeishuBot = async function () {
+    const btn = document.getElementById('feishuReconnectBtn');
+    if (btn) { btn.disabled = true; btn.textContent = '连接中...'; }
+    try {
+      const r = await fetch('/api/feishu/reconnect', { method: 'POST' });
+      const d = await r.json();
+      renderFeishuSettingsState(null, d.status);
+      showFeishuFeedback((d.success ? '✅ ' : '❌ ') + (d.message || (d.success ? '已重新启动长连接' : '重连失败')), !d.success);
+    } catch (e) {
+      showFeishuFeedback('❌ 重连失败：' + e.message, true);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '重新连接'; }
+    }
+  };
+
+  window.testFeishuPush = async function () {
+    const btn = document.getElementById('feishuTestPushBtn');
+    if (btn) { btn.disabled = true; btn.textContent = '发送中...'; }
+    showFeishuFeedback('正在向飞书发送测试主动推送...', false);
+    try {
+      const r = await fetch('/api/feishu/test-push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const d = await r.json();
+      showFeishuFeedback(
+        d.success ? '✅ 测试主动推送已成功发送到您的飞书！请查看飞书消息。' : ('❌ ' + (d.message || '发送失败')),
+        !d.success
+      );
+    } catch (e) {
+      showFeishuFeedback('❌ 发送失败：' + e.message, true);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '发送测试主动推送'; }
     }
   };
 
