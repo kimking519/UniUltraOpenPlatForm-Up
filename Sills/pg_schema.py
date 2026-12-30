@@ -245,6 +245,7 @@ CREATE TABLE IF NOT EXISTS uni_order_manager (
     is_finished INTEGER DEFAULT 0,
     paid_amount DOUBLE PRECISION DEFAULT 0,
     shipping_fee DOUBLE PRECISION DEFAULT 0,
+    customer_shipping_fee DOUBLE PRECISION DEFAULT 0, -- 客户邮费（当前订单币种，仅用于 PI/CI 生成）
     return_shipping_fee DOUBLE PRECISION DEFAULT 0, -- 退货邮费（人民币）
     refund_amount DOUBLE PRECISION DEFAULT 0,    -- 退款金额（订单币种原币金额，与订单货币单位一致）
     tracking_no TEXT,
@@ -650,6 +651,7 @@ ALTER TABLE uni_contact_group ADD COLUMN IF NOT EXISTS excluded_emails TEXT;
 
 -- 客户订单表添加总价(JPY)字段
 ALTER TABLE uni_order_manager ADD COLUMN IF NOT EXISTS total_price_jpy DOUBLE PRECISION DEFAULT 0;
+ALTER TABLE uni_order_manager ADD COLUMN IF NOT EXISTS customer_shipping_fee DOUBLE PRECISION DEFAULT 0;
 
 -- 邮件表添加关联客户ID字段（按 uni_cli.send_mail 自动关联）
 ALTER TABLE uni_mail ADD COLUMN IF NOT EXISTS cli_id TEXT DEFAULT NULL;

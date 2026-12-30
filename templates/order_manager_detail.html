@@ -900,7 +900,10 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
     {% set _ns_row.rmb = _ns_row.rmb + ((_o.total_price if _o.total_price is not none else (_o.offer_price_rmb or 0) * (_o.quoted_qty or 1)) | round(2)) %}
     {% set _ns_row.cost = _ns_row.cost + ((_o.cost_price_rmb or 0) * (_o.quoted_qty or 1)) | round(2) %}
 {% endfor %}
-{% set _orders_total_native = (_ns_row.sum | round(2)) %}
+{% set _orders_items_native = (_ns_row.sum | round(2)) %}
+{% set _cust_ship_fee = (manager.customer_shipping_fee or 0) | round(2) %}
+{% set _cust_ship_fx = _cust_ship_fee if _oc in ('KRW', 'USD', 'JPY') else 0 %}
+{% set _orders_total_native = ((_orders_items_native + _cust_ship_fx) | round(2)) %}
 {% set _orders_total_rmb = (_ns_row.rmb | round(2)) %}
 {% set _ship_fee = (manager.shipping_fee or 0) | round(2) %}
 {% set _return_ship = (manager.return_shipping_fee or 0) | round(2) %}
@@ -932,6 +935,11 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
     </div>
     <div class="om-header-right">
         <span class="om-edit-hint">提示：侧栏修改自动保存 · 明细字段双击可改</span>
+        <div style="display:inline-flex; gap:6px; align-items:center;">
+            <a href="/doc-studio?mode=PI&source=order_manager&ids={{ manager.manager_id }}" target="_blank" class="om-btn om-btn-outline om-btn-sm" title="在单据工作台预览并导出 PI PDF">生成 PI</a>
+            <a href="/doc-studio?mode=CI&source=order_manager&ids={{ manager.manager_id }}" target="_blank" class="om-btn om-btn-outline om-btn-sm" title="在单据工作台预览并导出 CI PDF">生成 CI</a>
+            <a href="/doc-studio?mode=COC&source=order_manager&ids={{ manager.manager_id }}" target="_blank" class="om-btn om-btn-outline om-btn-sm" title="在单据工作台预览并导出 COC 合格证 PDF">生成 COC</a>
+        </div>
         <a href="/order_manager" class="om-btn om-btn-outline om-back-btn">
         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
@@ -1077,8 +1085,15 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
                     <div class="om-info-row">
                         <span class="om-info-label">邮费</span>
                         <div class="om-input-group">
-                            <input type="number" id="shipping_fee" value="{{ manager.shipping_fee or 0 }}" step="0.01" oninput="recalcDetailDOM()" onchange="updateField('shipping_fee', this.value)" class="om-input-sm" title="邮费计入订单成本，修改时订单汇总实时变化">
+                            <input type="number" id="shipping_fee" value="{{ manager.shipping_fee or 0 }}" step="0.01" oninput="recalcDetailDOM()" onchange="updateField('shipping_fee', this.value)" class="om-input-sm" title="人民币邮费仅参与订单成本与利润计算，不参与 PI/CI 生成">
                             <span class="om-input-suffix">RMB</span>
+                        </div>
+                    </div>
+                    <div class="om-info-row">
+                        <span class="om-info-label">邮费({{ _oc }})</span>
+                        <div class="om-input-group">
+                            <input type="number" id="customer_shipping_fee" value="{{ manager.customer_shipping_fee or 0 }}" step="0.01" min="0" oninput="recalcDetailDOM()" onchange="updateField('customer_shipping_fee', this.value)" class="om-input-sm" title="订单外币邮费（{{ _oc }}），计入外币总报价与 PI/CI，不计入总价(RMB)与利润">
+                            <span class="om-input-suffix" id="customer_shipping_fee_currency">{{ _oc }}</span>
                         </div>
                     </div>
                     <div class="om-info-row">
@@ -1128,6 +1143,7 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
                     <select id="attachmentType" name="file_type" class="om-select-sm">
                         <option value="PI">PI (形式发票)</option>
                         <option value="CI">CI (商业发票)</option>
+                        <option value="COC">COC (合格证)</option>
                         <option value="快递截图">快递截图</option>
                         <option value="其他">其他</option>
                     </select>
@@ -1185,7 +1201,7 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
                     <div class="om-summary-item om-summary-highlight om-editable-kpi" {% if ledger_gap_info and ledger_gap_info.is_gap %}style="border-color:#F87171;background:#FEF2F2;"{% endif %} title="{% if ledger_gap_info and ledger_gap_info.is_gap %}{{ ledger_gap_tip }}{% else %}双击修改总报价（按比例分摊到各行对应币种单价）{% endif %}" ondblclick="editSummaryTotalPrice()">
                         <div class="om-kpi-top"><span class="om-summary-label">总报价 {% if ledger_gap_info and ledger_gap_info.is_gap %}<span title="{{ ledger_gap_tip }}" style="color:#DC2626;font-size:15px;cursor:help;">⚠</span>{% endif %}</span><span class="om-kpi-tag {% if ledger_gap_info and ledger_gap_info.is_gap %}primary" style="background:#FEE2E2;color:#B91C1C;">差额异常{% else %}primary">{% endif %}{{ _oc }}{% if not (ledger_gap_info and ledger_gap_info.is_gap) %} · 可改{% endif %}</span></div>
                         <span class="om-summary-value" id="summaryNativeTotal">{{ "{:,.2f}".format(_orders_total_native) }}</span>
-                        <div class="om-kpi-foot">币种 {{ _oc }} · 双击修改总额</div>
+                        <div class="om-kpi-foot" id="sumNativeFoot">{% if _cust_ship_fx > 0 %}明细 {{ "{:,.2f}".format(_orders_items_native) }} + 邮费 {{ "{:,.2f}".format(_cust_ship_fx) }} · 双击改总额{% else %}币种 {{ _oc }} · 双击修改总额{% endif %}</div>
                     </div>
                     <div class="om-summary-item">
                         <div class="om-kpi-top"><span class="om-summary-label">总成本 (RMB)</span><span class="om-kpi-tag">成本合计</span></div>
@@ -1527,7 +1543,7 @@ async function updateField(field, value) {
     const response = await fetch('/api/order_manager/update', { method: 'POST', body: formData });
     const result = await response.json();
     if (!result.success) { alert('更新失败: ' + result.message); }
-    else if (field === 'shipping_fee' || field === 'return_shipping_fee' || field === 'refund_amount') { recalcDetailDOM(); syncServerRecalc(); }
+    else if (field === 'shipping_fee' || field === 'customer_shipping_fee' || field === 'return_shipping_fee' || field === 'refund_amount') { recalcDetailDOM(); syncServerRecalc(); }
 }
 
 // ========== 双击编辑与实时汇总重算 ==========
@@ -1575,10 +1591,15 @@ function recalcDetailDOM() {
     const sumItemsCost = Math.round(sumCost * 100) / 100;
     const numInput = (id) => { const el = document.getElementById(id); return el ? (parseFloat(String(el.value).replace(/,/g, '')) || 0) : 0; };
     const shipFee = numInput('shipping_fee');
+    const custShipFee = Math.max(0, numInput('customer_shipping_fee'));
     const returnShipFee = numInput('return_shipping_fee');
     const refundAmt = numInput('refund_amount');
     sumCost = Math.round((sumItemsCost + shipFee + returnShipFee) * 100) / 100;
-    sumNative = Math.round(sumNative * 100) / 100;
+    const sumItemsNative = Math.round(sumNative * 100) / 100;
+    const custShipFx = (orderCurrencyLabel === 'KRW' || orderCurrencyLabel === 'USD' || orderCurrencyLabel === 'JPY') ? custShipFee : 0;
+    sumNative = Math.round((sumItemsNative + custShipFx) * 100) / 100;
+    if (orderCurrencyLabel === 'KRW') sumKrw = Math.round((sumKrw + custShipFee) * 100) / 100;
+    else if (orderCurrencyLabel === 'USD') sumUsd = Math.round((sumUsd + custShipFee) * 100) / 100;
     sumRmb = Math.round(sumRmb * 100) / 100;
     const refundRmb = Math.round(refundAmt * (typeof REFUND_TO_RMB_RATE === 'number' ? REFUND_TO_RMB_RATE : 1) * 100) / 100;
     const netRmb = Math.round(Math.max(0, sumRmb - refundRmb) * 100) / 100;
@@ -1586,6 +1607,9 @@ function recalcDetailDOM() {
 
     const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
     setTxt('summaryNativeTotal', fmtComma(sumNative));
+    setTxt('sumNativeFoot', custShipFx > 0
+        ? `明细 ${fmtComma(sumItemsNative)} + 邮费 ${fmtComma(custShipFx)} · 双击改总额`
+        : `币种 ${orderCurrencyLabel} · 双击修改总额`);
     setTxt('sumCostRmb', fmtComma(sumCost));
     let costParts = [`明细 ¥${fmtComma(sumItemsCost)}`, `邮费 ¥${fmtComma(shipFee)}`];
     if (returnShipFee > 0) costParts.push(`退邮 ¥${fmtComma(returnShipFee)}`);

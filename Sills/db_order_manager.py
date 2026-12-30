@@ -63,24 +63,30 @@ def get_manager_list(page=1, page_size=10, search_kw="", cli_id="", start_date="
         m.transaction_code = t.transaction_no
         OR (m.transaction_code IS NOT NULL AND m.transaction_code != '' AND LTRIM(m.transaction_code, '0') = LTRIM(t.transaction_no, '0'))
     )
-    WHERE (m.customer_order_no LIKE ? OR c.cli_name LIKE ?
-        OR EXISTS (
-            SELECT 1 FROM uni_order_manager_rel r2
-            JOIN uni_order uo ON uo.order_id = r2.order_id
-            JOIN uni_offer o ON o.offer_id = uo.offer_id
-            WHERE r2.manager_id = m.manager_id
-              AND (o.inquiry_mpn LIKE ? OR o.quoted_mpn LIKE ? OR uo.inquiry_mpn LIKE ?)
-        )
-        OR EXISTS (
-            SELECT 1 FROM uni_order_manager_rel r3
-            JOIN uni_order uo3 ON uo3.order_id = r3.order_id
-            JOIN uni_buy bu ON bu.order_id = uo3.order_id
-            WHERE r3.manager_id = m.manager_id AND bu.buy_mpn LIKE ?
-        )
-    )
+    WHERE 1=1
     """
     search_kw = (search_kw or "").strip()
-    params = [f"%{search_kw}%"] * 6
+    params = []
+    if search_kw:
+        kw_like = f"%{search_kw.lower()}%"
+        query += """
+        AND (LOWER(COALESCE(m.customer_order_no, '')) LIKE ? OR LOWER(COALESCE(c.cli_name, '')) LIKE ?
+            OR EXISTS (
+                SELECT 1 FROM uni_order_manager_rel r2
+                JOIN uni_order uo ON uo.order_id = r2.order_id
+                JOIN uni_offer o ON o.offer_id = uo.offer_id
+                WHERE r2.manager_id = m.manager_id
+                  AND (LOWER(COALESCE(o.inquiry_mpn, '')) LIKE ? OR LOWER(COALESCE(o.quoted_mpn, '')) LIKE ? OR LOWER(COALESCE(uo.inquiry_mpn, '')) LIKE ?)
+            )
+            OR EXISTS (
+                SELECT 1 FROM uni_order_manager_rel r3
+                JOIN uni_order uo3 ON uo3.order_id = r3.order_id
+                JOIN uni_buy bu ON bu.order_id = uo3.order_id
+                WHERE r3.manager_id = m.manager_id AND LOWER(COALESCE(bu.buy_mpn, '')) LIKE ?
+            )
+        )
+        """
+        params.extend([kw_like] * 6)
 
     if cli_id:
         query += " AND m.cli_id = ?"
@@ -304,6 +310,12 @@ def update_order_native_total(manager_id: str, new_total: float, currency: str =
     if not offers:
         return False, "该客户订单暂无关联报价明细，无法分摊总报价"
 
+    # 若当前为外币订单且录入了外币邮费，总报价 = 明细合计 + 外币邮费，分摊到明细行时先扣除邮费
+    cust_ship = round(float(mgr.get("customer_shipping_fee") or 0), 2) if cur in ("KRW", "USD", "JPY") else 0.0
+    items_target = round(new_t - cust_ship, 2)
+    if items_target <= 0:
+        return False, f"新总报价（{new_t}）必须大于外币邮费（{cust_ship}）"
+
     items = []
     for o in offers:
         q = int(o.get("quoted_qty") or 1)
@@ -315,17 +327,17 @@ def update_order_native_total(manager_id: str, new_total: float, currency: str =
 
     from Sills.db_offer import update_offer
     if old_sum > 0:
-        factor = new_t / old_sum
+        factor = items_target / old_sum
         for it in items:
             it["nu"] = round(it["u"] * factor, 4)
     else:
         tot_q = sum(it["qty"] for it in items)
         for it in items:
-            it["nu"] = round(new_t / tot_q, 4)
+            it["nu"] = round(items_target / tot_q, 4)
 
     # 尾差修正：把因四舍五入造成的微小尾差放到数量最大的一行，尽量让总价精确等于目标值
     cur_sum = sum(round(it["nu"] * it["qty"], 4) for it in items)
-    diff = new_t - cur_sum
+    diff = items_target - cur_sum
     if abs(diff) > 1e-6:
         big = max(items, key=lambda x: x["qty"])
         adj_u = round(big["nu"] + diff / big["qty"], 4)
@@ -505,7 +517,7 @@ def update_manager(manager_id, data):
     """更新客户订单基本信息"""
     try:
         allowed_fields = ['customer_order_no', 'order_date', 'cli_id', 'currency', 'shipping_fee',
-                         'return_shipping_fee', 'refund_amount',
+                         'customer_shipping_fee', 'return_shipping_fee', 'refund_amount',
                          'tracking_no', 'query_link', 'mail_id', 'mail_notes', 'remark',
                          'is_paid', 'is_finished', 'paid_amount']
 
@@ -516,7 +528,7 @@ def update_manager(manager_id, data):
                 if k in ['is_paid', 'is_finished']:
                     set_cols.append(f"{k} = ?")
                     params.append(int(v))
-                elif k in ['shipping_fee', 'paid_amount', 'return_shipping_fee', 'refund_amount']:
+                elif k in ['shipping_fee', 'customer_shipping_fee', 'paid_amount', 'return_shipping_fee', 'refund_amount']:
                     set_cols.append(f"{k} = ?")
                     params.append(float(v))
                 elif k == 'currency':
@@ -535,7 +547,7 @@ def update_manager(manager_id, data):
         with get_db_connection() as conn:
             conn.execute(sql, params)
             conn.commit()
-            if any(k in data for k in ('currency', 'shipping_fee', 'return_shipping_fee', 'refund_amount')):
+            if any(k in data for k in ('currency', 'shipping_fee', 'customer_shipping_fee', 'return_shipping_fee', 'refund_amount')):
                 try:
                     recalculate_manager_totals(manager_id)
                 except Exception:
@@ -713,13 +725,33 @@ def remove_offer_from_manager(manager_id, offer_id):
         return False, f"数据库错误：{str(e)}"
 
 
-def _compute_totals_from_rows(rows: list, shipping_fee: float = 0.0, refund_amount: float = 0.0, return_shipping_fee: float = 0.0, refund_currency: str = 'RMB', fx_rates: tuple = None) -> dict[str, float]:
-    """按明细行金额（与页面明细行显示的 total_price 一致，按行四舍五入到分）汇总，保证各处汇总与明细行之和分毫不差。"""
+def _compute_totals_from_rows(
+    rows: list,
+    shipping_fee: float = 0.0,
+    refund_amount: float = 0.0,
+    return_shipping_fee: float = 0.0,
+    refund_currency: str = 'RMB',
+    fx_rates: tuple = None,
+    customer_shipping_fee: float = 0.0,
+) -> dict[str, float]:
+    """按明细行金额汇总：
+    - 人民币邮费 shipping_fee 仅计入总成本与利润；
+    - 客户外币邮费 customer_shipping_fee 仅计入对应外币总报价（KRW/USD/JPY），不计入总价(RMB)与利润(RMB)。
+    """
     tp = sum(round(float(dict(r).get("price_rmb") or 0) * int(dict(r).get("qty") or 1), 2) for r in rows)
     tc = sum(round(float(dict(r).get("cost_price_rmb") or 0) * int(dict(r).get("qty") or 1), 2) for r in rows) + round(float(shipping_fee or 0), 2) + round(float(return_shipping_fee or 0), 2)
     tk = sum(round(float(dict(r).get("price_kwr") or 0) * int(dict(r).get("qty") or 1), 2) for r in rows)
     tu = sum(round(float(dict(r).get("price_usd") or 0) * int(dict(r).get("qty") or 1), 2) for r in rows)
     tj = sum(round(float(dict(r).get("price_jpy") or 0) * int(dict(r).get("qty") or 1), 2) for r in rows)
+    cust_ship = round(float(customer_shipping_fee or 0), 2)
+    oc = resolve_order_currency(refund_currency)
+    if cust_ship > 0:
+        if oc == "KRW":
+            tk += cust_ship
+        elif oc == "USD":
+            tu += cust_ship
+        elif oc == "JPY":
+            tj += cust_ship
     tq = sum(int(dict(r).get("qty") or 1) for r in rows)
     from Sills.db_bank_ledger import convert_currency_to_rmb
     _fx = fx_rates if fx_rates else (None, None, None)
@@ -763,7 +795,7 @@ def _fetch_live_totals_map(conn, manager_ids: list) -> dict:
     fx = get_exchange_rates()
     ship_rows = conn.execute(
         f"""
-        SELECT manager_id, shipping_fee, refund_amount, return_shipping_fee,
+        SELECT manager_id, shipping_fee, customer_shipping_fee, refund_amount, return_shipping_fee,
                COALESCE(
                    NULLIF(uni_order_manager.currency, ''),
                    (SELECT bt.currency FROM uni_bank_transaction bt WHERE uni_order_manager.transaction_code IS NOT NULL AND uni_order_manager.transaction_code <> '' AND (bt.transaction_no = uni_order_manager.transaction_code OR LTRIM(bt.transaction_no, '0') = LTRIM(uni_order_manager.transaction_code, '0')) LIMIT 1),
@@ -785,6 +817,7 @@ def _fetch_live_totals_map(conn, manager_ids: list) -> dict:
             float(sm.get("return_shipping_fee") or 0),
             resolve_order_currency(sm.get("transaction_currency")),
             fx,
+            customer_shipping_fee=float(sm.get("customer_shipping_fee") or 0),
         )
     return out
 

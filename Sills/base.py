@@ -925,6 +925,7 @@ def _init_db_sqlite():
         is_finished INTEGER DEFAULT 0 CHECK(is_finished IN (0,1)),
         paid_amount REAL DEFAULT 0,
         shipping_fee REAL DEFAULT 0,
+        customer_shipping_fee REAL DEFAULT 0, -- 客户邮费（当前订单币种，仅用于 PI/CI 生成）
         return_shipping_fee REAL DEFAULT 0,    -- 退货邮费（人民币）
         refund_amount REAL DEFAULT 0,         -- 退款金额（订单币种原币金额，与订单货币单位一致）
         tracking_no TEXT,
@@ -1598,6 +1599,13 @@ def _init_db_sqlite():
         try:
             conn.execute("ALTER TABLE uni_order_manager ADD COLUMN transaction_code TEXT")
             print("[DB] 迁移完成：uni_order_manager 添加 transaction_code 列")
+        except sqlite3.OperationalError:
+            pass  # 列已存在，忽略
+
+        # 迁移：为 uni_order_manager 添加 customer_shipping_fee 列（订单币种邮费，仅用于 PI/CI）
+        try:
+            conn.execute("ALTER TABLE uni_order_manager ADD COLUMN customer_shipping_fee REAL DEFAULT 0")
+            print("[DB] 迁移完成：uni_order_manager 添加 customer_shipping_fee 列")
         except sqlite3.OperationalError:
             pass  # 列已存在，忽略
 
