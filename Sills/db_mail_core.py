@@ -275,8 +275,11 @@ def get_mail_list(page: int = 1, limit: int = 20, is_sent: int = 0,
 
         if items:
             _apply_contact_aliases_to_mails(conn, items)
-            _annotate_inbox_reply_forward_flags(conn, [x for x in items if not x.get('is_sent')])
-            _annotate_sent_read_status(conn, [x for x in items if x.get('is_sent')])
+            if is_sent == 1:
+                _annotate_sent_read_status(conn, items)
+            else:
+                _annotate_inbox_reply_forward_flags(conn, [x for x in items if not x.get('is_sent')])
+                _annotate_sent_read_status(conn, [x for x in items if x.get('is_sent')])
 
     return {
         "items": items,
@@ -833,13 +836,24 @@ def save_email(mail_data: Dict[str, Any]) -> int:
             resolved_cli_id = cli_map.get(_extract_normalized_email(mail_data.get('from_addr')))
 
         is_sent_val = int(mail_data.get('is_sent', 0) or 0)
+        is_draft_val = int(mail_data.get('is_draft', 0) or 0)
         is_read_val = int(mail_data.get('is_read', 1 if is_sent_val else 0) or 0)
+        mail_type_val = int(mail_data.get('mail_type', 0) or 0)
+        orig_recip_val = mail_data.get('original_recipient')
+        if is_sent_val == 0 and is_draft_val == 0 and mail_type_val == 0:
+            try:
+                from Sills.db_mail_classify import classify_mail_by_subject, extract_original_recipient
+                mail_type_val = classify_mail_by_subject(mail_data.get('subject') or '')
+                if mail_type_val == 3 and not orig_recip_val:
+                    orig_recip_val = extract_original_recipient(mail_data.get('content') or '')
+            except Exception:
+                pass
 
         cursor = conn.execute("""
             INSERT INTO uni_mail (subject, from_addr, from_name, to_addr, cc_addr, content, html_content,
                                   received_at, sent_at, is_sent, is_draft, is_read, message_id, sync_status, account_id,
-                                  imap_uid, imap_folder, folder_id, cli_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                  imap_uid, imap_folder, folder_id, cli_id, mail_type, original_recipient)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             RETURNING id
         """, (
             _clean_text(mail_data.get('subject')),
@@ -852,7 +866,7 @@ def save_email(mail_data: Dict[str, Any]) -> int:
             _clean_text(mail_data.get('received_at')),
             _clean_text(mail_data.get('sent_at')),
             is_sent_val,
-            mail_data.get('is_draft', 0),
+            is_draft_val,
             is_read_val,
             _clean_text(message_id),
             _clean_text(mail_data.get('sync_status', 'completed')),
@@ -860,7 +874,9 @@ def save_email(mail_data: Dict[str, Any]) -> int:
             _clean_text(mail_data.get('imap_uid')),
             _clean_text(mail_data.get('imap_folder')),
             mail_data.get('folder_id'),
-            resolved_cli_id
+            resolved_cli_id,
+            mail_type_val,
+            _clean_text(orig_recip_val)
         ))
         row = cursor.fetchone()
         conn.commit()
@@ -916,32 +932,50 @@ def batch_save_emails(emails_data: list) -> int:
 
             if not existing_id and message_id:
                 existing = conn.execute(
-                    "SELECT id, is_sent, is_draft FROM uni_mail WHERE message_id = ?",
+                    "SELECT id, is_sent, is_draft, imap_folder FROM uni_mail WHERE message_id = ?",
                     (message_id,)
                 ).fetchone()
                 if existing:
                     existing_id = existing[0]
-                    # 如果is_sent或is_draft不同，更新它们
+                    old_is_sent = existing[1]
+                    old_is_draft = existing[2]
+                    old_folder = existing[3] or ''
                     new_is_sent = mail_data.get('is_sent', 0)
                     new_is_draft = mail_data.get('is_draft', 0)
-                    if existing[1] != new_is_sent or existing[2] != new_is_draft:
+                    new_folder = mail_data.get('imap_folder') or ''
+                    merged_is_sent = 1 if (old_is_sent == 1 or new_is_sent == 1) else 0
+                    merged_folder = 'INBOX' if (old_folder == 'INBOX' or new_folder == 'INBOX') else (old_folder or new_folder)
+                    if merged_is_sent != old_is_sent or new_is_draft != old_is_draft or merged_folder != old_folder:
                         conn.execute(
-                            "UPDATE uni_mail SET is_sent = ?, is_draft = ? WHERE id = ?",
-                            (new_is_sent, new_is_draft, existing_id)
+                            "UPDATE uni_mail SET is_sent = ?, is_draft = ?, imap_folder = ? WHERE id = ?",
+                            (merged_is_sent, new_is_draft, merged_folder, existing_id)
                         )
 
             if existing_id:
                 continue
 
             resolved_cli_id = mail_data.get('cli_id')
-            if not resolved_cli_id and mail_data.get('is_sent', 0) == 0:
+            is_sent_b = int(mail_data.get('is_sent', 0) or 0)
+            is_draft_b = int(mail_data.get('is_draft', 0) or 0)
+            if not resolved_cli_id and is_sent_b == 0:
                 resolved_cli_id = cli_map.get(_extract_normalized_email(mail_data.get('from_addr')))
+
+            mail_type_b = int(mail_data.get('mail_type', 0) or 0)
+            orig_recip_b = mail_data.get('original_recipient')
+            if is_sent_b == 0 and is_draft_b == 0 and mail_type_b == 0:
+                try:
+                    from Sills.db_mail_classify import classify_mail_by_subject, extract_original_recipient
+                    mail_type_b = classify_mail_by_subject(mail_data.get('subject') or '')
+                    if mail_type_b == 3 and not orig_recip_b:
+                        orig_recip_b = extract_original_recipient(mail_data.get('content') or '')
+                except Exception:
+                    pass
 
             cursor = conn.execute("""
                 INSERT INTO uni_mail (subject, from_addr, from_name, to_addr, cc_addr, content, html_content,
                                       received_at, sent_at, is_sent, is_draft, message_id, sync_status, account_id,
-                                      imap_uid, imap_folder, folder_id, cli_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                      imap_uid, imap_folder, folder_id, cli_id, mail_type, original_recipient)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 RETURNING id
             """, (
                 _clean_text(mail_data.get('subject')),
@@ -953,15 +987,17 @@ def batch_save_emails(emails_data: list) -> int:
                 _clean_text(mail_data.get('html_content')),
                 _clean_text(mail_data.get('received_at')),
                 _clean_text(mail_data.get('sent_at')),
-                mail_data.get('is_sent', 0),
-                mail_data.get('is_draft', 0),
+                is_sent_b,
+                is_draft_b,
                 _clean_text(message_id),
                 _clean_text(mail_data.get('sync_status', 'completed')),
                 mail_data.get('account_id'),
                 _clean_text(mail_data.get('imap_uid')),
                 _clean_text(mail_data.get('imap_folder')),
                 mail_data.get('folder_id'),
-                resolved_cli_id
+                resolved_cli_id,
+                mail_type_b,
+                _clean_text(orig_recip_b)
             ))
             row = cursor.fetchone()
             new_id = (row['id'] if isinstance(row, dict) else row[0]) if row is not None else cursor.lastrowid
@@ -1321,8 +1357,6 @@ def get_draft_list(page: int = 1, limit: int = 20, search: str = None, account_i
 
         if items:
             _apply_contact_aliases_to_mails(conn, items)
-            _annotate_inbox_reply_forward_flags(conn, [x for x in items if not x.get('is_sent')])
-            _annotate_sent_read_status(conn, [x for x in items if x.get('is_sent')])
 
     return {
         "items": items,

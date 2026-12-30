@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import email as _email_pkg
 import json
 import re
 import threading
@@ -100,6 +101,22 @@ def build_inbox_contact_whitelist(include_cli_table: bool = True) -> Set[str]:
     return wl
 
 
+def _get_own_account_emails() -> Set[str]:
+    """获取当前系统已配置的全部自身邮箱地址（用于放行 To=自己 的自发邮件）。"""
+    own: Set[str] = set()
+    try:
+        from Sills.db_mail_account import get_all_mail_accounts
+        for acc in get_all_mail_accounts() or []:
+            for k in ("username", "email", "email_address"):
+                val = str(acc.get(k) or "").strip()
+                if val:
+                    for em in _EMAIL_RE.findall(val):
+                        own.add(em.lower())
+    except Exception:
+        pass
+    return own
+
+
 def filter_sent_uids_by_whitelist(
     imap_client,
     folder: str,
@@ -108,8 +125,13 @@ def filter_sent_uids_by_whitelist(
     batch_size: int = 200,
     progress_cb: Optional[Callable[[int, int, int, int], None]] = None,
 ) -> Tuple[List[int], List[int]]:
-    """IMAP 第一阶段：仅批量拉取 TO/CC/BCC 邮件头，把 UID 分为 (matched_uids, skipped_uids)。"""
-    if not uids or not whitelist:
+    """IMAP 第一阶段：仅批量拉取 TO/CC/BCC 邮件头，把 UID 分为 (matched_uids, skipped_uids)。
+    规则：
+    - To 字段包含自身邮箱（自己发给自己的邮件）直接放行；
+    - To/Cc/Bcc 命中白名单放行（Bcc 中的公司邮箱不在白名单内，继续屏蔽群发开发信）。
+    """
+    own_emails = _get_own_account_emails()
+    if not uids or (not whitelist and not own_emails):
         return ([], list(uids or []))
 
     matched: List[int] = []
@@ -157,8 +179,16 @@ def filter_sent_uids_by_whitelist(
 
         for u in chunk:
             hdr_txt = chunk_headers.get(u, "")
+            to_addrs: Set[str] = set()
+            try:
+                msg_hdr = _email_pkg.message_from_string(hdr_txt)
+                for to_val in msg_hdr.get_all("To") or []:
+                    for em in _EMAIL_RE.findall(str(to_val)):
+                        to_addrs.add(em.lower())
+            except Exception:
+                pass
             addrs = {em.lower() for em in _EMAIL_RE.findall(hdr_txt)}
-            if addrs & whitelist:
+            if (own_emails and (to_addrs & own_emails)) or (addrs & whitelist):
                 matched.append(u)
             else:
                 skipped.append(u)

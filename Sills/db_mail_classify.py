@@ -10,12 +10,12 @@ from Sills.base import get_db_connection
 MAIL_TYPE_KEYWORDS = {
     # 已读回执 (mail_type = 1)
     'read': [
-        'Read', '읽음', '已读', '開封', '讀取', 'Lesebestätigung',
-        'Gelesen', 'Lu :', 'Letto', 'Lu', '已 x取', '_封'
+        'Read:', '읽음:', '읽음 확인', '수신확인', '수신 확인', '已读:', '已读回执',
+        '開封', '讀取', 'Lesebestätigung', 'Gelesen:', 'Lu :', 'Lu:', 'Letto:', '已 x取', '_封'
     ],
     # 未读回执 (mail_type = 2)
     'unread': [
-        '읽지 않음', 'Not read', '未開封', 'Nicht gelesen', 'Non letto',
+        '읽지 않음', '미읽음', 'Not read', '未開封', 'Nicht gelesen', 'Non letto',
         '未讀取', 'Automatic', 'Automatische', '未读', '自動', '未 _封', 'Non lu'
     ],
     # 系统退信 (mail_type = 3)
