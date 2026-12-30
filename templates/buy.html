@@ -1448,6 +1448,11 @@
         menu.innerHTML = `
             <div class="buy-ctx-head" id="buyCtxHead">已选 1 条采购</div>
             <button type="button" class="buy-ctx-item" data-act="ship">标记发货</button>
+            <div class="buy-ctx-sep"></div>
+            <button type="button" class="buy-ctx-item" data-act="po-strict">采购合同 · 原装强风控</button>
+            <button type="button" class="buy-ctx-item" data-act="po-standard">采购合同 · 原装平衡版</button>
+            <button type="button" class="buy-ctx-item" data-act="po-refurb">采购合同 · 翻新专项版</button>
+            <div class="buy-ctx-sep"></div>
             <button type="button" class="buy-ctx-item" data-act="export-xlsx">导出记录 (Excel)</button>
             <div class="buy-ctx-sep"></div>
             <button type="button" class="buy-ctx-item danger" data-act="delete">删除</button>
@@ -1482,6 +1487,20 @@
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideMenu(); });
         window.addEventListener('scroll', hideMenu, true);
 
+        function openBuyContractStudio(mode) {
+            const ids = Array.from(document.querySelectorAll('#buyTable tbody .row-checkbox:checked')).map(cb => cb.value).filter(Boolean);
+            if (!ids.length) {
+                alert('请先选择要生成国内采购合同的采购记录');
+                return;
+            }
+            const params = new URLSearchParams({
+                mode: mode,
+                source: 'buy',
+                ids: ids.join(',')
+            });
+            window.open(`/doc-studio?${params.toString()}`, '_blank');
+        }
+
         menu.addEventListener('click', (e) => {
             const item = e.target.closest('.buy-ctx-item');
             if (!item) return;
@@ -1490,6 +1509,9 @@
             hideMenu();
             setTimeout(() => {
                 if (act === 'ship') batchMarkShipped();
+                else if (act === 'po-strict') openBuyContractStudio('PO_STRICT');
+                else if (act === 'po-standard') openBuyContractStudio('PO_STANDARD');
+                else if (act === 'po-refurb') openBuyContractStudio('PO_REFURB');
                 else if (act === 'export-xlsx') batchExportExcel();
                 else if (act === 'delete') batchDelete();
             }, 20);
