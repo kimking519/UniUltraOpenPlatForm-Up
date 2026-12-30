@@ -61,12 +61,12 @@
 <main class="workspace">
   <div class="studio-banner-wrap no-print" id="studio-banner-wrap"></div>
 
-  <article class="a4-sheet">
+  <article class="a4-sheet" id="a4-sheet">
 
     <!-- ══════════════════════════════════════════════════════════════════ -->
-    <!-- 1. HARMONIZED EXECUTIVE LETTERHEAD (SHARED ACROSS ALL 6 MODES)    -->
+    <!-- 1. HARMONIZED EXECUTIVE LETTERHEAD (PI / COC / PO; CI HAS OWN FORM)-->
     <!-- ══════════════════════════════════════════════════════════════════ -->
-    <section class="doc-header">
+    <section class="doc-header" id="shared-doc-header">
       <div class="seller-block">
         <!-- 仅香港单据(PI/CI/COC)显示 Logo；国内采购合同(PO)自动隐藏 -->
         <img id="seller-logo-hk" class="seller-logo-full" src="/static/images/doc_studio/unicorn_logo.png" alt="UNICORN Technology Logo">
@@ -122,7 +122,7 @@
         <div class="meta-card tabular hidden" id="meta-coc">
           <div class="meta-row">
             <span class="k">COC No.</span>
-            <span class="v" id="coc-no" contenteditable="true">#UNIWO2026123001</span>
+            <span class="v" id="coc-no" contenteditable="true">UNI-COC-2026123001</span>
           </div>
           <div class="meta-row">
             <span class="k">Issue Date</span>
@@ -157,9 +157,9 @@
     </section>
 
     <!-- ══════════════════════════════════════════════════════════════════ -->
-    <!-- VIEW A: PI & CI BODY                                              -->
+    <!-- VIEW A: PI BODY                                                   -->
     <!-- ══════════════════════════════════════════════════════════════════ -->
-    <div id="view-pi-ci">
+    <div id="view-pi">
       <!-- 2A. PI Cards -->
       <section class="cards-grid" id="pi-cards">
         <div class="info-card">
@@ -206,43 +206,6 @@
         </div>
       </section>
 
-      <!-- 2B. CI Cards -->
-      <section class="cards-grid cards-grid-equal hidden" id="ci-cards">
-        <div class="info-card">
-          <div class="card-head">
-            <span class="title">Shipper Information</span>
-            <span class="tag">Exporter</span>
-          </div>
-          <div class="buyer-company" contenteditable="true">HONG KONG UNICORN TECHNOLOGY LIMITED</div>
-          <div class="kv-grid">
-            <span class="k">Contact</span>
-            <span class="v" contenteditable="true">Joy Kim</span>
-            <span class="k">Tel</span>
-            <span class="v tabular" contenteditable="true">+86 177-2781-0735</span>
-            <span class="k">Address</span>
-            <span class="v" contenteditable="true">UNIT 05, 12/F, THE CLOUD, NO.111 TUNG CHAU STREET, TAI KOK TSUI, KOWLOON, HONG KONG</span>
-          </div>
-        </div>
-
-        <div class="info-card">
-          <div class="card-head">
-            <span class="title">Consignee Information</span>
-            <span class="tag">Importer</span>
-          </div>
-          <div class="buyer-company" id="ci-buyer-company" contenteditable="true">TAEJU CO., LTD.</div>
-          <div class="kv-grid">
-            <span class="k">Contact</span>
-            <span class="v" id="ci-buyer-contact" contenteditable="true">Donghyun Kim</span>
-            <span class="k">Country</span>
-            <span class="v" id="ci-buyer-country" contenteditable="true">Republic of Korea</span>
-            <span class="k">Tel</span>
-            <span class="v tabular" id="ci-buyer-phone" contenteditable="true">+82) 010-4168-7778</span>
-            <span class="k">Address</span>
-            <span class="v" id="ci-buyer-addr" contenteditable="true">908, 301, 397, Seokcheon-ro, Bucheon-si, Gyeonggi-do, Republic of Korea</span>
-          </div>
-        </div>
-      </section>
-
       <!-- 3A. PI Line-Items Table -->
       <section class="items-section" id="pi-table-wrap">
         <table class="items-table tabular">
@@ -275,43 +238,9 @@
         </table>
       </section>
 
-      <!-- 3B. CI Line-Items Table -->
-      <section class="items-section hidden" id="ci-table-wrap">
-        <table class="items-table tabular">
-          <thead>
-            <tr>
-              <th class="col-center" style="width:32px;">NO.</th>
-              <th style="width:22%;">Description of Goods</th>
-              <th style="width:24%;">Part No.</th>
-              <th class="col-center" style="width:14%;">HS Code</th>
-              <th class="col-right" style="width:11%;">Qty (PCS)</th>
-              <th class="col-right" style="width:13%;" id="ci-th-unit">Unit Price (KRW)</th>
-              <th class="col-right" style="width:14%;" id="ci-th-total">Total (KRW)</th>
-              <th class="no-print col-center" style="width:22px;"></th>
-            </tr>
-          </thead>
-          <tbody id="ci-items-body">
-            <tr>
-              <td class="col-center row-idx">1</td>
-              <td contenteditable="true">Integrated Circuit (IC)</td>
-              <td class="part-no" contenteditable="true">TSX-3225 24.0000MF10Z-C3</td>
-              <td class="col-center" contenteditable="true">8542399000</td>
-              <td class="col-right cell-qty" contenteditable="true" oninput="recalc()">2,000</td>
-              <td class="col-right cell-price" contenteditable="true" oninput="onPriceInput(this)">176</td>
-              <td class="col-right part-no cell-total">352,000</td>
-              <td class="no-print col-center"><button class="row-del" title="Remove row" onclick="removeRow(this)">×</button></td>
-            </tr>
-          </tbody>
-        </table>
-      </section>
-
-      <!-- Totals Block (PI / CI) -->
+      <!-- Totals Block (PI) -->
       <div class="totals-wrap">
         <div class="totals-panel tabular">
-          <div class="tot-sub-row hidden" id="ci-total-qty-row">
-            <span class="lbl">TOTAL QTY</span>
-            <span class="val" id="ci-total-qty">2,000 PCS</span>
-          </div>
           <div class="tot-sub-row">
             <span class="lbl">SHIPPING FEE</span>
             <span class="val" id="shipping-fee" contenteditable="true" oninput="onPriceInput(this)">0</span>
@@ -323,7 +252,7 @@
         </div>
       </div>
 
-      <!-- Bottom Split Grid (PI / CI) -->
+      <!-- Bottom Split Grid (PI) -->
       <section class="bank-sig-grid">
         <div class="bank-card" id="pi-bank-card">
           <div class="sec-label">
@@ -331,26 +260,6 @@
             <span style="color:var(--gold);font-size:8.3px;" id="bank-tag">KRW LOCAL ACCOUNT (KOREA)</span>
           </div>
           <table class="bank-table tabular" id="bank-table-body"></table>
-        </div>
-
-        <div class="bank-card hidden" id="ci-decl-card">
-          <div class="sec-label">
-            <span>Customs &amp; Export Declaration</span>
-            <span style="color:var(--gold);font-size:8.3px;">FOR CUSTOMS CLEARANCE</span>
-          </div>
-          <p class="ci-decl-text" contenteditable="true">
-            We hereby certify that the electronic components described in this Commercial Invoice are true and correct in description, quantity, unit value, and Country of Origin, and are exported in full compliance with applicable customs regulations.
-          </p>
-          <table class="bank-table tabular" style="margin-top:6px;">
-            <tr>
-              <td class="bk">Trade Terms</td>
-              <td class="bv strong" contenteditable="true">DAP Consignee's Designated Address</td>
-            </tr>
-            <tr>
-              <td class="bk">Packing</td>
-              <td class="bv" contenteditable="true">Standard Anti-Static Export Carton</td>
-            </tr>
-          </table>
         </div>
 
         <div class="sig-card">
@@ -382,6 +291,167 @@
           <p contenteditable="true"><strong>8. Governing Law:</strong> Governed by Hong Kong SAR law; disputes shall be resolved exclusively in Hong Kong.</p>
         </div>
       </section>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- VIEW A2: DEDICATED COMMERCIAL INVOICE (BILINGUAL CUSTOMS FORM)     -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div id="view-ci" class="hidden">
+      <!-- Brand LOGO Strip Harmonized with HONGKONG UNICORN TECH -->
+      <div class="ci-brand-top">
+        <img id="ci-brand-logo" class="ci-brand-logo" src="/static/images/doc_studio/unicorn_mail_logo.png" alt="HONGKONG UNICORN TECH">
+        <div class="ci-brand-tag-wrap">
+          <span class="ci-brand-pill" contenteditable="true">COMMERCIAL INVOICE · 商业发票</span>
+          <span class="ci-brand-sub" contenteditable="true">EXPORT &amp; CUSTOMS CLEARANCE DOCUMENT</span>
+        </div>
+      </div>
+
+      <!-- Unified Bordered Bilingual Customs Table (A1:G16 Structure) -->
+      <table class="ci-form-table tabular">
+        <colgroup>
+          <col style="width: 5.5%;">
+          <col style="width: 15.5%;">
+          <col style="width: 23%;">
+          <col style="width: 13.5%;">
+          <col style="width: 11.5%;">
+          <col style="width: 14.5%;">
+          <col style="width: 16.5%;">
+        </colgroup>
+        <tbody>
+          <!-- Row 1: Title Banner -->
+          <tr class="ci-title-row">
+            <td colspan="7">
+              <div class="ci-title-main" contenteditable="true">COMMERCIAL INVOICE</div>
+            </td>
+          </tr>
+
+          <!-- Row 2: Invoice No. & Invoice Date -->
+          <tr>
+            <td class="ci-lbl" colspan="2">Invoice No.<span class="ci-lbl-cn">发票号</span></td>
+            <td class="ci-val strong" colspan="2"><span id="ci-no" contenteditable="true">UNI2026123001</span></td>
+            <td class="ci-lbl">Invoice Date<span class="ci-lbl-cn">发票日期</span></td>
+            <td class="ci-val strong" colspan="2"><span id="ci-date" contenteditable="true">2026-12-30</span></td>
+          </tr>
+
+          <!-- Row 3: Country of Origin -->
+          <tr>
+            <td class="ci-lbl" colspan="2">Country of Origin<span class="ci-lbl-cn">原产国</span></td>
+            <td class="ci-val strong" colspan="5" id="ci-origin" contenteditable="true">CHINA</td>
+          </tr>
+
+          <!-- Row 4: Shipper Section Bar -->
+          <tr class="ci-section-row">
+            <td colspan="7">Shipper Information (发货人)</td>
+          </tr>
+
+          <!-- Row 5: Shipper Company -->
+          <tr>
+            <td class="ci-lbl" colspan="2">Company<span class="ci-lbl-cn">公司</span></td>
+            <td class="ci-val strong" colspan="5" contenteditable="true">HONG KONG UNICORN TECHNOLOGY LIMITED</td>
+          </tr>
+
+          <!-- Row 6: Shipper Contact & TEL -->
+          <tr>
+            <td class="ci-lbl" colspan="2">Contact<span class="ci-lbl-cn">联系人</span></td>
+            <td class="ci-val" colspan="2" contenteditable="true">Joy Kim</td>
+            <td class="ci-lbl">TEL<span class="ci-lbl-cn">电话</span></td>
+            <td class="ci-val" colspan="2" contenteditable="true">+86 177-2781-0735</td>
+          </tr>
+
+          <!-- Row 7: Shipper Address -->
+          <tr>
+            <td class="ci-lbl" colspan="2">Address<span class="ci-lbl-cn">详细地址</span></td>
+            <td class="ci-val" colspan="5" contenteditable="true">UNIT 05, 12/F, THE CLOUD, NO.111 TUNG CHAU STREET, TAI KOK TSUI, KL, HONG KONG</td>
+          </tr>
+
+          <!-- Row 8: Consignee Section Bar -->
+          <tr class="ci-section-row">
+            <td colspan="7">Consignee Information (收货人)</td>
+          </tr>
+
+          <!-- Row 9: Consignee Company & Contact -->
+          <tr>
+            <td class="ci-lbl" colspan="2">Company<span class="ci-lbl-cn">公司</span></td>
+            <td class="ci-val strong" colspan="2" id="ci-buyer-company" contenteditable="true">TAEJU CO., LTD.</td>
+            <td class="ci-lbl">Contact<span class="ci-lbl-cn">联系人</span></td>
+            <td class="ci-val" colspan="2" id="ci-buyer-contact" contenteditable="true">Donghyun Kim</td>
+          </tr>
+
+          <!-- Row 10: Consignee Country & TEL -->
+          <tr>
+            <td class="ci-lbl" colspan="2">Country<span class="ci-lbl-cn">目的国</span></td>
+            <td class="ci-val" colspan="2" id="ci-buyer-country" contenteditable="true">Republic of Korea</td>
+            <td class="ci-lbl">TEL<span class="ci-lbl-cn">电话</span></td>
+            <td class="ci-val" colspan="2" id="ci-buyer-phone" contenteditable="true">+82) 010-4168-7778</td>
+          </tr>
+
+          <!-- Row 11: Consignee Address -->
+          <tr>
+            <td class="ci-lbl" colspan="2">Address<span class="ci-lbl-cn">详细地址</span></td>
+            <td class="ci-val" colspan="5" id="ci-buyer-addr" contenteditable="true">908, 301, 397, Seokcheon-ro, Bucheon-si, Gyeonggi-do, Republic of Korea</td>
+          </tr>
+
+          <!-- Row 12: Goods Table Header -->
+          <tr class="ci-goods-head">
+            <th>NO.</th>
+            <th>DESCRIPTION OF GOODS<span class="ci-th-cn">品类</span></th>
+            <th>Part No<span class="ci-th-cn">型号</span></th>
+            <th>HS Code<span class="ci-th-cn">海关编码</span></th>
+            <th>Qty (pcs)<span class="ci-th-cn">数量</span></th>
+            <th id="ci-th-unit">Price (KRW)<span class="ci-th-cn">单价</span></th>
+            <th id="ci-th-total">Total (KRW)<span class="ci-th-cn">总价</span></th>
+          </tr>
+        </tbody>
+
+        <!-- Row 13+: Goods Items -->
+        <tbody id="ci-items-body" class="ci-goods-body">
+          <tr>
+            <td class="col-center row-idx">1</td>
+            <td class="col-center" contenteditable="true">集成电路/IC</td>
+            <td class="part-no" contenteditable="true">TSX-3225 24.0000MF10Z-C3</td>
+            <td class="col-center" contenteditable="true">8542399000</td>
+            <td class="col-right cell-qty" contenteditable="true" oninput="recalc()">2,000</td>
+            <td class="col-right cell-price" contenteditable="true" oninput="onPriceInput(this)">176</td>
+            <td class="col-right part-no cell-total-wrap"><span class="cell-total">352,000</span><button class="row-del no-print" title="Remove row" onclick="removeRow(this)" style="margin-left:4px;">×</button></td>
+          </tr>
+        </tbody>
+
+        <!-- Summary & Signature Rows -->
+        <tbody>
+          <tr class="ci-sum-row">
+            <td colspan="3"></td>
+            <td class="ci-sum-lbl">Total Qty:</td>
+            <td class="ci-sum-qty" id="ci-total-qty">2,000</td>
+            <td class="ci-sum-lbl">Shipping Fee:</td>
+            <td class="ci-sum-ship-val" id="ci-shipping-fee" contenteditable="true" oninput="onPriceInput(this)">0</td>
+          </tr>
+          <tr class="ci-grand-row">
+            <td colspan="6" class="ci-grand-lbl">Total invoice amount:</td>
+            <td class="ci-grand-val" id="ci-grand-total">352,000</td>
+          </tr>
+          <tr>
+            <td colspan="7" class="ci-sign-cell">
+              <div class="ci-sign-head">
+                <span class="ci-sign-title">SHIPPER'S SIGNATURE &amp; STAMP:</span>
+                <span class="ci-sign-sub">发货人签章 · AUTHORIZED CHOP</span>
+              </div>
+              <div class="ci-chop-stage">
+                <img id="chop-img-ci" class="chop-img" src="/static/images/doc_studio/hk_chop.png" alt="Shipper's Signature &amp; Company Chop">
+                <div id="chop-ph-ci" class="chop-placeholder">For &amp; on behalf of<br>HK Unicorn Tech</div>
+              </div>
+              <div class="ci-sign-foot">
+                <span>FOR AND ON BEHALF OF HONG KONG UNICORN TECHNOLOGY LIMITED</span>
+                <span contenteditable="true">HONG KONG SAR</span>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="ci-bottom-bar">
+        <span>HONG KONG UNICORN TECHNOLOGY LIMITED</span>
+        <span><span class="gold">●</span>&nbsp; WWW.UNICORNSEMI.COM</span>
+      </div>
     </div>
 
     <!-- ══════════════════════════════════════════════════════════════════ -->
@@ -648,7 +718,7 @@
       </section>
     </div>
 
-    <footer class="doc-footer">
+    <footer class="doc-footer" id="shared-doc-footer">
       <span id="footer-left">THANK YOU FOR YOUR BUSINESS!</span>
       <span><span class="gold">●</span>&nbsp; WWW.UNICORNSEMI.COM</span>
     </footer>

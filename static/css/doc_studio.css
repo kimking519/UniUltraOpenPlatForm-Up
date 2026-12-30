@@ -1028,6 +1028,263 @@ body {
 }
 .doc-footer span.gold { color: var(--gold); }
 
+/* ══════════════════════════════════════════════════════════════════════ */
+/* 8. DEDICATED COMMERCIAL INVOICE (CI) BILINGUAL CUSTOMS FORM            */
+/*    Harmonized with HONGKONG UNICORN TECH Logo (Navy #0B183B + Gold)    */
+/* ══════════════════════════════════════════════════════════════════════ */
+.a4-sheet.is-ci-mode::before {
+  display: none;
+}
+.ci-brand-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 0 2px 10px;
+  border-bottom: 2px solid var(--gold);
+  margin-bottom: 10px;
+}
+.ci-brand-logo {
+  width: 248px;
+  height: auto;
+  max-width: 58%;
+  object-fit: contain;
+  display: block;
+}
+.ci-brand-tag-wrap {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.ci-brand-pill {
+  display: inline-block;
+  padding: 2.5px 9px;
+  border-radius: 3px;
+  background: var(--ivory);
+  border: 1px solid var(--ivory-border);
+  border-left: 2.5px solid var(--gold);
+  font-size: 8.6px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--navy);
+  text-transform: uppercase;
+}
+.ci-brand-sub {
+  font-size: 9px;
+  color: var(--muted);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.ci-form-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1.5px solid #0B183B;
+  table-layout: fixed;
+  background: #FFFFFF;
+}
+.ci-form-table th,
+.ci-form-table td {
+  border: 1px solid #C5D0E0;
+  vertical-align: middle;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+.ci-form-table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.ci-title-row td {
+  background: linear-gradient(90deg, #081230 0%, #102552 60%, #0B183B 100%);
+  color: #FFFFFF;
+  text-align: center;
+  padding: 9px 12px;
+  border-bottom: 2.5px solid var(--gold-bright);
+  border-left-color: #081230;
+  border-right-color: #081230;
+}
+.ci-title-main {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  line-height: 1.15;
+}
+.ci-section-row td {
+  background: #1B386B;
+  color: #FFFFFF;
+  font-size: 10.6px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 6px 10px;
+  border-left: 3.5px solid var(--gold-bright);
+  border-right-color: #1B386B;
+}
+.ci-lbl {
+  background: #F4F6FA;
+  color: #0B183B;
+  font-size: 9.8px;
+  font-weight: 700;
+  padding: 6px 8px;
+  line-height: 1.3;
+}
+.ci-lbl-cn {
+  display: block;
+  font-size: 8.6px;
+  font-weight: 600;
+  color: #5A6780;
+  margin-top: 1px;
+}
+.ci-val {
+  background: #FFFFFF;
+  color: #111827;
+  font-size: 10.4px;
+  font-weight: 500;
+  padding: 6px 9px;
+  line-height: 1.4;
+}
+.ci-val.strong {
+  font-weight: 700;
+  color: #081230;
+}
+
+.ci-goods-head th {
+  background: #284F91;
+  color: #FFFFFF;
+  font-size: 9.1px;
+  font-weight: 700;
+  text-align: center;
+  padding: 7px 5px;
+  line-height: 1.28;
+  border-color: rgba(255, 255, 255, 0.22);
+  border-bottom: 2px solid var(--gold-bright);
+}
+.ci-goods-head .ci-th-cn {
+  display: block;
+  font-size: 8.3px;
+  font-weight: 500;
+  color: #DCE8FA;
+  margin-top: 2px;
+}
+.ci-goods-body td {
+  padding: 6.5px 6px;
+  font-size: 10.2px;
+  color: #111827;
+}
+.ci-goods-body tr:nth-child(even) td {
+  background: #FAFBFD;
+}
+
+.ci-sum-row td {
+  padding: 6.5px 8px;
+  font-size: 10.4px;
+  background: #FFFFFF;
+}
+.ci-sum-row .ci-sum-lbl {
+  text-align: right;
+  font-weight: 700;
+  color: #0B183B;
+  background: #F4F6FA;
+  white-space: nowrap;
+}
+.ci-sum-row .ci-sum-qty {
+  text-align: right;
+  font-weight: 700;
+  color: #0B183B;
+  background: #E8F0FA;
+  white-space: nowrap;
+}
+.ci-sum-row .ci-sum-ship-val {
+  text-align: right;
+  font-weight: 600;
+  color: #0B183B;
+  background: #FFFFFF;
+  white-space: nowrap;
+}
+
+.ci-grand-row td {
+  background: #DCE7F7;
+  color: #081230;
+  padding: 8.5px 10px;
+  border-top: 1.5px solid #1B386B;
+  border-bottom: 1.5px solid #1B386B;
+}
+.ci-grand-lbl {
+  text-align: right;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.ci-grand-val {
+  text-align: right;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #081230;
+  white-space: nowrap;
+}
+
+.ci-sign-cell {
+  padding: 10px 14px 12px;
+  background: #FFFFFF;
+  height: 148px;
+  vertical-align: top !important;
+  position: relative;
+  overflow: visible;
+}
+.ci-sign-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+.ci-sign-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #0B183B;
+  text-transform: uppercase;
+}
+.ci-sign-sub {
+  font-size: 8.6px;
+  color: var(--gold);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+.ci-chop-stage {
+  min-height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: visible;
+}
+.ci-sign-foot {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px dashed #C5D0E0;
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.4px;
+  font-weight: 600;
+  color: #5A6780;
+  letter-spacing: 0.04em;
+}
+.ci-bottom-bar {
+  margin-top: 10px;
+  padding-top: 5px;
+  border-top: 1px solid var(--ivory-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 8.4px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #5A6780;
+}
+.ci-bottom-bar .gold { color: var(--gold); }
+
 /* ── Multi-Page Safe A4 Print Rules ── */
 @media print {
   @page {

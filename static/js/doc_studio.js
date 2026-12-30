@@ -136,6 +136,7 @@ function setText(id, val) {
 }
 
 function activeChopImgKey() {
+  if (docMode === "CI") return "ci";
   if (docMode === "COC") return "coc";
   if (docMode.startsWith("PO_")) return "po";
   return "pici";
@@ -147,25 +148,30 @@ function parseNum(str) {
   return isNaN(n) ? 0 : n;
 }
 
-function fmtUnitPrice(num, curr) {
+function fmtUnitPrice(num, curr, isCi = false) {
   if (curr === "KRW") return Math.round(num).toLocaleString("en-US");
+  if (isCi) return num.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 4 });
   return num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 }
 
-function fmtMoney(num, curr) {
+function fmtMoney(num, curr, isCi = false) {
   if (curr === "KRW") return Math.round(num).toLocaleString("en-US");
-  return num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const digits = isCi ? 3 : 2;
+  return num.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
-function fmtGrand(num, curr) {
+function fmtGrand(num, curr, isCi = false) {
   if (curr === "KRW") return "KRW " + Math.round(num).toLocaleString("en-US");
-  return "USD " + num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const digits = isCi ? 3 : 2;
+  return "USD " + num.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 function getPiCiPriceElements() {
   const els = Array.from(document.querySelectorAll("#pi-items-body .cell-price, #ci-items-body .cell-price"));
   const ship = document.getElementById("shipping-fee");
   if (ship) els.push(ship);
+  const ciShip = document.getElementById("ci-shipping-fee");
+  if (ciShip) els.push(ciShip);
   return els;
 }
 
@@ -193,6 +199,7 @@ function onPriceInput(el) {
 
 function applyCurrencyPrices(curr) {
   getPiCiPriceElements().forEach(el => {
+    const isCiCell = !!el.closest("#view-ci");
     if (curr === "KRW") {
       const krwVal = el.dataset.krwVal !== undefined && el.dataset.krwVal !== ""
         ? parseFloat(el.dataset.krwVal)
@@ -203,9 +210,11 @@ function applyCurrencyPrices(curr) {
         ? parseFloat(el.dataset.usdVal)
         : 0;
       const num = isNaN(usdVal) ? 0 : usdVal;
-      el.textContent = el.id === "shipping-fee"
-        ? (num === 0 ? "0" : fmtMoney(num, "USD"))
-        : fmtUnitPrice(num, "USD");
+      if (el.id === "shipping-fee" || el.id === "ci-shipping-fee") {
+        el.textContent = num === 0 ? (isCiCell ? "0.000" : "0") : fmtMoney(num, "USD", isCiCell);
+      } else {
+        el.textContent = fmtUnitPrice(num, "USD", isCiCell);
+      }
     }
   });
 }
@@ -242,15 +251,18 @@ function recalc() {
     if (totCell) {
       totCell.textContent = docMode.startsWith("PO_")
         ? sub.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-        : fmtMoney(sub, currentCurrency);
+        : fmtMoney(sub, currentCurrency, docMode === "CI");
     }
   });
   if (docMode.startsWith("PO_")) {
     document.getElementById("po-grand-total").textContent = "¥ " + subtotal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  } else if (docMode === "CI") {
+    const ciShip = parseNum(document.getElementById("ci-shipping-fee")?.textContent);
+    setText("ci-total-qty", Math.round(totalQty).toLocaleString("en-US"));
+    setText("ci-grand-total", fmtMoney(subtotal + ciShip, currentCurrency, true));
   } else {
     const ship = parseNum(document.getElementById("shipping-fee")?.textContent);
-    document.getElementById("ci-total-qty").textContent = Math.round(totalQty).toLocaleString("en-US") + " PCS";
-    document.getElementById("grand-total").textContent = fmtGrand(subtotal + ship, currentCurrency);
+    setText("grand-total", fmtGrand(subtotal + ship, currentCurrency, false));
   }
 }
 
@@ -327,39 +339,37 @@ function setDocMode(mode) {
   const logoCtrl = document.getElementById("logo-ctrl");
   if (logoCtrl) logoCtrl.classList.toggle("hidden", isPO);
 
+  // CI 使用独立双语海关清关表单，彻底隐藏 PI/COC/PO 共用抬头与页脚
+  const sheetEl = document.getElementById("a4-sheet");
+  if (sheetEl) sheetEl.classList.toggle("is-ci-mode", isCI);
+  const sharedHdr = document.getElementById("shared-doc-header");
+  if (sharedHdr) sharedHdr.classList.toggle("hidden", isCI);
+  const sharedFoot = document.getElementById("shared-doc-footer");
+  if (sharedFoot) sharedFoot.classList.toggle("hidden", isCI);
+
   // 核心要求：国内采购合同（PO）严禁显示左上角香港公司图标
   const hkLogo = document.getElementById("seller-logo-hk");
   if (hkLogo) hkLogo.classList.toggle("hidden", isPO);
   document.getElementById("hdr-hk").classList.toggle("hidden", isPO);
   document.getElementById("hdr-sz").classList.toggle("hidden", !isPO);
 
-  // Title & Meta
+  // Title & Meta (PI / COC / PO)
   document.getElementById("doc-subtitle-badge").classList.toggle("hidden", !isPO);
-  document.getElementById("meta-pi-ci").classList.toggle("hidden", !(isPI || isCI));
+  document.getElementById("meta-pi-ci").classList.toggle("hidden", !isPI);
   document.getElementById("meta-coc").classList.toggle("hidden", !isCOC);
   document.getElementById("meta-po").classList.toggle("hidden", !isPO);
 
   // Views
-  document.getElementById("view-pi-ci").classList.toggle("hidden", !(isPI || isCI));
+  document.getElementById("view-pi").classList.toggle("hidden", !isPI);
+  document.getElementById("view-ci").classList.toggle("hidden", !isCI);
   document.getElementById("view-coc").classList.toggle("hidden", !isCOC);
   document.getElementById("view-po").classList.toggle("hidden", !isPO);
 
-  if (isPI || isCI) {
-    document.getElementById("doc-title").textContent = isPI ? "PROFORMA INVOICE" : "COMMERCIAL INVOICE";
-    document.getElementById("meta-date-lbl").textContent = isPI ? "Date" : "Invoice Date";
-    document.getElementById("meta-row-validity").classList.toggle("hidden", !isPI);
-    document.getElementById("meta-row-origin").classList.toggle("hidden", isPI);
-    document.getElementById("pi-cards").classList.toggle("hidden", !isPI);
-    document.getElementById("ci-cards").classList.toggle("hidden", isPI);
-    document.getElementById("pi-table-wrap").classList.toggle("hidden", !isPI);
-    document.getElementById("ci-table-wrap").classList.toggle("hidden", isPI);
-    document.getElementById("ci-total-qty-row").classList.toggle("hidden", isPI);
-    document.getElementById("grand-total-lbl").textContent = isPI ? "TOTAL AMOUNT" : "TOTAL INVOICE AMOUNT";
-    document.getElementById("pi-bank-card").classList.toggle("hidden", !isPI);
-    document.getElementById("ci-decl-card").classList.toggle("hidden", isPI);
-    document.getElementById("pi-terms").classList.toggle("hidden", !isPI);
-    document.getElementById("sig-card-title").textContent = isPI ? "Authorized Chop" : "Shipper's Signature & Stamp";
-    document.getElementById("sig-foot-lbl").textContent = isPI ? "Authorized Signature" : "Shipper's Signature";
+  if (isPI) {
+    document.getElementById("doc-title").textContent = "PROFORMA INVOICE";
+    document.getElementById("meta-date-lbl").textContent = "Date";
+    document.getElementById("meta-row-validity").classList.remove("hidden");
+    document.getElementById("meta-row-origin").classList.add("hidden");
     document.getElementById("footer-left").textContent = "THANK YOU FOR YOUR BUSINESS!";
   } else if (isCOC) {
     document.getElementById("doc-title").textContent = "CERTIFICATE OF CONFORMANCE";
@@ -370,6 +380,7 @@ function setDocMode(mode) {
     document.getElementById("footer-left").textContent = "深圳市优尼肯电子有限公司  ·  电子元器件供应链采购合同";
   }
 
+  applyLogoSizeUI();
   syncChopUI();
   recalc();
   saveState();
@@ -383,8 +394,16 @@ function setCurrency(curr) {
 
   document.getElementById("pi-th-unit").textContent = `Unit Price (${currentCurrency})`;
   document.getElementById("pi-th-total").textContent = `Total (${currentCurrency})`;
-  document.getElementById("ci-th-unit").textContent = `Unit Price (${currentCurrency})`;
-  document.getElementById("ci-th-total").textContent = `Total (${currentCurrency})`;
+
+  const ciUnitTh = document.getElementById("ci-th-unit");
+  if (ciUnitTh) {
+    const unitTitle = currentCurrency === "KRW" ? "Price (KRW)" : "Unit Price (USD)";
+    ciUnitTh.innerHTML = `${unitTitle}<span class="ci-th-cn">单价</span>`;
+  }
+  const ciTotTh = document.getElementById("ci-th-total");
+  if (ciTotTh) {
+    ciTotTh.innerHTML = `Total (${currentCurrency})<span class="ci-th-cn">总价</span>`;
+  }
 
   const bp = BANK_PROFILES[currentCurrency];
   document.getElementById("bank-tag").textContent = bp.tag;
@@ -416,13 +435,12 @@ function addRow() {
   } else if (docMode === "CI") {
     tr.innerHTML = `
       <td class="col-center row-idx"></td>
-      <td contenteditable="true">Integrated Circuit (IC)</td>
+      <td class="col-center" contenteditable="true">集成电路/IC</td>
       <td class="part-no" contenteditable="true">PART-NUMBER</td>
       <td class="col-center" contenteditable="true">8542399000</td>
       <td class="col-right cell-qty" contenteditable="true" oninput="recalc()">100</td>
       <td class="col-right cell-price" contenteditable="true" data-krw-val="0" data-usd-val="0" oninput="onPriceInput(this)">0</td>
-      <td class="col-right part-no cell-total">0</td>
-      <td class="no-print col-center"><button class="row-del" title="Remove row" onclick="removeRow(this)">×</button></td>
+      <td class="col-right part-no cell-total-wrap"><span class="cell-total">0</span><button class="row-del no-print" title="Remove row" onclick="removeRow(this)" style="margin-left:4px;">×</button></td>
     `;
   } else if (docMode === "COC") {
     tr.innerHTML = `
@@ -506,16 +524,19 @@ function saveState(syncServer = true) {
 
 function applyLogoSizeUI() {
   const logo = document.getElementById("seller-logo-hk");
+  const ciLogo = document.getElementById("ci-brand-logo");
   const slider = document.getElementById("logo-size");
   const lbl = document.getElementById("logo-size-val");
-  if (!logo) return;
   if (typeof logoWidth === "number" && logoWidth >= 120) {
-    logo.style.width = logoWidth + "px";
+    if (logo) logo.style.width = logoWidth + "px";
+    if (ciLogo) ciLogo.style.width = logoWidth + "px";
     if (slider) slider.value = logoWidth;
     if (lbl) lbl.textContent = logoWidth + "px";
   } else {
+    if (ciLogo) ciLogo.style.width = "248px";
     syncLogoWidth();
-    const curW = Math.round(parseFloat(logo.style.width) || logo.getBoundingClientRect().width || 260);
+    const activeLogo = docMode === "CI" ? ciLogo : logo;
+    const curW = activeLogo ? Math.round(parseFloat(activeLogo.style.width) || activeLogo.getBoundingClientRect().width || 248) : 248;
     if (slider && curW >= 120 && curW <= 380) slider.value = curW;
     if (lbl) lbl.textContent = "自动";
   }
@@ -582,12 +603,14 @@ function hydrateFromPayload(p) {
   // Meta fields
   if (p.doc_no) {
     setText("pi-no", p.doc_no);
+    setText("ci-no", p.doc_no);
     setText("coc-inv-no", p.doc_no);
     setText("po-no", p.doc_no);
   }
   if (p.coc_no) setText("coc-no", p.coc_no);
   if (p.date) {
     setText("pi-date", p.date);
+    setText("ci-date", p.date);
     setText("coc-date", p.date);
     setText("coc-sig-date", "Date: " + p.date);
     setText("po-date", p.date);
@@ -612,13 +635,15 @@ function hydrateFromPayload(p) {
     setText("coc-customer", b.company);
   }
 
-  // Shipping fee
-  const shipEl = document.getElementById("shipping-fee");
-  if (shipEl) {
-    shipEl.dataset.krwVal = String(Number(p.shipping_fee_krw || 0));
-    shipEl.dataset.usdVal = String(Number(p.shipping_fee_usd || 0));
-    shipEl.textContent = String(Math.round(Number(p.shipping_fee_krw || 0)));
-  }
+  // Shipping fee (sync both PI & CI shipping fee cells)
+  ["shipping-fee", "ci-shipping-fee"].forEach(sid => {
+    const shipEl = document.getElementById(sid);
+    if (shipEl) {
+      shipEl.dataset.krwVal = String(Number(p.shipping_fee_krw || 0));
+      shipEl.dataset.usdVal = String(Number(p.shipping_fee_usd || 0));
+      shipEl.textContent = String(Math.round(Number(p.shipping_fee_krw || 0)));
+    }
+  });
 
   // PI / CI / COC items
   if (Array.isArray(p.items) && p.items.length > 0) {
@@ -643,13 +668,12 @@ function hydrateFromPayload(p) {
     ciBody.innerHTML = p.items.map((it, idx) => `
       <tr>
         <td class="col-center row-idx">${idx + 1}</td>
-        <td contenteditable="true">${escHtml(it.description || "Integrated Circuit (IC)")}</td>
+        <td class="col-center" contenteditable="true">${escHtml((it.description && it.description !== "Integrated Circuit (IC)") ? it.description : "集成电路/IC")}</td>
         <td class="part-no" contenteditable="true">${escHtml(it.part_no)}</td>
         <td class="col-center" contenteditable="true">${escHtml(it.hs_code || "8542399000")}</td>
         <td class="col-right cell-qty" contenteditable="true" oninput="recalc()">${Number(it.qty || 0).toLocaleString("en-US")}</td>
         <td class="col-right cell-price" contenteditable="true" data-krw-val="${Number(it.price_krw || 0)}" data-usd-val="${Number(it.price_usd || 0)}" oninput="onPriceInput(this)">${Math.round(Number(it.price_krw || 0)).toLocaleString("en-US")}</td>
-        <td class="col-right part-no cell-total">0</td>
-        <td class="no-print col-center"><button class="row-del" title="Remove row" onclick="removeRow(this)">×</button></td>
+        <td class="col-right part-no cell-total-wrap"><span class="cell-total">0</span><button class="row-del no-print" title="Remove row" onclick="removeRow(this)" style="margin-left:4px;">×</button></td>
       </tr>
     `).join("");
 
@@ -753,7 +777,7 @@ function getCurrentDocMetaForExport() {
   let entityName = (INITIAL_PAYLOAD && INITIAL_PAYLOAD.entity_name) || "";
 
   if (docMode === "COC") {
-    docNo = (document.getElementById("coc-inv-no")?.textContent || document.getElementById("coc-no")?.textContent || "").trim();
+    docNo = (document.getElementById("coc-no")?.textContent || document.getElementById("coc-inv-no")?.textContent || "").trim().replace(/^#+/, "").toUpperCase();
     dateStr = (document.getElementById("coc-date")?.textContent || "").trim();
     if (!entityName || entityName === "Unicorn_Doc") {
       entityName = (document.getElementById("coc-customer")?.textContent || "").trim();
@@ -763,15 +787,20 @@ function getCurrentDocMetaForExport() {
     dateStr = (document.getElementById("po-date")?.textContent || "").trim();
     const vName = (document.getElementById("po-vendor-company")?.textContent || "").trim();
     if (vName && !vName.startsWith("（请填写")) entityName = vName;
+  } else if (docMode === "CI") {
+    docNo = (document.getElementById("ci-no")?.textContent || "").trim().toUpperCase();
+    dateStr = (document.getElementById("ci-date")?.textContent || "").trim();
+    if (!entityName || entityName === "Unicorn_Doc") {
+      entityName = (document.getElementById("ci-buyer-company")?.textContent || "").trim();
+    }
   } else {
-    docNo = (document.getElementById("pi-no")?.textContent || "").trim();
+    docNo = (document.getElementById("pi-no")?.textContent || "").trim().toUpperCase();
     dateStr = (document.getElementById("pi-date")?.textContent || "").trim();
     if (!entityName || entityName === "Unicorn_Doc") {
-      const bId = docMode === "CI" ? "ci-buyer-company" : "pi-buyer-company";
-      entityName = (document.getElementById(bId)?.textContent || "").trim();
+      entityName = (document.getElementById("pi-buyer-company")?.textContent || "").trim();
     }
   }
-  return { docNo, dateStr, entityName: entityName || "Unicorn" };
+  return { docNo, dateStr, entityName: entityName || "Unicorn", currency: currentCurrency };
 }
 
 function serializeCurrentDocumentHtml() {
@@ -809,6 +838,7 @@ async function exportPdfToServer() {
         entity_name: meta.entityName,
         doc_no: meta.docNo,
         date: meta.dateStr,
+        currency: meta.currency,
         attach_to_order: attachToOrder,
         manager_ids: INITIAL_PAYLOAD.manager_ids || []
       })
@@ -824,9 +854,9 @@ async function exportPdfToServer() {
       if (docMode.startsWith("PO_")) {
         setText("po-no", data.doc_no);
       } else if (docMode === "COC") {
-        setText("coc-inv-no", data.doc_no);
-        const cocTag = data.doc_no.startsWith("UNI") ? ("#" + data.doc_no.replace(/^UNI/, "UNIWO")) : ("#COC-" + data.doc_no);
-        setText("coc-no", cocTag);
+        setText("coc-no", data.doc_no);
+      } else if (docMode === "CI") {
+        setText("ci-no", data.doc_no);
       } else {
         setText("pi-no", data.doc_no);
       }
@@ -868,6 +898,7 @@ async function confirmCiAndCreateShippingDraft() {
         entity_name: meta.entityName,
         doc_no: meta.docNo,
         date: meta.dateStr,
+        currency: meta.currency,
         attach_to_order: attachToOrder
       })
     });
@@ -879,6 +910,7 @@ async function confirmCiAndCreateShippingDraft() {
 
     lastExportedPdfPath = data.pdf_path || data.ci_pdf_path || "";
     if (data.doc_no) {
+      setText("ci-no", data.doc_no);
       setText("pi-no", data.doc_no);
     }
     const kb = Math.max(1, Math.round((data.size_bytes || 0) / 1024));
@@ -948,7 +980,7 @@ function syncLogoWidth() {
 }
 
 // 印章自由拖拽定位（独立记忆每种单据类型的坐标与大小）
-["pici", "coc", "po"].forEach(imgKey => {
+["pici", "ci", "coc", "po"].forEach(imgKey => {
   const img = document.getElementById("chop-img-" + imgKey);
   if (!img) return;
   let dragging = false, startX = 0, startY = 0, baseX = 0, baseY = 0, dragMode = null;
