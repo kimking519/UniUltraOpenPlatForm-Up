@@ -228,8 +228,111 @@ def save_studio_prefs(raw: dict[str, Any]) -> dict[str, Any]:
     return cur
 
 
-def _default_doc_no(prefix: str = "UNI") -> str:
-    return f"{prefix}{datetime.now().strftime('%Y%m%d')}01"
+def _clean_cli_code(cli_id: Optional[str]) -> str:
+    return "".join(ch for ch in str(cli_id or "").strip().upper() if ch.isalnum())
+
+
+def _compact_date(date_str: str = "") -> str:
+    digits = re.sub(r"[^0-9]", "", str(date_str or ""))[:8]
+    return digits if len(digits) == 8 else datetime.now().strftime("%Y%m%d")
+
+
+def _currency_code(currency: Optional[str]) -> str:
+    return "U" if str(currency or "").strip().upper() == "USD" else "K"
+
+
+def _default_doc_no(
+    prefix: str = "UNI",
+    cli_id: Optional[str] = None,
+    date_str: str = "",
+    seq: int = 1,
+) -> str:
+    date_compact = _compact_date(date_str)
+    clean_cli = _clean_cli_code(cli_id)
+    pfx = str(prefix or "UNI").strip().upper()
+    if pfx == "UNI" and clean_cli:
+        return f"UNI-{clean_cli}-{date_compact}{seq:02d}"
+    return f"{pfx}{date_compact}{seq:02d}"
+
+
+def _default_coc_no(cli_id: Optional[str] = None, date_str: str = "", seq: int = 1) -> str:
+    date_compact = _compact_date(date_str)
+    clean_cli = _clean_cli_code(cli_id)
+    if clean_cli:
+        return f"UNI-COC-{clean_cli}-{date_compact}{seq:02d}"
+    return f"UNI-COC-{date_compact}{seq:02d}"
+
+
+def _scan_dir_max_seq(out_dir: str, prefix: str) -> int:
+    """扫描归档目录下已有文件名中匹配 prefix + 2位数字 的最大序号。"""
+    if not out_dir or not os.path.isdir(out_dir):
+        return 0
+    pat = re.compile(re.escape(prefix.upper()) + r"(\d{2,})(?:[_\-.]|$)", flags=re.IGNORECASE)
+    max_seq = 0
+    try:
+        for fn in os.listdir(out_dir):
+            if not fn.lower().endswith(".pdf"):
+                continue
+            m = pat.search(fn)
+            if m:
+                val = int(m.group(1))
+                if val > max_seq:
+                    max_seq = val
+    except Exception:
+        pass
+    return max_seq
+
+
+def _next_uni_doc_no(cli_id: Optional[str], entity_name: str, date_str: str = "") -> str:
+    """生成大写 PI/CI 编号：有客户码 UNI-{CLI}-{YYYYMMDD}{2位}，无客户码兜底 UNI{YYYYMMDD}{2位}。
+    同时结合数据库客户订单表和当日归档目录递增，避免新建报价单号冲突。
+    """
+    date_compact = _compact_date(date_str)
+    clean_cli = _clean_cli_code(cli_id)
+    prefix = f"UNI-{clean_cli}-{date_compact}" if clean_cli else f"UNI{date_compact}"
+
+    max_seq = 0
+    try:
+        with get_db_connection() as conn:
+            rows = conn.execute(
+                "SELECT customer_order_no FROM uni_order_manager WHERE UPPER(customer_order_no) LIKE ?",
+                (f"{prefix}%",),
+            ).fetchall()
+        for r in rows:
+            no = str(r["customer_order_no"] or "").strip().upper()
+            suf = no[len(prefix):]
+            if suf.isdigit():
+                max_seq = max(max_seq, int(suf))
+    except Exception:
+        pass
+
+    safe_entity = sanitize_filename(entity_name, "Unknown")
+    out_dir = os.path.join(AUTO_ARCHIVE_ROOT, safe_entity, date_compact)
+    max_seq = max(max_seq, _scan_dir_max_seq(out_dir, prefix))
+    return f"{prefix}{max_seq + 1:02d}"
+
+
+def _resolve_coc_no(
+    cli_id: Optional[str],
+    entity_name: str,
+    date_str: str = "",
+    linked_doc_no: str = "",
+) -> str:
+    """生成大写 CERTIFICATE NO.：UNI-COC-{客户编号大写}-{YYYYMMDD}{2位序号}（无客户编号兜底 UNI-COC-{YYYYMMDD}{2位序号}）。"""
+    date_compact = _compact_date(date_str)
+    clean_cli = _clean_cli_code(cli_id)
+    prefix = f"UNI-COC-{clean_cli}-{date_compact}" if clean_cli else f"UNI-COC-{date_compact}"
+
+    # 若关联发票/订单号包含同一天日期+序号，默认沿用该 2 位序号以保持一一对应
+    m_linked = re.search(rf"{date_compact}(\d{{2,}})$", str(linked_doc_no or "").strip().upper())
+    if m_linked:
+        seq_val = max(1, int(m_linked.group(1)))
+        return f"{prefix}{seq_val:02d}"
+
+    safe_entity = sanitize_filename(entity_name, "Unknown")
+    out_dir = os.path.join(AUTO_ARCHIVE_ROOT, safe_entity, date_compact)
+    max_seq = _scan_dir_max_seq(out_dir, prefix)
+    return f"{prefix}{max_seq + 1:02d}"
 
 
 def build_empty_payload(doc_type: str = "PI", currency: str = "KRW") -> dict:
@@ -241,8 +344,8 @@ def build_empty_payload(doc_type: str = "PI", currency: str = "KRW") -> dict:
         "mode": mode,
         "currency": curr,
         "krw_per_usd": get_krw_per_usd(),
-        "doc_no": _default_doc_no("UNI"),
-        "coc_no": _default_doc_no("#UNIWO"),
+        "doc_no": _default_doc_no("UNI", None, today, 1),
+        "coc_no": _default_coc_no(None, today, 1),
         "date": today,
         "customer_po_no": "-",
         "shipping_fee_krw": 0,
@@ -291,15 +394,26 @@ def build_doc_payload_from_offers(
         ordered_rows = [row_map[oid] for oid in clean_ids if oid in row_map]
 
         cli_ids = []
+        has_empty_cli = False
         for r in ordered_rows:
             cid = (r.get("resolved_cli_id") or "").strip()
-            if cid and cid not in cli_ids:
+            if not cid:
+                has_empty_cli = True
+            elif cid not in cli_ids:
                 cli_ids.append(cid)
 
-        warnings: list[str] = []
-        if len(cli_ids) > 1:
-            warnings.append(f"所选报价涉及 {len(cli_ids)} 个不同客户，抬头已默认带入首条记录客户，可在页面直接修改。")
+        if len(cli_ids) > 1 or (len(cli_ids) >= 1 and has_empty_cli):
+            cli_names = []
+            for cid in cli_ids:
+                info = _fetch_client_info(conn, cid)
+                cli_names.append((info.get("cli_name") or info.get("cli_full_name") or cid).strip())
+            if has_empty_cli:
+                cli_names.append("未关联客户")
+            raise ValueError(
+                f"不同客户的型号不能合并生成 {mode}（检测到 {len(cli_names)} 个客户：{'、'.join(cli_names)}），请只选择同一客户的报价记录。"
+            )
 
+        warnings: list[str] = []
         cli_info = _fetch_client_info(conn, cli_ids[0]) if cli_ids else {}
 
     buyer = _format_buyer_block(cli_info)
@@ -327,9 +441,9 @@ def build_doc_payload_from_offers(
             }
         )
 
-    doc_no = _default_doc_no("UNI")
-    if mode in ("PI", "CI", "COC"):
-        _, _, doc_no = resolve_archive_path_with_no(mode, buyer["cli_name"], doc_no, today)
+    cli_code = buyer.get("cli_id") or ""
+    doc_no = _next_uni_doc_no(cli_code, buyer["cli_name"], today)
+    coc_no = _resolve_coc_no(cli_code, buyer["cli_name"], today, linked_doc_no=doc_no)
     return {
         "source": "offer",
         "source_ids": clean_ids,
@@ -337,7 +451,7 @@ def build_doc_payload_from_offers(
         "currency": curr,
         "krw_per_usd": krw_per_usd,
         "doc_no": doc_no,
-        "coc_no": f"#{doc_no.replace('UNI', 'UNIWO', 1)}" if doc_no.startswith("UNI") else f"#COC-{doc_no}",
+        "coc_no": coc_no,
         "date": today,
         "customer_po_no": "-",
         "shipping_fee_krw": 0,
@@ -357,8 +471,13 @@ def build_doc_payload_from_managers(
     manager_ids: list[str],
     doc_type: str = "PI",
     currency: Optional[str] = None,
+    ship_notice: str = "",
 ) -> dict:
-    """从勾选的一个或多个客户订单汇总全部型号明细，组装为同一份 PI / CI / COC 单据。"""
+    """从勾选的客户订单组装单据：
+    - PI：不支持批量选择生成（仅允许选择 1 个客户订单）；
+    - CI / COC：仅允许同一客户下批量选择生成，严禁跨客户；
+    - 发货通知草稿模式（ship_notice 非空）：额外校验同一客户且快递号完全一致。
+    """
     from Sills.db_order_manager import get_manager_by_id, get_manager_offers, resolve_doc_currency
 
     clean_ids = [str(x).strip() for x in (manager_ids or []) if str(x).strip()]
@@ -384,12 +503,37 @@ def build_doc_payload_from_managers(
     if not managers:
         return build_empty_payload(mode, currency or "KRW")
 
+    if mode == "PI" and len(managers) > 1:
+        raise ValueError("客户订单管理中 PI 不支持批量选择生成，请只选择 1 个客户订单。")
+
     first_mgr = managers[0]
     warnings: list[str] = []
-    distinct_clis = list(dict.fromkeys([m.get("cli_id") for m in managers if m.get("cli_id")]))
-    if len(distinct_clis) > 1:
-        warnings.append(f"已汇总 {len(managers)} 个客户订单（涉及 {len(distinct_clis)} 个客户），抬头已带入首个订单客户，可在页面调整。")
-    elif len(managers) > 1:
+    distinct_clis = []
+    has_empty_cli = False
+    for m in managers:
+        cid = str(m.get("cli_id") or "").strip()
+        if not cid:
+            has_empty_cli = True
+        elif cid not in distinct_clis:
+            distinct_clis.append(cid)
+    if len(distinct_clis) > 1 or (len(distinct_clis) >= 1 and has_empty_cli):
+        cli_names = []
+        with get_db_connection() as conn:
+            for cid in distinct_clis:
+                info = _fetch_client_info(conn, cid)
+                cli_names.append((info.get("cli_name") or info.get("cli_full_name") or cid).strip())
+        if has_empty_cli:
+            cli_names.append("未关联客户")
+        mode_lbl = "合格证 (COC)" if mode == "COC" else mode
+        raise ValueError(
+            f"不同客户的订单不能合并生成 {mode_lbl}（检测到 {len(cli_names)} 个客户：{'、'.join(cli_names)}），请只选择同一客户的订单。"
+        )
+    if str(ship_notice or "").strip():
+        from Sills.shipping_mail import validate_shipping_notice_managers
+        ship_err = validate_shipping_notice_managers(managers)
+        if ship_err:
+            raise ValueError(ship_err)
+    if len(managers) > 1:
         warnings.append(f"已将选中的 {len(managers)} 个客户订单共 {len(all_offers)} 条型号明细汇总为同一份单据。")
 
     if currency and str(currency).upper() in ("KRW", "USD"):
@@ -445,12 +589,12 @@ def build_doc_payload_from_managers(
             }
         )
 
-    order_nos = [str(m.get("customer_order_no") or "").strip() for m in managers if str(m.get("customer_order_no") or "").strip()]
-    primary_order_no = order_nos[0] if order_nos else _default_doc_no("UNI")
-    po_ref = " / ".join(dict.fromkeys(order_nos)) if order_nos else "-"
+    cli_code = buyer.get("cli_id") or (first_mgr.get("cli_id") or "")
     doc_date = (first_mgr.get("order_date") or "").strip() or today
-    if mode in ("PI", "CI", "COC"):
-        _, _, primary_order_no = resolve_archive_path_with_no(mode, buyer["cli_name"], primary_order_no, doc_date)
+    order_nos = [str(m.get("customer_order_no") or "").strip().upper() for m in managers if str(m.get("customer_order_no") or "").strip()]
+    primary_order_no = order_nos[0] if order_nos else _next_uni_doc_no(cli_code, buyer["cli_name"], doc_date)
+    po_ref = " / ".join(dict.fromkeys(order_nos)) if order_nos else "-"
+    coc_no = _resolve_coc_no(cli_code, buyer["cli_name"], doc_date, linked_doc_no=primary_order_no)
 
     return {
         "source": "order_manager",
@@ -459,7 +603,7 @@ def build_doc_payload_from_managers(
         "currency": curr,
         "krw_per_usd": krw_per_usd,
         "doc_no": primary_order_no,
-        "coc_no": f"#COC-{primary_order_no}",
+        "coc_no": coc_no,
         "date": doc_date,
         "customer_po_no": po_ref,
         "shipping_fee_krw": round(ship_krw, 0),
@@ -511,11 +655,25 @@ def build_po_payload_from_buys(buy_ids: list[str], po_variant: str = "PO_STANDAR
     if not ordered_rows:
         return build_empty_payload(mode, "KRW")
 
-    vendor_ids = list(dict.fromkeys([r.get("vendor_id") for r in ordered_rows if (r.get("vendor_id") or "").strip()]))
+    vendor_ids = []
+    vendor_names = []
+    has_empty_vendor = False
+    for r in ordered_rows:
+        vid = str(r.get("vendor_id") or "").strip()
+        if not vid:
+            has_empty_vendor = True
+        elif vid not in vendor_ids:
+            vendor_ids.append(vid)
+            vname = (r.get("short_name") or r.get("vendor_name") or vid).strip()
+            vendor_names.append(vname)
+    if len(vendor_ids) > 1 or (len(vendor_ids) >= 1 and has_empty_vendor):
+        if has_empty_vendor:
+            vendor_names.append("未选择供应商")
+        raise ValueError(
+            f"不同供应商的采购记录不能合并生成国内采购合同（检测到 {len(vendor_names)} 家供应商：{'、'.join(vendor_names)}），请只选择同一供应商的采购记录。"
+        )
     warnings: list[str] = []
-    if len(vendor_ids) > 1:
-        warnings.append(f"所选采购涉及 {len(vendor_ids)} 家不同供应商，乙方信息已默认带入首条供应商，请在合同中核对修改。")
-    elif len(ordered_rows) > 1:
+    if len(ordered_rows) > 1:
         warnings.append(f"已将选中的 {len(ordered_rows)} 条采购型号合并至同一份国内采购合同。")
 
     first = ordered_rows[0]
@@ -715,49 +873,35 @@ def _ensure_unique_po_doc_no(out_dir: str, mode: str, doc_no: str, date_compact:
     return f"{base_no}-{datetime.now().strftime('%H%M%S')}"
 
 
-def _ensure_unique_std_doc_filename(out_dir: str, mode: str, safe_entity: str, safe_no: str) -> tuple[str, str]:
-    """确保 PI / CI / COC 文件名在同目录下唯一；若已存在则自动递增尾号。
-    - 形如 UNI2026123001（8位日期+序号结尾）：递增为 UNI2026123002、03...
-    - 形如 CUSTOM-PO-02 / CUSTOM-PO_02（已有数字尾号）：递增为 CUSTOM-PO-03、04...
-    - 其他自定义单号（如 CUSTOM-PO）：依次追加 -02、-03...
-    返回 (file_name, final_no)。
+def _ensure_unique_std_doc_filename(
+    out_dir: str,
+    mode: str,
+    safe_no: str,
+    currency: str = "KRW",
+) -> tuple[str, str]:
+    """统一全大写命名 + 3位导出递增序号（001/002...），不篡改文档内原单据编号：
+    - PI : PROFORMA INVOICE_{PI编号}_{001}_{K|U}.pdf
+    - CI : COMMERCIAL INVOICE_{CI编号}_{001}_{K|U}.pdf
+    - COC: {CERTIFICATE NO.}_{001}.pdf（文件名去除前导 #，全大写）
+    返回 (file_name, clean_upper_no)。
     """
-    base_name = f"{mode}_{safe_entity}_{safe_no}.pdf"
-    if not os.path.exists(os.path.join(out_dir, base_name)):
-        return base_name, safe_no
+    clean_no = sanitize_filename(str(safe_no or "").lstrip("#").strip().upper(), _default_doc_no("UNI"))
+    curr_code = _currency_code(currency)
 
-    m_date_seq = re.match(r"^(.*?)(\d{8})(\d{2,})$", safe_no)
-    if m_date_seq:
-        prefix, dt, seq_str = m_date_seq.group(1), m_date_seq.group(2), m_date_seq.group(3)
-        width = max(2, len(seq_str))
-        start_seq = max(1, int(seq_str)) + 1
-        for seq in range(start_seq, 1000):
-            cand_no = f"{prefix}{dt}{seq:0{width}d}"
-            cand_name = f"{mode}_{safe_entity}_{cand_no}.pdf"
-            if not os.path.exists(os.path.join(out_dir, cand_name)):
-                return cand_name, cand_no
-        fallback_no = f"{prefix}{dt}{datetime.now().strftime('%H%M%S')}"
-        return f"{mode}_{safe_entity}_{fallback_no}.pdf", fallback_no
+    def _build_name(seq_str: str) -> str:
+        if mode == "PI":
+            return f"PROFORMA INVOICE_{clean_no}_{seq_str}_{curr_code}.pdf"
+        if mode == "CI":
+            return f"COMMERCIAL INVOICE_{clean_no}_{seq_str}_{curr_code}.pdf"
+        return f"{clean_no}_{seq_str}.pdf"
 
-    m_tail_seq = re.match(r"^(.+?)([-_])(\d{2,})$", safe_no)
-    if m_tail_seq:
-        stem, sep, seq_str = m_tail_seq.group(1), m_tail_seq.group(2), m_tail_seq.group(3)
-        width = max(2, len(seq_str))
-        for seq in range(int(seq_str) + 1, 1000):
-            cand_no = f"{stem}{sep}{seq:0{width}d}"
-            cand_name = f"{mode}_{safe_entity}_{cand_no}.pdf"
-            if not os.path.exists(os.path.join(out_dir, cand_name)):
-                return cand_name, cand_no
-        fallback_no = f"{stem}{sep}{datetime.now().strftime('%H%M%S')}"
-        return f"{mode}_{safe_entity}_{fallback_no}.pdf", fallback_no
-
-    for seq in range(2, 1000):
-        cand_no = f"{safe_no}-{seq:02d}"
-        cand_name = f"{mode}_{safe_entity}_{cand_no}.pdf"
+    for seq in range(1, 1000):
+        cand_name = _build_name(f"{seq:03d}")
         if not os.path.exists(os.path.join(out_dir, cand_name)):
-            return cand_name, cand_no
-    fallback_no = f"{safe_no}-{datetime.now().strftime('%H%M%S')}"
-    return f"{mode}_{safe_entity}_{fallback_no}.pdf", fallback_no
+            return cand_name, clean_no
+
+    fallback_seq = datetime.now().strftime("%H%M%S")
+    return _build_name(fallback_seq), clean_no
 
 
 def resolve_archive_path_with_no(
@@ -765,24 +909,27 @@ def resolve_archive_path_with_no(
     entity_name: str,
     doc_no: str,
     date_str: str = "",
+    currency: str = "KRW",
 ) -> tuple[str, str, str]:
-    """统一返回 (目标目录, 唯一文件名, 递增后的最终单据编号)。
-    所有单据类型（PI / CI / COC / 国内 3 版本采购合同 PO_*）同目录重名时均自动递增尾号。
+    """统一返回 (目标目录, 唯一文件名, 规范化后的最终单据编号)。
+    - PI / CI / COC：全大写文件名，末尾 3 位导出序号（001/002...）防重递增；
+    - PO_*：保持 PO-{S|N|R}-{YYYYMMDD}{2位序号}-{采购ID}.pdf 防重递增。
     """
     mode = normalize_doc_mode(doc_mode, "PI")
     safe_entity = sanitize_filename(entity_name, "Unknown")
-    safe_no = sanitize_filename(doc_no, _default_doc_no("UNI"))
-    date_compact = re.sub(r"[^0-9]", "", str(date_str or ""))[:8]
-    if len(date_compact) != 8:
-        date_compact = datetime.now().strftime("%Y%m%d")
+    date_compact = _compact_date(date_str)
 
     if mode.startswith("PO_"):
+        safe_no = sanitize_filename(doc_no, _default_doc_no("UNI"))
         out_dir = os.path.join(AUTO_ARCHIVE_ROOT, "采购合同", safe_entity, date_compact)
         unique_no = _ensure_unique_po_doc_no(out_dir, mode, safe_no, date_compact)
         return out_dir, f"{unique_no}.pdf", unique_no
 
+    default_no = _default_coc_no(None, date_compact, 1) if mode == "COC" else _default_doc_no("UNI", None, date_compact, 1)
+    raw_no = str(doc_no or "").lstrip("#").strip().upper()
+    safe_no = sanitize_filename(raw_no, default_no)
     out_dir = os.path.join(AUTO_ARCHIVE_ROOT, safe_entity, date_compact)
-    file_name, final_no = _ensure_unique_std_doc_filename(out_dir, mode, safe_entity, safe_no)
+    file_name, final_no = _ensure_unique_std_doc_filename(out_dir, mode, safe_no, currency=currency)
     return out_dir, file_name, final_no
 
 
@@ -791,9 +938,12 @@ def resolve_archive_path(
     entity_name: str,
     doc_no: str,
     date_str: str = "",
+    currency: str = "KRW",
 ) -> tuple[str, str]:
     """返回 (目标目录, 唯一文件名)——PI / CI / COC / PO 全部同目录防重递增。"""
-    out_dir, file_name, _ = resolve_archive_path_with_no(doc_mode, entity_name, doc_no, date_str)
+    out_dir, file_name, _ = resolve_archive_path_with_no(
+        doc_mode, entity_name, doc_no, date_str, currency=currency
+    )
     return out_dir, file_name
 
 
@@ -891,9 +1041,9 @@ def _sync_doc_no_in_html(html_content: str, mode: str, final_doc_no: str) -> str
     if mode.startswith("PO_"):
         return _replace_span(html_content, "po-no", final_doc_no)
     if mode == "COC":
-        updated = _replace_span(html_content, "coc-inv-no", final_doc_no)
-        coc_display_no = f"#{final_doc_no.replace('UNI', 'UNIWO', 1)}" if final_doc_no.startswith("UNI") else f"#COC-{final_doc_no}"
-        return _replace_span(updated, "coc-no", coc_display_no)
+        return _replace_span(html_content, "coc-no", final_doc_no)
+    if mode == "CI":
+        return _replace_span(html_content, "ci-no", final_doc_no)
     return _replace_span(html_content, "pi-no", final_doc_no)
 
 
@@ -904,12 +1054,15 @@ def export_studio_html_to_pdf(
     doc_no: str,
     date_str: str = "",
     attach_manager_ids: Optional[list[str]] = None,
+    currency: str = "KRW",
 ) -> dict[str, Any]:
     """将工作台最终编辑后的 HTML 渲染为 A4 PDF 并自动归档，可选同时挂载为客户订单附件。"""
     mode = normalize_doc_mode(doc_mode, "PI")
-    out_dir, file_name, final_doc_no = resolve_archive_path_with_no(mode, entity_name, doc_no, date_str)
+    out_dir, file_name, final_doc_no = resolve_archive_path_with_no(
+        mode, entity_name, doc_no, date_str, currency=currency
+    )
 
-    # 若单据因同目录已存在而自动递增尾号，同步更新 PDF 正文中的单据编号保持内外一致
+    # 若编号因规范化（如转大写、PO 递增）发生变化，同步更新 PDF 正文中的单据编号保持内外一致
     render_html = html_content
     if final_doc_no and final_doc_no != str(doc_no or "").strip():
         render_html = _sync_doc_no_in_html(render_html, mode, final_doc_no)
@@ -967,15 +1120,18 @@ def generate_studio_pdf_headless(
     else:
         payload = build_doc_payload_from_offers(ids, doc_type=mode, currency=currency)
 
+    target_no = (payload.get("coc_no") or _default_coc_no(None, payload.get("date") or "", 1)) if mode == "COC" else (payload.get("doc_no") or _default_doc_no("UNI"))
     out_dir, file_name, final_doc_no = resolve_archive_path_with_no(
         mode,
         payload.get("entity_name") or "Unknown",
-        payload.get("doc_no") or _default_doc_no("UNI"),
+        target_no,
         payload.get("date") or "",
+        currency=payload.get("currency") or "KRW",
     )
-    payload["doc_no"] = final_doc_no
     if mode == "COC":
-        payload["coc_no"] = f"#{final_doc_no.replace('UNI', 'UNIWO', 1)}" if final_doc_no.startswith("UNI") else f"#COC-{final_doc_no}"
+        payload["coc_no"] = final_doc_no
+    else:
+        payload["doc_no"] = final_doc_no
 
     tpl_path = os.path.join(BASE_DIR, "templates", "doc_studio.html")
     with open(tpl_path, "r", encoding="utf-8") as f:

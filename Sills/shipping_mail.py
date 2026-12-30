@@ -373,6 +373,57 @@ def _attach_pdf_to_draft(draft_id: int, pdf_path: str, filename: str) -> Optiona
     return entry
 
 
+def validate_shipping_notice_managers(managers: list[dict[str, Any]]) -> Optional[str]:
+    """校验发货通知草稿所选客户订单：
+    1. 必须是同一个客户（严禁跨客户或混入未关联客户）；
+    2. 选择多个订单合并生成草稿时，所有订单必须已填写快递号且快递号完全一致（忽略首尾空格与大小写）。
+    校验通过返回 None，不通过返回中文错误提示。
+    """
+    if not managers:
+        return "未找到所选客户订单"
+
+    distinct_clis: list[str] = []
+    has_empty_cli = False
+    for m in managers:
+        cid = str(m.get("cli_id") or "").strip()
+        if not cid:
+            has_empty_cli = True
+        elif cid not in distinct_clis:
+            distinct_clis.append(cid)
+
+    if len(distinct_clis) > 1 or (len(distinct_clis) >= 1 and has_empty_cli):
+        names = []
+        for cid in distinct_clis:
+            c_row = _fetch_client_row(cid)
+            names.append((c_row.get("cli_name") or c_row.get("cli_full_name") or cid).strip())
+        if has_empty_cli:
+            names.append("未关联客户")
+        return f"不同客户的订单不能合并生成发货通知草稿（检测到 {len(names)} 个客户：{'、'.join(names)}），请只选择同一客户的订单。"
+
+    if len(managers) > 1:
+        distinct_trackings: list[str] = []
+        has_empty_tracking = False
+        details: list[str] = []
+        for m in managers:
+            ord_no = str(m.get("customer_order_no") or m.get("manager_id") or "-").strip()
+            tn = str(m.get("tracking_no") or "").strip()
+            if not tn:
+                has_empty_tracking = True
+                details.append(f"{ord_no}: 未填写")
+            else:
+                tn_key = tn.upper()
+                if tn_key not in distinct_trackings:
+                    distinct_trackings.append(tn_key)
+                details.append(f"{ord_no}: {tn}")
+        if has_empty_tracking or len(distinct_trackings) > 1:
+            return (
+                "合并生成发货通知草稿仅限同一个客户且快递号完全一致的订单！"
+                f"当前所选订单快递号不一致或未填写（{'；'.join(details)}），请核对后再操作。"
+            )
+
+    return None
+
+
 def create_krw_shipping_notice_draft(
     manager_ids: list[str],
     ci_pdf_path: str = "",
@@ -405,11 +456,12 @@ def create_krw_shipping_notice_draft(
     if not managers:
         return {"success": False, "message": "未找到所选客户订单"}
 
+    err_msg = validate_shipping_notice_managers(managers)
+    if err_msg:
+        return {"success": False, "message": err_msg}
+
     first_mgr = managers[0]
-    distinct_clis = list(dict.fromkeys([m.get("cli_id") for m in managers if m.get("cli_id")]))
     warnings: list[str] = []
-    if len(distinct_clis) > 1:
-        warnings.append(f"所选订单涉及 {len(distinct_clis)} 个不同客户，收件人已默认取首个订单客户邮箱，请在草稿箱核对。")
 
     client = _fetch_client_row(first_mgr.get("cli_id") or "")
     to_list = _parse_email_list(client.get("email"))
