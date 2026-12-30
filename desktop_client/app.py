@@ -82,8 +82,11 @@ def ensure_single_instance(window_title: str) -> bool:
         if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
             hwnd = user32.FindWindowW(None, window_title)
             if hwnd:
+                SW_SHOW = 5
                 SW_RESTORE = 9
-                user32.ShowWindow(hwnd, SW_RESTORE)
+                user32.ShowWindow(hwnd, SW_SHOW)
+                if user32.IsIconic(hwnd):
+                    user32.ShowWindow(hwnd, SW_RESTORE)
                 user32.SetForegroundWindow(hwnd)
             return False
     except Exception:
@@ -832,7 +835,155 @@ def main():
         win = webview.create_window(html=build_offline_html(url), **window_kwargs)
 
     # 跟踪并持久化窗口位置与大小（移动/缩放实时更新内存态，关闭时落盘）
+    icon_path = get_resource_path("icon.ico")
     tracked_state = dict(win_state)
+    tray_state = {
+        "allow_exit": False,
+        "ready": False,
+        "icon": None,
+        "menu": None,
+        "handlers": [],
+        "shown_tip": False,
+    }
+
+    def _restore_window():
+        """从系统托盘恢复并置顶主窗口（须在 WinForms UI 线程或通过 Invoke 调用）"""
+        native = getattr(win, "native", None)
+        if native is None:
+            try:
+                win.show()
+            except Exception:
+                pass
+            return
+
+        def _do_restore():
+            try:
+                import System.Windows.Forms as WinForms
+
+                if not native.Visible:
+                    native.Show()
+                if native.WindowState == WinForms.FormWindowState.Minimized:
+                    native.WindowState = WinForms.FormWindowState.Normal
+                native.Activate()
+                # 通过短暂置顶确保 Windows 焦点切换到前台
+                native.TopMost = True
+                native.TopMost = False
+            except Exception:
+                try:
+                    win.show()
+                except Exception:
+                    pass
+
+        try:
+            if native.InvokeRequired:
+                from System import Action
+                native.Invoke(Action(_do_restore))
+            else:
+                _do_restore()
+        except Exception:
+            _do_restore()
+
+    def _cleanup_tray():
+        """释放系统托盘图标，避免退出后任务栏残留幽灵图标"""
+        ico = tray_state.get("icon")
+        if ico is not None:
+            try:
+                ico.Visible = False
+                ico.Dispose()
+            except Exception:
+                pass
+            tray_state["icon"] = None
+        menu = tray_state.get("menu")
+        if menu is not None:
+            try:
+                menu.Dispose()
+            except Exception:
+                pass
+            tray_state["menu"] = None
+
+    def _exit_app():
+        """右键托盘菜单「退出」：保存窗口状态、销毁托盘并彻底退出进程"""
+        nonlocal tracked_state
+        tray_state["allow_exit"] = True
+        tracked_state = _read_native_window_state(win, tracked_state, min_width, min_height)
+        save_window_state(tracked_state)
+        _cleanup_tray()
+        try:
+            win.destroy()
+        except Exception:
+            os._exit(0)
+
+    def _setup_system_tray():
+        """在 Windows 原生 WinForms UI 线程中挂载右下角系统托盘图标与右键菜单"""
+        if os.name != "nt" or tray_state["ready"]:
+            return
+        native = getattr(win, "native", None)
+        if native is None:
+            return
+
+        def _init_on_ui_thread():
+            if tray_state["ready"]:
+                return
+            try:
+                import System.Drawing as Drawing
+                import System.Windows.Forms as WinForms
+
+                menu = WinForms.ContextMenuStrip()
+
+                def _on_show_click(s, e):
+                    _restore_window()
+
+                def _on_exit_click(s, e):
+                    _exit_app()
+
+                show_item = WinForms.ToolStripMenuItem("显示主窗口")
+                show_item.Click += _on_show_click
+                menu.Items.Add(show_item)
+
+                menu.Items.Add(WinForms.ToolStripSeparator())
+
+                exit_item = WinForms.ToolStripMenuItem("退出 UniUltra")
+                exit_item.Click += _on_exit_click
+                menu.Items.Add(exit_item)
+
+                notify_icon = WinForms.NotifyIcon()
+                if icon_path.exists():
+                    notify_icon.Icon = Drawing.Icon(str(icon_path))
+                elif getattr(native, "Icon", None) is not None:
+                    notify_icon.Icon = native.Icon
+                else:
+                    notify_icon.Icon = Drawing.SystemIcons.Application
+                notify_icon.Text = title[:63]
+                notify_icon.ContextMenuStrip = menu
+                notify_icon.Visible = True
+
+                def _on_mouse_click(sender, args):
+                    if args.Button == WinForms.MouseButtons.Left:
+                        _restore_window()
+
+                def _on_double_click(s, e):
+                    _restore_window()
+
+                notify_icon.MouseClick += _on_mouse_click
+                notify_icon.DoubleClick += _on_double_click
+
+                tray_state["menu"] = menu
+                tray_state["icon"] = notify_icon
+                tray_state["handlers"] = [
+                    show_item, exit_item, _on_show_click, _on_exit_click, _on_mouse_click, _on_double_click
+                ]
+                tray_state["ready"] = True
+            except Exception:
+                tray_state["ready"] = False
+
+        try:
+            if native.InvokeRequired:
+                from System import Action
+                native.Invoke(Action(_init_on_ui_thread))
+            else:
+                _init_on_ui_thread()
+        except Exception:
+            pass
 
     def _on_moved(x, y):
         nonlocal tracked_state
@@ -847,6 +998,31 @@ def main():
         tracked_state = _read_native_window_state(win, tracked_state, min_width, min_height)
         save_window_state(tracked_state)
 
+        # 未主动点托盘「退出」且托盘已就绪时，拦截关闭并缩小隐藏到右下角托盘常驻后台
+        if not tray_state["allow_exit"] and tray_state["ready"]:
+            native = getattr(win, "native", None)
+            try:
+                if native is not None:
+                    native.Hide()
+                else:
+                    win.hide()
+                if not tray_state["shown_tip"] and tray_state.get("icon") is not None:
+                    import System.Windows.Forms as WinForms
+                    tray_state["shown_tip"] = True
+                    tray_state["icon"].ShowBalloonTip(
+                        2000,
+                        title,
+                        "已最小化到右下角托盘常驻后台，左键点击恢复，右键点击可退出。",
+                        WinForms.ToolTipIcon.Info,
+                    )
+            except Exception:
+                pass
+            return False
+
+        _cleanup_tray()
+        return True
+
+    win.events.shown += _setup_system_tray
     win.events.moved += _on_moved
     win.events.resized += _on_resized
     win.events.closing += _on_closing
@@ -855,7 +1031,6 @@ def main():
     desktop_js = build_desktop_script(default_zoom)
     win.events.loaded += lambda: win.evaluate_js(desktop_js)
 
-    icon_path = get_resource_path("icon.ico")
     start_kwargs = {
         "gui": "edgechromium",
         "private_mode": False,
