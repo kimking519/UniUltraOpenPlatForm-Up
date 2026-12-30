@@ -79,6 +79,7 @@ exports/
 package-lock.json
 
 # === 敏感数据 - 严禁提交 ===
+config/feishu_bot.json
 cookies.txt
 *.dump
 *.sql
