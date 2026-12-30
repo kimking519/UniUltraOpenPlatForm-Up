@@ -228,54 +228,61 @@
         </div>
         <div id="taskEditorContainer" style="border: 1px solid var(--border); border-radius: var(--radius); background: #ffffff; overflow: hidden; margin-top: 10px;">
             <div id="taskEditorToolbar" style="display: flex; gap: 4px; padding: 5px; background: #f5f5f5; border-bottom: 1px solid var(--border); flex-wrap: wrap; align-items: center;">
-                <select id="taskFontFamily" onchange="execTaskCmd('fontName', this.value); this.value='';" title="字体" style="width: 80px; padding: 2px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px;">
-                    <option value="">字体</option>
-                    <option value="宋体">宋体</option>
-                    <option value="微软雅黑">微软雅黑</option>
-                    <option value="黑体">黑体</option>
-                    <option value="楷体">楷体</option>
-                    <option value="仿宋">仿宋</option>
-                    <option value="Arial">Arial</option>
-                    <option value="Times New Roman">Times New Roman</option>
-                    <option value="Calibri">Calibri</option>
-                    <option value="Verdana">Verdana</option>
-                </select>
-                <select id="taskFontSize" onchange="setTaskFontSize(this.value); this.value='';" title="字号" style="width: 55px; padding: 2px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px;">
-                    <option value="">字号</option>
-                    <option value="9">9</option>
-                    <option value="10">10</option>
-                    <option value="11">11</option>
-                    <option value="12">12</option>
-                    <option value="13">13</option>
-                    <option value="14">14</option>
-                    <option value="15">15</option>
-                    <option value="16">16</option>
-                    <option value="17">17</option>
-                    <option value="18">18</option>
-                </select>
-                <button type="button" onclick="execTaskCmd('bold')" title="加粗" style="width: 28px; padding: 2px 0; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-weight: bold; text-align: center;">B</button>
-                <button type="button" onclick="execTaskCmd('italic')" title="斜体" style="width: 28px; padding: 2px 0; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-style: italic; text-align: center;">I</button>
-                <button type="button" onclick="execTaskCmd('underline')" title="下划线" style="width: 28px; padding: 2px 0; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; text-decoration: underline; text-align: center;">U</button>
-                <label title="字体颜色" onmousedown="saveTaskSelection()" style="display: inline-flex; align-items: center; cursor: pointer; padding: 2px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); position: relative; width: 32px; justify-content: center;">
-                    <span style="font-size: 12px; color: var(--text-main);">A</span><span style="font-size: 10px; border-bottom: 3px solid #ff0000; margin-left: 1px;">&#8203;</span>
-                    <input type="color" id="taskFontColor" value="#000000" onchange="applyTaskFontColor(this.value)" style="position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none;">
-                </label>
-                <label title="背景颜色" onmousedown="saveTaskSelection()" style="display: inline-flex; align-items: center; cursor: pointer; padding: 2px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); position: relative; width: 32px; justify-content: center;">
-                    <span style="font-size: 12px; color: var(--text-main);">🎨</span>
-                    <input type="color" id="taskBgColor" value="#ffff00" onchange="applyTaskBgColor(this.value)" style="position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none;">
-                </label>
-                <select id="taskLineHeight" onchange="setTaskLineHeight(this.value); this.value='';" title="行距" style="width: 55px; padding: 2px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px;">
-                    <option value="">行距</option>
-                    <option value="1.0">1.0</option>
-                    <option value="1.3">1.3</option>
-                    <option value="1.5">1.5</option>
-                    <option value="1.8">1.8</option>
-                    <option value="2.0">2.0</option>
-                    <option value="2.5">2.5</option>
-                </select>
-                <button type="button" onclick="insertTaskSignature()" title="插入签名" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px;">✍️签名</button>
+                <div id="taskVisualControls" style="display: flex; gap: 4px; flex-wrap: wrap; align-items: center;">
+                    <select id="taskFontFamily" onchange="execTaskCmd('fontName', this.value); this.value='';" title="字体" style="width: 80px; padding: 2px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px;">
+                        <option value="">字体</option>
+                        <option value="宋体">宋体</option>
+                        <option value="微软雅黑">微软雅黑</option>
+                        <option value="黑体">黑体</option>
+                        <option value="楷体">楷体</option>
+                        <option value="仿宋">仿宋</option>
+                        <option value="Arial">Arial</option>
+                        <option value="Times New Roman">Times New Roman</option>
+                        <option value="Calibri">Calibri</option>
+                        <option value="Verdana">Verdana</option>
+                    </select>
+                    <select id="taskFontSize" onchange="setTaskFontSize(this.value); this.value='';" title="字号" style="width: 55px; padding: 2px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px;">
+                        <option value="">字号</option>
+                        <option value="9">9</option>
+                        <option value="10">10</option>
+                        <option value="11">11</option>
+                        <option value="12">12</option>
+                        <option value="13">13</option>
+                        <option value="14">14</option>
+                        <option value="15">15</option>
+                        <option value="16">16</option>
+                        <option value="17">17</option>
+                        <option value="18">18</option>
+                    </select>
+                    <button type="button" onclick="execTaskCmd('bold')" title="加粗" style="width: 28px; padding: 2px 0; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-weight: bold; text-align: center;">B</button>
+                    <button type="button" onclick="execTaskCmd('italic')" title="斜体" style="width: 28px; padding: 2px 0; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-style: italic; text-align: center;">I</button>
+                    <button type="button" onclick="execTaskCmd('underline')" title="下划线" style="width: 28px; padding: 2px 0; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; text-decoration: underline; text-align: center;">U</button>
+                    <label title="字体颜色" onmousedown="saveTaskSelection()" style="display: inline-flex; align-items: center; cursor: pointer; padding: 2px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); position: relative; width: 32px; justify-content: center;">
+                        <span style="font-size: 12px; color: var(--text-main);">A</span><span style="font-size: 10px; border-bottom: 3px solid #ff0000; margin-left: 1px;">&#8203;</span>
+                        <input type="color" id="taskFontColor" value="#000000" onchange="applyTaskFontColor(this.value)" style="position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none;">
+                    </label>
+                    <label title="背景颜色" onmousedown="saveTaskSelection()" style="display: inline-flex; align-items: center; cursor: pointer; padding: 2px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); position: relative; width: 32px; justify-content: center;">
+                        <span style="font-size: 12px; color: var(--text-main);">🎨</span>
+                        <input type="color" id="taskBgColor" value="#ffff00" onchange="applyTaskBgColor(this.value)" style="position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none;">
+                    </label>
+                    <select id="taskLineHeight" onchange="setTaskLineHeight(this.value); this.value='';" title="行距" style="width: 55px; padding: 2px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px;">
+                        <option value="">行距</option>
+                        <option value="1.0">1.0</option>
+                        <option value="1.3">1.3</option>
+                        <option value="1.5">1.5</option>
+                        <option value="1.8">1.8</option>
+                        <option value="2.0">2.0</option>
+                        <option value="2.5">2.5</option>
+                    </select>
+                </div>
+                <span id="taskHtmlModeHint" style="display: none; font-size: 12px; color: #64748b; white-space: nowrap;">HTML 源码模式（支持粘贴完整 HTML 代码、内联样式与 {公司名} 占位符，原样发送不改写）</span>
+                <button type="button" onclick="insertTaskPlaceholder('{公司名}')" title="插入公司名占位符" style="padding: 2px 7px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px; white-space: nowrap;">+公司名</button>
+                <button type="button" onclick="insertTaskSignature()" title="插入签名" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px; white-space: nowrap;">✍️签名</button>
+                <div style="flex: 1;"></div>
+                <button type="button" id="taskHtmlModeBtn" onclick="toggleTaskHtmlMode()" title="切换 HTML 代码 / 可视化编辑模式" style="height: 26px; padding: 0 10px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0;">&lt;/&gt; HTML</button>
             </div>
             <div id="taskBody" contenteditable="true" placeholder="邮件内容..." onmouseup="saveTaskSelection()" onkeyup="saveTaskSelection()" onblur="saveTaskSelection()" style="width: 100%; min-height: 200px; padding: 10px; border: none; background: #ffffff; color: #000000; resize: vertical; overflow-y: auto; outline: none; line-height: 1.6;"></div>
+            <textarea id="taskBodyHtml" spellcheck="false" placeholder="在此粘贴或编写完整 HTML 开发信代码，例如：&lt;table&gt;...&lt;/table&gt; 或带内联样式的 &lt;div&gt;（支持 {公司名} 占位符）..." style="display: none; width: 100%; box-sizing: border-box; min-height: 240px; padding: 10px; border: none; background: #ffffff; color: #0f172a; resize: vertical; font-family: 'Cascadia Code', 'Fira Code', Consolas, 'Courier New', monospace; font-size: 12px; line-height: 1.55; outline: none; overflow-y: auto; white-space: pre-wrap; word-break: break-all;"></textarea>
         </div>
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
             <span style="font-size: 12px; color: var(--text-muted);">日发送上限: 1800封</span>
@@ -865,10 +872,93 @@
     let taskCachedSignature = '';
 
     // 一键插入签名
-    async function insertTaskSignature() {
-        const editor = document.getElementById('taskBody');
-        editor.focus();
+    let __taskHtmlMode = false;
 
+    function getTaskBodyHtml() {
+        if (__taskHtmlMode) {
+            return document.getElementById('taskBodyHtml')?.value || '';
+        }
+        return document.getElementById('taskBody')?.innerHTML || '';
+    }
+
+    function setTaskBodyHtml(html) {
+        const val = String(html || '');
+        const visualEl = document.getElementById('taskBody');
+        const htmlEl = document.getElementById('taskBodyHtml');
+        if (visualEl) visualEl.innerHTML = val;
+        if (htmlEl) htmlEl.value = val;
+    }
+
+    function _insertAtTaskHtmlCursor(text) {
+        const htmlEl = document.getElementById('taskBodyHtml');
+        if (!htmlEl) return;
+        const start = htmlEl.selectionStart ?? htmlEl.value.length;
+        const end = htmlEl.selectionEnd ?? htmlEl.value.length;
+        htmlEl.value = htmlEl.value.slice(0, start) + text + htmlEl.value.slice(end);
+        const pos = start + text.length;
+        htmlEl.focus();
+        htmlEl.setSelectionRange(pos, pos);
+    }
+
+    function toggleTaskHtmlMode(forceHtml) {
+        const visualEl = document.getElementById('taskBody');
+        const htmlEl = document.getElementById('taskBodyHtml');
+        const visualCtrls = document.getElementById('taskVisualControls');
+        const htmlHint = document.getElementById('taskHtmlModeHint');
+        const btn = document.getElementById('taskHtmlModeBtn');
+        if (!visualEl || !htmlEl) return;
+
+        const nextMode = typeof forceHtml === 'boolean' ? forceHtml : !__taskHtmlMode;
+        if (nextMode === __taskHtmlMode) return;
+
+        if (nextMode) {
+            const curH = Math.round(visualEl.getBoundingClientRect().height);
+            htmlEl.value = visualEl.innerHTML;
+            if (curH >= 200 && curH <= 700) htmlEl.style.height = curH + 'px';
+            visualEl.style.display = 'none';
+            htmlEl.style.display = 'block';
+            if (visualCtrls) visualCtrls.style.display = 'none';
+            if (htmlHint) htmlHint.style.display = 'inline';
+            if (btn) {
+                btn.textContent = '可视化预览';
+                btn.style.background = 'var(--primary, #4f46e5)';
+                btn.style.color = '#ffffff';
+                btn.style.borderColor = 'var(--primary, #4f46e5)';
+            }
+            __taskHtmlMode = true;
+            htmlEl.focus();
+        } else {
+            const curH = Math.round(htmlEl.getBoundingClientRect().height);
+            visualEl.innerHTML = htmlEl.value;
+            if (curH >= 200 && curH <= 700) visualEl.style.height = curH + 'px';
+            htmlEl.style.display = 'none';
+            visualEl.style.display = 'block';
+            if (visualCtrls) visualCtrls.style.display = 'flex';
+            if (htmlHint) htmlHint.style.display = 'none';
+            if (btn) {
+                btn.textContent = '</> HTML';
+                btn.style.background = 'var(--bg-main)';
+                btn.style.color = 'var(--text-main)';
+                btn.style.borderColor = 'var(--border)';
+            }
+            __taskHtmlMode = false;
+            visualEl.focus();
+        }
+    }
+
+    function insertTaskPlaceholder(text) {
+        if (__taskHtmlMode) {
+            _insertAtTaskHtmlCursor(text);
+            return;
+        }
+        const editor = document.getElementById('taskBody');
+        if (!editor) return;
+        editor.focus();
+        restoreTaskSelection();
+        document.execCommand('insertText', false, text);
+    }
+
+    async function insertTaskSignature() {
         // 如果缓存为空，尝试从API获取
         if (!taskCachedSignature) {
             try {
@@ -887,6 +977,16 @@
             return;
         }
 
+        if (__taskHtmlMode) {
+            const htmlEl = document.getElementById('taskBodyHtml');
+            const prefix = htmlEl && htmlEl.value ? '\n<br>\n' : '';
+            _insertAtTaskHtmlCursor(prefix + taskCachedSignature);
+            return;
+        }
+
+        const editor = document.getElementById('taskBody');
+        editor.focus();
+        restoreTaskSelection();
         // 在光标位置插入签名
         document.execCommand('insertHTML', false, '<br>' + taskCachedSignature);
     }
@@ -1178,9 +1278,10 @@
         const account_ids = selectedAccounts.map(a => a.account_id);  // 从selectedAccounts获取（多账号）
         const group_ids = selectedGroups.map(g => g.group_id);  // 从selectedGroups获取
         const subject = document.getElementById('taskSubject').value.trim();
-        const body = document.getElementById('taskBody').innerHTML;
-        // 正文为富文本，需去掉标签和&nbsp;后判断是否真的有内容（空编辑器可能是 '<br>'）
+        const body = getTaskBodyHtml();
+        // 正文支持富文本与纯 HTML（含图片/表格卡片），去掉标签后无文本但含有效 HTML 元素时同样放行
         const bodyText = body.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+        const hasRichHtml = /<(img|table|svg|hr|iframe|a\b)/i.test(body);
         const sendInterval = parseInt(document.getElementById('taskSendInterval').value) || 2;
         const skipEnabled = document.getElementById('taskSkipEnabled').checked ? 1 : 0;
         const skipDays = parseInt(document.getElementById('taskSkipDays').value) || 7;
@@ -1203,8 +1304,8 @@
             alert('请填写邮件主题');
             return;
         }
-        if (!bodyText) {
-            alert('请填写邮件内容（可在上方选择模板后点击"使用模板"快速填充）');
+        if (!bodyText && !hasRichHtml) {
+            alert('请填写邮件内容（可在上方选择模板后点击"使用模板"快速填充，或切换 </> HTML 粘贴源码）');
             return;
         }
 
@@ -2347,7 +2448,7 @@
             const data = await res.json();
             if (data.success && data.template) {
                 document.getElementById('taskSubject').value = data.template.subject || '';
-                document.getElementById('taskBody').innerHTML = data.template.body || '';
+                setTaskBodyHtml(data.template.body || '');
                 alert('模板已加载');
             } else {
                 alert('加载失败: ' + (data.message || '未知错误'));
