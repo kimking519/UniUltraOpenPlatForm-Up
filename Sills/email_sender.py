@@ -284,7 +284,7 @@ class EmailSenderWorker:
         print(f"[Worker] 所有账号均无法连接: {error_detail}")
         return False, None, error_detail
 
-    def send_single_email(self, server, to_email, company_name="", custom_subject=None, custom_body=None):
+    def send_single_email(self, server, to_email, company_name="", custom_subject=None, custom_body=None, salutation="", country=""):
         """发送单封邮件（支持代理发送与一对一个性化主题/正文）
 
         Returns:
@@ -301,9 +301,56 @@ class EmailSenderWorker:
         else:
             subject = self.task['subject']
             body = self.task['body']
-            # 替换占位符（支持 {公司名} 和 @# 两种格式）
-            subject = subject.replace('{公司名}', company_name).replace('@#', company_name)
-            body = body.replace('{公司名}', company_name).replace('@#', company_name)
+            # 若存在扩展占位符（{姓名}/{英文名}/{称呼}/{简称}/%#/{职位}/{部门}/{公司全称}/{邮箱}），自动匹配客户联系人动态替换并按国家兜底
+            if any(k in subject or k in body for k in ('{姓名}', '{英文名}', '{称呼}', '{简称}', '%#', '{职位}', '{部门}', '{公司全称}', '{邮箱}')):
+                try:
+                    from Sills.db_cli_contact import normalize_email, render_contact_template
+                    norm_to = normalize_email(to_email)
+                    contact_rec = {
+                        "email": to_email,
+                        "cli_name": company_name,
+                        "salutation": str(salutation or "").strip(),
+                        "salutation_short": str(salutation or "").strip(),
+                        "country": str(country or "").strip(),
+                    }
+                    if norm_to:
+                        with get_db_connection() as conn:
+                            crow = conn.execute(
+                                """
+                                SELECT cc.*, c.cli_name, c.cli_full_name, c.region
+                                FROM uni_cli_contact cc
+                                JOIN uni_cli c ON cc.cli_id = c.cli_id
+                                WHERE LOWER(cc.email) = ?
+                                LIMIT 1
+                                """,
+                                (norm_to,),
+                            ).fetchone()
+                            if crow:
+                                merged = dict(crow)
+                                if not (merged.get("salutation") or "").strip() and contact_rec["salutation"]:
+                                    merged["salutation"] = contact_rec["salutation"]
+                                if not (merged.get("salutation_short") or "").strip() and contact_rec["salutation_short"]:
+                                    merged["salutation_short"] = contact_rec["salutation_short"]
+                                contact_rec = merged
+                            else:
+                                # 兜底查营销联系人表 uni_contact 里的 contact_name 与国家
+                                uc = conn.execute(
+                                    "SELECT contact_name, country, position, company FROM uni_contact WHERE LOWER(email) = ? LIMIT 1",
+                                    (norm_to,),
+                                ).fetchone()
+                                if uc:
+                                    ud = dict(uc)
+                                    contact_rec["contact_name"] = ud.get("contact_name") or ""
+                                    contact_rec["position"] = ud.get("position") or ""
+                                    if ud.get("country") and not contact_rec["country"]:
+                                        contact_rec["country"] = ud["country"]
+                    subject = render_contact_template(subject, contact_rec)
+                    body = render_contact_template(body, contact_rec)
+                except Exception:
+                    pass
+            # 替换占位符（支持 {公司名}/@# 以及兜底清理未替换的 %#）
+            subject = subject.replace('{公司名}', company_name).replace('@#', company_name).replace('%#', str(salutation or ''))
+            body = body.replace('{公司名}', company_name).replace('@#', company_name).replace('%#', str(salutation or ''))
 
         message = MIMEMultipart()
         html_part = MIMEText(body, 'html', 'utf-8')
@@ -562,6 +609,8 @@ class EmailSenderWorker:
                         company_name,
                         custom_subject=contact.get('custom_subject'),
                         custom_body=contact.get('custom_body'),
+                        salutation=contact.get('salutation', ''),
+                        country=contact.get('country') or contact.get('region') or '',
                     )
                     if contact.get('item_id'):
                         from Sills.db_email_task_item import mark_task_item_delivery
@@ -670,6 +719,8 @@ class EmailSenderWorker:
                                     company_name,
                                     custom_subject=contact.get('custom_subject'),
                                     custom_body=contact.get('custom_body'),
+                                    salutation=contact.get('salutation', ''),
+                                    country=contact.get('country') or contact.get('region') or '',
                                 )
                                 if contact.get('item_id'):
                                     from Sills.db_email_task_item import mark_task_item_delivery
@@ -750,6 +801,8 @@ class EmailSenderWorker:
                                             company_name,
                                             custom_subject=contact.get('custom_subject'),
                                             custom_body=contact.get('custom_body'),
+                                            salutation=contact.get('salutation', ''),
+                                            country=contact.get('country') or contact.get('region') or '',
                                         )
                                         if contact.get('item_id'):
                                             from Sills.db_email_task_item import mark_task_item_delivery

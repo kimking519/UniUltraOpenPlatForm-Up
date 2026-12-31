@@ -16,6 +16,142 @@ def get_next_task_id():
     return gen_unique_id('ET')
 
 
+def _attach_task_salutation_summary(conn, results):
+    """为任务列表轻量附加专属简称摘要（cli_group 查实际联系人，dynamic 按国家兜底，static 查名单 JSON，不改表结构）。"""
+    if not results:
+        return
+    from Sills.db_cli_contact import resolve_default_salutation
+    from Sills.db_contact_group import get_cli_group_contacts, get_cli_group_excluded_emails
+
+    all_gids = set()
+    parsed_gids_map = {}
+    for r in results:
+        raw = r.get("group_ids") or "[]"
+        try:
+            gids = json.loads(raw) if isinstance(raw, str) else list(raw)
+        except Exception:
+            gids = []
+        gids = [str(g).strip() for g in (gids or []) if str(g).strip()]
+        parsed_gids_map[r.get("task_id")] = gids
+        all_gids.update(gids)
+
+    group_meta = {}
+    if all_gids:
+        ph = ",".join(["?"] * len(all_gids))
+        rows = conn.execute(
+            f"SELECT group_id, group_type, group_name, filter_criteria, email_list FROM uni_contact_group WHERE group_id IN ({ph})",
+            list(all_gids),
+        ).fetchall()
+        for row in rows:
+            d = dict(row)
+            group_meta[str(d.get("group_id") or "").strip()] = d
+
+    # 按 group_id 缓存简称列表，避免同一组被多条任务引用时重复查库
+    group_sal_cache = {}
+
+    def _get_group_sal_samples(gid):
+        if gid in group_sal_cache:
+            return group_sal_cache[gid]
+        meta = group_meta.get(gid)
+        if not meta:
+            res = ([], "已删除组")
+            group_sal_cache[gid] = res
+            return res
+        gtype = str(meta.get("group_type") or "dynamic").strip()
+        gname = str(meta.get("group_name") or gid).strip()
+        samples = []
+        seen = set()
+        label = gname
+        if gtype == "cli_group":
+            try:
+                criteria = json.loads(meta.get("filter_criteria") or "{}") if meta.get("filter_criteria") else {}
+            except Exception:
+                criteria = {}
+            try:
+                excluded = get_cli_group_excluded_emails(gid)
+                contacts, _ = get_cli_group_contacts(criteria, page=1, page_size=500, excluded_emails=excluded)
+                for c in contacts:
+                    s = str(c.get("salutation_short") or c.get("salutation") or "").strip()
+                    if s and s not in seen:
+                        seen.add(s)
+                        samples.append(s)
+            except Exception:
+                pass
+            label = f"客户组「{gname}」"
+        elif gtype == "static":
+            try:
+                elist = json.loads(meta.get("email_list") or "[]") if meta.get("email_list") else []
+            except Exception:
+                elist = []
+            for item in (elist if isinstance(elist, list) else []):
+                if isinstance(item, dict):
+                    s = str(item.get("salutation_short") or item.get("salutation") or "").strip()
+                    if s and s not in seen:
+                        seen.add(s)
+                        samples.append(s)
+            label = f"手动组「{gname}」"
+        else:
+            try:
+                criteria = json.loads(meta.get("filter_criteria") or "{}") if meta.get("filter_criteria") else {}
+            except Exception:
+                criteria = {}
+            countries = criteria.get("countries") or []
+            if isinstance(countries, str):
+                countries = [c.strip() for c in countries.split(",") if c.strip()]
+            if countries:
+                for ct in countries:
+                    s = resolve_default_salutation(ct)
+                    if s and s not in seen:
+                        seen.add(s)
+                        samples.append(s)
+            else:
+                samples.append(resolve_default_salutation(""))
+            label = f"动态组「{gname}」"
+        res = (samples, label)
+        group_sal_cache[gid] = res
+        return res
+
+    for r in results:
+        gids = parsed_gids_map.get(r.get("task_id"), [])
+        subj = str(r.get("subject") or "")
+        body = str(r.get("body") or "")
+        has_ph = ("%#" in subj or "%#" in body or "{简称}" in subj or "{简称}" in body)
+
+        combined = []
+        seen = set()
+        labels = []
+        for gid in gids:
+            samples, label = _get_group_sal_samples(gid)
+            labels.append(label)
+            for s in samples:
+                if s not in seen:
+                    seen.add(s)
+                    combined.append(s)
+
+        if not combined:
+            summary = "-"
+            tooltip = "暂无专属简称数据（点击查看名单）"
+        elif len(combined) == 1:
+            summary = combined[0]
+            tooltip = f"{'、'.join(labels)} · 统一简称：{combined[0]}"
+        elif len(combined) == 2:
+            summary = f"{combined[0]} / {combined[1]}"
+            tooltip = f"{'、'.join(labels)} · 共 2 种：{'、'.join(combined)}"
+        else:
+            summary = f"{combined[0]} 等{len(combined)}种"
+            preview_list = "、".join(combined[:8])
+            if len(combined) > 8:
+                preview_list += "…"
+            tooltip = f"{'、'.join(labels)} · 共 {len(combined)} 种：{preview_list}"
+
+        if has_ph:
+            tooltip += "（模板已启用 %#/{简称}）"
+        r["salutation_summary"] = summary
+        r["salutation_count"] = len(combined)
+        r["salutation_tooltip"] = tooltip
+        r["has_salutation_ph"] = 1 if has_ph else 0
+
+
 def get_task_list(page=1, page_size=20, status_filter="", search_kw=""):
     """获取邮件任务列表"""
     offset = (page - 1) * page_size
@@ -50,6 +186,7 @@ def get_task_list(page=1, page_size=20, status_filter="", search_kw=""):
             {k: ("" if v is None else v) for k, v in dict(row).items()}
             for row in items
         ]
+        _attach_task_salutation_summary(conn, results)
         return results, total
 
 
@@ -497,12 +634,16 @@ def get_task_contacts_with_excluded(task_id, search=""):
             kw = search.lower()
             name = (c.get('name', '') or c.get('contact_name', '') or '').lower()
             company = (c.get('company', '') or c.get('company_name', '') or '').lower()
-            if kw not in email and kw not in name and kw not in company:
+            sal = (c.get('salutation_short', '') or c.get('salutation', '') or '').lower()
+            if kw not in email and kw not in name and kw not in company and kw not in sal:
                 continue
+        sal_short = c.get('salutation_short', '') or c.get('salutation', '') or ''
         results.append({
             'contact_id': c.get('contact_id', ''),
             'email': c.get('email', ''),
             'name': c.get('name', '') or c.get('contact_name', '') or '',
+            'salutation': sal_short,
+            'salutation_short': sal_short,
             'company': c.get('company', '') or c.get('company_name', '') or '',
             'is_excluded': email in excluded_set
         })

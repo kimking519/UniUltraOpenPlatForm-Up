@@ -236,6 +236,12 @@ def build_old_customer_context(recipient: Dict[str, Any], language_mode: str = "
 
 
 def _default_contact_salutation(ctx: Dict[str, Any]) -> str:
+    short = (ctx.get("salutation_short") or "").strip()
+    if short:
+        return short
+    sal = (ctx.get("salutation") or "").strip()
+    if sal:
+        return sal
     cname = (ctx.get("contact_name") or "").strip()
     if cname:
         return cname
@@ -243,10 +249,8 @@ def _default_contact_salutation(ctx: Dict[str, Any]) -> str:
     if lang == "ko":
         return "담당자님"
     if lang == "ja":
-        return "ご担当者様"
-    if lang == "zh":
-        return "您好"
-    return "Team"
+        return "担当者様"
+    return "Project Manager"
 
 
 def _apply_deterministic_fields(text: str, ctx: Dict[str, Any]) -> str:
@@ -258,7 +262,7 @@ def _apply_deterministic_fields(text: str, ctx: Dict[str, Any]) -> str:
 
     out = str(text or "")
     out = out.replace("{公司名}", company).replace("@#", company)
-    out = out.replace("{联系人}", contact)
+    out = out.replace("{联系人}", contact).replace("{称呼}", contact).replace("{简称}", contact).replace("%#", contact)
     out = out.replace("{历史品牌}", brands_str)
     out = out.replace("{历史料号}", mpns_str)
     return out

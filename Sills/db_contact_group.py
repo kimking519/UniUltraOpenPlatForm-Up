@@ -11,6 +11,57 @@ from Sills.base import get_db_connection
 from Sills.db_contact import get_contact_by_email
 
 
+def _enrich_contacts_with_salutation(contacts):
+    """为联系人列表统一关联专属简称（用于 %#：优先手动填写 → uni_cli_contact.salutation_short → salutation；无则按国家兜底：中国=负责人、日本=担当者様、韩国=담당자님、其他=Project Manager）。"""
+    if not contacts:
+        return contacts
+    from Sills.db_cli_contact import ensure_cli_contact_table, resolve_default_salutation
+
+    emails = list({
+        str(c.get("email") or "").strip().lower()
+        for c in contacts
+        if str(c.get("email") or "").strip()
+    })
+    cc_map = {}
+    if emails:
+        try:
+            ensure_cli_contact_table()
+            with get_db_connection() as conn:
+                # 分块查询避免超大组参数超限
+                chunk_size = 500
+                for i in range(0, len(emails), chunk_size):
+                    chunk = emails[i:i + chunk_size]
+                    ph = ",".join(["?"] * len(chunk))
+                    rows = conn.execute(
+                        f"""
+                        SELECT LOWER(cc.email) AS em, cc.salutation, cc.salutation_short, cc.lang, c.region
+                        FROM uni_cli_contact cc
+                        LEFT JOIN uni_cli c ON cc.cli_id = c.cli_id
+                        WHERE LOWER(cc.email) IN ({ph})
+                        """,
+                        chunk,
+                    ).fetchall()
+                    for r in rows:
+                        cc_map[str(r["em"] or "").lower()] = dict(r)
+        except Exception:
+            pass
+
+    for c in contacts:
+        em = str(c.get("email") or "").strip().lower()
+        explicit = str(c.get("salutation_short") or c.get("salutation") or "").strip()
+        cc_info = cc_map.get(em) or {}
+        db_short = str(cc_info.get("salutation_short") or "").strip()
+        db_sal = str(cc_info.get("salutation") or "").strip()
+        country = str(c.get("country") or c.get("region") or cc_info.get("region") or "").strip()
+        lang = str(c.get("lang") or cc_info.get("lang") or "").strip()
+        fallback = resolve_default_salutation(country, lang)
+        resolved_short = explicit or db_short or db_sal or fallback
+        c["salutation_short"] = resolved_short
+        c["salutation"] = resolved_short
+        c["salutation_full"] = db_sal or resolved_short
+    return contacts
+
+
 def get_next_group_id():
     """获取下一个联系人组ID (GP + 微秒时间戳 + 3位计数器, 批量导入安全)"""
     from Sills.base import gen_unique_id
@@ -88,7 +139,8 @@ def add_group(group_name, filter_criteria=None, manual_emails=None):
                     unique_emails[email] = {
                         'email': email,
                         'company': item.get('company', ''),
-                        'contact_name': item.get('contact_name', '')
+                        'contact_name': item.get('contact_name', ''),
+                        'salutation': item.get('salutation', '')
                     }
             manual_emails_json = json.dumps(list(unique_emails.values()))
             manual_count = len(unique_emails)
@@ -134,7 +186,8 @@ def update_group(group_id, group_name=None, filter_criteria=None, manual_emails=
                     unique_emails[email] = {
                         'email': email,
                         'company': item.get('company', ''),
-                        'contact_name': item.get('contact_name', '')
+                        'contact_name': item.get('contact_name', ''),
+                        'salutation': item.get('salutation', '')
                     }
             updates.append("manual_emails = ?")
             params.append(json.dumps(list(unique_emails.values())) if unique_emails else "")
@@ -295,7 +348,7 @@ def count_contacts_by_criteria(criteria):
         return conn.execute(f"SELECT COUNT(*) FROM uni_contact {where_sql}", params).fetchone()[0]
 
 
-def get_group_contacts(group_id, page=1, page_size=100):
+def get_group_contacts(group_id, page=1, page_size=100, enrich_salutation=True):
     """获取联系人组内的联系人列表
 
     Args:
@@ -435,6 +488,8 @@ def get_group_contacts(group_id, page=1, page_size=100):
             {k: ("" if v is None else v) for k, v in dict(row).items()}
             for row in items
         ]
+        if enrich_salutation:
+            _enrich_contacts_with_salutation(results)
         return results, total
 
 
@@ -491,7 +546,8 @@ def add_static_group(group_name, email_list, description=""):
                 unique_emails[email] = {
                     'email': email,
                     'company': item.get('company', ''),
-                    'contact_name': item.get('contact_name', '')
+                    'contact_name': item.get('contact_name', ''),
+                    'salutation': item.get('salutation', '')
                 }
 
         if not unique_emails:
@@ -535,7 +591,8 @@ def update_static_group(group_id, group_name=None, email_list=None, description=
                     unique_emails[email] = {
                         'email': email,
                         'company': item.get('company', ''),
-                        'contact_name': item.get('contact_name', '')
+                        'contact_name': item.get('contact_name', ''),
+                        'salutation': item.get('salutation', '')
                     }
             updates.append("email_list = ?")
             params.append(json.dumps(list(unique_emails.values())))
@@ -585,6 +642,7 @@ def get_static_group_contacts(group_id):
                 'email': email,
                 'company': item.get('company') or contact.get('company', ''),
                 'contact_name': item.get('contact_name') or contact.get('contact_name', ''),
+                'salutation': item.get('salutation', ''),
                 'country': contact.get('country', ''),
                 'domain': contact.get('domain', ''),
                 'position': contact.get('position', ''),
@@ -599,6 +657,7 @@ def get_static_group_contacts(group_id):
                 'email': email,
                 'company': item.get('company', ''),
                 'contact_name': item.get('contact_name', ''),
+                'salutation': item.get('salutation', ''),
                 'country': '',
                 'domain': '',
                 'position': '',
@@ -607,6 +666,7 @@ def get_static_group_contacts(group_id):
                 'send_count': 0
             })
 
+    _enrich_contacts_with_salutation(results)
     return results
 
 
@@ -639,15 +699,20 @@ def get_group_contacts_all_types(group_id, page=1, page_size=100):
         return contacts, total
     else:
         # 动态组：筛选条件 + 手动邮件合并
-        # 1. 从筛选条件获取联系人（使用传入的page_size）
-        filter_contacts, filter_total = get_group_contacts(group_id, page_size=page_size)
+        # 1. 从筛选条件获取联系人（批量拉取避免小分页导致循环查询过慢）
+        fetch_batch = max(page_size, 5000)
+        filter_contacts, filter_total = get_group_contacts(
+            group_id, page=1, page_size=fetch_batch, enrich_salutation=False
+        )
 
-        # 如果总数超过page_size，继续获取剩余的联系人
-        if filter_total > page_size:
+        # 如果总数超过单批上限，继续拉取剩余联系人
+        if filter_total > fetch_batch:
             all_filter_contacts = filter_contacts[:]
             current_page = 2
             while len(all_filter_contacts) < filter_total:
-                more_contacts, _ = get_group_contacts(group_id, page=current_page, page_size=page_size)
+                more_contacts, _ = get_group_contacts(
+                    group_id, page=current_page, page_size=fetch_batch, enrich_salutation=False
+                )
                 if not more_contacts:
                     break
                 all_filter_contacts.extend(more_contacts)
@@ -668,6 +733,7 @@ def get_group_contacts_all_types(group_id, page=1, page_size=100):
                         'email': email,
                         'company': item.get('company') or contact.get('company', ''),
                         'contact_name': item.get('contact_name') or contact.get('contact_name', ''),
+                        'salutation': item.get('salutation', ''),
                         'country': contact.get('country', ''),
                         'domain': contact.get('domain', ''),
                         'position': contact.get('position', ''),
@@ -682,6 +748,7 @@ def get_group_contacts_all_types(group_id, page=1, page_size=100):
                         'email': email,
                         'company': item.get('company', ''),
                         'contact_name': item.get('contact_name', ''),
+                        'salutation': item.get('salutation', ''),
                         'country': '',
                         'domain': '',
                         'position': '',
@@ -707,9 +774,9 @@ def get_group_contacts_all_types(group_id, page=1, page_size=100):
         total = len(all_contacts)
         contacts_list = list(all_contacts.values())
 
-        # 分页处理
+        # 分页处理（仅对当前返回页关联专属称呼，避免全量重复查库）
         offset = (page - 1) * page_size
-        paginated = contacts_list[offset:offset + page_size]
+        paginated = _enrich_contacts_with_salutation(contacts_list[offset:offset + page_size])
 
         return paginated, total
 
@@ -741,7 +808,8 @@ def add_manual_emails_to_group(group_id, emails):
                 existing_manual.append({
                     'email': email,
                     'company': item.get('company', ''),
-                    'contact_name': item.get('contact_name', '')
+                    'contact_name': item.get('contact_name', ''),
+                    'salutation': item.get('salutation', '')
                 })
                 existing_emails.add(email)
                 added_count += 1
@@ -815,165 +883,186 @@ def get_group_manual_emails(group_id):
     return json.loads(group.get('manual_emails', '[]') or '[]')
 
 
-# ==================== 客户组功能（从uni_cli获取） ====================
+# ==================== 客户组功能（从客户联系人表 uni_cli_contact 获取） ====================
+
+def _clean_cli_attr(val):
+    return str(val or "").replace("\t", "").strip()
+
+
+def _build_cli_group_where(criteria):
+    """构建基于 uni_cli_contact JOIN uni_cli 的统一筛选条件（兼容旧组 filter_criteria 中的制表符/空白）。"""
+    criteria = criteria or {}
+    where_clauses = ["TRIM(COALESCE(cc.email, '')) != ''"]
+    params = []
+
+    # 信用等级筛选（多选，清洗前导空格/制表符去重）
+    raw_credits = criteria.get('credit_levels', []) or []
+    clean_credits = list(dict.fromkeys(_clean_cli_attr(x).upper() for x in raw_credits if _clean_cli_attr(x)))
+    if clean_credits:
+        placeholders = ','.join(['?' for _ in clean_credits])
+        where_clauses.append(f"UPPER(TRIM(REPLACE(COALESCE(c.credit_level, ''), ?, ''))) IN ({placeholders})")
+        params.append("\t")
+        params.extend(clean_credits)
+
+    # 区域筛选（多选，清洗前导空格/制表符去重）
+    raw_regions = criteria.get('regions', []) or []
+    clean_regions = list(dict.fromkeys(_clean_cli_attr(x).lower() for x in raw_regions if _clean_cli_attr(x)))
+    if clean_regions:
+        placeholders = ','.join(['?' for _ in clean_regions])
+        where_clauses.append(f"LOWER(TRIM(REPLACE(COALESCE(c.region, ''), ?, ''))) IN ({placeholders})")
+        params.append("\t")
+        params.extend(clean_regions)
+
+    # 客户名称搜索
+    cli_name = _clean_cli_attr(criteria.get('cli_name', ''))
+    if cli_name:
+        where_clauses.append("(LOWER(COALESCE(c.cli_name, '')) LIKE ? OR LOWER(COALESCE(c.cli_name_en, '')) LIKE ? OR LOWER(COALESCE(cc.email, '')) LIKE ?)")
+        kw = f"%{cli_name.lower()}%"
+        params.extend([kw, kw, kw])
+
+    # 重点联系人筛选（''=全部, '1'=重点, '0'=普通）
+    is_key_val = criteria.get('is_key', '')
+    if str(is_key_val) in ('0', '1'):
+        where_clauses.append("COALESCE(cc.is_key, 0) = ?")
+        params.append(int(is_key_val))
+
+    # 联系人状态筛选（''=全部, active/inactive/bounced）
+    status_val = _clean_cli_attr(criteria.get('status', ''))
+    if status_val in ('active', 'inactive', 'bounced'):
+        where_clauses.append("COALESCE(cc.status, 'active') = ?")
+        params.append(status_val)
+
+    return "WHERE " + " AND ".join(where_clauses), params
+
+
+def _map_cli_contact_row(row, excluded_emails=None):
+    from Sills.db_cli_contact import resolve_default_salutation
+
+    d = dict(row)
+    email = str(d.get('email') or '').strip().lower()
+    region = _clean_cli_attr(d.get('region'))
+    lang = str(d.get('lang') or '').strip()
+    sal_short = str(d.get('salutation_short') or '').strip()
+    sal_full = str(d.get('salutation') or '').strip()
+    effective_short = sal_short or sal_full or resolve_default_salutation(region, lang)
+    domain = email.split('@')[-1] if '@' in email else ''
+    item = {
+        'contact_id': f"CC{d.get('id', '')}",
+        'cli_contact_id': d.get('id', ''),
+        'cli_id': d.get('cli_id', ''),
+        'email': email,
+        'domain': domain,
+        'company': d.get('cli_name', '') or '',
+        'contact_name': d.get('contact_name', '') or d.get('name_en', '') or '',
+        'name_en': d.get('name_en', '') or '',
+        'salutation': effective_short,
+        'salutation_short': effective_short,
+        'salutation_full': sal_full or effective_short,
+        'position': d.get('position', '') or '',
+        'country': region,
+        'region': region,
+        'lang': lang,
+        'credit_level': _clean_cli_attr(d.get('credit_level')),
+        'phone': d.get('phone', '') or '',
+        'address': d.get('address', '') or '',
+        'is_key': int(d.get('is_key') or 0),
+        'status': d.get('status') or 'active',
+        'is_bounced': 1 if d.get('status') == 'bounced' else 0,
+        'send_count': int(d.get('send_count') or 0),
+        'source': 'cli_group',
+    }
+    if excluded_emails is not None:
+        item['is_excluded'] = email in excluded_emails
+    return item
+
 
 def get_cli_regions():
-    """获取uni_cli中所有的region列表"""
+    """获取uni_cli中所有的region列表（清洗前导空格/制表符并去重）"""
     with get_db_connection() as conn:
         rows = conn.execute("""
             SELECT DISTINCT region FROM uni_cli
             WHERE region IS NOT NULL AND region != ''
             ORDER BY region
         """).fetchall()
-        return [r[0] for r in rows if r[0]]
+        cleaned = sorted({_clean_cli_attr(r[0]) for r in rows if _clean_cli_attr(r[0])}, key=lambda x: x.lower())
+        return cleaned
 
 
 def get_cli_credit_levels():
-    """获取uni_cli中所有的credit_level列表"""
+    """获取uni_cli中所有的credit_level列表（清洗前导空格/制表符并去重）"""
     with get_db_connection() as conn:
         rows = conn.execute("""
             SELECT DISTINCT credit_level FROM uni_cli
             WHERE credit_level IS NOT NULL AND credit_level != ''
             ORDER BY credit_level
         """).fetchall()
-        return [r[0] for r in rows if r[0]]
+        cleaned = sorted({_clean_cli_attr(r[0]).upper() for r in rows if _clean_cli_attr(r[0])})
+        return cleaned
 
 
 def count_cli_group_contacts(criteria, excluded_emails=None):
-    """根据筛选条件统计客户组联系人数量
+    """根据筛选条件从 uni_cli_contact 统计客户组联系人数量"""
+    from Sills.db_cli_contact import ensure_cli_contact_table
 
-    Args:
-        criteria: dict {credit_levels: [], regions: [], cli_name: ""}
-        excluded_emails: set 被排除的邮箱集合（可选）
-
-    Returns:
-        int 邮箱数量（分割后的，排除已排除的邮箱）
-    """
+    ensure_cli_contact_table()
     if excluded_emails is None:
         excluded_emails = set()
 
-    where_clauses = ["email IS NOT NULL AND email != ''"]
-    params = []
-
-    # 信用等级筛选（多选）
-    credit_levels = criteria.get('credit_levels', [])
-    if credit_levels and len(credit_levels) > 0:
-        placeholders = ','.join(['?' for _ in credit_levels])
-        where_clauses.append(f"credit_level IN ({placeholders})")
-        params.extend(credit_levels)
-
-    # 区域筛选（多选）
-    regions = criteria.get('regions', [])
-    if regions and len(regions) > 0:
-        placeholders = ','.join(['?' for _ in regions])
-        where_clauses.append(f"region IN ({placeholders})")
-        params.extend(regions)
-
-    # 客户名称搜索
-    cli_name = criteria.get('cli_name', '')
-    if cli_name:
-        where_clauses.append("cli_name LIKE ?")
-        params.append(f"%{cli_name}%")
-
-    where_sql = "WHERE " + " AND ".join(where_clauses)
-
+    where_sql, params = _build_cli_group_where(criteria)
     with get_db_connection() as conn:
-        # 获取所有email并分割统计（排除已排除的邮箱）
-        rows = conn.execute(f"SELECT email FROM uni_cli {where_sql}", params).fetchall()
-        total_emails = 0
+        rows = conn.execute(
+            f"""
+            SELECT LOWER(TRIM(cc.email)) AS em
+            FROM uni_cli_contact cc
+            JOIN uni_cli c ON cc.cli_id = c.cli_id
+            {where_sql}
+            """,
+            params,
+        ).fetchall()
+        seen = set()
         for r in rows:
-            email_str = r[0] or ''
-            # 分割逗号（中英文）、回车分隔的邮箱
-            emails = [e.strip().lower() for e in re.split(r'[，,\n\r]+', email_str) if e.strip() and '@' in e.strip()]
-            # 排除已排除的邮箱
-            for email in emails:
-                if email not in excluded_emails:
-                    total_emails += 1
-        return total_emails
+            em = str(r[0] or '').strip().lower()
+            if em and '@' in em and em not in excluded_emails:
+                seen.add(em)
+        return len(seen)
 
 
 def get_cli_group_contacts(criteria, page=1, page_size=100, excluded_emails=None):
-    """获取客户组的联系人列表
+    """从 uni_cli_contact 获取客户组的联系人列表（含专属简称及中日韩兜底）"""
+    from Sills.db_cli_contact import ensure_cli_contact_table
 
-    Args:
-        criteria: dict {credit_levels: [], regions: [], cli_name: ""}
-        page: 页码
-        page_size: 每页数量
-        excluded_emails: set 被排除的邮箱集合（可选）
-
-    Returns:
-        (contacts_list, total) tuple
-    """
+    ensure_cli_contact_table()
     if excluded_emails is None:
         excluded_emails = set()
 
-    where_clauses = ["email IS NOT NULL AND email != ''"]
-    params = []
-
-    # 信用等级筛选（多选）
-    credit_levels = criteria.get('credit_levels', [])
-    if credit_levels and len(credit_levels) > 0:
-        placeholders = ','.join(['?' for _ in credit_levels])
-        where_clauses.append(f"credit_level IN ({placeholders})")
-        params.extend(credit_levels)
-
-    # 区域筛选（多选）
-    regions = criteria.get('regions', [])
-    if regions and len(regions) > 0:
-        placeholders = ','.join(['?' for _ in regions])
-        where_clauses.append(f"region IN ({placeholders})")
-        params.extend(regions)
-
-    # 客户名称搜索
-    cli_name = criteria.get('cli_name', '')
-    if cli_name:
-        where_clauses.append("cli_name LIKE ?")
-        params.append(f"%{cli_name}%")
-
-    where_sql = "WHERE " + " AND ".join(where_clauses)
-
+    where_sql, params = _build_cli_group_where(criteria)
     with get_db_connection() as conn:
-        # 获取所有符合条件的客户（使用 send_mail 字段用于批量发送）
-        rows = conn.execute(f"""
-            SELECT cli_id, cli_name, cli_name_en, contact_name, send_mail, region, credit_level, address, phone
-            FROM uni_cli {where_sql}
-            ORDER BY cli_name
-        """, params).fetchall()
+        rows = conn.execute(
+            f"""
+            SELECT cc.id, cc.cli_id, cc.email, cc.contact_name, cc.name_en,
+                   cc.salutation, cc.salutation_short, cc.position, cc.phone,
+                   cc.lang, cc.is_key, cc.status, cc.send_count,
+                   c.cli_name, c.cli_name_en, c.region, c.credit_level, c.address
+            FROM uni_cli_contact cc
+            JOIN uni_cli c ON cc.cli_id = c.cli_id
+            {where_sql}
+            ORDER BY c.cli_name, cc.is_key DESC, cc.id ASC
+            """,
+            params,
+        ).fetchall()
 
-        # 分割邮箱并构建联系人列表（排除已排除的邮箱）
         all_contacts = []
+        seen = set()
         for r in rows:
-            cli = dict(r)
-            email_str = cli.get('send_mail', '') or ''
-            # 分割逗号（中英文）、回车分隔的邮箱
-            emails = [e.strip().lower() for e in re.split(r'[，,\n\r]+', email_str) if e.strip() and '@' in e.strip()]
-
-            for email in emails:
-                # 排除已排除的邮箱
-                if email in excluded_emails:
-                    continue
-
-                all_contacts.append({
-                    'contact_id': '',  # 客户组没有contact_id
-                    'cli_id': cli.get('cli_id', ''),
-                    'email': email,
-                    'company': cli.get('cli_name', ''),
-                    'contact_name': cli.get('contact_name', ''),
-                    'country': cli.get('region', ''),
-                    'region': cli.get('region', ''),
-                    'credit_level': cli.get('credit_level', ''),
-                    'phone': cli.get('phone', ''),
-                    'address': cli.get('address', ''),
-                    'is_bounced': 0,
-                    'send_count': 0,
-                    'source': 'cli_group'
-                })
+            em = str(r['email'] or '').strip().lower()
+            if not em or '@' not in em or em in excluded_emails or em in seen:
+                continue
+            seen.add(em)
+            all_contacts.append(_map_cli_contact_row(r))
 
         total = len(all_contacts)
-        offset = (page - 1) * page_size
-        paginated = all_contacts[offset:offset + page_size]
-
-        return paginated, total
+        offset = max(0, (max(1, int(page or 1)) - 1) * max(1, int(page_size or 100)))
+        return all_contacts[offset:offset + int(page_size or 100)], total
 
 
 def add_cli_group(group_name, criteria, description=""):
@@ -1026,8 +1115,9 @@ def update_cli_group(group_id, group_name=None, criteria=None, description=None)
         if criteria is not None:
             updates.append("filter_criteria = ?")
             params.append(json.dumps(criteria) if criteria else "")
-            # 重新计算数量
-            contact_count = count_cli_group_contacts(criteria)
+            # 重新计算数量（保留已有排除邮箱）
+            excluded_emails = get_cli_group_excluded_emails(group_id)
+            contact_count = count_cli_group_contacts(criteria, excluded_emails)
             updates.append("contact_count = ?")
             params.append(contact_count)
 
@@ -1198,97 +1288,46 @@ def get_cli_group_excluded_emails(group_id):
 
 
 def get_cli_group_contacts_for_edit(group_id, page=1, page_size=50):
-    """获取客户组联系人列表（用于编辑弹框展示，带排除标记）
+    """获取客户组联系人列表（用于编辑弹框展示，从 uni_cli_contact 获取，带排除标记及专属简称）"""
+    from Sills.db_cli_contact import ensure_cli_contact_table
 
-    Args:
-        group_id: 组ID
-        page: 页码
-        page_size: 每页数量
-
-    Returns:
-        (contacts_list, total, excluded_count) tuple
-        contacts_list中每个联系人包含 is_excluded 字段标记是否被排除
-    """
+    ensure_cli_contact_table()
     group = get_group_by_id(group_id)
-    if not group:
-        return [], 0, 0
-
-    if group.get('group_type') != 'cli_group':
+    if not group or group.get('group_type') != 'cli_group':
         return [], 0, 0
 
     criteria = json.loads(group.get('filter_criteria', '{}') or '{}')
     excluded_emails = get_cli_group_excluded_emails(group_id)
-
-    where_clauses = ["email IS NOT NULL AND email != ''"]
-    params = []
-
-    # 信用等级筛选（多选）
-    credit_levels = criteria.get('credit_levels', [])
-    if credit_levels and len(credit_levels) > 0:
-        placeholders = ','.join(['?' for _ in credit_levels])
-        where_clauses.append(f"credit_level IN ({placeholders})")
-        params.extend(credit_levels)
-
-    # 区域筛选（多选）
-    regions = criteria.get('regions', [])
-    if regions and len(regions) > 0:
-        placeholders = ','.join(['?' for _ in regions])
-        where_clauses.append(f"region IN ({placeholders})")
-        params.extend(regions)
-
-    # 客户名称搜索
-    cli_name = criteria.get('cli_name', '')
-    if cli_name:
-        where_clauses.append("cli_name LIKE ?")
-        params.append(f"%{cli_name}%")
-
-    where_sql = "WHERE " + " AND ".join(where_clauses)
+    where_sql, params = _build_cli_group_where(criteria)
 
     with get_db_connection() as conn:
-        rows = conn.execute(f"""
-            SELECT cli_id, cli_name, cli_name_en, contact_name, send_mail, region, credit_level, address, phone
-            FROM uni_cli {where_sql}
-            ORDER BY cli_name
-        """, params).fetchall()
+        rows = conn.execute(
+            f"""
+            SELECT cc.id, cc.cli_id, cc.email, cc.contact_name, cc.name_en,
+                   cc.salutation, cc.salutation_short, cc.position, cc.phone,
+                   cc.lang, cc.is_key, cc.status, cc.send_count,
+                   c.cli_name, c.cli_name_en, c.region, c.credit_level, c.address
+            FROM uni_cli_contact cc
+            JOIN uni_cli c ON cc.cli_id = c.cli_id
+            {where_sql}
+            ORDER BY c.cli_name, cc.is_key DESC, cc.id ASC
+            """,
+            params,
+        ).fetchall()
 
-        # 分割邮箱并构建联系人列表
         all_contacts = []
+        seen = set()
         for r in rows:
-            cli = dict(r)
-            email_str = cli.get('send_mail', '') or ''
-            emails = [e.strip().lower() for e in re.split(r'[，,\n\r]+', email_str) if e.strip() and '@' in e.strip()]
+            em = str(r['email'] or '').strip().lower()
+            if not em or '@' not in em or em in seen:
+                continue
+            seen.add(em)
+            all_contacts.append(_map_cli_contact_row(r, excluded_emails=excluded_emails))
 
-            for email in emails:
-                # 从邮箱提取域名
-                domain = email.split('@')[-1] if '@' in email else ''
-
-                all_contacts.append({
-                    'contact_id': '',
-                    'cli_id': cli.get('cli_id', ''),
-                    'email': email,
-                    'domain': domain,
-                    'company': cli.get('cli_name', ''),
-                    'contact_name': cli.get('contact_name', ''),
-                    'country': cli.get('region', ''),
-                    'region': cli.get('region', ''),
-                    'credit_level': cli.get('credit_level', ''),
-                    'phone': cli.get('phone', ''),
-                    'address': cli.get('address', ''),
-                    'is_bounced': 0,
-                    'send_count': 0,
-                    'source': 'cli_group',
-                    'is_excluded': email in excluded_emails  # 标记是否被排除
-                })
-
-        # 统计
         total = len(all_contacts)
-        excluded_count = sum(1 for c in all_contacts if c['is_excluded'])
-
-        # 分页处理
-        offset = (page - 1) * page_size
-        paginated = all_contacts[offset:offset + page_size]
-
-        return paginated, total, excluded_count
+        excluded_count = sum(1 for c in all_contacts if c.get('is_excluded'))
+        offset = max(0, (max(1, int(page or 1)) - 1) * max(1, int(page_size or 50)))
+        return all_contacts[offset:offset + int(page_size or 50)], total, excluded_count
 
 
 def exclude_email_from_cli_group(group_id, email):
