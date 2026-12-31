@@ -766,6 +766,7 @@
         transition: opacity 0.3s;
     }
     .toast-tip.show { opacity: 1; }
+    .toast-tip.bottom { top: auto; bottom: 32px; max-width: 90vw; text-align: center; }
     .toast-tip.error { background: #ef4444; }
     .toast-tip.success { background: #10b981; }
 
@@ -1162,6 +1163,7 @@
                     <th style="display: none;">报价(JPY)</th>
                     <th>利润</th>
                     <th>总利润</th>
+                    <th>总成本</th>
                     <th>专属简称</th>
                     <th>客户邮件</th>
                     <th>供应商</th>
@@ -1207,9 +1209,9 @@
                     {% endif %}
 
                     <td class="copyable-cell mpn-clickable" data-mpn="{{ row.inquiry_mpn }}" onclick="handleMpnCtrlClick(event, this.dataset.mpn)" ondblclick="makeEditable(this, '{{ row.offer_id }}', 'inquiry_mpn')" title="按住 Ctrl 点击搜索该型号历史记录"><div class="mpn-main-line"><span>{{ row.inquiry_mpn
-                            }}</span><button class="copy-btn" onclick="event.stopPropagation(); copyToClipboard('{{ row.inquiry_mpn }}', this)">复制</button></div>{% if row.mpn_history_hint %}<div class="mpn-history-hint-row"><span class="mpn-history-hint {{ 'same-cli' if row.mpn_history_hint.type == 'same_cli' else 'other-cli' }}" onclick="event.stopPropagation(); searchMpnHistory('{{ row.inquiry_mpn or row.quoted_mpn }}')" title="点击搜索该型号历史报价记录">{{ '⚠ ' if row.mpn_history_hint.type == 'same_cli' else 'ℹ ' }}{{ row.mpn_history_hint.text }}</span>{% if (current_user.rule == '3' or current_user.rule == '0') and row.mpn_history_hint.source_offer_id %}<button type="button" class="mpn-copy-hist-btn" onclick="event.stopPropagation(); copyPrevOfferToRow('{{ row.offer_id }}', '{{ row.mpn_history_hint.source_offer_id }}', '{{ row.mpn_history_hint.latest_price }}', '{{ row.mpn_history_hint.latest_date }}')" title="{{ row.mpn_history_hint.hover_tip }}">历史报价覆盖</button>{% endif %}</div>{% endif %}</td>
+                            }}</span><button class="copy-btn" onclick="event.stopPropagation(); copyToClipboard('{{ row.inquiry_mpn }}', this)">复制</button></div></td>
                     <td class="copyable-cell mpn-clickable" data-field="quoted_mpn" data-mpn="{{ row.quoted_mpn }}" onclick="handleMpnCtrlClick(event, this.dataset.mpn)" ondblclick="makeEditable(this, '{{ row.offer_id }}', 'quoted_mpn')" title="按住 Ctrl 点击搜索该型号历史记录"><div class="mpn-main-line"><span>{{ row.quoted_mpn
-                            }}</span><button class="copy-btn" onclick="event.stopPropagation(); copyToClipboard('{{ row.quoted_mpn }}', this)">复制</button></div></td>
+                            }}</span><button class="copy-btn" onclick="event.stopPropagation(); copyToClipboard('{{ row.quoted_mpn }}', this)">复制</button></div>{% if row.mpn_history_hint %}<div class="mpn-history-hint-row"><span class="mpn-history-hint {{ 'same-cli' if row.mpn_history_hint.type == 'same_cli' else 'other-cli' }}" onclick="event.stopPropagation(); searchMpnHistory('{{ row.inquiry_mpn or row.quoted_mpn }}')" title="点击搜索该型号历史报价记录">{{ '⚠ ' if row.mpn_history_hint.type == 'same_cli' else 'ℹ ' }}{{ row.mpn_history_hint.text }}</span>{% if (current_user.rule == '3' or current_user.rule == '0') and row.mpn_history_hint.source_offer_id %}<button type="button" class="mpn-copy-hist-btn" onclick="event.stopPropagation(); copyPrevOfferToRow('{{ row.offer_id }}', '{{ row.mpn_history_hint.source_offer_id }}', '{{ row.mpn_history_hint.latest_price }}', '{{ row.mpn_history_hint.latest_date }}')" title="{{ row.mpn_history_hint.hover_tip }}">历史报价覆盖</button>{% endif %}</div>{% endif %}</td>
                     <td ondblclick="makeEditable(this, '{{ row.offer_id }}', 'quoted_brand')"><span>{{ row.quoted_brand
                             }}</span></td>
                     <td data-field="quoted_qty" ondblclick="makeEditable(this, '{{ row.offer_id }}', 'quoted_qty', 'number')"><span>{{
@@ -1233,6 +1235,7 @@
                             style="color:var(--primary);">{{ "%.2f"|format(row.price_jpy or 0) }}</span></td>
                     <td data-field="profit"><span style="color:#10b981; font-weight:500;">{{ row.profit }}</span></td>
                     <td data-field="total_profit"><span style="color:#10b981; font-weight:bold;">{{ row.total_profit }}</span></td>
+                    <td data-field="total_cost"><span style="color:#3b82f6; font-weight:600;">{{ "%.2f"|format((row.cost_price_rmb or 0) * (row.quoted_qty or 0)) }}</span></td>
                     {% if current_user.rule == '3' or current_user.rule == '0' %}
                     <td data-field="cli_contact_id" data-current-val="{{ row.cli_contact_id }}" ondblclick="makeEditableCliContact(this, '{{ row.offer_id }}', 'cli_contact_id')" title="双击选择当前客户联系人的专属简称（允许留空，重点联系人排前面）" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                         {% if row.cli_contact_is_key == 1 or row.cli_contact_is_key == '1' %}<span style="color:#d97706;font-weight:700;margin-right:3px;" title="重点联系人">★</span>{% endif %}<span>{{ row.cli_contact_name or '' }}</span>
@@ -1269,7 +1272,7 @@
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="24" style="text-align: center; color: var(--secondary); padding: 2rem;">暂无报价记录，请添加新报价。
+                    <td colspan="25" style="text-align: center; color: var(--secondary); padding: 2rem;">暂无报价记录，请添加新报价。
                     </td>
                 </tr>
                 {% endfor %}
@@ -4639,9 +4642,9 @@
     // ==================== 实时汇率卡片 + 汇率换算 ====================
 
     // toast 提示（3秒自动消失）
-    function showToast(msg, type = 'error') {
+    function showToast(msg, type = 'error', atBottom = false) {
         const toast = document.createElement('div');
-        toast.className = `toast-tip ${type}`;
+        toast.className = `toast-tip ${type}${atBottom ? ' bottom' : ''}`;
         toast.textContent = msg;
         document.body.appendChild(toast);
         requestAnimationFrame(() => toast.classList.add('show'));
@@ -5760,6 +5763,7 @@
         let offerRmb = NaN;
         const rmbTd = tr.querySelector('td[ondblclick*="offer_price_rmb"]');
         if (rmbTd) offerRmb = parseFloat((rmbTd.innerText || '').replace(/[^0-9.]/g, ''));
+        setSpanText('total_cost', (Number(r.unit_price) * Number(r.quoted_qty)).toFixed(2), 'color:#3b82f6;font-weight:600;');
         if (!isNaN(offerRmb) && offerRmb > 0) {
             const profit = (offerRmb - Number(r.unit_price)).toFixed(3);
             const totalProfit = Math.round((offerRmb - Number(r.unit_price)) * Number(r.quoted_qty));
@@ -5778,6 +5782,8 @@
                 position: fixed;
                 z-index: 9999;
                 min-width: 196px;
+                max-height: calc(100vh - 16px);
+                overflow-y: auto;
                 background: #ffffff;
                 color: #0f172a;
                 border: 1px solid #cbd5e1;
@@ -5800,10 +5806,9 @@
                 font-weight: 600;
                 color: #64748b;
                 padding: 4px 10px 5px;
-                border-bottom: 1px solid #e2e8f0;
                 margin-bottom: 3px;
             }
-            [data-theme="dark"] .offer-ctx-head { color: #94a3b8; border-bottom-color: #334155; }
+            [data-theme="dark"] .offer-ctx-head { color: #94a3b8; }
             .offer-ctx-item {
                 display: flex;
                 align-items: center;
@@ -5825,6 +5830,30 @@
             .offer-ctx-item.danger:hover { background: rgba(239, 68, 68, 0.12); color: #dc2626; }
             .offer-ctx-sep { height: 1px; background: #e2e8f0; margin: 4px 6px; }
             [data-theme="dark"] .offer-ctx-sep { background: #334155; }
+            .offer-ctx-arrow { font-size: 10px; opacity: .55; margin-left: 18px; }
+            .offer-ctx-subwrap { position: relative; }
+            .offer-ctx-submenu {
+                display: none;
+                position: fixed;
+                left: 0;
+                top: 0;
+                flex-direction: column;
+                min-width: 140px;
+                max-height: calc(100vh - 16px);
+                overflow-y: auto;
+                background: #ffffff;
+                color: #1e293b;
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
+                padding: 4px;
+                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+                z-index: 1002;
+            }
+            .offer-ctx-submenu .offer-ctx-item { white-space: nowrap; }
+            .offer-ctx-item.plat-all { font-weight: 600; color: #2563eb; }
+            [data-theme="dark"] .offer-ctx-item.plat-all { color: #93c5fd; }
+            [data-theme="dark"] .offer-ctx-submenu { background: #1e293b; color: #f1f5f9; border-color: #334155; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); }
+            .offer-ctx-subwrap.sub-open > .offer-ctx-submenu { display: flex; }
         `;
         document.head.appendChild(styleEl);
 
@@ -5833,41 +5862,161 @@
         menu.className = 'offer-ctx-menu';
         menu.innerHTML = `
             <div class="offer-ctx-head" id="offerCtxHead">已选 1 条报价</div>
-            <button type="button" class="offer-ctx-item" data-act="price-inc"><span>加价（默认15%）</span></button>
             <button type="button" class="offer-ctx-item" data-act="pin"><span>置顶</span></button>
             <button type="button" class="offer-ctx-item" data-act="unpin"><span>取消置顶</span></button>
-            <button type="button" class="offer-ctx-item" data-act="reinsert"><span>重插报价</span></button>
+            <button type="button" class="offer-ctx-item" data-act="price-inc"><span>加价（默认15%）</span></button>
             <button type="button" class="offer-ctx-item" data-act="spot"><span>最优现货价</span></button>
-            <div class="offer-ctx-sep"></div>
-            <button type="button" class="offer-ctx-item" data-act="to-task"><span>转入任务</span></button>
-            <button type="button" class="offer-ctx-item" data-act="to-order"><span>转入客户订单</span></button>
-            <button type="button" class="offer-ctx-item" data-act="to-case"><span>转入跟单case</span></button>
-            <div class="offer-ctx-sep"></div>
-            <button type="button" class="offer-ctx-item" data-act="qt"><span>生成报价单 (韩/日/英 PDF)</span></button>
-            <button type="button" class="offer-ctx-item" data-act="pi-kr"><span>生成 PI (KRW)</span></button>
-            <button type="button" class="offer-ctx-item" data-act="pi-us"><span>生成 PI (USD)</span></button>
-            <button type="button" class="offer-ctx-item" data-act="ci-kr"><span>生成 CI (KRW)</span></button>
-            <button type="button" class="offer-ctx-item" data-act="ci-us"><span>生成 CI (USD)</span></button>
-            <button type="button" class="offer-ctx-item" data-act="coc"><span>生成 COC 合格证</span></button>
+            <button type="button" class="offer-ctx-item" data-act="reinsert"><span>重插报价</span></button>
+            <div class="offer-ctx-subwrap">
+                <button type="button" class="offer-ctx-item offer-ctx-parent" data-sub="1"><span>平台搜索</span><span class="offer-ctx-arrow">▶</span></button>
+                <div class="offer-ctx-submenu" id="offerPlatformSubmenu">
+                    <button type="button" class="offer-ctx-item plat-all" data-plat="all" title="同时为选中的型号打开全部 5 个平台搜索页"><span>全开（5个平台）</span></button>
+                    <button type="button" class="offer-ctx-item" data-plat="ic"><span>IC网</span></button>
+                    <button type="button" class="offer-ctx-item" data-plat="hqew"><span>华强网</span></button>
+                    <button type="button" class="offer-ctx-item" data-plat="lcsc"><span>立创</span></button>
+                    <button type="button" class="offer-ctx-item" data-plat="ickey"><span>云汉</span></button>
+                    <button type="button" class="offer-ctx-item" data-plat="bomman"><span>圣禾堂</span></button>
+                </div>
+            </div>
+            <div class="offer-ctx-subwrap">
+                <button type="button" class="offer-ctx-item offer-ctx-parent" data-sub="1"><span>转入</span><span class="offer-ctx-arrow">▶</span></button>
+                <div class="offer-ctx-submenu">
+                    <button type="button" class="offer-ctx-item" data-act="to-task"><span>转入任务</span></button>
+                    <button type="button" class="offer-ctx-item" data-act="to-order"><span>转入客户订单</span></button>
+                    <button type="button" class="offer-ctx-item" data-act="to-case"><span>转入跟单case</span></button>
+                </div>
+            </div>
+            <div class="offer-ctx-subwrap">
+                <button type="button" class="offer-ctx-item offer-ctx-parent" data-sub="1"><span>生成单据</span><span class="offer-ctx-arrow">▶</span></button>
+                <div class="offer-ctx-submenu">
+                    <button type="button" class="offer-ctx-item" data-act="qt"><span>生成报价单 (韩/日/英 PDF)</span></button>
+                    <button type="button" class="offer-ctx-item" data-act="pi-kr"><span>生成 PI (KRW)</span></button>
+                    <button type="button" class="offer-ctx-item" data-act="pi-us"><span>生成 PI (USD)</span></button>
+                    <button type="button" class="offer-ctx-item" data-act="ci-kr"><span>生成 CI (KRW)</span></button>
+                    <button type="button" class="offer-ctx-item" data-act="ci-us"><span>生成 CI (USD)</span></button>
+                    <button type="button" class="offer-ctx-item" data-act="coc"><span>生成 COC 合格证</span></button>
+                </div>
+            </div>
+            <div class="offer-ctx-subwrap">
+                <button type="button" class="offer-ctx-item offer-ctx-parent" data-sub="1"><span>复制</span><span class="offer-ctx-arrow">▶</span></button>
+                <div class="offer-ctx-submenu">
+                    <button type="button" class="offer-ctx-item" data-act="copy-krw"><span>复制韩元报价</span></button>
+                    <button type="button" class="offer-ctx-item" data-act="copy-usd"><span>复制美元报价</span></button>
+                    <button type="button" class="offer-ctx-item" data-act="copy-print"><span>复制打印信息</span></button>
+                    <button type="button" class="offer-ctx-item" data-act="copy-comb"><span>复制组合</span></button>
+                </div>
+            </div>
             <button type="button" class="offer-ctx-item" data-act="export-sel"><span>导出记录</span></button>
-            <div class="offer-ctx-sep"></div>
-            <button type="button" class="offer-ctx-item" data-act="copy-krw"><span>复制韩元报价</span></button>
-            <button type="button" class="offer-ctx-item" data-act="copy-usd"><span>复制美元报价</span></button>
-            <button type="button" class="offer-ctx-item" data-act="copy-print"><span>复制打印信息</span></button>
-            <button type="button" class="offer-ctx-item" data-act="copy-comb"><span>复制组合</span></button>
-            <div class="offer-ctx-sep"></div>
             <button type="button" class="offer-ctx-item danger" data-act="delete"><span>删除</span></button>
         `;
         document.body.appendChild(menu);
 
-        function hideMenu() { menu.style.display = 'none'; }
+        function hideMenu() { menu.style.display = 'none'; closeAllSubmenusNow(); }
+
+        const PLATFORM_SEARCH_LIST = [
+            { key: 'ic',     label: 'IC网',   url: m => `https://www.ic.net.cn/search/${encodeURIComponent(m)}.html` },
+            { key: 'hqew',   label: '华强网', url: m => `https://s.hqew.com/${encodeURIComponent(m)}.html` },
+            { key: 'lcsc',   label: '立创',   url: m => `https://so.szlcsc.com/global.html?k=${encodeURIComponent(m)}` },
+            { key: 'ickey',  label: '云汉',   url: m => `https://search.ickey.cn/?keyword=${encodeURIComponent(m)}` },
+            { key: 'bomman', label: '圣禾堂', url: m => `https://www.bomman.com/global-search?searchWord=${encodeURIComponent(m)}` }
+        ];
+
+        // ===== 二级菜单通用展开/收起（平台搜索 / 转入 / 生成单据 / 复制共用） =====
+        const ctxSubWraps = Array.from(menu.querySelectorAll('.offer-ctx-subwrap'));
+        let subHideTimer = null;
+
+        // 二级菜单按视口坐标定位，避免被主菜单的滚动区裁切
+        function positionSubmenu(wrap) {
+            const btn = wrap.querySelector(':scope > .offer-ctx-item');
+            const sub = wrap.querySelector(':scope > .offer-ctx-submenu');
+            if (!btn || !sub) return;
+            const pr = btn.getBoundingClientRect();
+            wrap.classList.add('sub-open');
+            const mw = sub.offsetWidth || 140;
+            const mh = sub.offsetHeight || 220;
+            let left = pr.right - 6;
+            if (left + mw > window.innerWidth - 4) left = Math.max(4, pr.left - mw + 6);
+            let top = pr.top - 5;
+            if (top + mh > window.innerHeight - 8) top = Math.max(8, window.innerHeight - mh - 8);
+            sub.style.left = Math.round(left) + 'px';
+            sub.style.top = Math.round(top) + 'px';
+        }
+        function openCtxSubmenu(wrap) {
+            if (subHideTimer) { clearTimeout(subHideTimer); subHideTimer = null; }
+            ctxSubWraps.forEach(w => { if (w !== wrap) w.classList.remove('sub-open'); });
+            positionSubmenu(wrap);
+        }
+        function closeAllSubmenusNow() {
+            if (subHideTimer) { clearTimeout(subHideTimer); subHideTimer = null; }
+            ctxSubWraps.forEach(w => w.classList.remove('sub-open'));
+        }
+        function scheduleCloseSubmenu() {
+            if (subHideTimer) clearTimeout(subHideTimer);
+            subHideTimer = setTimeout(closeAllSubmenusNow, 120);
+        }
+
+        ctxSubWraps.forEach(wrap => {
+            const btn = wrap.querySelector(':scope > .offer-ctx-item');
+            wrap.addEventListener('mouseenter', () => {
+                if (subHideTimer) { clearTimeout(subHideTimer); subHideTimer = null; }
+            });
+            btn.addEventListener('mouseenter', () => openCtxSubmenu(wrap));
+            wrap.addEventListener('mouseleave', scheduleCloseSubmenu);
+        });
+        menu.addEventListener('scroll', closeAllSubmenusNow);
+        // 悬停非分组菜单项时立即收起所有二级菜单
+        menu.querySelectorAll('.offer-ctx-item').forEach(el => {
+            if (el.closest('.offer-ctx-subwrap')) return;
+            el.addEventListener('mouseenter', closeAllSubmenusNow);
+        });
+
+        function getSelectedMpns() {
+            const mpns = [];
+            document.querySelectorAll('.row-checkbox:checked').forEach(cb => {
+                const tr = cb.closest('tr');
+                if (!tr) return;
+                const qCell = tr.querySelector('td.mpn-clickable[data-field="quoted_mpn"]');
+                const iCell = tr.querySelector('td.mpn-clickable:not([data-field])');
+                const mpn = ((qCell?.dataset.mpn || '').trim() || (iCell?.dataset.mpn || '').trim());
+                if (mpn && !mpns.includes(mpn)) mpns.push(mpn);
+            });
+            return mpns;
+        }
+
+        function openPlatformSearch(platKey) {
+            const mpns = getSelectedMpns();
+            if (!mpns.length) { alert('选中行未找到可搜索的型号'); return; }
+            if (platKey === 'all') {
+                mpns.forEach(mpn => PLATFORM_SEARCH_LIST.forEach(plat => window.open(plat.url(mpn), '_blank', 'noopener')));
+                hideMenu();
+                if (typeof showToast === 'function') {
+                    showToast(`已全开 ${mpns.length} 个型号 × 5 平台（共 ${mpns.length * PLATFORM_SEARCH_LIST.length} 个搜索页）`, 'success', true);
+                }
+                return;
+            }
+            const plat = PLATFORM_SEARCH_LIST.find(p => p.key === platKey);
+            if (!plat) return;
+            mpns.forEach(mpn => window.open(plat.url(mpn), '_blank', 'noopener'));
+            hideMenu();
+            if (typeof showToast === 'function') {
+                showToast(`已打开${plat.label}搜索：${mpns.join('、')}`, 'success', true);
+            }
+        }
 
         document.addEventListener('contextmenu', (e) => {
+            // 右键落在自定义菜单本身：拦截原生菜单并收起，避免原生菜单闪出
+            if (e.target.closest('#offerRowContextMenu')) {
+                e.preventDefault();
+                e.stopPropagation();
+                hideMenu();
+                return;
+            }
             const tr = e.target.closest('tbody tr');
             if (!tr) return;
-            const cb = tr.querySelector('.row-checkbox');
-            if (!cb) return;
+            // 表格行内右键一律先拦截浏览器原生菜单
             e.preventDefault();
+            const cb = tr.querySelector('.row-checkbox');
+            if (!cb) { hideMenu(); return; }
             if (!cb.checked) {
                 document.querySelectorAll('.row-checkbox').forEach(x => { x.checked = false; });
                 cb.checked = true;
@@ -6009,7 +6158,14 @@
             const item = e.target.closest('.offer-ctx-item');
             if (!item) return;
             e.stopPropagation();
+            const platKey = item.dataset.plat;
+            if (platKey) { openPlatformSearch(platKey); return; }
             const act = item.dataset.act;
+            if (item.dataset.sub === '1') {
+                // 悬停/点击均展开二级菜单，鼠标移出区域时收起
+                openCtxSubmenu(item.closest('.offer-ctx-subwrap'));
+                return;
+            }
             hideMenu();
             const selIds = Array.from(document.querySelectorAll('.row-checkbox:checked')).map(c => c.value);
             if (!selIds.length) return;
