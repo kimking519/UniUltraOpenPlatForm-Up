@@ -122,6 +122,18 @@ def get_manager_list(page=1, page_size=10, search_kw="", cli_id="", start_date="
                        LIMIT 1
                    ), 'KRW') as transaction_currency,
                    (SELECT COUNT(*) FROM uni_order_manager_rel WHERE manager_id = m.manager_id) as rel_count,
+                   (SELECT COUNT(DISTINCT r.order_id)
+                    FROM uni_order_manager_rel r
+                    WHERE r.manager_id = m.manager_id
+                      AND EXISTS (SELECT 1 FROM uni_buy bu WHERE bu.order_id = r.order_id)
+                      AND NOT EXISTS (
+                          SELECT 1 FROM uni_buy bu2
+                          WHERE bu2.order_id = r.order_id
+                            AND (COALESCE(bu2.is_source_confirmed, 0) <> 1
+                                 OR COALESCE(bu2.is_ordered, 0) <> 1
+                                 OR COALESCE(bu2.is_instock, 0) <> 1
+                                 OR COALESCE(bu2.is_shipped, 0) <> 1)
+                      )) as purchased_count,
                    (SELECT COUNT(*) FROM uni_bank_ledger WHERE manager_id = m.manager_id) as ledger_count
             """ + query + " ORDER BY m.order_date DESC, m.created_at DESC LIMIT ? OFFSET ?"
     params_with_limit = params + [page_size, offset]
@@ -133,10 +145,11 @@ def get_manager_list(page=1, page_size=10, search_kw="", cli_id="", start_date="
         results = []
         for r in rows:
             item = dict(r)
-            # 计算采购进度（基于报价订单转采购）
-            rel_count = item.get('rel_count', 0)
-            item['purchase_progress'] = f"0/{rel_count}" if rel_count > 0 else "0/0"
-            item['purchase_complete'] = False
+            # 计算采购进度：关联采购单的货源、下单、入库、发货 4 项全部勾选才算完成
+            rel_count = int(item.get('rel_count') or 0)
+            purchased_count = int(item.get('purchased_count') or 0)
+            item['purchase_progress'] = f"{purchased_count}/{rel_count}" if rel_count > 0 else "0/0"
+            item['purchase_complete'] = (rel_count > 0 and purchased_count >= rel_count)
             results.append(item)
 
         _apply_live_totals_to_items(conn, results)
@@ -250,17 +263,30 @@ def get_manager_by_id(manager_id):
                        (SELECT bt2.currency FROM uni_bank_ledger l JOIN uni_bank_transaction bt2 ON l.transaction_id = bt2.transaction_id WHERE l.manager_id = m.manager_id ORDER BY l.is_primary DESC, l.created_at ASC LIMIT 1),
                        'KRW'
                    ) as transaction_currency,
-                   (SELECT COUNT(*) FROM uni_order_manager_rel WHERE manager_id = m.manager_id) as rel_count
+                   (SELECT COUNT(*) FROM uni_order_manager_rel WHERE manager_id = m.manager_id) as rel_count,
+                   (SELECT COUNT(DISTINCT r.order_id)
+                    FROM uni_order_manager_rel r
+                    WHERE r.manager_id = m.manager_id
+                      AND EXISTS (SELECT 1 FROM uni_buy bu WHERE bu.order_id = r.order_id)
+                      AND NOT EXISTS (
+                          SELECT 1 FROM uni_buy bu2
+                          WHERE bu2.order_id = r.order_id
+                            AND (COALESCE(bu2.is_source_confirmed, 0) <> 1
+                                 OR COALESCE(bu2.is_ordered, 0) <> 1
+                                 OR COALESCE(bu2.is_instock, 0) <> 1
+                                 OR COALESCE(bu2.is_shipped, 0) <> 1)
+                      )) as purchased_count
             FROM uni_order_manager m
             JOIN uni_cli c ON m.cli_id = c.cli_id
             WHERE m.manager_id = ?
         """, (manager_id,)).fetchone()
         if row:
             result = dict(row)
-            # 计算采购进度
-            rel_count = result.get('rel_count', 0)
-            result['purchase_progress'] = f"0/{rel_count}" if rel_count > 0 else "0/0"
-            result['purchase_complete'] = False
+            # 计算采购进度：关联采购单的货源、下单、入库、发货 4 项全部勾选才算完成
+            rel_count = int(result.get('rel_count') or 0)
+            purchased_count = int(result.get('purchased_count') or 0)
+            result['purchase_progress'] = f"{purchased_count}/{rel_count}" if rel_count > 0 else "0/0"
+            result['purchase_complete'] = (rel_count > 0 and purchased_count >= rel_count)
             _apply_live_totals_to_items(conn, [result])
             return result
         return None
