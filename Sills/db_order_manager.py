@@ -884,13 +884,17 @@ def get_manager_offers(manager_id):
     """获取客户订单关联的所有报价订单（通过销售订单）"""
     with get_db_connection() as conn:
         rows = conn.execute("""
-            SELECT o.*, c.cli_name, v.vendor_name, ord.order_id
+            SELECT o.*, c.cli_name, v.vendor_name, ord.order_id,
+                   COALESCE(NULLIF(TRIM(cc.salutation_short), ''), NULLIF(TRIM(cc.contact_name), ''), NULLIF(TRIM(cc.name_en), ''), '') AS cli_contact_short,
+                   COALESCE(NULLIF(TRIM(o.cli_contact_email), ''), COALESCE(cc.email, '')) AS cli_contact_email,
+                   COALESCE(cc.is_key, 0) AS cli_contact_is_key
             FROM uni_order_manager_rel r
             JOIN uni_order ord ON r.order_id = ord.order_id
             JOIN uni_offer o ON ord.offer_id = o.offer_id
             LEFT JOIN uni_quote q ON o.quote_id = q.quote_id
             LEFT JOIN uni_cli c ON COALESCE(o.cli_id, q.cli_id) = c.cli_id
             LEFT JOIN uni_vendor v ON o.vendor_id = v.vendor_id
+            LEFT JOIN uni_cli_contact cc ON o.cli_contact_id = cc.id
             WHERE r.manager_id = ?
             ORDER BY o.created_at DESC
         """, (manager_id,)).fetchall()

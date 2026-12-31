@@ -187,6 +187,48 @@ def get_all_vendors(search_kw: str = "", vendor_type: str = "", vendor_level: st
         return [dict(r) for r in rows]
 
 
+def get_vendors_for_offer_dropdown() -> list[dict]:
+    """报价订单供应商下拉排序（方案A，不改表结构）：
+    非黑名单优先 -> 供应商等级(A/B/C/D) -> 历史采购频次(uni_buy) -> 历史报价频次(uni_offer) -> vendor_id。
+    """
+    sql = """
+    SELECT v.vendor_id,
+           v.vendor_name,
+           COALESCE(v.vendor_level, '') AS vendor_level,
+           CASE WHEN TRIM(COALESCE(v.blacklist_flag, '')) IN ('是', '1', 'true', 'yes') THEN 1 ELSE 0 END AS blacklist_flag,
+           COALESCE(b.buy_cnt, 0) AS buy_cnt,
+           COALESCE(o.offer_cnt, 0) AS offer_cnt
+    FROM uni_vendor v
+    LEFT JOIN (
+        SELECT vendor_id, COUNT(*) AS buy_cnt
+        FROM uni_buy
+        WHERE vendor_id IS NOT NULL AND TRIM(vendor_id) <> ''
+        GROUP BY vendor_id
+    ) b ON b.vendor_id = v.vendor_id
+    LEFT JOIN (
+        SELECT vendor_id, COUNT(*) AS offer_cnt
+        FROM uni_offer
+        WHERE vendor_id IS NOT NULL AND TRIM(vendor_id) <> ''
+        GROUP BY vendor_id
+    ) o ON o.vendor_id = v.vendor_id
+    ORDER BY
+        CASE WHEN TRIM(COALESCE(v.blacklist_flag, '')) IN ('是', '1', 'true', 'yes') THEN 1 ELSE 0 END ASC,
+        CASE UPPER(TRIM(COALESCE(v.vendor_level, '')))
+            WHEN 'A' THEN 1
+            WHEN 'B' THEN 2
+            WHEN 'C' THEN 3
+            WHEN 'D' THEN 4
+            ELSE 5
+        END ASC,
+        COALESCE(b.buy_cnt, 0) DESC,
+        COALESCE(o.offer_cnt, 0) DESC,
+        v.vendor_id ASC
+    """
+    with get_db_connection() as conn:
+        rows = conn.execute(sql).fetchall()
+        return [dict(r) for r in rows]
+
+
 def get_vendor_filter_options() -> dict:
     with get_db_connection() as conn:
         types = [dict(r)["vendor_type"] for r in conn.execute("SELECT DISTINCT vendor_type FROM uni_vendor WHERE vendor_type IS NOT NULL AND vendor_type <> '' ORDER BY vendor_type").fetchall()]

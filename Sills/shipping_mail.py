@@ -2,7 +2,8 @@
 客户订单「通知发货」邮件草稿生成服务：
 - 组装韩语（KRW）精美 HTML 发货通知邮件与纯文本回退正文
 - 仅保存至草稿箱（is_draft = 1），严禁直接自动发送
-- 收件人：客户表 uni_cli.email；抄送：当前发件邮箱；自动追加系统签名
+- 收件人：所选订单包含的所有客户联系人邮件（若所选订单均未绑定联系人邮件，自动回退 PI 收件人邮箱 / 客户表邮箱）
+- 抄送：留空（不自动添加其他人）；草稿不自动发送、不追加签名
 """
 
 from __future__ import annotations
@@ -93,6 +94,19 @@ def build_krw_shipping_notice_content(
         or "고객사"
     )
 
+    # 客户专属简称：汇总所选订单关联联系人的简称（保序去重），为空则兜底 담당자님
+    short_salutations: list[str] = []
+    seen_shorts: set[str] = set()
+    for it in items:
+        sh = str(it.get("cli_contact_short") or "").strip()
+        if not sh:
+            continue
+        low_sh = sh.lower()
+        if low_sh not in seen_shorts:
+            seen_shorts.add(low_sh)
+            short_salutations.append(sh)
+    recipient_salutation = "，".join(short_salutations) if short_salutations else "담당자님"
+
     # 汇总客户订单号、快递单号与订单备注
     order_nos: list[str] = []
     tracking_entries: list[dict[str, str]] = []
@@ -124,12 +138,10 @@ def build_krw_shipping_notice_content(
             order_remarks.append(rmk)
 
     primary_order_no = " / ".join(order_nos[:3]) + (" 외" if len(order_nos) > 3 else "") if order_nos else ""
-    primary_tracking = tracking_entries[0]["tracking_no"] if tracking_entries and tracking_entries[0]["tracking_no"] else ""
     primary_track_url = tracking_entries[0]["track_url"] if tracking_entries else CHANGWOO_HOME_URL
 
-    # 固定韩语标题模板
-    ref_parts = [x for x in (primary_order_no, primary_tracking) if x]
-    ref_suffix = f" ({' / '.join(ref_parts)})" if ref_parts else ""
+    # 固定韩语标题模板（不包含快递单号）
+    ref_suffix = f" ({primary_order_no})" if primary_order_no else ""
     subject = f"[유니콘테크][발송 안내] {ko_md} 화물 발송 및 택배 정보 공유드립니다{ref_suffix}"
 
     # 物流信息区：快递单号胶囊与一键追踪按钮（支持单号为空占位或多个单号分别展示）
@@ -255,7 +267,7 @@ def build_krw_shipping_notice_content(
     <!-- Greeting & Summary -->
     <tr>
       <td style="padding:20px 28px 10px;font-size:14px;line-height:1.7;color:#1F2937;">
-        <p style="margin:0 0 8px 0;"><strong>{_esc(greeting_target)}</strong> 담당자님 안녕하세요.</p>
+        <p style="margin:0 0 8px 0;"><strong>{_esc(greeting_target)}</strong> {_esc(recipient_salutation)} 안녕하세요.</p>
         <p style="margin:0;">오늘 <strong>({_esc(ko_md)})</strong> 발송된 택배 정보(<strong>1일항공</strong>)를 아래와 같이 공유드립니다.</p>
       </td>
     </tr>
@@ -318,7 +330,7 @@ def build_krw_shipping_notice_content(
 
     # 纯文本回退版本
     lines = [
-        f"{greeting_target} 담당자님 안녕하세요.",
+        f"{greeting_target} {recipient_salutation} 안녕하세요.",
         f"오늘 ({ko_md}) 발송된 택배 정보(1일항공)를 아래와 같이 공유드립니다.",
         "",
         "물류회사: 창우물류 (1일항공)",
@@ -464,25 +476,44 @@ def create_krw_shipping_notice_draft(
     warnings: list[str] = []
 
     client = _fetch_client_row(first_mgr.get("cli_id") or "")
-    to_list = _parse_email_list(client.get("email"))
-    to_lower = {x.lower() for x in to_list}
+    # 收件人：优先仅汇总所选订单中包含的所有客户联系人邮件（保序去重）
+    raw_order_emails: list[str] = []
+    for it in all_items:
+        em = str(it.get("cli_contact_email") or "").strip()
+        if em:
+            raw_order_emails.append(em)
+    to_list = _parse_email_list(",".join(raw_order_emails))
+
+    # 兜底：若所选订单均未绑定联系人邮件，再回退客户 PI 收件人邮箱 -> uni_cli.email
+    if not to_list:
+        fallback_used = ""
+        cli_id = str(first_mgr.get("cli_id") or "").strip()
+        if cli_id:
+            try:
+                from Sills.db_cli_contact import get_pi_recipient_for_cli
+                pi_rec = get_pi_recipient_for_cli(cli_id)
+                pi_email = str((pi_rec or {}).get("email") or "").strip()
+                if pi_email:
+                    to_list = _parse_email_list(pi_email)
+                    if to_list:
+                        fallback_used = "PI 收件人邮箱"
+            except Exception:
+                pass
+        if not to_list:
+            to_list = _parse_email_list(client.get("email"))
+            if to_list:
+                fallback_used = "客户档案邮箱（uni_cli.email）"
+        if fallback_used:
+            warnings.append(f"所选订单未绑定客户联系人邮件，已自动回退使用{fallback_used}。")
 
     account = get_mail_config() or {}
     account_id = account.get("id")
     sender_email = str(account.get("email") or account.get("username") or "").strip()
-    sender_lower = sender_email.lower()
-
-    # 抄送仅取客户表「发送邮箱 (send_mail)」字段：自动去重，排除已在收件人里的邮箱，且绝不加入发件人自己邮箱
-    cc_list = [
-        addr
-        for addr in _parse_email_list(client.get("send_mail"))
-        if addr.lower() not in to_lower and (not sender_lower or addr.lower() != sender_lower)
-    ]
 
     to_addr = ", ".join(to_list)
-    cc_addr = ", ".join(cc_list)
+    cc_addr = ""
     if not to_addr:
-        warnings.append("客户档案中尚未填写邮箱（uni_cli.email 为空），请前往草稿箱手动补充收件人。")
+        warnings.append("所选订单及客户档案中均无可用客户邮箱，请前往草稿箱手动补充收件人。")
 
     built = build_krw_shipping_notice_content(managers, all_items, client)
     body_text = built["text_body"]

@@ -44,9 +44,10 @@ def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="
     LEFT JOIN uni_emp e ON o.emp_id = e.emp_id
     LEFT JOIN uni_quote q ON o.quote_id = q.quote_id
     LEFT JOIN uni_cli c ON COALESCE(NULLIF(TRIM(o.cli_id), ''), NULLIF(TRIM(q.cli_id), '')) = c.cli_id
-    WHERE (o.inquiry_mpn LIKE ? OR o.quoted_mpn LIKE ? OR o.offer_id LIKE ? OR o.quote_id LIKE ? OR v.vendor_name LIKE ? OR e.emp_name LIKE ? OR c.cli_name LIKE ?)
+    LEFT JOIN uni_cli_contact cc ON o.cli_contact_id = cc.id
+    WHERE (o.inquiry_mpn LIKE ? OR o.quoted_mpn LIKE ? OR o.offer_id LIKE ? OR o.quote_id LIKE ? OR v.vendor_name LIKE ? OR e.emp_name LIKE ? OR c.cli_name LIKE ? OR COALESCE(o.cli_contact_email, '') LIKE ? OR COALESCE(cc.salutation_short, '') LIKE ? OR COALESCE(cc.contact_name, '') LIKE ? OR COALESCE(cc.name_en, '') LIKE ?)
     """
-    params = [f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%", f"%{search_kw}%"]
+    params = [f"%{search_kw}%"] * 11
 
     if start_date:
         base_query += " AND o.offer_date >= ?"
@@ -82,6 +83,10 @@ def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="
 
     query = f"""
     SELECT o.*, v.vendor_name, e.emp_name, c.cli_name, COALESCE(NULLIF(TRIM(o.cli_id), ''), NULLIF(TRIM(q.cli_id), ''), NULLIF(TRIM(c.cli_id), '')) as cli_id, c.margin_rate,
+           COALESCE(NULLIF(TRIM(cc.salutation_short), ''), NULLIF(TRIM(cc.contact_name), ''), NULLIF(TRIM(cc.name_en), ''), '') AS cli_contact_name,
+           COALESCE(NULLIF(TRIM(o.cli_contact_email), ''), COALESCE(cc.email, '')) AS cli_contact_email,
+           COALESCE(cc.is_key, 0) AS cli_contact_is_key,
+           COALESCE(cc.is_pi_recipient, 0) AS cli_contact_is_pi,
            o.status, o.target_price_rmb,
            (COALESCE(o.quoted_mpn, '') || ' | ' || COALESCE(o.quoted_brand, '') || ' | ' || COALESCE(CAST(o.quoted_qty AS TEXT), '') || ' pcs') as combined_info,
            ('Model: ' || COALESCE(o.quoted_mpn, '') || ' | ' ||
@@ -263,11 +268,11 @@ def _attach_mpn_year_history_hints(conn, results):
             latest = same_cli[0]
             price_str = _fmt_price(latest.get("offer_price_rmb"))
             has_order = any(str(h.get("is_transferred") or "") == "已转" for h in same_cli)
-            parts = [f"同客户1年内报过{len(same_cli)}次"]
+            parts = [f"年内{len(same_cli)}次"]
             if price_str:
-                parts.append(f"最近{price_str} ({latest.get('offer_date') or ''})")
+                parts.append(f"{price_str} ({latest.get('offer_date') or ''})")
             elif latest.get("offer_date"):
-                parts.append(f"最近 {latest.get('offer_date')}")
+                parts.append(f"{latest.get('offer_date')}")
             if has_order:
                 parts.append("曾成单")
             r["mpn_history_hint"] = {
@@ -278,17 +283,17 @@ def _attach_mpn_year_history_hints(conn, results):
                 "latest_date": latest.get("offer_date") or "",
                 "latest_company": str(latest.get("resolved_cli_name") or "").strip(),
                 "hover_tip": _build_hover_tip(latest, r.get("cli_name")),
-                "text": " · ".join(parts),
+                "text": "，".join(parts),
             }
         else:
             latest = matched[0]
             price_str = _fmt_price(latest.get("offer_price_rmb"))
             has_order = any(str(h.get("is_transferred") or "") == "已转" for h in matched)
-            parts = [f"1年内报过{len(matched)}次"]
+            parts = [f"年内{len(matched)}次"]
             if price_str:
-                parts.append(f"最近{price_str} ({latest.get('offer_date') or ''})")
+                parts.append(f"{price_str} ({latest.get('offer_date') or ''})")
             elif latest.get("offer_date"):
-                parts.append(f"最近 {latest.get('offer_date')}")
+                parts.append(f"{latest.get('offer_date')}")
             if has_order:
                 parts.append("曾成单")
             r["mpn_history_hint"] = {
@@ -299,7 +304,7 @@ def _attach_mpn_year_history_hints(conn, results):
                 "latest_date": latest.get("offer_date") or "",
                 "latest_company": str(latest.get("resolved_cli_name") or "").strip(),
                 "hover_tip": _build_hover_tip(latest, r.get("cli_name")),
-                "text": " · ".join(parts),
+                "text": "，".join(parts),
             }
 
 
@@ -553,6 +558,10 @@ def get_offer_by_id(offer_id):
         return None
     query = """
     SELECT o.*, v.vendor_name, e.emp_name, c.cli_name, COALESCE(o.cli_id, c.cli_id) AS cli_id, c.margin_rate,
+           COALESCE(NULLIF(TRIM(cc.salutation_short), ''), NULLIF(TRIM(cc.contact_name), ''), NULLIF(TRIM(cc.name_en), ''), '') AS cli_contact_name,
+           COALESCE(NULLIF(TRIM(o.cli_contact_email), ''), COALESCE(cc.email, '')) AS cli_contact_email,
+           COALESCE(cc.is_key, 0) AS cli_contact_is_key,
+           COALESCE(cc.is_pi_recipient, 0) AS cli_contact_is_pi,
            o.status, o.target_price_rmb,
            (COALESCE(o.quoted_mpn, '') || ' | ' || COALESCE(o.quoted_brand, '') || ' | ' || COALESCE(CAST(o.quoted_qty AS TEXT), '') || ' pcs') AS combined_info,
            ('Model: ' || COALESCE(o.quoted_mpn, '') || ' | ' ||
@@ -570,6 +579,7 @@ def get_offer_by_id(offer_id):
     LEFT JOIN uni_emp e ON o.emp_id = e.emp_id
     LEFT JOIN uni_quote q ON o.quote_id = q.quote_id
     LEFT JOIN uni_cli c ON COALESCE(o.cli_id, q.cli_id) = c.cli_id
+    LEFT JOIN uni_cli_contact cc ON o.cli_contact_id = cc.id
     WHERE o.offer_id = ?
     """
     with get_db_connection() as conn:
@@ -613,7 +623,7 @@ def is_offer_transferred(offer_id, conn=None) -> bool:
         return _check(c)
 
 
-TRANSFERRED_EDITABLE_FIELDS = {"remark", "vendor_id", "date_code", "delivery_date"}
+TRANSFERRED_EDITABLE_FIELDS = {"remark", "vendor_id", "date_code", "delivery_date", "cli_contact_id", "cli_contact_email"}
 
 
 def update_offer(offer_id, data, manual: bool = False, allow_transferred: bool = False):
@@ -725,7 +735,8 @@ def duplicate_offer(offer_id, emp_id):
             row = conn.execute("""
                 SELECT offer_date, quote_id, cli_id, inquiry_mpn, quoted_mpn, inquiry_brand, quoted_brand,
                        inquiry_qty, actual_qty, quoted_qty, cost_price_rmb, offer_price_rmb,
-                       price_kwr, price_usd, price_jpy, platform, vendor_id, date_code, delivery_date,
+                       price_kwr, price_usd, price_jpy, platform, vendor_id, cli_contact_id, cli_contact_email,
+                       date_code, delivery_date,
                        offer_statement, remark, status, target_price_rmb, is_transferred
                 FROM uni_offer WHERE offer_id = ?
             """, (offer_id,)).fetchone()
@@ -759,9 +770,10 @@ def duplicate_offer(offer_id, emp_id):
                 INSERT INTO uni_offer (
                     offer_id, offer_date, quote_id, cli_id, inquiry_mpn, quoted_mpn, inquiry_brand, quoted_brand,
                     inquiry_qty, actual_qty, quoted_qty, cost_price_rmb, offer_price_rmb,
-                    price_kwr, price_usd, price_jpy, platform, vendor_id, date_code, delivery_date,
+                    price_kwr, price_usd, price_jpy, platform, vendor_id, cli_contact_id, cli_contact_email,
+                    date_code, delivery_date,
                     emp_id, offer_statement, remark, status, target_price_rmb, is_transferred
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 new_offer_id, new_offer_date,
                 data.get('quote_id'), data.get('cli_id'),
@@ -771,6 +783,7 @@ def duplicate_offer(offer_id, emp_id):
                 data.get('cost_price_rmb'), data.get('offer_price_rmb'),
                 data.get('price_kwr'), data.get('price_usd'), data.get('price_jpy'),
                 data.get('platform'), data.get('vendor_id'),
+                data.get('cli_contact_id'), data.get('cli_contact_email') or '',
                 data.get('date_code'), data.get('delivery_date'),
                 emp_id, data.get('offer_statement'), data.get('remark'),
                 '询价中',  # 状态改为询价中
