@@ -31,6 +31,7 @@ def create_doc_studio_router(templates, login_required):
         source: str = "blank",
         ids: str = "",
         currency: str = "",
+        lang: str = "",
         ship_notice: str = "",
         current_user: dict = Depends(login_required),
     ):
@@ -50,7 +51,7 @@ def create_doc_studio_router(templates, login_required):
 
         try:
             if src == "offer" and id_list:
-                payload = build_doc_payload_from_offers(id_list, doc_type=norm_mode, currency=curr)
+                payload = build_doc_payload_from_offers(id_list, doc_type=norm_mode, currency=curr, lang=lang)
             elif src == "order_manager" and id_list:
                 payload = build_doc_payload_from_managers(
                     id_list,
@@ -62,7 +63,7 @@ def create_doc_studio_router(templates, login_required):
                 po_mode = norm_mode if norm_mode.startswith("PO_") else "PO_STANDARD"
                 payload = build_po_payload_from_buys(id_list, po_variant=po_mode)
             else:
-                payload = build_empty_payload(doc_type=norm_mode, currency=curr or "KRW")
+                payload = build_empty_payload(doc_type=norm_mode, currency=curr or "", lang=lang)
         except ValueError as e:
             from html import escape as _html_esc
             msg = _html_esc(str(e))
@@ -85,6 +86,13 @@ def create_doc_studio_router(templates, login_required):
         payload_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
         page_title = f"Unicorn Document Studio — {DOC_MODE_DISPLAY.get(payload.get('mode', norm_mode), norm_mode)}"
 
+        # 按 CSS/JS 文件修改时间生成版本号，彻底避免浏览器命中旧静态缓存导致新模板无样式
+        from Sills.doc_studio import BASE_DIR
+        css_p = os.path.join(BASE_DIR, "static", "css", "doc_studio.css")
+        js_p = os.path.join(BASE_DIR, "static", "js", "doc_studio.js")
+        css_ver = str(int(os.path.getmtime(css_p))) if os.path.isfile(css_p) else "1"
+        js_ver = str(int(os.path.getmtime(js_p))) if os.path.isfile(js_p) else "1"
+
         return templates.TemplateResponse(
             "doc_studio.html",
             {
@@ -92,6 +100,8 @@ def create_doc_studio_router(templates, login_required):
                 "user": current_user,
                 "page_title": page_title,
                 "initial_payload_json": payload_json,
+                "css_ver": css_ver,
+                "js_ver": js_ver,
             },
         )
 
@@ -125,6 +135,7 @@ def create_doc_studio_router(templates, login_required):
         doc_no = str(data.get("doc_no") or "")
         date_str = str(data.get("date") or "")
         currency = str(data.get("currency") or "KRW").strip().upper()
+        qt_lang = str(data.get("qt_lang") or "KR").strip().upper()
         attach_to_order = bool(data.get("attach_to_order"))
         attach_manager_ids = data.get("manager_ids") if attach_to_order else None
 
@@ -138,6 +149,7 @@ def create_doc_studio_router(templates, login_required):
                 date_str=date_str,
                 attach_manager_ids=attach_manager_ids,
                 currency=currency,
+                qt_lang=qt_lang,
             )
             pdf_path = res["pdf_path"]
             return {

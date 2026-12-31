@@ -22,7 +22,7 @@ STATIC_IMG_DIR = os.path.join(BASE_DIR, "static", "images", "doc_studio")
 PREFS_FILE_PATH = os.path.join(BASE_DIR, "config", "doc_studio_prefs.json")
 AUTO_ARCHIVE_ROOT = r"E:\1_Business\1_Auto"
 
-DOC_MODES = ("PI", "CI", "COC", "PO_STRICT", "PO_STANDARD", "PO_REFURB")
+DOC_MODES = ("PI", "CI", "COC", "QT", "PO_STRICT", "PO_STANDARD", "PO_REFURB")
 
 PO_MODE_LABELS = {
     "PO_STRICT": "原装强风控版",
@@ -40,6 +40,7 @@ DOC_MODE_DISPLAY = {
     "PI": "PI 形式发票",
     "CI": "CI 商业发票",
     "COC": "COC 合格证",
+    "QT": "QT 报价单",
     "PO_STRICT": "采购合同(原装强风控)",
     "PO_STANDARD": "采购合同(原装平衡版)",
     "PO_REFURB": "采购合同(翻新专项版)",
@@ -55,6 +56,9 @@ def normalize_doc_mode(raw: Optional[str], default: str = "PI") -> str:
         "PI": "PI",
         "CI": "CI",
         "COC": "COC",
+        "QT": "QT",
+        "QUOTATION": "QT",
+        "QUOTE": "QT",
         "PO": "PO_STANDARD",
         "PO_STRICT": "PO_STRICT",
         "PO_STANDARD": "PO_STANDARD",
@@ -158,16 +162,63 @@ def _format_buyer_block(cli: dict) -> dict:
         "德国": "Germany",
     }
     country = country_map.get(region, region or "Republic of Korea")
+    cli_name_en = (cli.get("cli_name_en") or "").strip()
+    contact_val = (cli.get("contact_name") or "").strip()
+    email_val = (cli.get("email") or "").strip()
+    phone_val = (cli.get("phone") or "").strip()
+    address_val = (cli.get("address") or "").strip()
+
+    # 若该客户在 uni_cli_contact 中已指定唯一 PI 收件人（is_pi_recipient = 1），优先自动关联其英文名、邮箱、电话
+    cli_id = (cli.get("cli_id") or "").strip()
+    has_pi_recipient = False
+    pi_contact_id = None
+    if cli_id:
+        try:
+            from Sills.db_cli_contact import get_pi_recipient_for_cli
+            pi_rec = get_pi_recipient_for_cli(cli_id)
+            if pi_rec:
+                has_pi_recipient = True
+                pi_contact_id = pi_rec.get("id")
+                pi_name = (pi_rec.get("name_en") or pi_rec.get("contact_name") or "").strip()
+                if pi_name:
+                    contact_val = pi_name
+                if (pi_rec.get("email") or "").strip():
+                    email_val = pi_rec["email"].strip()
+                if (pi_rec.get("phone") or "").strip():
+                    phone_val = pi_rec["phone"].strip()
+        except Exception:
+            pass
+
+    def _is_blank_info(val: str) -> bool:
+        return (val or "").strip().lower() in ("", "-", "—", "n/a", "none", "null")
+
+    missing_fields: list[str] = []
+    if cli_id and not has_pi_recipient:
+        missing_fields.append("未标记 PI 收件人")
+    if _is_blank_info(phone_val):
+        missing_fields.append("电话")
+    if _is_blank_info(email_val):
+        missing_fields.append("邮件")
+    if _is_blank_info(address_val):
+        missing_fields.append("地址")
+    if _is_blank_info(cli_name_en):
+        missing_fields.append("公司英文名")
+
     return {
-        "cli_id": cli.get("cli_id") or "",
+        "cli_id": cli_id,
         "cli_name": (cli.get("cli_name") or "").strip() or company,
+        "cli_full_name": (cli.get("cli_full_name") or "").strip(),
+        "cli_name_en": cli_name_en,
         "company": company,
-        "contact": (cli.get("contact_name") or "").strip(),
-        "email": (cli.get("email") or "").strip(),
-        "phone": (cli.get("phone") or "").strip(),
-        "address": (cli.get("address") or "").strip(),
+        "contact": contact_val,
+        "email": email_val,
+        "phone": phone_val,
+        "address": address_val,
         "country": country,
         "payment_terms": (cli.get("payment_terms") or "").strip(),
+        "has_pi_recipient": has_pi_recipient,
+        "pi_contact_id": pi_contact_id,
+        "missing_fields": missing_fields,
     }
 
 
@@ -238,7 +289,46 @@ def _compact_date(date_str: str = "") -> str:
 
 
 def _currency_code(currency: Optional[str]) -> str:
-    return "U" if str(currency or "").strip().upper() == "USD" else "K"
+    c = str(currency or "").strip().upper()
+    if c == "USD":
+        return "U"
+    if c == "JPY":
+        return "J"
+    return "K"
+
+
+def _normalize_qt_lang(raw: Optional[str], region: Optional[str] = "") -> str:
+    v = str(raw or "").strip().upper()
+    if v in ("KR", "KO", "KOREAN", "韩", "韩语", "韩文"):
+        return "KR"
+    if v in ("JP", "JA", "JAPANESE", "日", "日语", "日文"):
+        return "JP"
+    if v in ("EN", "US", "ENGLISH", "英", "英语", "英文"):
+        return "EN"
+    rg = str(region or "").strip().lower()
+    if any(k in rg for k in ("korea", "韩", "kr", "한국")):
+        return "KR"
+    if any(k in rg for k in ("japan", "日", "jp", "日本")):
+        return "JP"
+    return "EN"
+
+
+def _default_qt_no(cli_id: Optional[str] = None, date_str: str = "", seq: int = 1) -> str:
+    date_compact = _compact_date(date_str)
+    clean_cli = _clean_cli_code(cli_id)
+    if clean_cli:
+        return f"QT-{clean_cli}-{date_compact}{seq:02d}"
+    return f"QT-{date_compact}{seq:02d}"
+
+
+def _next_qt_doc_no(cli_id: Optional[str], entity_name: str, date_str: str = "") -> str:
+    date_compact = _compact_date(date_str)
+    clean_cli = _clean_cli_code(cli_id)
+    prefix = f"QT-{clean_cli}-{date_compact}" if clean_cli else f"QT-{date_compact}"
+    safe_entity = sanitize_filename(entity_name, "Unknown")
+    out_dir = os.path.join(AUTO_ARCHIVE_ROOT, safe_entity, date_compact)
+    max_seq = _scan_dir_max_seq(out_dir, prefix)
+    return _default_qt_no(cli_id, date_compact, max_seq + 1)
 
 
 def _default_doc_no(
@@ -335,17 +425,26 @@ def _resolve_coc_no(
     return f"{prefix}{max_seq + 1:02d}"
 
 
-def build_empty_payload(doc_type: str = "PI", currency: str = "KRW") -> dict:
+def build_empty_payload(doc_type: str = "PI", currency: str = "KRW", lang: str = "") -> dict:
     mode = normalize_doc_mode(doc_type, "PI")
-    curr = "USD" if str(currency or "").upper() == "USD" else "KRW"
+    curr_u = str(currency or "").strip().upper()
+    qt_lang = _normalize_qt_lang(lang, "Korea" if not lang else "")
+    if curr_u in ("KRW", "USD", "JPY"):
+        curr = curr_u
+    elif mode == "QT":
+        curr = "KRW" if qt_lang == "KR" else "USD"
+    else:
+        curr = "KRW"
     today = datetime.now().strftime("%Y-%m-%d")
     return {
         "source": "blank",
         "mode": mode,
         "currency": curr,
+        "qt_lang": qt_lang,
         "krw_per_usd": get_krw_per_usd(),
         "doc_no": _default_doc_no("UNI", None, today, 1),
         "coc_no": _default_coc_no(None, today, 1),
+        "qt_no": _default_qt_no(None, today, 1),
         "date": today,
         "customer_po_no": "-",
         "shipping_fee_krw": 0,
@@ -365,26 +464,29 @@ def build_doc_payload_from_offers(
     offer_ids: list[str],
     doc_type: str = "PI",
     currency: Optional[str] = None,
+    lang: str = "",
 ) -> dict:
-    """从勾选的一条或多条报价记录组装 PI / CI / COC 汇总单据数据。"""
+    """从勾选的一条或多条报价记录组装 PI / CI / COC / QT 汇总单据数据。"""
     clean_ids = [str(x).strip() for x in (offer_ids or []) if str(x).strip()]
     mode = normalize_doc_mode(doc_type, "PI")
-    curr = "USD" if str(currency or "").upper() == "USD" else "KRW"
+    curr_u = str(currency or "").strip().upper()
     krw_rate, usd_rate, _ = get_exchange_rates()
     krw_per_usd = get_krw_per_usd()
     today = datetime.now().strftime("%Y-%m-%d")
 
     if not clean_ids:
-        return build_empty_payload(mode, curr)
+        return build_empty_payload(mode, curr_u or "KRW", lang=lang)
 
     placeholders = ",".join(["?"] * len(clean_ids))
     with get_db_connection() as conn:
         rows = conn.execute(
             f"""
             SELECT o.*,
-                   COALESCE(NULLIF(TRIM(o.cli_id), ''), NULLIF(TRIM(q.cli_id), '')) AS resolved_cli_id
+                   COALESCE(NULLIF(TRIM(o.cli_id), ''), NULLIF(TRIM(q.cli_id), '')) AS resolved_cli_id,
+                   COALESCE(NULLIF(TRIM(cc.salutation_short), ''), '') AS offer_contact_short
             FROM uni_offer o
             LEFT JOIN uni_quote q ON o.quote_id = q.quote_id
+            LEFT JOIN uni_cli_contact cc ON o.cli_contact_id = cc.id
             WHERE o.offer_id IN ({placeholders})
             """,
             clean_ids,
@@ -417,9 +519,19 @@ def build_doc_payload_from_offers(
         cli_info = _fetch_client_info(conn, cli_ids[0]) if cli_ids else {}
 
     buyer = _format_buyer_block(cli_info)
+    qt_lang = _normalize_qt_lang(lang, cli_info.get("region") or buyer.get("country") or "")
+    if curr_u in ("KRW", "USD", "JPY"):
+        curr = curr_u
+    elif mode == "QT":
+        curr = "KRW" if qt_lang == "KR" else "USD"
+    else:
+        curr = "USD" if curr_u == "USD" else "KRW"
+    if mode in ("PI", "CI") and buyer.get("missing_fields"):
+        warnings.append(f"客户资料待完善：{'、'.join(buyer['missing_fields'])}（导出时会再次弹框确认）")
     items = []
     for r in ordered_rows:
         p_krw, p_usd = _calc_offer_unit_prices(r, float(krw_rate or 0), float(usd_rate or 0), krw_per_usd)
+        p_jpy = round(_to_float(r.get("price_jpy")), 2)
         qty = _to_int(r.get("quoted_qty") or r.get("inquiry_qty") or 0)
         mpn = (r.get("quoted_mpn") or r.get("inquiry_mpn") or "").strip()
         brand = (r.get("quoted_brand") or r.get("inquiry_brand") or "").strip()
@@ -435,6 +547,8 @@ def build_doc_payload_from_offers(
                 "lead_time": lt,
                 "price_krw": p_krw,
                 "price_usd": p_usd,
+                "price_jpy": p_jpy,
+                "remark": (r.get("remark") or "").strip(),
                 "description": "Integrated Circuit (IC)",
                 "hs_code": "8542399000",
                 "lot_no": "-",
@@ -444,14 +558,22 @@ def build_doc_payload_from_offers(
     cli_code = buyer.get("cli_id") or ""
     doc_no = _next_uni_doc_no(cli_code, buyer["cli_name"], today)
     coc_no = _resolve_coc_no(cli_code, buyer["cli_name"], today, linked_doc_no=doc_no)
+    qt_no = _next_qt_doc_no(cli_code, buyer["cli_name"], today)
+    qt_contact_short = next(
+        (str(r.get("offer_contact_short") or "").strip() for r in ordered_rows if str(r.get("offer_contact_short") or "").strip()),
+        "",
+    )
     return {
         "source": "offer",
         "source_ids": clean_ids,
         "mode": mode,
         "currency": curr,
+        "qt_lang": qt_lang,
+        "qt_contact_short": qt_contact_short,
         "krw_per_usd": krw_per_usd,
         "doc_no": doc_no,
         "coc_no": coc_no,
+        "qt_no": qt_no,
         "date": today,
         "customer_po_no": "-",
         "shipping_fee_krw": 0,
@@ -546,6 +668,8 @@ def build_doc_payload_from_managers(
         cli_info = _fetch_client_info(conn, first_mgr.get("cli_id"))
 
     buyer = _format_buyer_block(cli_info)
+    if mode in ("PI", "CI") and buyer.get("missing_fields"):
+        warnings.append(f"客户资料待完善：{'、'.join(buyer['missing_fields'])}（导出时会再次弹框确认）")
 
     # 汇总客户邮费（customer_shipping_fee 按当前订单币种存储，仅用于 PI/CI，不再读取人民币邮费 shipping_fee）
     ship_krw = 0.0
@@ -568,6 +692,7 @@ def build_doc_payload_from_managers(
     items = []
     for r in all_offers:
         p_krw, p_usd = _calc_offer_unit_prices(r, float(krw_rate or 0), float(usd_rate or 0), krw_per_usd)
+        p_jpy = round(_to_float(r.get("price_jpy")), 2)
         qty = _to_int(r.get("quoted_qty") or r.get("inquiry_qty") or 0)
         mpn = (r.get("quoted_mpn") or r.get("inquiry_mpn") or "").strip()
         brand = (r.get("quoted_brand") or r.get("inquiry_brand") or "").strip()
@@ -583,6 +708,8 @@ def build_doc_payload_from_managers(
                 "lead_time": lt,
                 "price_krw": p_krw,
                 "price_usd": p_usd,
+                "price_jpy": p_jpy,
+                "remark": (r.get("remark") or "").strip(),
                 "description": "Integrated Circuit (IC)",
                 "hs_code": "8542399000",
                 "lot_no": "-",
@@ -595,15 +722,24 @@ def build_doc_payload_from_managers(
     primary_order_no = order_nos[0] if order_nos else _next_uni_doc_no(cli_code, buyer["cli_name"], doc_date)
     po_ref = " / ".join(dict.fromkeys(order_nos)) if order_nos else "-"
     coc_no = _resolve_coc_no(cli_code, buyer["cli_name"], doc_date, linked_doc_no=primary_order_no)
+    qt_no = _next_qt_doc_no(cli_code, buyer["cli_name"], doc_date)
+    qt_lang = _normalize_qt_lang("", cli_info.get("region") or buyer.get("country") or "")
+    qt_contact_short = next(
+        (str(r.get("cli_contact_short") or "").strip() for r in all_offers if str(r.get("cli_contact_short") or "").strip()),
+        "",
+    )
 
     return {
         "source": "order_manager",
         "source_ids": clean_ids,
         "mode": mode,
         "currency": curr,
+        "qt_lang": qt_lang,
+        "qt_contact_short": qt_contact_short,
         "krw_per_usd": krw_per_usd,
         "doc_no": primary_order_no,
         "coc_no": coc_no,
+        "qt_no": qt_no,
         "date": doc_date,
         "customer_po_no": po_ref,
         "shipping_fee_krw": round(ship_krw, 0),
@@ -878,21 +1014,26 @@ def _ensure_unique_std_doc_filename(
     mode: str,
     safe_no: str,
     currency: str = "KRW",
+    qt_lang: str = "KR",
 ) -> tuple[str, str]:
     """统一全大写命名 + 3位导出递增序号（001/002...），不篡改文档内原单据编号：
     - PI : PROFORMA INVOICE_{PI编号}_{001}_{K|U}.pdf
     - CI : COMMERCIAL INVOICE_{CI编号}_{001}_{K|U}.pdf
+    - QT : QUOTATION_{QT编号}_{001}_{KR|JP|EN}_{K|U|J}.pdf
     - COC: {CERTIFICATE NO.}_{001}.pdf（文件名去除前导 #，全大写）
     返回 (file_name, clean_upper_no)。
     """
     clean_no = sanitize_filename(str(safe_no or "").lstrip("#").strip().upper(), _default_doc_no("UNI"))
     curr_code = _currency_code(currency)
+    lang_code = _normalize_qt_lang(qt_lang, "Korea")
 
     def _build_name(seq_str: str) -> str:
         if mode == "PI":
             return f"PROFORMA INVOICE_{clean_no}_{seq_str}_{curr_code}.pdf"
         if mode == "CI":
             return f"COMMERCIAL INVOICE_{clean_no}_{seq_str}_{curr_code}.pdf"
+        if mode == "QT":
+            return f"QUOTATION_{clean_no}_{seq_str}_{lang_code}_{curr_code}.pdf"
         return f"{clean_no}_{seq_str}.pdf"
 
     for seq in range(1, 1000):
@@ -910,9 +1051,10 @@ def resolve_archive_path_with_no(
     doc_no: str,
     date_str: str = "",
     currency: str = "KRW",
+    qt_lang: str = "KR",
 ) -> tuple[str, str, str]:
     """统一返回 (目标目录, 唯一文件名, 规范化后的最终单据编号)。
-    - PI / CI / COC：全大写文件名，末尾 3 位导出序号（001/002...）防重递增；
+    - PI / CI / COC / QT：全大写文件名，末尾 3 位导出序号（001/002...）防重递增；
     - PO_*：保持 PO-{S|N|R}-{YYYYMMDD}{2位序号}-{采购ID}.pdf 防重递增。
     """
     mode = normalize_doc_mode(doc_mode, "PI")
@@ -925,11 +1067,16 @@ def resolve_archive_path_with_no(
         unique_no = _ensure_unique_po_doc_no(out_dir, mode, safe_no, date_compact)
         return out_dir, f"{unique_no}.pdf", unique_no
 
-    default_no = _default_coc_no(None, date_compact, 1) if mode == "COC" else _default_doc_no("UNI", None, date_compact, 1)
+    if mode == "COC":
+        default_no = _default_coc_no(None, date_compact, 1)
+    elif mode == "QT":
+        default_no = _default_qt_no(None, date_compact, 1)
+    else:
+        default_no = _default_doc_no("UNI", None, date_compact, 1)
     raw_no = str(doc_no or "").lstrip("#").strip().upper()
     safe_no = sanitize_filename(raw_no, default_no)
     out_dir = os.path.join(AUTO_ARCHIVE_ROOT, safe_entity, date_compact)
-    file_name, final_no = _ensure_unique_std_doc_filename(out_dir, mode, safe_no, currency=currency)
+    file_name, final_no = _ensure_unique_std_doc_filename(out_dir, mode, safe_no, currency=currency, qt_lang=qt_lang)
     return out_dir, file_name, final_no
 
 
@@ -1044,6 +1191,8 @@ def _sync_doc_no_in_html(html_content: str, mode: str, final_doc_no: str) -> str
         return _replace_span(html_content, "coc-no", final_doc_no)
     if mode == "CI":
         return _replace_span(html_content, "ci-no", final_doc_no)
+    if mode == "QT":
+        return _replace_span(html_content, "qt-no", final_doc_no)
     return _replace_span(html_content, "pi-no", final_doc_no)
 
 
@@ -1055,11 +1204,12 @@ def export_studio_html_to_pdf(
     date_str: str = "",
     attach_manager_ids: Optional[list[str]] = None,
     currency: str = "KRW",
+    qt_lang: str = "KR",
 ) -> dict[str, Any]:
     """将工作台最终编辑后的 HTML 渲染为 A4 PDF 并自动归档，可选同时挂载为客户订单附件。"""
     mode = normalize_doc_mode(doc_mode, "PI")
     out_dir, file_name, final_doc_no = resolve_archive_path_with_no(
-        mode, entity_name, doc_no, date_str, currency=currency
+        mode, entity_name, doc_no, date_str, currency=currency, qt_lang=qt_lang
     )
 
     # 若编号因规范化（如转大写、PO 递增）发生变化，同步更新 PDF 正文中的单据编号保持内外一致
