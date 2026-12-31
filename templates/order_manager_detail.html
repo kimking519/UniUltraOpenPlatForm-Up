@@ -1257,6 +1257,8 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
                                 <th class="resizable">报价编号</th>
                                 <th class="resizable">需求编号</th>
                                 <th class="resizable">客户名称</th>
+                                <th class="resizable">专属简称</th>
+                                <th class="resizable">客户邮件</th>
                                 <th class="resizable">供应商</th>
                                 <th class="resizable">询价型号</th>
                                 <th class="resizable">报价型号</th>
@@ -1292,6 +1294,8 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
                                     {% else %}-{% endif %}
                                 </td>
                                 <td>{{ order.cli_name or '-' }}</td>
+                                <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="自动从报价订单带入的专属简称">{% if order.cli_contact_is_key == 1 or order.cli_contact_is_key == '1' %}<span style="color:#d97706;font-weight:700;margin-right:3px;" title="重点联系人">★</span>{% endif %}{{ order.cli_contact_short or '-' }}</td>
+                                <td class="om-font-mono" style="max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;" title="{{ order.cli_contact_email or '自动从报价订单带入的客户邮件' }}">{{ order.cli_contact_email or '-' }}</td>
                                 <td ondblclick="makeEditableSelect(this, '{{ order.offer_id }}', 'vendor_id', '{{ order.vendor_id or '' }}')">
                                     <span>{{ order.vendor_name or '-' }}</span>
                                 </td>
@@ -1340,7 +1344,7 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
                             {% endfor %}
                             {% if not orders %}
                             <tr>
-                                <td colspan="20" class="om-empty-state om-empty-state-sm">
+                                <td colspan="22" class="om-empty-state om-empty-state-sm">
                                     <p>暂无关联的报价订单</p>
                                     <button class="om-btn om-btn-primary om-btn-sm" onclick="showAddOrderModal()">添加报价订单</button>
                                 </td>
@@ -1350,7 +1354,7 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
                         {% if orders %}
                         <tfoot>
                             <tr>
-                                <td colspan="8" class="om-tfoot-label">合计（{{ orders|length }} 个型号行）</td>
+                                <td colspan="10" class="om-tfoot-label">合计（{{ orders|length }} 个型号行）</td>
                                 <td class="om-num" id="footTotalQty">{{ manager.total_qty }}</td>
                                 <td colspan="7"></td>
                                 <td class="om-num" id="footTotalProfit">{{ "{:,.2f}".format(_orders_profit) }}</td>

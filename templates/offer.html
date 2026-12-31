@@ -1062,10 +1062,6 @@
             <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
             新增报价
         </button>
-        <button class="btn" onclick="generateKoquote()" style="padding: 0.42rem 0.72rem; font-size: 0.82rem; border: 1px solid var(--border); background: var(--card-bg, #fff); color: var(--text-main);" title="生成选中报价的 Excel 报价单">
-            <svg width="14" height="14" fill="none" stroke="#D97706" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            Excel报价单
-        </button>
         <button class="btn" onclick="toggleModal('importModal')" style="padding: 0.42rem 0.72rem; font-size: 0.82rem; border: 1px solid var(--border); background: var(--card-bg, #fff); color: var(--text-main);">
             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
             批量导入
@@ -1166,6 +1162,8 @@
                     <th style="display: none;">报价(JPY)</th>
                     <th>利润</th>
                     <th>总利润</th>
+                    <th>专属简称</th>
+                    <th>客户邮件</th>
                     <th>供应商</th>
                     <th>需求品牌</th>
                     <th>需求数量(pcs)</th>
@@ -1236,10 +1234,18 @@
                     <td data-field="profit"><span style="color:#10b981; font-weight:500;">{{ row.profit }}</span></td>
                     <td data-field="total_profit"><span style="color:#10b981; font-weight:bold;">{{ row.total_profit }}</span></td>
                     {% if current_user.rule == '3' or current_user.rule == '0' %}
+                    <td data-field="cli_contact_id" data-current-val="{{ row.cli_contact_id }}" ondblclick="makeEditableCliContact(this, '{{ row.offer_id }}', 'cli_contact_id')" title="双击选择当前客户联系人的专属简称（允许留空，重点联系人排前面）" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                        {% if row.cli_contact_is_key == 1 or row.cli_contact_is_key == '1' %}<span style="color:#d97706;font-weight:700;margin-right:3px;" title="重点联系人">★</span>{% endif %}<span>{{ row.cli_contact_name or '' }}</span>
+                    </td>
+                    <td data-field="cli_contact_email" data-current-val="{{ row.cli_contact_id }}" ondblclick="makeEditableCliContact(this, '{{ row.offer_id }}', 'cli_contact_email')" title="{{ row.cli_contact_email or '双击从当前客户联系人筛选邮件（允许留空）' }}" style="max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:'JetBrains Mono',Consolas,monospace;font-size:0.82rem;">
+                        <span>{{ row.cli_contact_email or '' }}</span>
+                    </td>
                     <td data-field="vendor_id" ondblclick="makeEditableSelect(this, '{{ row.offer_id }}', 'vendor_id', '{{ row.vendor_id }}', vendorOptions)">
                         <span>{{ row.vendor_name }}</span>
                     </td>
                     {% else %}
+                    <td data-field="cli_contact_id" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{% if row.cli_contact_is_key == 1 or row.cli_contact_is_key == '1' %}<span style="color:#d97706;font-weight:700;margin-right:3px;">★</span>{% endif %}{{ row.cli_contact_name or '' }}</td>
+                    <td data-field="cli_contact_email" style="max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:'JetBrains Mono',Consolas,monospace;font-size:0.82rem;">{{ row.cli_contact_email or '' }}</td>
                     <td data-field="vendor_id">{{ row.vendor_name }}</td>
                     {% endif %}
                     <td ondblclick="makeEditable(this, '{{ row.offer_id }}', 'inquiry_brand')"><span>{{ row.inquiry_brand }}</span></td>
@@ -1263,7 +1269,7 @@
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="22" style="text-align: center; color: var(--secondary); padding: 2rem;">暂无报价记录，请添加新报价。
+                    <td colspan="24" style="text-align: center; color: var(--secondary); padding: 2rem;">暂无报价记录，请添加新报价。
                     </td>
                 </tr>
                 {% endfor %}
@@ -2505,7 +2511,7 @@
     const vendorOptions = `
         <option value="">--择供应商--</option>
         {% for v in vendor_list %}
-        <option value="{{ v.vendor_id }}">{{ v.vendor_name }}</option>
+        <option value="{{ v.vendor_id }}" data-level="{{ v.vendor_level or '' }}" data-buy="{{ v.buy_cnt or 0 }}" data-offer="{{ v.offer_cnt or 0 }}" data-blacklist="{{ v.blacklist_flag or 0 }}">{{ v.vendor_name }}</option>
         {% endfor %}
     `;
 
@@ -2692,7 +2698,7 @@
     }
 
     function guardOfferRowUnlocked(elOrOfferId, actionLabel = '修改', field = '') {
-        if (['remark', 'vendor_id', 'date_code', 'delivery_date'].includes(field)) return true;
+        if (['remark', 'vendor_id', 'date_code', 'delivery_date', 'cli_contact_id', 'cli_contact_email'].includes(field)) return true;
         if (isOfferRowLocked(elOrOfferId)) {
             alert(`该报价已转订单，仅允许修改备注、供应商、批号和交期，禁止${actionLabel}其他信息！`);
             return false;
@@ -2760,7 +2766,11 @@
         tpl.innerHTML = optionsHtml || '';
         const allOpts = Array.from(tpl.content.querySelectorAll('option')).map(o => ({
             value: (o.value || '').trim(),
-            label: (o.textContent || '').trim()
+            label: (o.textContent || '').trim(),
+            level: (o.dataset && o.dataset.level ? o.dataset.level : '').trim().toUpperCase(),
+            buyCnt: parseInt((o.dataset && o.dataset.buy) || '0', 10) || 0,
+            offerCnt: parseInt((o.dataset && o.dataset.offer) || '0', 10) || 0,
+            blacklist: parseInt((o.dataset && o.dataset.blacklist) || '0', 10) || 0
         }));
         if (!allOpts.some(o => o.value === '')) {
             allOpts.unshift({ value: '', label: '（清空/未选择）' });
@@ -2892,13 +2902,42 @@
                 const rowEl = document.createElement('div');
                 rowEl.style.cssText = `padding:6px 9px;cursor:pointer;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:${idx === activeIdx ? activeBg : bg};color:${ink};`;
                 const leftSpan = document.createElement('span');
-                leftSpan.textContent = o.value === '' ? `（清空${fieldLabel}）` : o.label;
-                leftSpan.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
-                if (!o.value) leftSpan.style.color = '#d97706';
+                leftSpan.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;min-width:0;';
+                if (!o.value) {
+                    leftSpan.textContent = `（清空${fieldLabel}）`;
+                    leftSpan.style.color = '#d97706';
+                } else {
+                    if (field === 'vendor_id' && o.blacklist) {
+                        const blTag = document.createElement('span');
+                        blTag.textContent = '黑名单';
+                        blTag.style.cssText = 'font-size:10px;font-weight:700;padding:1px 5px;border-radius:999px;background:rgba(220,38,38,0.12);color:#dc2626;flex-shrink:0;';
+                        leftSpan.appendChild(blTag);
+                    } else if (field === 'vendor_id' && (o.level === 'A' || o.level === 'B')) {
+                        const lvTag = document.createElement('span');
+                        lvTag.textContent = o.level + '级';
+                        lvTag.style.cssText = o.level === 'A'
+                            ? 'font-size:10px;font-weight:700;padding:1px 5px;border-radius:999px;background:rgba(217,119,6,0.14);color:#b45309;flex-shrink:0;'
+                            : 'font-size:10px;font-weight:700;padding:1px 5px;border-radius:999px;background:rgba(15,118,110,0.12);color:#0f766e;flex-shrink:0;';
+                        leftSpan.appendChild(lvTag);
+                    }
+                    const nm = document.createElement('span');
+                    nm.textContent = o.label;
+                    nm.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+                    leftSpan.appendChild(nm);
+                }
                 rowEl.appendChild(leftSpan);
                 const rightSpan = document.createElement('span');
-                rightSpan.style.cssText = `font-size:11px;color:${sub};flex-shrink:0;`;
-                rightSpan.textContent = (o.value === origVal ? '✓ ' : '') + o.value;
+                rightSpan.style.cssText = `font-size:11px;color:${sub};flex-shrink:0;display:inline-flex;align-items:center;gap:5px;`;
+                if (field === 'vendor_id' && o.value && (o.buyCnt > 0 || o.offerCnt > 0)) {
+                    const cntTag = document.createElement('span');
+                    cntTag.textContent = o.buyCnt > 0 ? `采${o.buyCnt}` : `报${o.offerCnt}`;
+                    cntTag.title = `历史采购 ${o.buyCnt} 次 / 历史报价 ${o.offerCnt} 次`;
+                    cntTag.style.cssText = 'font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(99,102,241,0.10);color:#6366f1;font-weight:600;';
+                    rightSpan.appendChild(cntTag);
+                }
+                const codeSpan = document.createElement('span');
+                codeSpan.textContent = (o.value === origVal ? '✓ ' : '') + o.value;
+                rightSpan.appendChild(codeSpan);
                 rowEl.appendChild(rightSpan);
                 rowEl.addEventListener('mousedown', (e) => {
                     e.preventDefault();
@@ -2942,7 +2981,15 @@
                     td.appendChild(sp);
                     if (field === 'cli_id') {
                         const tr = td.closest('tr');
-                        if (tr) tr.setAttribute('data-cli-id', newVal);
+                        if (tr) {
+                            tr.setAttribute('data-cli-id', newVal);
+                            if (d.contact_cleared) {
+                                const cNameTd = tr.querySelector('td[data-field="cli_contact_id"]');
+                                const cEmailTd = tr.querySelector('td[data-field="cli_contact_email"]');
+                                if (cNameTd) { cNameTd.dataset.currentVal = ''; cNameTd.innerHTML = '<span></span>'; }
+                                if (cEmailTd) { cEmailTd.dataset.currentVal = ''; cEmailTd.innerHTML = '<span></span>'; cEmailTd.title = '双击从当前客户联系人筛选邮件（允许留空）'; }
+                            }
+                        }
                     }
                     setTimeout(() => { sp.style.color = ''; }, 1000);
                 })
@@ -2996,6 +3043,312 @@
         window.addEventListener('resize', closePanel);
         window.addEventListener('scroll', onWinScroll, true);
         setTimeout(() => { if (!closed) search.focus(); }, 0);
+        return search;
+    }
+
+    // 报价订单：从当前行所属客户的联系人表(uni_cli_contact)筛选联系人名称与邮件，重要联系人置顶，允许留空
+    function makeEditableCliContact(td, offerId, mode) {
+        if (!guardOfferRowUnlocked(td || offerId, '修改', mode || 'cli_contact_id')) return null;
+        if (td.dataset.editing === '1') return null;
+
+        const tr = td.closest('tr');
+        const cliId = (tr && tr.dataset && tr.dataset.cliId ? tr.dataset.cliId : '').trim();
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const bg = isDark ? '#1e293b' : '#ffffff';
+        const ink = isDark ? '#f1f5f9' : '#0f172a';
+        const sub = isDark ? '#94a3b8' : '#64748b';
+        const border = isDark ? '#334155' : '#e2e8f0';
+        const activeBg = isDark ? '#312e81' : '#eef2ff';
+
+        const panelW = Math.max(360, Math.min(460, window.innerWidth - 24));
+        const panel = document.createElement('div');
+        panel.className = 'offer-select-editor offer-contact-editor';
+        panel.style.cssText = `position:fixed;z-index:99999;width:${panelW}px;background:${bg};color:${ink};border:2px solid #0f766e;border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,0.28);padding:8px;box-sizing:border-box;`;
+
+        td.dataset.editing = '1';
+        const origId = String(td.dataset.currentVal || '').trim();
+
+        const search = document.createElement('input');
+        search.type = 'text';
+        search.placeholder = '搜索姓名 / 英文名 / 简称 / 邮箱 / 职位...';
+        search.className = 'offer-floating-editor';
+        search.style.cssText = `width:100%;box-sizing:border-box;padding:6px 9px;border:1px solid ${border};border-radius:6px;background:${isDark ? '#0f172a' : '#f8fafc'};color:${ink};font-size:13px;outline:none;margin-bottom:6px;`;
+        panel.appendChild(search);
+
+        const listEl = document.createElement('div');
+        listEl.style.cssText = `max-height:260px;overflow-y:auto;border:1px solid ${border};border-radius:6px;background:${bg};`;
+        listEl.innerHTML = `<div style="padding:14px;text-align:center;color:${sub};font-size:12px;">正在加载当前客户联系人...</div>`;
+        panel.appendChild(listEl);
+
+        const tip = document.createElement('div');
+        tip.style.cssText = `font-size:11px;color:${sub};margin-top:5px;line-height:1.35;`;
+        tip.textContent = cliId
+            ? '重点联系人与 PI 收件人置顶 · 单击即保存并同步名称与邮箱 · Esc 取消'
+            : '当前行尚未选择客户公司，请先在「客户名称」列选择客户';
+        panel.appendChild(tip);
+
+        document.body.appendChild(panel);
+        const placePanel = () => {
+            const r = td.getBoundingClientRect();
+            const ph = panel.offsetHeight || 300;
+            let left = Math.min(r.left, Math.max(8, window.innerWidth - panelW - 10));
+            left = Math.max(8, left);
+            let top = r.bottom + 4;
+            if (top + ph > window.innerHeight - 8) {
+                top = Math.max(8, r.top - ph - 4);
+            }
+            panel.style.left = left + 'px';
+            panel.style.top = top + 'px';
+        };
+        placePanel();
+
+        let allContacts = [];
+        let filtered = [];
+        let activeIdx = 0;
+        let committing = false;
+        let closed = false;
+
+        const closePanel = () => {
+            if (closed) return;
+            closed = true;
+            document.removeEventListener('mousedown', onDocMouseDown, true);
+            window.removeEventListener('resize', closePanel);
+            window.removeEventListener('scroll', onWinScroll, true);
+            delete td.dataset.editing;
+            if (panel.parentNode) panel.parentNode.removeChild(panel);
+        };
+        function onDocMouseDown(e) {
+            if (panel.contains(e.target) || closed || committing) return;
+            closePanel();
+        }
+        function onWinScroll(e) {
+            if (!panel.contains(e.target)) closePanel();
+        }
+
+        const applyContactToRow = (contact) => {
+            if (!tr) return;
+            const idStr = contact && contact.id ? String(contact.id) : '';
+            const nameStr = contact && contact.display_name ? String(contact.display_name) : '';
+            const emailStr = contact && contact.email ? String(contact.email) : '';
+            const isKey = contact && Number(contact.is_key) === 1;
+
+            const nameTd = tr.querySelector('td[data-field="cli_contact_id"]');
+            if (nameTd) {
+                nameTd.dataset.currentVal = idStr;
+                nameTd.innerHTML = '';
+                if (isKey) {
+                    const star = document.createElement('span');
+                    star.textContent = '★';
+                    star.title = '重点联系人';
+                    star.style.cssText = 'color:#d97706;font-weight:700;margin-right:3px;';
+                    nameTd.appendChild(star);
+                }
+                const sp = document.createElement('span');
+                sp.textContent = nameStr;
+                nameTd.appendChild(sp);
+                nameTd.style.backgroundColor = isDark ? 'rgba(16,185,129,0.22)' : '#dcfce7';
+                setTimeout(() => { nameTd.style.backgroundColor = ''; }, 900);
+            }
+            const emailTd = tr.querySelector('td[data-field="cli_contact_email"]');
+            if (emailTd) {
+                emailTd.dataset.currentVal = idStr;
+                emailTd.title = emailStr || '双击从当前客户联系人筛选邮件（允许留空）';
+                emailTd.innerHTML = '';
+                const sp = document.createElement('span');
+                sp.textContent = emailStr;
+                emailTd.appendChild(sp);
+                emailTd.style.backgroundColor = isDark ? 'rgba(16,185,129,0.22)' : '#dcfce7';
+                setTimeout(() => { emailTd.style.backgroundColor = ''; }, 900);
+            }
+        };
+
+        const commitContact = (opt) => {
+            if (!opt || closed || committing) return;
+            committing = true;
+            const newId = opt.id ? String(opt.id) : '';
+            closePanel();
+            if (newId === origId && (newId !== '' || !tr.querySelector('td[data-field="cli_contact_email"] span')?.textContent.trim())) {
+                return;
+            }
+            const fd = new FormData();
+            fd.append('offer_id', offerId);
+            fd.append('field', 'cli_contact_id');
+            fd.append('value', newId);
+            fetch('/api/offer/update', { method: 'POST', body: fd })
+                .then(r => r.json())
+                .then(d => {
+                    committing = false;
+                    if (!d || !d.success) {
+                        alert('联系人更新失败：' + ((d && d.message) || '未知错误'));
+                        return;
+                    }
+                    applyContactToRow(d.contact || { id: '', display_name: '', email: '', is_key: 0 });
+                })
+                .catch(err => {
+                    committing = false;
+                    console.error('makeEditableCliContact save error:', err);
+                    alert('联系人保存请求失败，请检查网络');
+                });
+        };
+
+        const renderList = () => {
+            const kw = (search.value || '').trim().toLowerCase();
+            const baseOpts = [{ id: '', display_name: '（清空 / 不选择）', email: '', is_key: 0, is_pi_recipient: 0, position: '', mail_count: 0, _empty: true }].concat(allContacts);
+            filtered = baseOpts.filter(o => {
+                if (!kw) return true;
+                if (o._empty) return '清空不选择'.includes(kw);
+                const hay = [o.contact_name, o.name_en, o.salutation_short, o.display_name, o.email, o.position].filter(Boolean).join(' ').toLowerCase();
+                return hay.includes(kw);
+            });
+            if (activeIdx >= filtered.length) activeIdx = Math.max(0, filtered.length - 1);
+            listEl.innerHTML = '';
+            if (!cliId) {
+                listEl.innerHTML = `<div style="padding:16px 12px;text-align:center;color:#d97706;font-size:12.5px;">请先在「客户名称」列选择所属客户公司，再筛选联系人</div>`;
+                return;
+            }
+            if (!filtered.length || (filtered.length === 1 && filtered[0]._empty && kw)) {
+                const empty = document.createElement('div');
+                empty.style.cssText = `padding:14px;text-align:center;color:${sub};font-size:12px;`;
+                empty.textContent = allContacts.length === 0 ? '该客户在联系人表中暂无有效联系人' : '未找到匹配的联系人，请更换关键词';
+                listEl.appendChild(empty);
+                return;
+            }
+            filtered.forEach((o, idx) => {
+                const rowEl = document.createElement('div');
+                rowEl.style.cssText = `padding:7px 10px;cursor:pointer;border-bottom:1px solid ${isDark ? '#263449' : '#f1f5f9'};background:${idx === activeIdx ? activeBg : bg};color:${ink};display:flex;justify-content:space-between;align-items:center;gap:8px;`;
+                if (o._empty) {
+                    const left = document.createElement('span');
+                    left.textContent = '（清空 / 不选择联系人）';
+                    left.style.cssText = 'font-size:12.5px;color:#d97706;font-weight:600;';
+                    rowEl.appendChild(left);
+                    if (origId === '') {
+                        const ck = document.createElement('span');
+                        ck.textContent = '✓ 当前';
+                        ck.style.cssText = `font-size:11px;color:${sub};`;
+                        rowEl.appendChild(ck);
+                    }
+                } else {
+                    const leftWrap = document.createElement('div');
+                    leftWrap.style.cssText = 'min-width:0;flex:1;';
+                    const topLine = document.createElement('div');
+                    topLine.style.cssText = 'display:flex;align-items:center;gap:5px;flex-wrap:wrap;';
+                    const nm = document.createElement('span');
+                    nm.textContent = o.display_name || o.email;
+                    nm.style.cssText = 'font-size:13px;font-weight:700;';
+                    topLine.appendChild(nm);
+                    if (Number(o.is_key) === 1) {
+                        const kt = document.createElement('span');
+                        kt.textContent = '★重点';
+                        kt.style.cssText = isDark
+                            ? 'font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(251,191,36,0.16);color:#fbbf24;'
+                            : 'font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(217,119,6,0.14);color:#b45309;';
+                        topLine.appendChild(kt);
+                    }
+                    if (Number(o.is_pi_recipient) === 1) {
+                        const pt = document.createElement('span');
+                        pt.textContent = 'PI';
+                        pt.style.cssText = isDark
+                            ? 'font-size:10px;font-weight:700;padding:1px 5px;border-radius:999px;background:rgba(45,212,191,0.16);color:#2dd4bf;'
+                            : 'font-size:10px;font-weight:700;padding:1px 5px;border-radius:999px;background:rgba(15,118,110,0.14);color:#0f766e;';
+                        topLine.appendChild(pt);
+                    }
+                    if (o.position) {
+                        const ps = document.createElement('span');
+                        ps.textContent = o.position;
+                        ps.style.cssText = `font-size:11px;color:${sub};`;
+                        topLine.appendChild(ps);
+                    }
+                    leftWrap.appendChild(topLine);
+                    const subLine = document.createElement('div');
+                    subLine.textContent = o.email || '';
+                    subLine.style.cssText = `font-size:11.5px;color:${sub};font-family:'JetBrains Mono',Consolas,monospace;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;`;
+                    leftWrap.appendChild(subLine);
+                    rowEl.appendChild(leftWrap);
+
+                    const rightWrap = document.createElement('div');
+                    rightWrap.style.cssText = `font-size:11px;color:${sub};flex-shrink:0;text-align:right;`;
+                    if (Number(o.mail_count) > 0) {
+                        const mc = document.createElement('div');
+                        mc.textContent = `${o.mail_count} 封`;
+                        mc.style.cssText = 'font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(99,102,241,0.10);color:#6366f1;font-weight:600;margin-bottom:2px;';
+                        rightWrap.appendChild(mc);
+                    }
+                    if (String(o.id) === origId) {
+                        const ck = document.createElement('div');
+                        ck.textContent = '✓ 当前';
+                        ck.style.cssText = 'color:#0f766e;font-weight:700;font-size:11px;';
+                        rightWrap.appendChild(ck);
+                    }
+                    rowEl.appendChild(rightWrap);
+                }
+                rowEl.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    commitContact(o);
+                });
+                rowEl.addEventListener('mouseenter', () => {
+                    activeIdx = idx;
+                    Array.from(listEl.children).forEach((ch, ci) => {
+                        if (ch.style) ch.style.background = ci === activeIdx ? activeBg : bg;
+                    });
+                });
+                listEl.appendChild(rowEl);
+            });
+            placePanel();
+        };
+
+        search.addEventListener('input', () => {
+            activeIdx = 0;
+            renderList();
+        });
+        search.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (filtered.length) {
+                    activeIdx = (activeIdx + 1) % filtered.length;
+                    renderList();
+                    const cur = listEl.children[activeIdx];
+                    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (filtered.length) {
+                    activeIdx = (activeIdx - 1 + filtered.length) % filtered.length;
+                    renderList();
+                    const cur = listEl.children[activeIdx];
+                    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+                }
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                e.stopPropagation();
+                if (filtered[activeIdx]) commitContact(filtered[activeIdx]);
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                closePanel();
+            }
+        });
+
+        document.addEventListener('mousedown', onDocMouseDown, true);
+        window.addEventListener('resize', closePanel);
+        window.addEventListener('scroll', onWinScroll, true);
+
+        if (!cliId) {
+            renderList();
+            return search;
+        }
+        fetch(`/api/offer/cli-contacts?cli_id=${encodeURIComponent(cliId)}`)
+            .then(r => r.json())
+            .then(d => {
+                if (closed) return;
+                allContacts = (d && d.success && Array.isArray(d.items)) ? d.items : [];
+                renderList();
+                search.focus();
+            })
+            .catch(err => {
+                if (closed) return;
+                console.error('load cli contacts error:', err);
+                listEl.innerHTML = `<div style="padding:14px;text-align:center;color:#dc2626;font-size:12px;">加载客户联系人失败，请重试</div>`;
+            });
         return search;
     }
 
@@ -3865,6 +4218,7 @@
     function generateCIKR() { openOfferDocStudio('CI', 'KRW'); }
     function generateCIUS() { openOfferDocStudio('CI', 'USD'); }
     function generateCOC() { openOfferDocStudio('COC', ''); }
+    function generateQT() { openOfferDocStudio('QT', ''); }
 
     // 按比例加价：新报价RMB = 成本价 × (1 + 比例%)，然后自动更新KWR和USD
     async function batchPriceIncrease() {
@@ -5489,6 +5843,7 @@
             <button type="button" class="offer-ctx-item" data-act="to-order"><span>转入客户订单</span></button>
             <button type="button" class="offer-ctx-item" data-act="to-case"><span>转入跟单case</span></button>
             <div class="offer-ctx-sep"></div>
+            <button type="button" class="offer-ctx-item" data-act="qt"><span>生成报价单 (韩/日/英 PDF)</span></button>
             <button type="button" class="offer-ctx-item" data-act="pi-kr"><span>生成 PI (KRW)</span></button>
             <button type="button" class="offer-ctx-item" data-act="pi-us"><span>生成 PI (USD)</span></button>
             <button type="button" class="offer-ctx-item" data-act="ci-kr"><span>生成 CI (KRW)</span></button>
@@ -5687,6 +6042,8 @@
                     batchToOrder();
                 } else if (act === 'to-case') {
                     if (typeof openCaseFromOffers === 'function') openCaseFromOffers(e);
+                } else if (act === 'qt') {
+                    generateQT();
                 } else if (act === 'pi-kr') {
                     generatePI();
                 } else if (act === 'pi-us') {
