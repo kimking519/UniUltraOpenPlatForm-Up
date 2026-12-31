@@ -447,6 +447,8 @@ from routes.feishu import create_feishu_router
 app.include_router(create_feishu_router(login_required))
 from routes.doc_studio import create_doc_studio_router
 app.include_router(create_doc_studio_router(templates, login_required))
+from routes.cli_contact import create_cli_contact_router
+app.include_router(create_cli_contact_router(templates, login_required))
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request, current_user: dict = Depends(get_current_user)):
@@ -867,12 +869,15 @@ async def cli_page(request: Request, page: int = 1, page_size: int = 20, search:
 
     # Needs employees for dropdown
     employees, _ = get_emp_list(page=1, page_size=1000)
+    from Sills.db_cli_contact import get_cli_contact_summary_map
+    contact_summary_map = get_cli_contact_summary_map()
 
     return templates.TemplateResponse("cli.html", {
         "request": request, "active_page": "cli", "current_user": current_user,
         "items": items, "total_pages": total_pages, "total_count": total_count,
         "page": page, "page_size": page_size, "search": search, "credit_level": credit_level,
-        "region": region, "profile_status": profile_status, "sort_by": sort_by, "regions": regions, "employees": employees
+        "region": region, "profile_status": profile_status, "sort_by": sort_by, "regions": regions, "employees": employees,
+        "contact_summary_map": contact_summary_map
     })
 
 @app.post("/cli/add")
@@ -1468,10 +1473,9 @@ async def offer_page(request: Request, current_user: dict = Depends(login_requir
                         lst = offer_mgr_map.setdefault(md['offer_id'], [])
                         if not any(x['manager_id'] == mid for x in lst):
                             lst.append({'uno': uno, 'manager_id': mid})
-    from Sills.base import get_paginated_list
     from Sills.db_cli import get_cli_list
-    vendor_data = get_paginated_list('uni_vendor', page=1, page_size=1000)
-    vendor_list = vendor_data['items']
+    from Sills.db_vendor import get_vendors_for_offer_dropdown
+    vendor_list = get_vendors_for_offer_dropdown()
     cli_list, _ = get_cli_list(page=1, page_size=1000)
     recent_client_list = get_recent_offer_clients()
     empty_customer_count = count_empty_customer_offers()
@@ -1848,6 +1852,14 @@ async def offer_copy_history_api(request: Request, current_user: dict = Depends(
     return {"success": ok, "message": msg}
 
 
+@app.get("/api/offer/cli-contacts")
+async def offer_cli_contacts_api(cli_id: str = "", current_user: dict = Depends(login_required)):
+    """按当前客户编号获取可选联系人（重要联系人置顶），供报价订单下拉筛选。"""
+    from Sills.db_cli_contact import get_cli_contacts_for_offer_dropdown
+    items = get_cli_contacts_for_offer_dropdown(cli_id)
+    return {"success": True, "items": items}
+
+
 @app.post("/api/offer/update")
 async def offer_update_api(offer_id: str = Form(...), field: str = Form(...), value: str = Form(None), current_user: dict = Depends(login_required)):
     # 空值或空字符串统一处理
@@ -1859,7 +1871,8 @@ async def offer_update_api(offer_id: str = Form(...), field: str = Form(...), va
         
     allowed_fields = ['quote_id', 'inquiry_mpn', 'quoted_mpn', 'inquiry_brand', 'quoted_brand',
                       'inquiry_qty', 'actual_qty', 'quoted_qty', 'cost_price_rmb', 'offer_price_rmb',
-                      'price_kwr', 'price_usd', 'price_jpy', 'vendor_id', 'cli_id', 'date_code', 'delivery_date', 'offer_statement', 'is_transferred', 'remark', 'status', 'target_price_rmb']
+                      'price_kwr', 'price_usd', 'price_jpy', 'vendor_id', 'cli_id', 'cli_contact_id', 'cli_contact_email',
+                      'date_code', 'delivery_date', 'offer_statement', 'is_transferred', 'remark', 'status', 'target_price_rmb']
     if field not in allowed_fields:
         return {"success": False, "message": f"非法字段: {field}"}
         
@@ -1892,8 +1905,138 @@ async def offer_update_api(offer_id: str = Form(...), field: str = Form(...), va
         except:
             return {"success": False, "message": "必须是数字"}
             
+    if field == 'cli_contact_id':
+        if value == '' or value is None:
+            success, msg = update_offer(offer_id, {'cli_contact_id': None, 'cli_contact_email': ''})
+            return {
+                "success": success,
+                "message": msg,
+                "contact": {"id": "", "display_name": "", "email": "", "is_key": 0, "is_pi_recipient": 0},
+            }
+        try:
+            cid = int(value)
+        except Exception:
+            return {"success": False, "message": "联系人ID无效"}
+        from Sills.db_cli_contact import get_cli_contact_by_id
+        contact = get_cli_contact_by_id(cid)
+        if not contact:
+            return {"success": False, "message": "联系人不存在"}
+        with get_db_connection() as conn:
+            row = conn.execute(
+                """
+                SELECT COALESCE(NULLIF(TRIM(o.cli_id), ''), NULLIF(TRIM(q.cli_id), '')) AS resolved_cli_id
+                FROM uni_offer o
+                LEFT JOIN uni_quote q ON o.quote_id = q.quote_id
+                WHERE o.offer_id = ?
+                """,
+                (offer_id,),
+            ).fetchone()
+        offer_cli_id = str((row[0] if row else "") or "").strip()
+        if offer_cli_id and str(contact.get("cli_id") or "").strip() != offer_cli_id:
+            return {"success": False, "message": "所选联系人不属于当前报价的客户公司"}
+        email = str(contact.get("email") or "").strip()
+        display_name = (
+            str(contact.get("salutation_short") or "").strip()
+            or str(contact.get("contact_name") or "").strip()
+            or str(contact.get("name_en") or "").strip()
+            or ""
+        )
+        success, msg = update_offer(offer_id, {'cli_contact_id': cid, 'cli_contact_email': email})
+        return {
+            "success": success,
+            "message": msg,
+            "contact": {
+                "id": cid,
+                "display_name": display_name,
+                "email": email,
+                "is_key": int(contact.get("is_key") or 0),
+                "is_pi_recipient": int(contact.get("is_pi_recipient") or 0),
+            },
+        }
+
+    if field == 'cli_contact_email':
+        email_val = str(value or "").strip()
+        if not email_val:
+            success, msg = update_offer(offer_id, {'cli_contact_id': None, 'cli_contact_email': ''})
+            return {
+                "success": success,
+                "message": msg,
+                "contact": {"id": "", "display_name": "", "email": "", "is_key": 0, "is_pi_recipient": 0},
+            }
+        # 若该邮箱匹配当前客户公司联系人，自动关联 cli_contact_id
+        matched = None
+        with get_db_connection() as conn:
+            row = conn.execute(
+                """
+                SELECT COALESCE(NULLIF(TRIM(o.cli_id), ''), NULLIF(TRIM(q.cli_id), '')) AS resolved_cli_id
+                FROM uni_offer o
+                LEFT JOIN uni_quote q ON o.quote_id = q.quote_id
+                WHERE o.offer_id = ?
+                """,
+                (offer_id,),
+            ).fetchone()
+            offer_cli_id = str((row[0] if row else "") or "").strip()
+            if offer_cli_id:
+                m = conn.execute(
+                    """
+                    SELECT id, email, contact_name, name_en, salutation_short, is_key, is_pi_recipient
+                    FROM uni_cli_contact
+                    WHERE cli_id = ? AND LOWER(TRIM(email)) = LOWER(?)
+                    LIMIT 1
+                    """,
+                    (offer_cli_id, email_val),
+                ).fetchone()
+                matched = dict(m) if m else None
+        if matched:
+            display_name = (
+                str(matched.get("salutation_short") or "").strip()
+                or str(matched.get("contact_name") or "").strip()
+                or str(matched.get("name_en") or "").strip()
+                or ""
+            )
+            success, msg = update_offer(offer_id, {'cli_contact_id': matched['id'], 'cli_contact_email': matched.get('email') or email_val})
+            return {
+                "success": success,
+                "message": msg,
+                "contact": {
+                    "id": matched['id'],
+                    "display_name": display_name,
+                    "email": matched.get('email') or email_val,
+                    "is_key": int(matched.get("is_key") or 0),
+                    "is_pi_recipient": int(matched.get("is_pi_recipient") or 0),
+                },
+            }
+        success, msg = update_offer(offer_id, {'cli_contact_id': None, 'cli_contact_email': email_val})
+        return {
+            "success": success,
+            "message": msg,
+            "contact": {"id": "", "display_name": "", "email": email_val, "is_key": 0, "is_pi_recipient": 0},
+        }
+
     if field in ['cli_id', 'vendor_id', 'quote_id'] and value == '':
         value = None
+
+    if field == 'cli_id':
+        # 切换客户公司时，若原联系人不属于新客户则一并清空，避免跨公司误挂
+        payload = {'cli_id': value}
+        contact_cleared = False
+        with get_db_connection() as conn:
+            cur_row = conn.execute(
+                """
+                SELECT o.cli_contact_id, cc.cli_id AS contact_cli_id
+                FROM uni_offer o
+                LEFT JOIN uni_cli_contact cc ON o.cli_contact_id = cc.id
+                WHERE o.offer_id = ?
+                """,
+                (offer_id,),
+            ).fetchone()
+            if cur_row and cur_row[0]:
+                if not value or str(cur_row[1] or "").strip() != str(value).strip():
+                    payload['cli_contact_id'] = None
+                    payload['cli_contact_email'] = ''
+                    contact_cleared = True
+        success, msg = update_offer(offer_id, payload)
+        return {"success": success, "message": msg, "contact_cleared": contact_cleared}
 
     success, msg = update_offer(offer_id, {field: value})
     return {"success": success, "message": msg}
@@ -2488,13 +2631,32 @@ async def offer_export_csv(request: Request, current_user: dict = Depends(login_
 
     csv_content = '\n'.join(csv_lines)
 
-    # 生成剪贴板内容（韩元报价模板格式）
+    # 生成剪贴板内容（紧凑卡片版，含序号、千分位规范金额与 Remark）
+    def _fmt_krw_copy(val):
+        try:
+            f = float(val or 0)
+        except Exception:
+            return "0"
+        return f"{int(round(f)):,}" if abs(f - round(f)) < 1e-6 else f"{f:,.1f}"
+
+    def _fmt_usd_copy(val):
+        try:
+            f = float(val or 0)
+        except Exception:
+            return "0.00"
+        s = f"{f:,.4f}".rstrip("0").rstrip(".")
+        if "." not in s:
+            return f"{f:,.2f}"
+        if len(s.split(".")[1]) == 1:
+            return s + "0"
+        return s
+
     clipboard_krw_sections = []
     clipboard_usd_sections = []
-    for row_data in rows:
+    for idx, row_data in enumerate(rows, 1):
         r = dict(row_data)
         offer_price_rmb = float(r.get('offer_price_rmb') or 0)
-        quoted_qty = int(r.get('quoted_qty') or 0)
+        quoted_qty = int(r.get('quoted_qty') or r.get('inquiry_qty') or 0)
 
         # KWR 价格
         pkwr = r.get('price_kwr')
@@ -2509,30 +2671,37 @@ async def offer_export_csv(request: Request, current_user: dict = Depends(login_
         if not pusd or float(pusd) == 0:
             pusd = round(offer_price_rmb * usd_rate, 2) if usd_rate else 0
 
-        # 韩元报价格式
-        clipboard_krw_sections.append(f"""================
-Model：{r.get('quoted_mpn') or r.get('inquiry_mpn')}
-Brand：{r.get('quoted_brand') or r.get('inquiry_brand')}
-Amount(pcs)：{r.get('quoted_qty')}
-Price(KRW)：{pkwr}
-DC：{r.get('date_code')}
-LeadTime：{r.get('delivery_date')}
-Remark: {r.get('remark')}
-================ """)
+        mpn = (r.get('quoted_mpn') or r.get('inquiry_mpn') or '').strip()
+        brand = (r.get('quoted_brand') or r.get('inquiry_brand') or '').strip()
+        head_line = f"{idx}. {mpn} | {brand}" if brand else f"{idx}. {mpn}"
+        qty_str = f"{quoted_qty:,}"
+        dc_str = (r.get('date_code') or '').strip() or '-'
+        lt_str = (r.get('delivery_date') or '').strip() or '-'
+        remark_str = (r.get('remark') or '').replace('\r', '').replace('\n', ' ').strip() or 'Original & New'
 
-        # 美元报价格式
-        clipboard_usd_sections.append(f"""================
-Model：{r.get('quoted_mpn') or r.get('inquiry_mpn')}
-Brand：{r.get('quoted_brand') or r.get('inquiry_brand')}
-Amount(pcs)：{r.get('quoted_qty')}
-Price(USD)：{pusd}
-DC：{r.get('date_code')}
-LeadTime：{r.get('delivery_date')}
-Remark: {r.get('remark')}
-================ """)
+        # 方案 3：精致商务邮件版（韩元 / 美元，备注并入同行末尾）
+        clipboard_krw_sections.append(
+            f"{head_line}\n"
+            f"   Qty: {qty_str} pcs  ·  Price: {_fmt_krw_copy(pkwr)}  ·  D/C: {dc_str}  ·  L/T: {lt_str}  ·  {remark_str}"
+        )
 
-    clipboard_krw_content = "\n\n".join(clipboard_krw_sections)
-    clipboard_usd_content = "\n\n".join(clipboard_usd_sections)
+        clipboard_usd_sections.append(
+            f"{head_line}\n"
+            f"   Qty: {qty_str} pcs  ·  Price: {_fmt_usd_copy(pusd)}  ·  D/C: {dc_str}  ·  L/T: {lt_str}  ·  {remark_str}"
+        )
+
+    _sep = "────────────────────────────────────"
+    _foot = "* Validity: 3 days (Subject to prior sale)"
+    clipboard_krw_content = (
+        f"Quotation Summary (Currency: KRW)\n{_sep}\n"
+        + "\n\n".join(clipboard_krw_sections)
+        + f"\n{_sep}\n{_foot}"
+    )
+    clipboard_usd_content = (
+        f"Quotation Summary (Currency: USD)\n{_sep}\n"
+        + "\n\n".join(clipboard_usd_sections)
+        + f"\n{_sep}\n{_foot}"
+    )
 
     return {
         "success": True,
@@ -8104,7 +8273,9 @@ async def api_cli_group_count(request: Request, current_user: dict = Depends(log
     criteria = {
         'credit_levels': data.get('credit_levels', []),
         'regions': data.get('regions', []),
-        'cli_name': data.get('cli_name', '')
+        'cli_name': data.get('cli_name', ''),
+        'is_key': data.get('is_key', ''),
+        'status': data.get('status', '')
     }
     count = count_cli_group_contacts(criteria)
     return {"success": True, "count": count}
@@ -8119,7 +8290,9 @@ async def api_cli_group_add(request: Request, current_user: dict = Depends(login
     criteria = {
         'credit_levels': data.get('credit_levels', []),
         'regions': data.get('regions', []),
-        'cli_name': data.get('cli_name', '')
+        'cli_name': data.get('cli_name', ''),
+        'is_key': data.get('is_key', ''),
+        'status': data.get('status', '')
     }
     description = data.get('description', '')
 
@@ -8134,11 +8307,14 @@ async def api_cli_group_update(request: Request, current_user: dict = Depends(lo
     data = await request.json()
     group_id = data.get('group_id', '')
     group_name = data.get('group_name')
+    has_criteria = any(k in data for k in ('credit_levels', 'regions', 'cli_name', 'is_key', 'status'))
     criteria = {
         'credit_levels': data.get('credit_levels', []),
         'regions': data.get('regions', []),
-        'cli_name': data.get('cli_name', '')
-    } if data.get('credit_levels') or data.get('regions') or data.get('cli_name') else None
+        'cli_name': data.get('cli_name', ''),
+        'is_key': data.get('is_key', ''),
+        'status': data.get('status', '')
+    } if has_criteria else None
     description = data.get('description')
 
     success, message = update_cli_group(group_id, group_name, criteria, description)
@@ -8218,6 +8394,48 @@ async def api_cli_group_restore_email(
     return {"success": success, "message": message}
 
 
+@app.get("/api/group/{group_id}/detail")
+async def api_group_detail(group_id: str, current_user: dict = Depends(login_required)):
+    """获取单个联系人组的完整详情（供编辑弹框准确回显）"""
+    import json
+    group = get_group_by_id(group_id)
+    if not group:
+        return {"success": False, "message": "联系人组不存在"}
+    try:
+        filter_criteria = json.loads(group.get('filter_criteria') or '{}') if group.get('filter_criteria') else {}
+    except Exception:
+        filter_criteria = {}
+    try:
+        email_list = json.loads(group.get('email_list') or '[]') if group.get('email_list') else []
+    except Exception:
+        email_list = []
+    return {
+        "success": True,
+        "group": {
+            "group_id": group.get('group_id', ''),
+            "group_name": group.get('group_name', ''),
+            "description": group.get('description', ''),
+            "group_type": group.get('group_type') or 'dynamic',
+            "contact_count": group.get('contact_count', 0),
+            "filter_criteria": filter_criteria,
+            "email_list": email_list,
+        }
+    }
+
+
+@app.post("/api/group/update-static")
+async def api_group_update_static(request: Request, current_user: dict = Depends(login_required)):
+    """更新静态邮件组"""
+    from Sills.db_contact_group import update_static_group
+    data = await request.json()
+    group_id = data.get('group_id', '')
+    group_name = data.get('group_name')
+    email_list = data.get('email_list')
+    description = data.get('description')
+    success, message = update_static_group(group_id, group_name, email_list, description)
+    return {"success": success, "message": message}
+
+
 @app.get("/api/group/{group_id}/contacts")
 async def api_group_contacts(
     group_id: str,
@@ -8248,7 +8466,7 @@ async def api_group_export(group_id: str, current_user: dict = Depends(login_req
     wb = Workbook()
     ws = wb.active
     ws.title = group.get('group_name', '联系人')
-    ws.append(['联系人ID', '客户ID', '邮箱', '域名', '姓名', '国家', '职位',
+    ws.append(['联系人ID', '客户ID', '邮箱', '域名', '姓名', '专属简称', '国家', '职位',
                '电话', '公司', '是否退信', '是否已读', '发送次数', '退信次数',
                '已读次数', '最后发送时间', '备注', '待开发客户名'])
 
@@ -8259,6 +8477,7 @@ async def api_group_export(group_id: str, current_user: dict = Depends(login_req
             c.get('email', ''),
             c.get('domain', ''),
             c.get('contact_name', ''),
+            c.get('salutation_short') or c.get('salutation', ''),
             c.get('country', ''),
             c.get('position', ''),
             c.get('phone', ''),
@@ -8754,7 +8973,8 @@ async def api_group_create_from_contacts(request: Request, current_user: dict = 
             contacts.append({
                 'email': c.get('email', ''),
                 'company': c.get('company', ''),
-                'contact_name': c.get('contact_name', '')
+                'contact_name': c.get('contact_name', ''),
+                'salutation': c.get('salutation', '')
             })
 
     if not contacts:
