@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{{ page_title }}</title>
-<link rel="stylesheet" href="/static/css/doc_studio.css">
+<link rel="stylesheet" href="/static/css/doc_studio.css?v={{ css_ver or '1' }}">
 </head>
 <body>
 
@@ -20,15 +20,22 @@
         <button class="seg-btn active-gold" id="btn-mode-PI" onclick="setDocMode('PI')">PI</button>
         <button class="seg-btn" id="btn-mode-CI" onclick="setDocMode('CI')">CI</button>
         <button class="seg-btn" id="btn-mode-COC" onclick="setDocMode('COC')">COC</button>
+        <button class="seg-btn" id="btn-mode-QT" onclick="setDocMode('QT')">QT 报价单</button>
         <button class="seg-btn" id="btn-mode-PO_STRICT" onclick="setDocMode('PO_STRICT')">PO · 原装强风控</button>
         <button class="seg-btn" id="btn-mode-PO_STANDARD" onclick="setDocMode('PO_STANDARD')">PO · 原装平衡版</button>
         <button class="seg-btn" id="btn-mode-PO_REFURB" onclick="setDocMode('PO_REFURB')">PO · 翻新专项版</button>
       </div>
     </div>
     <div class="controls">
+      <div class="seg-group hidden" id="qt-lang-switcher" title="切换报价单语言（韩/日/英三版）">
+        <button class="seg-btn active" id="btn-lang-KR" onclick="setQtLang('KR')">한국어</button>
+        <button class="seg-btn" id="btn-lang-JP" onclick="setQtLang('JP')">日本語</button>
+        <button class="seg-btn" id="btn-lang-EN" onclick="setQtLang('EN')">English</button>
+      </div>
       <div class="seg-group" id="curr-switcher" title="切换币种（直接使用 ERP 页面对应币种报价，不自动汇率换算）">
         <button class="seg-btn active" id="btn-krw" onclick="setCurrency('KRW')">KRW</button>
         <button class="seg-btn" id="btn-usd" onclick="setCurrency('USD')">USD</button>
+        <button class="seg-btn hidden" id="btn-jpy" onclick="setCurrency('JPY')">JPY</button>
       </div>
       <button class="btn" onclick="addRow()">+ Add Row</button>
       <label class="chop-ctrl" id="logo-ctrl" title="调整左上角公司 Logo 大小（自动永久记忆，国内合同不显示 Logo）">
@@ -455,6 +462,164 @@
     </div>
 
     <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- VIEW A3: EXECUTIVE TRILINGUAL QUOTATION (NAVY × GOLD PI-STYLE)     -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div id="view-qt" class="hidden">
+      <!-- 1. Executive Letterhead Header (Harmonized with PI Navy × Gold) -->
+      <section class="doc-header qt-doc-header">
+        <div class="seller-block">
+          <img id="qt-brand-logo" class="seller-logo-full" src="/static/images/doc_studio/unicorn_logo.png" alt="UNICORN Technology Logo">
+          <div class="seller-details">
+            <div class="seller-name" contenteditable="true">HONG KONG UNICORN TECHNOLOGY LIMITED</div>
+            <div class="seller-addr" contenteditable="true">UNIT 05, 12/F, THE CLOUD, NO.111 TUNG CHAU STREET, TAI KOK TSUI, KL, HONG KONG</div>
+            <div class="seller-contact" contenteditable="true">
+              Contact: <strong>Joy Kim</strong><span class="sep">|</span><a href="mailto:joy@unicornsemi.com">joy@unicornsemi.com</a><span class="sep">|</span>+86) 177-2781-0735<span class="sep">|</span>www.unicornsemi.com
+            </div>
+          </div>
+        </div>
+
+        <div class="pi-meta-wrap qt-meta-wrap">
+          <div>
+            <h2 class="doc-title qt-doc-title" id="qt-title-main" contenteditable="true">견 적 서 (QUOTATION)</h2>
+            <div class="doc-subtitle-badge" id="qt-brand-pill" contenteditable="true">OFFICIAL QUOTATION · 견적서</div>
+          </div>
+          <div class="meta-card tabular">
+            <div class="meta-row">
+              <span class="k" id="qt-lbl-no">견적번호</span>
+              <span class="v" contenteditable="true"><span id="qt-no-prefix">제 </span><span id="qt-no">QT-2026123101</span><span id="qt-no-suffix">호</span></span>
+            </div>
+            <div class="meta-row">
+              <span class="k" id="qt-lbl-date">작성일자</span>
+              <span class="v" id="qt-date" contenteditable="true">2026-12-31</span>
+            </div>
+            <div class="meta-row">
+              <span class="k" id="qt-lbl-validity">유효기간</span>
+              <span class="v" id="qt-validity" contenteditable="true">발행 후 3일 이내</span>
+            </div>
+            <div class="meta-row">
+              <span class="k" id="qt-lbl-curr">통화</span>
+              <span class="v curr" id="qt-meta-curr">KRW</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Full-Width Warm-Ivory Buyer Card with Champagne Gold Top Rule -->
+      <section class="qt-buyer-section">
+        <div class="info-card qt-buyer-card">
+          <div class="card-head">
+            <span class="title" id="qt-card-buyer-title">수신 / TO</span>
+            <span class="tag" id="qt-card-buyer-tag">Recipient</span>
+          </div>
+          <div class="qt-buyer-body">
+            <div class="qt-buyer-main">
+              <div class="buyer-company" id="qt-buyer-company" contenteditable="true" style="margin-bottom:2px;">TAEJU CO., LTD.</div>
+              <div class="qt-buyer-fullname" id="qt-buyer-full-name" contenteditable="true"></div>
+              <div class="qt-buyer-attn-row">
+                <span class="k" id="qt-lbl-contact">담당자</span>
+                <span class="v" id="qt-buyer-contact" contenteditable="true"></span>
+              </div>
+            </div>
+            <div class="qt-buyer-meta">
+              <div class="qt-buyer-meta-row">
+                <span class="k" id="qt-lbl-note">비고</span>
+                <span class="v" id="qt-note" contenteditable="true">아래와 같이 견적서를 발송합니다.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 9-Column Executive Line-Items Table (Navy Header + Gold Bottom Rule) -->
+      <section class="items-section">
+        <table class="items-table qt-items-table tabular">
+          <colgroup>
+            <col style="width: 4.8%;">
+            <col style="width: 21.5%;">
+            <col style="width: 11%;">
+            <col style="width: 8.8%;">
+            <col style="width: 9.5%;">
+            <col style="width: 11%;">
+            <col style="width: 12.8%;">
+            <col style="width: 10.6%;">
+            <col style="width: 10%;">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="col-center" id="qt-th-no">No.</th>
+              <th id="qt-th-mpn">모델명</th>
+              <th class="col-center" id="qt-th-brand">메이커</th>
+              <th class="col-center" id="qt-th-dc">생산일자</th>
+              <th class="col-right" id="qt-th-qty">수량 (EA)</th>
+              <th class="col-right" id="qt-th-unit">단가 (KRW)</th>
+              <th class="col-right" id="qt-th-amount">금액 (KRW)</th>
+              <th class="col-center" id="qt-th-lt">납기</th>
+              <th id="qt-th-remark">비고</th>
+            </tr>
+          </thead>
+          <tbody id="qt-items-body">
+            <tr>
+              <td class="col-center row-idx">1</td>
+              <td class="part-no" contenteditable="true">RCR875DNP-100L</td>
+              <td class="col-center" contenteditable="true">SUMIDA</td>
+              <td class="col-center" contenteditable="true">26+</td>
+              <td class="col-right cell-qty" contenteditable="true" oninput="recalc()">1,700</td>
+              <td class="col-right cell-price" contenteditable="true" data-krw-val="426.3" data-usd-val="0.32" data-jpy-val="48" oninput="onPriceInput(this)">426.3</td>
+              <td class="col-right part-no cell-total">724,710</td>
+              <td class="col-center" contenteditable="true">11-13 wks</td>
+              <td class="qt-remark-cell"><div class="qt-remark-inner"><span contenteditable="true"></span><button class="row-del no-print" title="Remove row" onclick="removeRow(this)">×</button></div></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 4. Incoterm Note -->
+      <div class="totals-wrap" style="margin-top:6px;">
+        <div class="qt-incoterm-badge" id="qt-sum-vat-note" contenteditable="true">EXW Hong Kong · 1-Year Warranty</div>
+      </div>
+
+      <!-- 5. Bottom Split Grid: Terms & Special Notes (Left) + Authorized Chop Card (Right) -->
+      <section class="bank-sig-grid qt-bottom-grid">
+        <div class="qt-terms-stack">
+          <div class="qt-terms-card">
+            <div class="sec-label qt-sec-label">
+              <span id="qt-sec1-title">견적 정보</span>
+              <span class="qt-sec-tag">QUOTATION TERMS</span>
+            </div>
+            <div class="qt-terms-list" id="qt-sec1-body"></div>
+          </div>
+
+          <div class="qt-terms-card">
+            <div class="sec-label qt-sec-label">
+              <span id="qt-sec2-title">특기사항</span>
+              <span class="qt-sec-tag">SPECIAL NOTES</span>
+            </div>
+            <div class="qt-terms-list" id="qt-sec2-body"></div>
+          </div>
+        </div>
+
+        <div class="sig-card qt-sig-card">
+          <div class="sec-label" style="border-bottom-color:var(--line);margin-bottom:4px;">
+            <span id="qt-sign-title">Authorized Chop</span>
+          </div>
+          <div class="chop-stage">
+            <img id="chop-img-qt" class="chop-img" src="/static/images/doc_studio/hk_chop.png" alt="Authorized Signature &amp; Company Chop">
+            <div id="chop-ph-qt" class="chop-placeholder">For &amp; on behalf of<br>HK Unicorn Tech</div>
+          </div>
+          <div class="sig-foot">
+            <span contenteditable="true">Joy Kim · Sales Rep</span>
+            <span contenteditable="true">HK SAR</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="ci-bottom-bar" style="margin-top:12px;">
+        <span id="qt-footer-left">THANK YOU FOR YOUR BUSINESS!</span>
+        <span><span class="gold">●</span>&nbsp; WWW.UNICORNSEMI.COM</span>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
     <!-- VIEW B: CERTIFICATE OF CONFORMANCE (COC — PURE ENGLISH, 1-PAGE)   -->
     <!-- ══════════════════════════════════════════════════════════════════ -->
     <div id="view-coc" class="hidden">
@@ -725,9 +890,28 @@
   </article>
 </main>
 
+<!-- PI/CI 生成前客户资料完整性确认弹窗（实心不透明，屏幕专属） -->
+<div id="buyer-check-modal" class="no-print" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.58);align-items:center;justify-content:center;padding:16px;">
+  <div style="width:100%;max-width:460px;background:#FFFFFF;color:#0F172A;border:1px solid #E2E8F0;border-top:4px solid #D97706;border-radius:12px;box-shadow:0 24px 60px rgba(15,23,42,0.32);overflow:hidden;font-family:'Microsoft YaHei','PingFang SC',sans-serif;">
+    <div style="padding:16px 20px 10px;display:flex;align-items:center;gap:10px;">
+      <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#FEF3C7;color:#B45309;font-size:16px;font-weight:800;flex-shrink:0;">!</span>
+      <h3 style="margin:0;font-size:16px;font-weight:700;color:#0F2447;">客户资料不完整提醒</h3>
+    </div>
+    <div style="padding:0 20px 16px;font-size:13.5px;line-height:1.6;color:#334155;">
+      <div id="buyer-check-modal-desc" style="margin-bottom:10px;"></div>
+      <ul id="buyer-check-missing-list" style="margin:0 0 10px;padding:10px 14px 10px 28px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;color:#92400E;font-weight:600;line-height:1.75;"></ul>
+      <div style="font-size:12px;color:#64748B;">您可以点击「返回补全」先在页面或「客户联系人 / 客户管理」中完善信息；也可直接点击「确认继续生成」。</div>
+    </div>
+    <div style="padding:12px 20px;background:#F8FAFC;border-top:1px solid #E2E8F0;display:flex;justify-content:flex-end;gap:10px;">
+      <button type="button" id="buyer-check-cancel-btn" style="height:34px;padding:0 15px;border-radius:7px;border:1px solid #CBD5E1;background:#FFFFFF;color:#334155;font-size:13px;font-weight:600;cursor:pointer;">取消（返回补全）</button>
+      <button type="button" id="buyer-check-confirm-btn" style="height:34px;padding:0 16px;border-radius:7px;border:1px solid #0F2447;background:#0F2447;color:#FFFFFF;font-size:13px;font-weight:600;cursor:pointer;">确认继续生成</button>
+    </div>
+  </div>
+</div>
+
 <script>
   window.__STUDIO_PAYLOAD__ = {{ initial_payload_json | safe }};
 </script>
-<script src="/static/js/doc_studio.js"></script>
+<script src="/static/js/doc_studio.js?v={{ js_ver or '1' }}"></script>
 </body>
 </html>

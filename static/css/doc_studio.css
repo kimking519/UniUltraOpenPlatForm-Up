@@ -1285,6 +1285,148 @@ body {
 }
 .ci-bottom-bar .gold { color: var(--gold); }
 
+/* ── Executive Trilingual Quotation (QT: KR / JP / EN) — Navy × Champagne Gold PI-Style ── */
+.a4-sheet.is-qt-mode {
+  padding: 11mm 13mm 10mm;
+  font-family: "Inter", "Malgun Gothic", "Apple SD Gothic Neo", "Meiryo", "Yu Gothic", "Microsoft YaHei", sans-serif;
+}
+.qt-doc-title {
+  font-size: 18px;
+  letter-spacing: 0.04em;
+}
+.qt-meta-wrap {
+  min-width: 258px;
+}
+.qt-buyer-section {
+  margin-top: 10px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.qt-buyer-card {
+  padding: 8px 12px;
+}
+.qt-buyer-body {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 16px;
+  align-items: center;
+}
+.qt-buyer-fullname {
+  font-size: 10.6px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 3px;
+  line-height: 1.35;
+}
+.qt-buyer-fullname:empty {
+  display: none;
+}
+.qt-buyer-attn-row,
+.qt-buyer-meta-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 10.2px;
+  line-height: 1.45;
+}
+.qt-buyer-attn-row .k,
+.qt-buyer-meta-row .k {
+  font-size: 8.8px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.qt-buyer-attn-row .v {
+  font-weight: 600;
+  color: var(--navy);
+}
+.qt-buyer-meta {
+  border-left: 1px dashed var(--ivory-border);
+  padding-left: 14px;
+}
+.qt-buyer-meta-row .v {
+  color: var(--ink);
+}
+.qt-items-table {
+  table-layout: fixed;
+}
+.qt-items-table td {
+  font-size: 9.8px;
+  padding: 6px 5.5px;
+  word-break: break-word;
+}
+.qt-items-table th {
+  font-size: 8.6px;
+  padding: 6.5px 5px;
+}
+.qt-items-table .qt-remark-cell {
+  position: relative;
+}
+.qt-items-table .qt-remark-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+}
+.qt-items-table .qt-remark-inner > span {
+  flex: 1;
+  min-width: 0;
+  font-size: 9px;
+}
+.qt-incoterm-badge {
+  font-size: 9.2px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--ivory);
+  border: 1px solid var(--ivory-border);
+  border-left: 2.5px solid var(--gold);
+  border-radius: 4px;
+  padding: 5px 10px;
+}
+.qt-bottom-grid {
+  grid-template-columns: 1.55fr 0.72fr;
+  align-items: stretch;
+  margin-top: 11px;
+}
+.qt-terms-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.qt-terms-card {
+  background: var(--ivory);
+  border: 1px solid var(--ivory-border);
+  border-left: 2.5px solid var(--gold);
+  border-radius: 4px;
+  padding: 8px 11px;
+}
+.qt-sec-label {
+  border-bottom: 1px solid var(--ivory-border);
+  padding-bottom: 4px;
+  margin-bottom: 5px;
+}
+.qt-sec-tag {
+  color: var(--gold);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+}
+.qt-terms-list p {
+  margin: 0;
+  padding: 2.2px 0;
+  font-size: 9.1px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.qt-sig-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
 /* ── Multi-Page Safe A4 Print Rules ── */
 @media print {
   @page {

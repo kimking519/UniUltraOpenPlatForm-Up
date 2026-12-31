@@ -69,11 +69,150 @@ const PO_VERSIONS = {
 const STATE_KEY = "unicorn_doc_studio_state_v2";
 const COC_CHECKS_VERSION = 2;
 const DEFAULT_KRW_PER_USD = 1380;
-const ALL_DOC_MODES = ["PI", "CI", "COC", "PO_STRICT", "PO_STANDARD", "PO_REFURB"];
+const ALL_DOC_MODES = ["PI", "CI", "COC", "QT", "PO_STRICT", "PO_STANDARD", "PO_REFURB"];
+
+const QT_I18N = {
+  KR: {
+    pill: "OFFICIAL QUOTATION · 견적서",
+    title: "견 적 서  (QUOTATION)",
+    company: "수신",
+    contact: "담당자",
+    no: "견적번호",
+    noPrefix: "제 ",
+    noSuffix: "호",
+    date: "작성일자",
+    validity: "유효기간",
+    validityDefault: "발행 후 3일 이내",
+    note: "비고",
+    noteDefault: "아래와 같이 견적서를 발송합니다.",
+    supplier: "공 급 자",
+    website: "사 이 트",
+    rep: "담 당 자",
+    tel: "연 락 처",
+    email: "이 메 일",
+    addr: "소 재 지",
+    thNo: "No.",
+    thMpn: "모델명",
+    thBrand: "메이커",
+    thDc: "생산일자",
+    thQty: "수량 (EA)",
+    thUnit: (c) => `단가 (${c})`,
+    thAmount: (c) => `금액 (${c})`,
+    thLt: "납기",
+    thRemark: "비고",
+    sumLbl: "합계 (TOTAL)",
+    signTitle: "AUTHORIZED SIGNATURE & STAMP · 공급자 날인",
+    sec1Title: "▌ 견적 정보",
+    sec1: [
+      "1) 견적 유효기간 : 발행 후 3일 이내",
+      "2) 결제방법 : PI에 기재된 홍콩 계좌로 입금 후 메일로 내역서를 보내주시면 작업이 접수됩니다.",
+      "3) 수수료 : 고객사 측에서 송금수수료 부담, 당사 측에서 입금수수료 부담",
+      "4) 입금계좌 : PI를 참조 바랍니다.",
+      "5) 물류배송 : 1일 특송",
+      "6) A/S 기한은 1년이며, 품질에 문제가 있을 시 무조건 교환/환불이 가능합니다."
+    ],
+    sec2Title: "▌ 특기사항",
+    sec2: [
+      "1. 택배는 1일 항공으로 보내드리며, 보통 다음 작업일에 한국에 도착합니다.",
+      "2. 지정한 통관사가 있을 시 알려주시면 교체도 가능합니다."
+    ]
+  },
+  JP: {
+    pill: "OFFICIAL QUOTATION · 御見積書",
+    title: "御 見 積 書  (QUOTATION)",
+    company: "宛先",
+    contact: "ご担当者様",
+    no: "見積番号",
+    noPrefix: "No. ",
+    noSuffix: "",
+    date: "見積日",
+    validity: "有効期限",
+    validityDefault: "発行日より3日間",
+    note: "備考",
+    noteDefault: "下記の通りお見積り申し上げます。",
+    supplier: "供給元",
+    website: "ウェブサイト",
+    rep: "担当者",
+    tel: "電話番号",
+    email: "メール",
+    addr: "所在地",
+    thNo: "No.",
+    thMpn: "型番 (MPN)",
+    thBrand: "メーカー",
+    thDc: "製造年(D/C)",
+    thQty: "数量 (pcs)",
+    thUnit: (c) => `単価 (${c})`,
+    thAmount: (c) => `金額 (${c})`,
+    thLt: "納期",
+    thRemark: "備考",
+    sumLbl: "合計 (TOTAL)",
+    signTitle: "AUTHORIZED SIGNATURE & STAMP · 発行者印",
+    sec1Title: "▌ お見積り条件",
+    sec1: [
+      "1) 有効期限：本見積書発行日より3日間有効となります。",
+      "2) お支払方法：PI（プロフォーマインボイス）記載の香港口座へお振込み後、送金控えをメールにてご送付ください。確認次第、出荷手配を開始いたします。",
+      "3) 振込手数料：送金側手数料は貴社ご負担、受取側手数料は弊社負担とさせていただきます。",
+      "4) 振込先口座：PI記載の口座情報をご参照ください。",
+      "5) 配送方法：国際エクスプレス便（DHL / FedEx 等）にて発送いたします。",
+      "6) 品質保証：納品後1年間の保証付き。万が一品質不良が発生した場合は、無条件にて交換または返金対応いたします。"
+    ],
+    sec2Title: "▌ 特記事項",
+    sec2: [
+      "1. 航空エクスプレス便にて出荷し、通常出荷後1週間前後で日本へ到着いたします。",
+      "2. ご指定の通関業者・フォワーダー様がある場合は、事前にお知らせいただければ対応可能です。"
+    ]
+  },
+  EN: {
+    pill: "OFFICIAL QUOTATION",
+    title: "QUOTATION",
+    company: "To (Company)",
+    contact: "Attn",
+    no: "Quote No.",
+    noPrefix: "",
+    noSuffix: "",
+    date: "Quote Date",
+    validity: "Validity",
+    validityDefault: "3 Days from Issue Date",
+    note: "Remarks",
+    noteDefault: "We are pleased to submit our quotation as follows.",
+    supplier: "Supplier",
+    website: "Website",
+    rep: "Contact",
+    tel: "Tel",
+    email: "Email",
+    addr: "Address",
+    thNo: "No.",
+    thMpn: "Part Number",
+    thBrand: "Maker",
+    thDc: "Date Code",
+    thQty: "Qty (pcs)",
+    thUnit: (c) => `Unit Price (${c})`,
+    thAmount: (c) => `Amount (${c})`,
+    thLt: "Lead Time",
+    thRemark: "Remark",
+    sumLbl: "TOTAL",
+    signTitle: "AUTHORIZED SIGNATURE & STAMP",
+    sec1Title: "▌ Quotation Terms & Conditions",
+    sec1: [
+      "1) Quotation Validity: Valid for 3 days from the date of issue.",
+      "2) Payment Terms: T/T in advance to our Hong Kong bank account stated on the Proforma Invoice (PI). Please email the bank slip to confirm order processing.",
+      "3) Bank Charges: Remitting bank charges shall be borne by Buyer; receiving bank charges shall be borne by Seller.",
+      "4) Bank Details: Please refer to the Proforma Invoice (PI).",
+      "5) Logistics & Delivery: 1-day express air courier shipment.",
+      "6) Warranty: 1-year warranty. Unconditional replacement or full refund is guaranteed for any verified quality issue."
+    ],
+    sec2Title: "▌ Special Notes",
+    sec2: [
+      "1. Shipments are dispatched via express air courier and normally arrive within 1–2 weeks.",
+      "2. If you have a designated customs broker or forwarder, please inform us in advance and we will arrange accordingly."
+    ]
+  }
+};
 
 let docMode = "PI";
 let lockedMode = null;
 let currentCurrency = "KRW";
+let qtLang = "KR";
 let krwPerUsd = DEFAULT_KRW_PER_USD;
 let fxManual = false;
 let showChop = true;
@@ -115,6 +254,7 @@ const chopStates = {
   PI:          { size: 185, x: 0, y: 0, defSize: 185 },
   CI:          { size: 185, x: 0, y: 0, defSize: 185 },
   COC:         { size: 185, x: 0, y: 0, defSize: 185 },
+  QT:          { size: 175, x: 0, y: 0, defSize: 175 },
   PO_STRICT:   { size: 132, x: 0, y: 0, defSize: 132 },
   PO_STANDARD: { size: 132, x: 0, y: 0, defSize: 132 },
   PO_REFURB:   { size: 132, x: 0, y: 0, defSize: 132 }
@@ -137,6 +277,7 @@ function setText(id, val) {
 
 function activeChopImgKey() {
   if (docMode === "CI") return "ci";
+  if (docMode === "QT") return "qt";
   if (docMode === "COC") return "coc";
   if (docMode.startsWith("PO_")) return "po";
   return "pici";
@@ -148,26 +289,38 @@ function parseNum(str) {
   return isNaN(n) ? 0 : n;
 }
 
-function fmtUnitPrice(num, curr, isCi = false) {
-  if (curr === "KRW") return Math.round(num).toLocaleString("en-US");
+function fmtUnitPrice(num, curr, isCi = false, isQt = false) {
+  if (curr === "KRW") {
+    if (isQt && Math.abs(num - Math.round(num)) > 0.001) {
+      return num.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    }
+    return Math.round(num).toLocaleString("en-US");
+  }
+  if (curr === "JPY") {
+    return Math.abs(num - Math.round(num)) > 0.001
+      ? num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : Math.round(num).toLocaleString("en-US");
+  }
   if (isCi) return num.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 4 });
   return num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 }
 
 function fmtMoney(num, curr, isCi = false) {
   if (curr === "KRW") return Math.round(num).toLocaleString("en-US");
+  if (curr === "JPY") return Math.round(num).toLocaleString("en-US");
   const digits = isCi ? 3 : 2;
   return num.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 function fmtGrand(num, curr, isCi = false) {
   if (curr === "KRW") return "KRW " + Math.round(num).toLocaleString("en-US");
+  if (curr === "JPY") return "JPY " + Math.round(num).toLocaleString("en-US");
   const digits = isCi ? 3 : 2;
   return "USD " + num.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 function getPiCiPriceElements() {
-  const els = Array.from(document.querySelectorAll("#pi-items-body .cell-price, #ci-items-body .cell-price"));
+  const els = Array.from(document.querySelectorAll("#pi-items-body .cell-price, #ci-items-body .cell-price, #qt-items-body .cell-price"));
   const ship = document.getElementById("shipping-fee");
   if (ship) els.push(ship);
   const ciShip = document.getElementById("ci-shipping-fee");
@@ -183,14 +336,19 @@ function initCurrencyPriceValues() {
     if (el.dataset.usdVal === undefined) {
       el.dataset.usdVal = "0";
     }
+    if (el.dataset.jpyVal === undefined) {
+      el.dataset.jpyVal = "0";
+    }
   });
 }
 
 function onPriceInput(el) {
   const val = parseNum(el.textContent);
-  // KRW 与 USD 单价完全独立保存，不做自动汇率换算
+  // KRW / USD / JPY 单价完全独立保存，不做自动汇率换算
   if (currentCurrency === "USD") {
     el.dataset.usdVal = String(val);
+  } else if (currentCurrency === "JPY") {
+    el.dataset.jpyVal = String(val);
   } else {
     el.dataset.krwVal = String(val);
   }
@@ -200,11 +358,17 @@ function onPriceInput(el) {
 function applyCurrencyPrices(curr) {
   getPiCiPriceElements().forEach(el => {
     const isCiCell = !!el.closest("#view-ci");
+    const isQtCell = !!el.closest("#view-qt");
     if (curr === "KRW") {
       const krwVal = el.dataset.krwVal !== undefined && el.dataset.krwVal !== ""
         ? parseFloat(el.dataset.krwVal)
         : 0;
-      el.textContent = isNaN(krwVal) ? "0" : Math.round(krwVal).toLocaleString("en-US");
+      el.textContent = isNaN(krwVal) ? "0" : fmtUnitPrice(krwVal, "KRW", isCiCell, isQtCell);
+    } else if (curr === "JPY") {
+      const jpyVal = el.dataset.jpyVal !== undefined && el.dataset.jpyVal !== ""
+        ? parseFloat(el.dataset.jpyVal)
+        : 0;
+      el.textContent = isNaN(jpyVal) ? "0" : fmtUnitPrice(jpyVal, "JPY", isCiCell, isQtCell);
     } else {
       const usdVal = el.dataset.usdVal !== undefined && el.dataset.usdVal !== ""
         ? parseFloat(el.dataset.usdVal)
@@ -213,7 +377,7 @@ function applyCurrencyPrices(curr) {
       if (el.id === "shipping-fee" || el.id === "ci-shipping-fee") {
         el.textContent = num === 0 ? (isCiCell ? "0.000" : "0") : fmtMoney(num, "USD", isCiCell);
       } else {
-        el.textContent = fmtUnitPrice(num, "USD", isCiCell);
+        el.textContent = fmtUnitPrice(num, "USD", isCiCell, isQtCell);
       }
     }
   });
@@ -222,6 +386,7 @@ function applyCurrencyPrices(curr) {
 function getActiveTbody() {
   if (docMode === "PI") return document.getElementById("pi-items-body");
   if (docMode === "CI") return document.getElementById("ci-items-body");
+  if (docMode === "QT") return document.getElementById("qt-items-body");
   if (docMode === "COC") return document.getElementById("coc-items-body");
   return document.getElementById("po-items-body");
 }
@@ -260,6 +425,10 @@ function recalc() {
     const ciShip = parseNum(document.getElementById("ci-shipping-fee")?.textContent);
     setText("ci-total-qty", Math.round(totalQty).toLocaleString("en-US"));
     setText("ci-grand-total", fmtMoney(subtotal + ciShip, currentCurrency, true));
+  } else if (docMode === "QT") {
+    setText("qt-total-qty", Math.round(totalQty).toLocaleString("en-US"));
+    setText("qt-meta-curr", currentCurrency);
+    setText("qt-grand-total", fmtGrand(subtotal, currentCurrency, false));
   } else {
     const ship = parseNum(document.getElementById("shipping-fee")?.textContent);
     setText("grand-total", fmtGrand(subtotal + ship, currentCurrency, false));
@@ -332,20 +501,32 @@ function setDocMode(mode) {
 
   const isPI = mode === "PI";
   const isCI = mode === "CI";
+  const isQT = mode === "QT";
   const isCOC = mode === "COC";
   const isPO = mode.startsWith("PO_");
 
-  document.getElementById("curr-switcher").classList.toggle("hidden", !(isPI || isCI));
+  document.getElementById("curr-switcher").classList.toggle("hidden", !(isPI || isCI || isQT));
+  const jpyBtn = document.getElementById("btn-jpy");
+  if (jpyBtn) jpyBtn.classList.toggle("hidden", !isQT);
+  const langSw = document.getElementById("qt-lang-switcher");
+  if (langSw) langSw.classList.toggle("hidden", !isQT);
+  if (!isQT && currentCurrency === "JPY") {
+    setCurrency("KRW");
+  }
+
   const logoCtrl = document.getElementById("logo-ctrl");
   if (logoCtrl) logoCtrl.classList.toggle("hidden", isPO);
 
-  // CI 使用独立双语海关清关表单，彻底隐藏 PI/COC/PO 共用抬头与页脚
+  // CI 与 QT 使用独立表头与页脚，隐藏 PI/COC/PO 共用抬头与页脚
   const sheetEl = document.getElementById("a4-sheet");
-  if (sheetEl) sheetEl.classList.toggle("is-ci-mode", isCI);
+  if (sheetEl) {
+    sheetEl.classList.toggle("is-ci-mode", isCI);
+    sheetEl.classList.toggle("is-qt-mode", isQT);
+  }
   const sharedHdr = document.getElementById("shared-doc-header");
-  if (sharedHdr) sharedHdr.classList.toggle("hidden", isCI);
+  if (sharedHdr) sharedHdr.classList.toggle("hidden", isCI || isQT);
   const sharedFoot = document.getElementById("shared-doc-footer");
-  if (sharedFoot) sharedFoot.classList.toggle("hidden", isCI);
+  if (sharedFoot) sharedFoot.classList.toggle("hidden", isCI || isQT);
 
   // 核心要求：国内采购合同（PO）严禁显示左上角香港公司图标
   const hkLogo = document.getElementById("seller-logo-hk");
@@ -362,6 +543,7 @@ function setDocMode(mode) {
   // Views
   document.getElementById("view-pi").classList.toggle("hidden", !isPI);
   document.getElementById("view-ci").classList.toggle("hidden", !isCI);
+  document.getElementById("view-qt").classList.toggle("hidden", !isQT);
   document.getElementById("view-coc").classList.toggle("hidden", !isCOC);
   document.getElementById("view-po").classList.toggle("hidden", !isPO);
 
@@ -386,10 +568,80 @@ function setDocMode(mode) {
   saveState();
 }
 
+function setQtLang(lang, autoSwitchCurrency = true) {
+  const norm = (lang === "JP" || lang === "EN") ? lang : "KR";
+  qtLang = norm;
+  ["KR", "JP", "EN"].forEach(l => {
+    const b = document.getElementById("btn-lang-" + l);
+    if (b) b.classList.toggle("active", l === norm);
+  });
+  const t = QT_I18N[norm];
+  setText("qt-brand-pill", t.pill);
+  setText("qt-title-main", t.title);
+  setText("qt-lbl-company", t.company);
+  setText("qt-lbl-contact", t.contact);
+  setText("qt-lbl-no", t.no);
+  setText("qt-no-prefix", t.noPrefix);
+  setText("qt-no-suffix", t.noSuffix);
+  setText("qt-lbl-date", t.date);
+  setText("qt-lbl-validity", t.validity);
+  setText("qt-lbl-note", t.note);
+  setText("qt-lbl-supplier", t.supplier);
+  setText("qt-lbl-website", t.website);
+  setText("qt-lbl-rep", t.rep);
+  setText("qt-lbl-tel", t.tel);
+  setText("qt-lbl-email", t.email);
+  setText("qt-lbl-addr", t.addr);
+  setText("qt-th-no", t.thNo);
+  setText("qt-th-mpn", t.thMpn);
+  setText("qt-th-brand", t.thBrand);
+  setText("qt-th-dc", t.thDc);
+  setText("qt-th-qty", t.thQty);
+  setText("qt-th-unit", t.thUnit(currentCurrency));
+  setText("qt-th-amount", t.thAmount(currentCurrency));
+  setText("qt-th-lt", t.thLt);
+  setText("qt-th-remark", t.thRemark);
+  setText("qt-card-buyer-title", norm === "KR" ? "수신 / TO" : (norm === "JP" ? "宛先 / TO" : "TO / RECIPIENT"));
+  setText("qt-card-supplier-title", norm === "KR" ? "공급자 / SUPPLIER" : (norm === "JP" ? "供給元 / SUPPLIER" : "SUPPLIER / FROM"));
+  setText("qt-lbl-curr", norm === "KR" ? "통화" : (norm === "JP" ? "通貨" : "Currency"));
+  setText("qt-sum-qty-lbl", norm === "KR" ? "총 수량 (TOTAL QTY)" : (norm === "JP" ? "合計数量 (TOTAL QTY)" : "TOTAL QTY"));
+  setText("qt-sum-total-lbl", norm === "KR" ? "총 합계 (TOTAL)" : (norm === "JP" ? "合計金額 (TOTAL)" : "TOTAL AMOUNT"));
+  setText("qt-sec1-title", t.sec1Title.replace(/^▌\s*/, ""));
+  setText("qt-sec2-title", t.sec2Title.replace(/^▌\s*/, ""));
+  setText("qt-sign-title", norm === "KR" ? "Authorized Chop · 날인" : (norm === "JP" ? "Authorized Chop · 発行者印" : "Authorized Chop"));
+
+  const valDefaults = [QT_I18N.KR.validityDefault, QT_I18N.JP.validityDefault, QT_I18N.EN.validityDefault, ""];
+  const valEl = document.getElementById("qt-validity");
+  if (valEl && valDefaults.includes(valEl.textContent.trim())) {
+    valEl.textContent = t.validityDefault;
+  }
+  const noteDefaults = [QT_I18N.KR.noteDefault, QT_I18N.JP.noteDefault, QT_I18N.EN.noteDefault, ""];
+  const noteEl = document.getElementById("qt-note");
+  if (noteEl && noteDefaults.includes(noteEl.textContent.trim())) {
+    noteEl.textContent = t.noteDefault;
+  }
+
+  const s1 = document.getElementById("qt-sec1-body");
+  if (s1) s1.innerHTML = t.sec1.map(line => `<p contenteditable="true">${escHtml(line)}</p>`).join("");
+  const s2 = document.getElementById("qt-sec2-body");
+  if (s2) s2.innerHTML = t.sec2.map(line => `<p contenteditable="true">${escHtml(line)}</p>`).join("");
+
+  if (autoSwitchCurrency && !isBootstrapping && docMode === "QT") {
+    const targetCurr = norm === "KR" ? "KRW" : "USD";
+    if (currentCurrency !== targetCurr) {
+      setCurrency(targetCurr);
+      return;
+    }
+  }
+  recalc();
+}
+
 function setCurrency(curr) {
-  currentCurrency = curr === "USD" ? "USD" : "KRW";
+  currentCurrency = (curr === "USD" || curr === "JPY") ? curr : "KRW";
   document.getElementById("btn-krw").classList.toggle("active", currentCurrency === "KRW");
   document.getElementById("btn-usd").classList.toggle("active", currentCurrency === "USD");
+  const jpyBtn = document.getElementById("btn-jpy");
+  if (jpyBtn) jpyBtn.classList.toggle("active", currentCurrency === "JPY");
   document.getElementById("meta-curr").textContent = currentCurrency;
 
   document.getElementById("pi-th-unit").textContent = `Unit Price (${currentCurrency})`;
@@ -405,7 +657,12 @@ function setCurrency(curr) {
     ciTotTh.innerHTML = `Total (${currentCurrency})<span class="ci-th-cn">总价</span>`;
   }
 
-  const bp = BANK_PROFILES[currentCurrency];
+  const qtT = QT_I18N[qtLang] || QT_I18N.KR;
+  setText("qt-th-unit", qtT.thUnit(currentCurrency));
+  setText("qt-th-amount", qtT.thAmount(currentCurrency));
+  setText("qt-meta-curr", currentCurrency);
+
+  const bp = BANK_PROFILES[currentCurrency === "USD" ? "USD" : "KRW"];
   document.getElementById("bank-tag").textContent = bp.tag;
   document.getElementById("clause-1").innerHTML = bp.clause1;
   document.getElementById("bank-table-body").innerHTML = bp.rows.map(r =>
@@ -441,6 +698,18 @@ function addRow() {
       <td class="col-right cell-qty" contenteditable="true" oninput="recalc()">100</td>
       <td class="col-right cell-price" contenteditable="true" data-krw-val="0" data-usd-val="0" oninput="onPriceInput(this)">0</td>
       <td class="col-right part-no cell-total-wrap"><span class="cell-total">0</span><button class="row-del no-print" title="Remove row" onclick="removeRow(this)" style="margin-left:4px;">×</button></td>
+    `;
+  } else if (docMode === "QT") {
+    tr.innerHTML = `
+      <td class="col-center row-idx"></td>
+      <td class="part-no" contenteditable="true">PART-NUMBER</td>
+      <td class="col-center" contenteditable="true">MAKER</td>
+      <td class="col-center" contenteditable="true">26+</td>
+      <td class="col-right cell-qty" contenteditable="true" oninput="recalc()">100</td>
+      <td class="col-right cell-price" contenteditable="true" data-krw-val="0" data-usd-val="0" data-jpy-val="0" oninput="onPriceInput(this)">0</td>
+      <td class="col-right part-no cell-total">0</td>
+      <td class="col-center" contenteditable="true">1-3 days</td>
+      <td class="qt-remark-cell"><div class="qt-remark-inner"><span contenteditable="true"></span><button class="row-del no-print" title="Remove row" onclick="removeRow(this)">×</button></div></td>
     `;
   } else if (docMode === "COC") {
     tr.innerHTML = `
@@ -525,17 +794,20 @@ function saveState(syncServer = true) {
 function applyLogoSizeUI() {
   const logo = document.getElementById("seller-logo-hk");
   const ciLogo = document.getElementById("ci-brand-logo");
+  const qtLogo = document.getElementById("qt-brand-logo");
   const slider = document.getElementById("logo-size");
   const lbl = document.getElementById("logo-size-val");
   if (typeof logoWidth === "number" && logoWidth >= 120) {
     if (logo) logo.style.width = logoWidth + "px";
     if (ciLogo) ciLogo.style.width = logoWidth + "px";
+    if (qtLogo) qtLogo.style.width = logoWidth + "px";
     if (slider) slider.value = logoWidth;
     if (lbl) lbl.textContent = logoWidth + "px";
   } else {
     if (ciLogo) ciLogo.style.width = "248px";
+    if (qtLogo) qtLogo.style.width = "220px";
     syncLogoWidth();
-    const activeLogo = docMode === "CI" ? ciLogo : logo;
+    const activeLogo = docMode === "CI" ? ciLogo : (docMode === "QT" ? qtLogo : logo);
     const curW = activeLogo ? Math.round(parseFloat(activeLogo.style.width) || activeLogo.getBoundingClientRect().width || 248) : 248;
     if (slider && curW >= 120 && curW <= 380) slider.value = curW;
     if (lbl) lbl.textContent = "自动";
@@ -608,16 +880,18 @@ function hydrateFromPayload(p) {
     setText("po-no", p.doc_no);
   }
   if (p.coc_no) setText("coc-no", p.coc_no);
+  if (p.qt_no) setText("qt-no", p.qt_no);
   if (p.date) {
     setText("pi-date", p.date);
     setText("ci-date", p.date);
+    setText("qt-date", p.date);
     setText("coc-date", p.date);
     setText("coc-sig-date", "Date: " + p.date);
     setText("po-date", p.date);
   }
   if (p.customer_po_no) setText("coc-po-no", p.customer_po_no);
 
-  // Buyer block (PI / CI / COC)
+  // Buyer block (PI / CI / QT / COC)
   if (p.buyer) {
     const b = p.buyer;
     setText("pi-buyer-company", b.company);
@@ -631,6 +905,13 @@ function hydrateFromPayload(p) {
     setText("ci-buyer-country", b.country || "Republic of Korea");
     setText("ci-buyer-phone", b.phone || "-");
     setText("ci-buyer-addr", b.address || "-");
+
+    setText("qt-buyer-company", b.company);
+    // 客户表公司全名（与英文名不同时展示在第二行，方便韩/日/中本地全称与英文名同时呈现）
+    const fullName = (b.cli_full_name || "").trim();
+    setText("qt-buyer-full-name", fullName && fullName !== (b.company || "").trim() ? fullName : "");
+    // 报价单 담당자 仅取所选报价订单中绑定的客户专属简称，没有则留空
+    setText("qt-buyer-contact", (p.qt_contact_short || "").trim());
 
     setText("coc-customer", b.company);
   }
@@ -649,6 +930,7 @@ function hydrateFromPayload(p) {
   if (Array.isArray(p.items) && p.items.length > 0) {
     const piBody = document.getElementById("pi-items-body");
     const ciBody = document.getElementById("ci-items-body");
+    const qtBody = document.getElementById("qt-items-body");
     const cocBody = document.getElementById("coc-items-body");
 
     piBody.innerHTML = p.items.map((it, idx) => `
@@ -689,6 +971,22 @@ function hydrateFromPayload(p) {
         <td class="no-print col-center"><button class="row-del" title="Remove row" onclick="removeRow(this)">×</button></td>
       </tr>
     `).join("");
+
+    if (qtBody) {
+      qtBody.innerHTML = p.items.map((it, idx) => `
+        <tr>
+          <td class="col-center row-idx">${idx + 1}</td>
+          <td class="part-no" contenteditable="true">${escHtml(it.part_no)}</td>
+          <td class="col-center" contenteditable="true">${escHtml(it.manufacturer)}</td>
+          <td class="col-center" contenteditable="true">${escHtml(it.dc || "26+")}</td>
+          <td class="col-right cell-qty" contenteditable="true" oninput="recalc()">${Number(it.qty || 0).toLocaleString("en-US")}</td>
+          <td class="col-right cell-price" contenteditable="true" data-krw-val="${Number(it.price_krw || 0)}" data-usd-val="${Number(it.price_usd || 0)}" data-jpy-val="${Number(it.price_jpy || 0)}" oninput="onPriceInput(this)">${fmtUnitPrice(Number(it.price_krw || 0), "KRW", false, true)}</td>
+          <td class="col-right part-no cell-total">0</td>
+          <td class="col-center" contenteditable="true">${escHtml(it.lead_time || "1-3 days")}</td>
+          <td class="qt-remark-cell"><div class="qt-remark-inner"><span contenteditable="true">${escHtml(it.remark || "")}</span><button class="row-del no-print" title="Remove row" onclick="removeRow(this)">×</button></div></td>
+        </tr>
+      `).join("");
+    }
   }
 
   // Domestic PO Vendor & Items
@@ -793,6 +1091,12 @@ function getCurrentDocMetaForExport() {
     if (!entityName || entityName === "Unicorn_Doc") {
       entityName = (document.getElementById("ci-buyer-company")?.textContent || "").trim();
     }
+  } else if (docMode === "QT") {
+    docNo = (document.getElementById("qt-no")?.textContent || "").trim().toUpperCase();
+    dateStr = (document.getElementById("qt-date")?.textContent || "").trim();
+    if (!entityName || entityName === "Unicorn_Doc") {
+      entityName = (document.getElementById("qt-buyer-company")?.textContent || "").trim();
+    }
   } else {
     docNo = (document.getElementById("pi-no")?.textContent || "").trim().toUpperCase();
     dateStr = (document.getElementById("pi-date")?.textContent || "").trim();
@@ -817,7 +1121,98 @@ function serializeCurrentDocumentHtml() {
   return "<!DOCTYPE html>\n" + cloneDoc.outerHTML;
 }
 
+function _isEmptyDocVal(v) {
+  const s = String(v || "").trim();
+  return !s || s === "-" || s === "—" || s === "CUSTOMER NAME";
+}
+
+function getBuyerMissingFieldsForExport() {
+  if (docMode !== "PI" && docMode !== "CI") return [];
+  const p = INITIAL_PAYLOAD || {};
+  const b = p.buyer || {};
+  const missing = [];
+
+  const hasClient = !!(b.cli_id || (p.source && p.source !== "blank"));
+  if (hasClient && !b.has_pi_recipient) {
+    missing.push("当前公司未标记 PI 收件人（客户联系人表中无有效 PI 标记）");
+  }
+
+  const phoneId = docMode === "CI" ? "ci-buyer-phone" : "pi-buyer-phone";
+  const addrId = docMode === "CI" ? "ci-buyer-addr" : "pi-buyer-addr";
+  const compId = docMode === "CI" ? "ci-buyer-company" : "pi-buyer-company";
+
+  const phoneDom = document.getElementById(phoneId)?.textContent || "";
+  const phoneVal = _isEmptyDocVal(phoneDom) ? (b.phone || "") : phoneDom;
+  if (_isEmptyDocVal(phoneVal)) {
+    missing.push("电话为空");
+  }
+
+  const emailDom = document.getElementById("pi-buyer-email")?.textContent || "";
+  const emailVal = docMode === "PI"
+    ? (_isEmptyDocVal(emailDom) ? "" : emailDom)
+    : (b.email || emailDom);
+  if (_isEmptyDocVal(emailVal)) {
+    missing.push("邮件为空");
+  }
+
+  const addrDom = document.getElementById(addrId)?.textContent || "";
+  const addrVal = _isEmptyDocVal(addrDom) ? (b.address || "") : addrDom;
+  if (_isEmptyDocVal(addrVal)) {
+    missing.push("地址为空");
+  }
+
+  const compDom = String(document.getElementById(compId)?.textContent || "").trim();
+  const rawNameEn = String(b.cli_name_en || "").trim();
+  const compFallback = String(b.company || "").trim();
+  const userEditedCompany = !!compDom && compDom !== compFallback && !_isEmptyDocVal(compDom);
+  if (!rawNameEn && !userEditedCompany) {
+    missing.push("公司英文名为空（uni_cli.cli_name_en 未填写）");
+  }
+
+  return missing;
+}
+
+function confirmBuyerInfoBeforeGenerate(actionLabel) {
+  const missing = getBuyerMissingFieldsForExport();
+  if (!missing.length) return Promise.resolve(true);
+
+  const modal = document.getElementById("buyer-check-modal");
+  const desc = document.getElementById("buyer-check-modal-desc");
+  const list = document.getElementById("buyer-check-missing-list");
+  const cancelBtn = document.getElementById("buyer-check-cancel-btn");
+  const confirmBtn = document.getElementById("buyer-check-confirm-btn");
+
+  if (!modal || !list || !cancelBtn || !confirmBtn) {
+    return Promise.resolve(
+      window.confirm(`当前客户资料存在以下缺失项，是否仍继续${actionLabel || "生成"}？\n\n- ${missing.join("\n- ")}`)
+    );
+  }
+
+  const compName = (INITIAL_PAYLOAD?.buyer?.cli_name || INITIAL_PAYLOAD?.buyer?.company || "当前客户");
+  if (desc) {
+    desc.textContent = `「${compName}」在生成 ${docMode} 时检测到以下信息缺失：`;
+  }
+  list.innerHTML = missing.map(m => `<li>${escHtml(m)}</li>`).join("");
+  modal.style.display = "flex";
+
+  return new Promise(resolve => {
+    const cleanup = (ok) => {
+      modal.style.display = "none";
+      cancelBtn.onclick = null;
+      confirmBtn.onclick = null;
+      modal.onclick = null;
+      resolve(ok);
+    };
+    cancelBtn.onclick = () => cleanup(false);
+    confirmBtn.onclick = () => cleanup(true);
+    modal.onclick = (e) => { if (e.target === modal) cleanup(false); };
+  });
+}
+
 async function exportPdfToServer() {
+  const okToProceed = await confirmBuyerInfoBeforeGenerate(`生成 ${docMode}`);
+  if (!okToProceed) return;
+
   const btn = document.getElementById("btn-export-pdf");
   const origText = btn.textContent;
   btn.disabled = true;
@@ -839,6 +1234,7 @@ async function exportPdfToServer() {
         doc_no: meta.docNo,
         date: meta.dateStr,
         currency: meta.currency,
+        qt_lang: qtLang,
         attach_to_order: attachToOrder,
         manager_ids: INITIAL_PAYLOAD.manager_ids || []
       })
@@ -857,6 +1253,8 @@ async function exportPdfToServer() {
         setText("coc-no", data.doc_no);
       } else if (docMode === "CI") {
         setText("ci-no", data.doc_no);
+      } else if (docMode === "QT") {
+        setText("qt-no", data.doc_no);
       } else {
         setText("pi-no", data.doc_no);
       }
@@ -877,6 +1275,9 @@ async function exportPdfToServer() {
 }
 
 async function confirmCiAndCreateShippingDraft() {
+  const okToProceed = await confirmBuyerInfoBeforeGenerate("生成 CI 与发货草稿");
+  if (!okToProceed) return;
+
   const btn = document.getElementById("btn-confirm-ship-draft");
   if (!btn) return;
   const origText = btn.textContent;
@@ -980,7 +1381,7 @@ function syncLogoWidth() {
 }
 
 // 印章自由拖拽定位（独立记忆每种单据类型的坐标与大小）
-["pici", "ci", "coc", "po"].forEach(imgKey => {
+["pici", "ci", "qt", "coc", "po"].forEach(imgKey => {
   const img = document.getElementById("chop-img-" + imgKey);
   if (!img) return;
   let dragging = false, startX = 0, startY = 0, baseX = 0, baseY = 0, dragMode = null;
@@ -1015,6 +1416,7 @@ getCocCheckboxes().forEach(cb => cb.addEventListener("change", saveState));
     "#pi": "PI",
     "#ci": "CI",
     "#coc": "COC",
+    "#qt": "QT",
     "#po-strict": "PO_STRICT",
     "#po-standard": "PO_STANDARD",
     "#po-refurb": "PO_REFURB"
@@ -1058,10 +1460,13 @@ getCocCheckboxes().forEach(cb => cb.addEventListener("change", saveState));
 
   initCurrencyPriceValues();
 
-  // 2) 确定初始币种与单据模式（来自 ERP 指定单据导出时锁定模板，其余模式选项置灰）
+  // 2) 确定初始币种、语言与单据模式（来自 ERP 指定单据导出时锁定模板，其余模式选项置灰）
   const hashMode = HASH_MAP[window.location.hash.toLowerCase()];
+  let initLang = (INITIAL_PAYLOAD && ["KR", "JP", "EN"].includes(INITIAL_PAYLOAD.qt_lang)) ? INITIAL_PAYLOAD.qt_lang : "KR";
   let initCurr = "KRW";
-  if (hasErpData && (INITIAL_PAYLOAD.currency === "KRW" || INITIAL_PAYLOAD.currency === "USD")) {
+  if (hasErpData && ["KRW", "USD", "JPY"].includes(INITIAL_PAYLOAD.currency)) {
+    initCurr = INITIAL_PAYLOAD.currency;
+  } else if (INITIAL_PAYLOAD && INITIAL_PAYLOAD.mode === "QT" && ["KRW", "USD", "JPY"].includes(INITIAL_PAYLOAD.currency)) {
     initCurr = INITIAL_PAYLOAD.currency;
   } else if (localSaved && (localSaved.currentCurrency === "KRW" || localSaved.currentCurrency === "USD")) {
     initCurr = localSaved.currentCurrency;
@@ -1082,6 +1487,7 @@ getCocCheckboxes().forEach(cb => cb.addEventListener("change", saveState));
   const hkNameEl = document.querySelector("#hdr-hk .seller-name");
   if (hkNameEl) hkNameEl.addEventListener("input", syncLogoWidth);
 
+  setQtLang(initLang, false);
   setCurrency(initCurr);
   setDocMode(initMode);
   applyLogoSizeUI();
