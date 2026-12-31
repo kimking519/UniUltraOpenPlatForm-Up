@@ -3882,7 +3882,8 @@
                             <span style="font-size: 11px; color: var(--text-muted);">可多选联系人组</span>
                         </div>
                         <div style="margin-top: 10px;">
-                            <input type="text" id="taskSubject" placeholder="邮件主题（支持{公司名}占位符）" style="width: 100%; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
+                            <div style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 4px;">📌 占位符：<code>@#</code> / <code>{公司名}</code> = 公司名 ｜ <code>%#</code> / <code>{简称}</code> = 专属简称</div>
+                            <input type="text" id="taskSubject" placeholder="邮件主题（支持 @# 公司名、%# 专属简称占位符）" style="width: 100%; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
                         </div>
                             <!-- 已移除发送时间段限制，任意时间均可发送 -->
                             <div id="taskEditorContainer" style="border: 1px solid var(--border); border-radius: var(--radius); background: var(--card-bg); overflow: hidden;">
@@ -3908,7 +3909,8 @@
                                     </div>
                                     <span id="mailTaskHtmlModeHint" style="display: none; font-size: 12px; color: var(--text-muted); white-space: nowrap;">HTML 源码模式（支持粘贴完整 HTML 代码与内联样式，直接创建任务不改写源码）</span>
                                     <span style="margin-left: 6px; border-left: 1px solid var(--border); padding-left: 8px; display: inline-flex; gap: 4px; align-items: center;">
-                                        <button type="button" onclick="EmailTaskEditor.insertPlaceholder('{公司名}')" style="padding: 2px 7px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px;">+公司名</button>
+                                        <button type="button" onclick="EmailTaskEditor.insertPlaceholder('@#')" style="padding: 2px 7px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px;">+公司(@#)</button>
+                                        <button type="button" onclick="EmailTaskEditor.insertPlaceholder('%#')" style="padding: 2px 7px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px;">+简称(%#)</button>
                                         <button type="button" onclick="EmailTaskEditor.insertSignature()" style="padding: 2px 7px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px;">+签名</button>
                                         <button type="button" onclick="EmailTaskEditor.preview()" style="padding: 2px 7px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px;">预览</button>
                                     </span>

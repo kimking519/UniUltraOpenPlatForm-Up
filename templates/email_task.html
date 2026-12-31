@@ -116,6 +116,318 @@
         cursor: pointer; margin-bottom: 8px; background: var(--bg-main);
     }
     .aim-sample-card.active { border-color: #3b82f6; background: rgba(59,130,246,0.08); }
+
+    /* ==================== 联系人组工作台（Unicorn 深海蓝 × 苍翠青 × 鎏金琥珀，双主题适配） ==================== */
+    :root {
+        --cg-ink: #0f2447;
+        --cg-ink-hover: #173463;
+        --cg-jade: #0f766e;
+        --cg-jade-bg: rgba(15, 118, 110, 0.10);
+        --cg-jade-bd: rgba(15, 118, 110, 0.30);
+        --cg-brass: #b47b19;
+        --cg-brass-bg: rgba(180, 123, 25, 0.10);
+        --cg-brass-bd: rgba(180, 123, 25, 0.32);
+        --cg-slate-bg: rgba(71, 85, 105, 0.09);
+        --cg-surface: #ffffff;
+        --cg-surface-2: #f8fafc;
+        --cg-header-bg: #f1f5f9;
+        --cg-border: #e2e8f0;
+        --cg-border-strong: #cbd5e1;
+        --cg-shadow: 0 6px 20px -6px rgba(15, 36, 71, 0.09), 0 1px 3px rgba(15, 36, 71, 0.04);
+    }
+    [data-theme="dark"] {
+        --cg-ink: #3b82f6;
+        --cg-ink-hover: #2563eb;
+        --cg-jade: #2dd4bf;
+        --cg-jade-bg: rgba(45, 212, 191, 0.13);
+        --cg-jade-bd: rgba(45, 212, 191, 0.32);
+        --cg-brass: #eab308;
+        --cg-brass-bg: rgba(234, 179, 8, 0.14);
+        --cg-brass-bd: rgba(234, 179, 8, 0.34);
+        --cg-slate-bg: rgba(148, 163, 184, 0.14);
+        --cg-surface: #111a2c;
+        --cg-surface-2: #0c1322;
+        --cg-header-bg: #162238;
+        --cg-border: #23314a;
+        --cg-border-strong: #334666;
+        --cg-shadow: 0 10px 28px -6px rgba(0, 0, 0, 0.5);
+    }
+
+    .cg-card {
+        background: var(--cg-surface);
+        border: 1px solid var(--cg-border);
+        border-radius: 12px;
+        box-shadow: var(--cg-shadow);
+        overflow: hidden;
+        margin-bottom: 14px;
+    }
+    .cg-card-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        padding: 11px 16px; border-bottom: 1px solid var(--cg-border);
+        background: var(--cg-surface-2);
+    }
+    .cg-card-title {
+        display: inline-flex; align-items: center; gap: 8px; margin: 0;
+        font-size: 0.96rem; font-weight: 800; color: var(--text-main); letter-spacing: -0.01em;
+    }
+    .cg-card-accent-dot {
+        width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+    }
+    .cg-card-accent-dot.jade { background: var(--cg-jade); box-shadow: 0 0 0 3px var(--cg-jade-bg); }
+    .cg-card-accent-dot.navy { background: var(--cg-ink); box-shadow: 0 0 0 3px rgba(15,36,71,0.12); }
+    .cg-card-accent-dot.brass { background: var(--cg-brass); box-shadow: 0 0 0 3px var(--cg-brass-bg); }
+    .cg-card-body { padding: 14px 16px; }
+    .cg-sub-grid {
+        display: grid; grid-template-columns: 1fr 1.6fr; gap: 14px; align-items: stretch; margin-bottom: 14px;
+    }
+    @media (max-width: 1080px) { .cg-sub-grid { grid-template-columns: 1fr; } }
+    .cg-sub-grid > .cg-card { margin-bottom: 0; display: flex; flex-direction: column; }
+    .cg-sub-grid > .cg-card > .cg-card-body { flex: 1; display: flex; flex-direction: column; }
+
+    /* 联系人组顶部三栏：手动邮件组 → 客户组 → 筛选条件组（同排等高） */
+    .cg-top-3grid {
+        display: grid;
+        grid-template-columns: 0.82fr 1.22fr 1.22fr;
+        gap: 12px;
+        align-items: stretch;
+        margin-bottom: 14px;
+    }
+    @media (max-width: 1180px) { .cg-top-3grid { grid-template-columns: 1fr; } }
+    .cg-top-3grid > .cg-card {
+        margin-bottom: 0;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+    .cg-top-3grid > .cg-card > .cg-card-head {
+        padding: 10px 13px;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+    .cg-top-3grid > .cg-card > .cg-card-head .cg-card-title {
+        font-size: 0.9rem;
+    }
+    .cg-top-3grid > .cg-card > .cg-card-body {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        padding: 12px 13px;
+    }
+    .cg-top-3grid .cg-cli-row1 {
+        grid-template-columns: 1fr 1.15fr 0.85fr 0.85fr;
+        gap: 7px;
+        margin-bottom: 9px;
+    }
+    .cg-top-3grid .cg-cli-row1 input.cg-input,
+    .cg-top-3grid .cg-cli-row1 select.cg-select {
+        height: 32px;
+        font-size: 0.82rem;
+        padding: 0 8px;
+    }
+    .cg-top-3grid .cg-cli-row2 {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 7px;
+        padding: 8px 10px;
+        margin-bottom: 9px;
+    }
+    .cg-top-3grid .cg-inline-sep {
+        display: none;
+    }
+    .cg-top-3grid .cg-pill-check {
+        padding: 3px 8px;
+        font-size: 0.78rem;
+    }
+    .cg-top-3grid .cg-footer-bar {
+        margin-top: auto;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .cg-top-3grid .cg-hint {
+        font-size: 0.76rem;
+        line-height: 1.35;
+    }
+
+    /* 客户组：第1行 组名+客户搜+重点+状态，第2行 信用+地区 */
+    .cg-cli-row1 {
+        display: grid; grid-template-columns: 1.15fr 1.35fr 0.72fr 0.72fr; gap: 10px;
+        align-items: center; margin-bottom: 11px;
+    }
+    .cg-cli-row1 .global-search-wrap {
+        width: 100% !important; max-width: 100% !important; display: block !important;
+    }
+    .cg-cli-row1 .global-search-wrap > input.cg-input {
+        width: 100% !important; min-width: 0 !important;
+    }
+    @media (max-width: 980px) { .cg-cli-row1 { grid-template-columns: 1fr 1fr; } }
+    .cg-cli-row2 {
+        display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+        padding: 9px 12px; border-radius: 9px; margin-bottom: 11px;
+        background: var(--cg-surface-2); border: 1px solid var(--cg-border);
+    }
+    .cg-inline-group {
+        display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .cg-inline-label {
+        font-size: 0.82rem; font-weight: 700; color: var(--text-muted); white-space: nowrap;
+    }
+    .cg-inline-sep { width: 1px; height: 20px; background: var(--cg-border-strong); }
+    .cg-pill-check {
+        display: inline-flex; align-items: center; gap: 5px;
+        padding: 4px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+        border: 1px solid var(--cg-border-strong); background: var(--cg-surface); color: var(--text-muted);
+        cursor: pointer; user-select: none; transition: all 0.14s ease;
+    }
+    .cg-pill-check input[type="checkbox"] { width: 14px; height: 14px; margin: 0; accent-color: #0f766e; cursor: pointer; }
+    .cg-pill-check:has(input:checked) {
+        background: var(--cg-jade-bg); border-color: var(--cg-jade-bd); color: var(--cg-jade);
+    }
+    input.cg-input,
+    .cg-card input.cg-input,
+    .cg-modal-panel input.cg-input,
+    select.cg-select,
+    textarea.cg-textarea,
+    .cg-card textarea.cg-textarea,
+    .cg-modal-panel textarea.cg-textarea {
+        width: 100%; box-sizing: border-box; height: 34px; padding: 0 11px;
+        font-size: 0.86rem; border: 1px solid var(--cg-border-strong); border-radius: 8px;
+        background: var(--cg-surface-2); color: var(--text-main);
+        -webkit-backdrop-filter: none; backdrop-filter: none;
+        transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+    }
+    .cg-card input.cg-input:hover,
+    .cg-modal-panel input.cg-input:hover,
+    select.cg-select:hover {
+        border-color: var(--cg-ink);
+    }
+    textarea.cg-textarea,
+    .cg-card textarea.cg-textarea,
+    .cg-modal-panel textarea.cg-textarea {
+        height: auto; padding: 8px 11px; line-height: 1.5; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 0.82rem; resize: vertical;
+    }
+    input.cg-input:focus,
+    .cg-card input.cg-input:focus,
+    .cg-modal-panel input.cg-input:focus,
+    select.cg-select:focus,
+    textarea.cg-textarea:focus,
+    .cg-card textarea.cg-textarea:focus,
+    .cg-modal-panel textarea.cg-textarea:focus {
+        outline: none; border-color: var(--cg-ink); background: var(--cg-surface);
+        box-shadow: 0 0 0 2.5px rgba(15, 36, 71, 0.12);
+    }
+    [data-theme="dark"] input.cg-input:focus,
+    [data-theme="dark"] .cg-card input.cg-input:focus,
+    [data-theme="dark"] .cg-modal-panel input.cg-input:focus,
+    [data-theme="dark"] select.cg-select:focus,
+    [data-theme="dark"] textarea.cg-textarea:focus,
+    [data-theme="dark"] .cg-card textarea.cg-textarea:focus,
+    [data-theme="dark"] .cg-modal-panel textarea.cg-textarea:focus {
+        box-shadow: 0 0 0 2.5px rgba(59, 130, 246, 0.22);
+    }
+    .cg-btn {
+        height: 33px; padding: 0 13px; border-radius: 8px; font-size: 0.84rem; font-weight: 600;
+        border: 1px solid var(--cg-border-strong); background: var(--cg-surface); color: var(--text-main);
+        cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+        white-space: nowrap; transition: all 0.14s ease;
+    }
+    .cg-btn:hover { background: var(--cg-surface-2); border-color: var(--cg-ink); }
+    .cg-btn.primary { background: var(--cg-ink); border-color: var(--cg-ink); color: #ffffff; }
+    .cg-btn.primary:hover { background: var(--cg-ink-hover); border-color: var(--cg-ink-hover); color: #ffffff; }
+    .cg-btn.jade { background: #0f766e; border-color: #0f766e; color: #ffffff; }
+    .cg-btn.jade:hover { background: #0d625c; border-color: #0d625c; color: #ffffff; }
+    .cg-btn.danger-ghost { color: #dc2626; border-color: transparent; background: transparent; }
+    .cg-btn.danger-ghost:hover { background: rgba(220, 38, 38, 0.10); border-color: rgba(220, 38, 38, 0.25); }
+    .cg-btn.sm { height: 28px; padding: 0 10px; font-size: 0.8rem; border-radius: 6px; }
+
+    .cg-type-badge {
+        display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+        font-size: 0.74rem; font-weight: 700; white-space: nowrap;
+    }
+    .cg-type-badge.cli_group { background: var(--cg-jade-bg); color: var(--cg-jade); border: 1px solid var(--cg-jade-bd); }
+    .cg-type-badge.static { background: var(--cg-brass-bg); color: var(--cg-brass); border: 1px solid var(--cg-brass-bd); }
+    .cg-type-badge.dynamic { background: rgba(15, 36, 71, 0.08); color: var(--cg-ink); border: 1px solid rgba(15, 36, 71, 0.22); }
+    [data-theme="dark"] .cg-type-badge.dynamic { background: rgba(59, 130, 246, 0.14); color: #93c5fd; border-color: rgba(59, 130, 246, 0.34); }
+    .cg-sal-pill {
+        display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 6px;
+        font-size: 0.78rem; font-weight: 700; white-space: nowrap;
+        background: var(--cg-jade-bg); color: var(--cg-jade); border: 1px solid var(--cg-jade-bd);
+    }
+    .cg-count-num {
+        font-family: 'JetBrains Mono', Consolas, monospace; font-weight: 800; font-size: 0.9rem;
+        font-variant-numeric: tabular-nums; color: var(--text-main);
+    }
+    .cg-table th {
+        position: sticky; top: 0; z-index: 2;
+        background: var(--cg-header-bg) !important; color: var(--text-muted) !important;
+        font-size: 0.82rem; font-weight: 700; border-bottom: 1.5px solid var(--cg-border-strong) !important;
+    }
+    #cgListCard {
+        display: flex; flex-direction: column; margin-bottom: 0;
+    }
+    #cgListScroll {
+        flex: 1; min-height: 220px; overflow-y: auto;
+    }
+    .cg-table td { font-size: 0.86rem; vertical-align: middle; }
+    .cg-footer-bar {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .cg-hint { font-size: 0.79rem; color: var(--text-muted); line-height: 1.4; }
+    .cg-preview-pill {
+        display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px;
+        background: var(--cg-jade-bg); color: var(--cg-jade); border: 1px solid var(--cg-jade-bd);
+        font-size: 0.82rem; font-weight: 700; font-variant-numeric: tabular-nums;
+    }
+
+    /* 实心不透明弹框（严禁半透明） */
+    .cg-modal-backdrop {
+        display: none; position: fixed; inset: 0; z-index: 3200;
+        background: rgba(9, 16, 30, 0.58);
+        align-items: center; justify-content: center; padding: 16px;
+    }
+    .cg-modal-panel {
+        background: #ffffff !important; color: #0f172a;
+        border: 1px solid #cbd5e1; border-radius: 14px;
+        box-shadow: 0 24px 64px rgba(6, 12, 26, 0.42);
+        width: 100%; max-width: 780px; max-height: 88vh;
+        display: flex; flex-direction: column; overflow: hidden;
+    }
+    [data-theme="dark"] .cg-modal-panel {
+        background: #111a2c !important; color: #f1f5f9;
+        border-color: #334666;
+    }
+    .cg-modal-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        padding: 13px 18px; border-bottom: 1px solid var(--cg-border);
+        background: #f8fafc;
+    }
+    [data-theme="dark"] .cg-modal-head { background: #0c1322; }
+    .cg-modal-head h3 {
+        margin: 0; font-size: 1.02rem; font-weight: 800; display: inline-flex; align-items: center; gap: 8px;
+        color: var(--text-main);
+    }
+    .cg-modal-body {
+        padding: 16px 18px; overflow-y: auto; flex: 1; background: #ffffff;
+    }
+    [data-theme="dark"] .cg-modal-body { background: #111a2c; }
+    .cg-modal-foot {
+        display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+        padding: 12px 18px; border-top: 1px solid var(--cg-border); background: #f8fafc;
+    }
+    [data-theme="dark"] .cg-modal-foot { background: #0c1322; }
+    .cg-contact-item {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        padding: 8px 12px; margin-bottom: 6px; border-radius: 8px;
+        background: #ffffff; border: 1px solid var(--cg-border);
+        transition: border-color 0.12s ease, background-color 0.12s ease;
+    }
+    [data-theme="dark"] .cg-contact-item { background: #0f172a; }
+    .cg-contact-item:hover { border-color: var(--cg-border-strong); background: var(--cg-surface-2); }
+    .cg-contact-item.excluded { background: #fef2f2; border-color: #fca5a5; }
+    [data-theme="dark"] .cg-contact-item.excluded { background: rgba(127, 29, 29, 0.35); border-color: #ef4444; }
+    .cg-section-box {
+        border: 1px solid var(--cg-border); border-radius: 10px; padding: 12px 14px;
+        background: var(--cg-surface-2); margin-top: 12px;
+    }
 </style>
 
 <div class="page-header">
@@ -197,7 +509,12 @@
             <button class="btn btn-ghost btn-sm" onclick="loadTemplates()">刷新模板</button>
         </div>
         <div style="margin-top: 10px;">
-            <input type="text" id="taskSubject" placeholder="邮件主题（支持{公司名}占位符）" style="width: 100%; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: #ffffff; color: #000000;">
+            <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 5px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <span>📌 占位符说明：</span>
+                <span><code style="padding:1px 5px;border-radius:4px;background:var(--bg-main);border:1px solid var(--border);color:var(--primary);font-weight:700;">@#</code> 或 <code>{公司名}</code> = 公司名</span>
+                <span><code style="padding:1px 5px;border-radius:4px;background:var(--bg-main);border:1px solid var(--border);color:#0f766e;font-weight:700;">%#</code> 或 <code>{简称}</code> = 专属简称（自动匹配客户联系人，无则回退称呼/国家兜底）</span>
+            </div>
+            <input type="text" id="taskSubject" placeholder="邮件主题（支持 @# / {公司名} 公司名、%# / {简称} 专属简称占位符）" style="width: 100%; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: #ffffff; color: #000000;">
         </div>
         <div style="margin-top: 10px; display: flex; gap: 15px; align-items: center; flex-wrap: wrap;">
             <!-- 发送间隔（已移除发送时间段限制，任意时间均可发送） -->
@@ -275,8 +592,9 @@
                         <option value="2.5">2.5</option>
                     </select>
                 </div>
-                <span id="taskHtmlModeHint" style="display: none; font-size: 12px; color: #64748b; white-space: nowrap;">HTML 源码模式（支持粘贴完整 HTML 代码、内联样式与 {公司名} 占位符，原样发送不改写）</span>
-                <button type="button" onclick="insertTaskPlaceholder('{公司名}')" title="插入公司名占位符" style="padding: 2px 7px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px; white-space: nowrap;">+公司名</button>
+                <span id="taskHtmlModeHint" style="display: none; font-size: 12px; color: #64748b; white-space: nowrap;">HTML 源码模式（支持粘贴完整 HTML 代码、@# 公司名与 %# 专属简称占位符，原样发送不改写）</span>
+                <button type="button" onclick="insertTaskPlaceholder('@#')" title="插入公司名占位符 (@#)" style="padding: 2px 7px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px; white-space: nowrap;">+公司(@#)</button>
+                <button type="button" onclick="insertTaskPlaceholder('%#')" title="插入专属简称占位符 (%#)" style="padding: 2px 7px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px; white-space: nowrap;">+简称(%#)</button>
                 <button type="button" onclick="insertTaskSignature()" title="插入签名" style="padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px; white-space: nowrap;">✍️签名</button>
                 <div style="flex: 1;"></div>
                 <button type="button" id="taskHtmlModeBtn" onclick="toggleTaskHtmlMode()" title="切换 HTML 代码 / 可视化编辑模式" style="height: 26px; padding: 0 10px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0;">&lt;/&gt; HTML</button>
@@ -307,6 +625,7 @@
                         <th>任务ID</th>
                         <th>任务名称</th>
                         <th>发件人</th>
+                        <th>专属简称</th>
                         <th>状态</th>
                         <th>进度</th>
                         <th>创建时间</th>
@@ -496,124 +815,160 @@
 
 <!-- 联系人组Tab -->
 <div id="groupTabContent" style="display: none;">
-    <!-- 添加联系人组 - 三个模块横向排列 -->
-    <div style="display: flex; gap: 15px; margin-bottom: 15px; flex-wrap: wrap;">
-        <!-- 创建手动邮件组 - 蓝色标识 -->
-        <div class="settings-section" style="flex: 1; min-width: 280px; padding: 15px; background: var(--card-bg); border-radius: var(--radius); border: 1px solid #3B82F6;">
-            <h3 style="margin: 0 0 10px 0; padding: 8px 12px; font-size: 14px; color: white; background: #3B82F6; border-radius: var(--radius);">📧 手动邮件组（测试用）</h3>
-            <input type="text" id="staticGroupName" placeholder="组名称" style="width: 100%; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main); margin-bottom: 8px;">
-            <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px;">
-                <button class="btn btn-primary btn-sm" onclick="showAddEmailsModal()">添加邮件</button>
-                <button class="btn btn-ghost btn-sm" onclick="clearStaticGroupForm()">清空</button>
-                <span id="staticGroupEmailCount" style="font-size: 12px; color: var(--text-muted);">已添加 0 个邮件</span>
+    <!-- 顶部三栏同排：手动邮件组 → 客户组 → 筛选条件组 -->
+    <div class="cg-top-3grid">
+        <!-- 1. 手动邮件组（测试/指定名单） -->
+        <div class="cg-card">
+            <div class="cg-card-head">
+                <h3 class="cg-card-title">
+                    <span class="cg-card-accent-dot brass"></span>
+                    手动邮件组（测试/指定名单）
+                </h3>
+                <span id="staticGroupEmailCount" style="font-size:0.78rem;color:var(--text-muted);font-weight:600;">已添加 0 个邮件</span>
             </div>
-            <div id="staticGroupEmailList" style="max-height: 100px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; background: var(--bg-main); display: none;">
-                <!-- 邮件列表显示区域 -->
-            </div>
-            <div style="margin-top: 12px;">
-                <button class="btn btn-primary" onclick="createStaticGroup()" style="width: 100%;">创建手动邮件组</button>
+            <div class="cg-card-body">
+                <input type="text" class="cg-input" id="staticGroupName" placeholder="组名称（必填）" style="margin-bottom:9px;height:32px;font-size:0.82rem;">
+                <div style="display:flex;gap:8px;align-items:center;margin-bottom:9px;">
+                    <button type="button" class="cg-btn sm" onclick="showAddEmailsModal()">+ 添加邮件</button>
+                    <button type="button" class="cg-btn sm danger-ghost" onclick="clearStaticGroupForm()">清空</button>
+                </div>
+                <div id="staticGroupEmailList" style="max-height:110px;overflow-y:auto;border:1px solid var(--cg-border);border-radius:8px;padding:8px;background:var(--cg-surface-2);display:none;margin-bottom:9px;"></div>
+                <div style="margin-top:auto;">
+                    <button type="button" class="cg-btn primary" onclick="createStaticGroup()" style="width:100%;">创建手动邮件组</button>
+                </div>
             </div>
         </div>
-        <!-- 添加客户组 - 绿色标识 -->
-        <div class="settings-section" style="flex: 1; min-width: 300px; padding: 15px; background: var(--card-bg); border-radius: var(--radius); border: 1px solid #22C55E;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                <h3 style="margin: 0; padding: 8px 12px; font-size: 14px; color: white; background: #22C55E; border-radius: var(--radius);">👥 客户组（从现有客户）</h3>
-                <button class="btn btn-ghost btn-sm" onclick="loadCliGroupOptions()" title="刷新信用等级和区域选项">🔄</button>
-            </div>
-            <input type="text" id="cliGroupName" placeholder="组名称" style="width: 100%; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main); margin-bottom: 8px;">
-            <input type="text" id="cliGroupCliName" placeholder="客户名称搜索（可选）" style="width: 100%; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main); margin-bottom: 8px;">
-            <div style="margin-bottom: 8px;">
-                <span style="font-size: 13px; color: var(--text-main); display: block; margin-bottom: 5px;">信用等级：</span>
-                <div id="cliGroupCreditLevelList" style="display: flex; flex-wrap: wrap; gap: 4px;">
-                    <!-- 动态加载 -->
+
+        <!-- 2. 客户组（从现有客户联系人） -->
+        <div class="cg-card">
+            <div class="cg-card-head">
+                <h3 class="cg-card-title">
+                    <span class="cg-card-accent-dot jade"></span>
+                    客户组（从现有客户联系人）
+                </h3>
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <span id="cliGroupPreviewCount" class="cg-preview-pill">预计邮箱数: -</span>
+                    <button type="button" class="cg-btn sm" onclick="loadCliGroupOptions()" title="刷新信用等级和区域选项">刷新选项</button>
                 </div>
             </div>
-            <div style="margin-bottom: 8px;">
-                <span style="font-size: 13px; color: var(--text-main); display: block; margin-bottom: 5px;">所属区域：</span>
-                <div id="cliGroupRegionList" style="display: flex; flex-wrap: wrap; gap: 4px;">
-                    <!-- 动态加载 -->
+            <div class="cg-card-body">
+                <!-- 第 1 行：组名称 + 客户名称搜索 + 重点 + 状态（有效） -->
+                <div class="cg-cli-row1">
+                    <input type="text" class="cg-input" id="cliGroupName" placeholder="组名称（必填）">
+                    <input type="text" class="cg-input" id="cliGroupCliName" placeholder="客户/英文名/邮箱" onkeydown="if(event.key==='Enter')previewCliGroupCount()">
+                    <select class="cg-select" id="cliGroupIsKey" onchange="previewCliGroupCount()" title="按重点联系人筛选">
+                        <option value="">重点：全部</option>
+                        <option value="1">仅重点 ★</option>
+                        <option value="0">仅普通</option>
+                    </select>
+                    <select class="cg-select" id="cliGroupStatus" onchange="previewCliGroupCount()" title="按联系人状态筛选">
+                        <option value="active" selected>状态：有效</option>
+                        <option value="inactive">状态：停用</option>
+                        <option value="bounced">状态：退信</option>
+                        <option value="">状态：全部</option>
+                    </select>
                 </div>
-            </div>
-            <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px;">
-                <button class="btn btn-primary btn-sm" onclick="previewCliGroupCount()" style="max-width: 100px;">预览</button>
-                <span id="cliGroupPreviewCount" style="font-size: 12px; color: var(--text-muted);">预计邮箱数: </span>
-            </div>
-            <div style="margin-top: 12px;">
-                <button class="btn btn-primary" onclick="addCliGroup()" style="width: 100%;">创建客户组</button>
+                <!-- 第 2 行：信用等级 + 所属地区 同在一行 -->
+                <div class="cg-cli-row2">
+                    <div class="cg-inline-group">
+                        <span class="cg-inline-label">信用等级：</span>
+                        <div id="cliGroupCreditLevelList" style="display:inline-flex;flex-wrap:wrap;gap:5px;">
+                            <!-- 动态加载 -->
+                        </div>
+                    </div>
+                    <span class="cg-inline-sep"></span>
+                    <div class="cg-inline-group">
+                        <span class="cg-inline-label">所属地区：</span>
+                        <div id="cliGroupRegionList" style="display:inline-flex;flex-wrap:wrap;gap:5px;">
+                            <!-- 动态加载 -->
+                        </div>
+                    </div>
+                </div>
+                <div class="cg-footer-bar">
+                    <span class="cg-hint">%# 缺省兜底：中=<b>负责人</b> · 日=<b>担当者様</b> · 韩=<b>담당자님</b> · 他=<b>Project Manager</b></span>
+                    <div style="display:inline-flex;align-items:center;gap:6px;margin-left:auto;">
+                        <button type="button" class="cg-btn sm" onclick="previewCliGroupCount()">预览人数</button>
+                        <button type="button" class="cg-btn jade sm" onclick="addCliGroup()" style="height:33px;padding:0 13px;font-size:0.84rem;">+ 创建客户组</button>
+                    </div>
+                </div>
             </div>
         </div>
-        <!-- 添加筛选条件组 - 紫色标识 -->
-        <div class="settings-section" style="flex: 1.5; min-width: 350px; padding: 15px; background: var(--card-bg); border-radius: var(--radius); border: 1px solid #A855F7;">
-            <h3 style="margin: 0 0 10px 0; padding: 8px 12px; font-size: 14px; color: white; background: #A855F7; border-radius: var(--radius);">🔍 筛选条件组（动态）</h3>
-            <input type="text" id="newGroupName" placeholder="组名称" style="width: 100%; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main); margin-bottom: 8px;">
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px;">
-                <input type="text" id="newGroupDomain" placeholder="域名筛选" style="flex: 1; min-width: 100px; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                <button class="btn btn-ghost btn-sm" onclick="loadCountries()" title="刷新国家列表">🔄</button>
+
+        <!-- 3. 筛选条件组（动态线索池） -->
+        <div class="cg-card">
+            <div class="cg-card-head">
+                <h3 class="cg-card-title">
+                    <span class="cg-card-accent-dot navy"></span>
+                    筛选条件组（动态线索池）
+                </h3>
+                <button type="button" class="cg-btn sm" onclick="loadCountries()" title="刷新国家列表">刷新国家</button>
             </div>
-            <div style="margin-bottom: 8px;">
-                <span style="font-size: 13px; color: var(--text-main); display: block; margin-bottom: 5px;">国家：</span>
-                <div id="newGroupCountryList" style="display: flex; flex-wrap: wrap; gap: 4px;">
-                    <!-- 国家复选框列表，动态加载 -->
+            <div class="cg-card-body">
+                <div style="display:grid;grid-template-columns:1.1fr 1fr;gap:7px;margin-bottom:8px;">
+                    <input type="text" class="cg-input" id="newGroupName" placeholder="组名称（必填）" style="height:32px;font-size:0.82rem;padding:0 8px;">
+                    <input type="text" class="cg-input" id="newGroupDomain" placeholder="域名筛选（可选）" style="height:32px;font-size:0.82rem;padding:0 8px;">
                 </div>
-            </div>
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px;">
-                <label style="display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--text-main);">
-                    <input type="checkbox" id="newGroupHasCli" style="width: 16px; height: 16px;">
-                    已关联客户
-                </label>
-                <select id="newGroupSendStatus" style="width: 90px; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                    <option value="">发送状态</option>
-                    <option value="0">未发送</option>
-                    <option value="1">已发送</option>
-                </select>
-                <select id="newGroupReadStatus" style="width: 90px; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                    <option value="">已读状态</option>
-                    <option value="0">未读</option>
-                    <option value="1">已读</option>
-                </select>
-                <select id="newGroupBounceStatus" style="width: 90px; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                    <option value="">退信状态</option>
-                    <option value="0">未退信</option>
-                    <option value="1">已退信</option>
-                </select>
-            </div>
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px;">
-                <select id="newGroupSendCount" style="width: 100px; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                    <option value="">发送次数</option>
-                    <option value="0">0次</option>
-                    <option value="1-3">1-3次</option>
-                    <option value="4+">4次以上</option>
-                </select>
-                <input type="number" id="newGroupLastSentDays" placeholder="未联系天数" min="1" style="width: 100px; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                <label style="display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-muted); cursor: pointer;">
-                    <input type="checkbox" id="newGroupIncludeConverted" style="width: 14px; height: 14px;">
-                    包含已转客户
-                </label>
-                <select id="newGroupProspectTag" style="width: 100px; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);" title="按系统联系人标识筛选（来自待开发客户 tag，仅 pending 状态）">
-                    <option value="">标识：全部</option>
-                </select>
-            </div>
-            <span id="groupPreviewCount" style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 8px;"></span>
-            <div style="margin-top: 12px;">
-                <button class="btn btn-primary" onclick="addGroup()" style="width: 100%;">创建筛选条件组</button>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                    <span class="cg-inline-label">国家：</span>
+                    <div id="newGroupCountryList" style="display:inline-flex;flex-wrap:wrap;gap:4px;"></div>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+                    <label class="cg-pill-check" style="padding:3px 8px;">
+                        <input type="checkbox" id="newGroupHasCli"> 已关联客户
+                    </label>
+                    <select class="cg-select" id="newGroupSendStatus" style="width:92px;height:29px;font-size:0.78rem;padding:0 6px;">
+                        <option value="">发送状态</option>
+                        <option value="0">未发送</option>
+                        <option value="1">已发送</option>
+                    </select>
+                    <select class="cg-select" id="newGroupReadStatus" style="width:92px;height:29px;font-size:0.78rem;padding:0 6px;">
+                        <option value="">已读状态</option>
+                        <option value="0">未读</option>
+                        <option value="1">已读</option>
+                    </select>
+                    <select class="cg-select" id="newGroupBounceStatus" style="width:92px;height:29px;font-size:0.78rem;padding:0 6px;">
+                        <option value="">退信状态</option>
+                        <option value="0">未退信</option>
+                        <option value="1">已退信</option>
+                    </select>
+                    <select class="cg-select" id="newGroupSendCount" style="width:92px;height:29px;font-size:0.78rem;padding:0 6px;">
+                        <option value="">发送次数</option>
+                        <option value="0">0次</option>
+                        <option value="1-3">1-3次</option>
+                        <option value="4+">4次以上</option>
+                    </select>
+                    <input type="number" class="cg-input" id="newGroupLastSentDays" placeholder="未联系天数" min="1" style="width:108px;height:29px;padding:0 8px;font-size:0.78rem;">
+                    <label class="cg-pill-check" style="padding:3px 8px;">
+                        <input type="checkbox" id="newGroupIncludeConverted"> 含已转客户
+                    </label>
+                    <select class="cg-select" id="newGroupProspectTag" style="width:96px;height:29px;font-size:0.78rem;padding:0 6px;" title="按系统联系人标识筛选（来自待开发客户 tag，仅 pending 状态）">
+                        <option value="">标识：全部</option>
+                    </select>
+                </div>
+                <span id="groupPreviewCount" style="font-size:0.78rem;color:var(--text-muted);display:block;margin-bottom:6px;"></span>
+                <div style="margin-top:auto;">
+                    <button type="button" class="cg-btn primary" onclick="addGroup()" style="width:100%;">创建筛选条件组</button>
+                </div>
             </div>
         </div>
     </div>
-    <!-- 联系人组列表 - 放在下方 -->
-    <div class="settings-section" style="padding: 15px; background: var(--card-bg); border-radius: var(--radius); border: 1px solid var(--border);">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <h3 style="margin: 0; font-size: 15px; color: var(--text-main);">联系人组列表</h3>
-            <button class="btn btn-ghost btn-sm" onclick="refreshAllGroups()" title="刷新所有组的联系人数量">🔄 刷新数量</button>
+
+    <!-- 联系人组列表 -->
+    <div class="cg-card" id="cgListCard">
+        <div class="cg-card-head" style="flex-shrink:0;">
+            <h3 class="cg-card-title">联系人组列表</h3>
+            <button type="button" class="cg-btn sm" onclick="refreshAllGroups()" title="刷新所有组的联系人数量">刷新数量</button>
         </div>
-        <div style="max-height: 400px; overflow-y: auto;">
-            <table class="data-table">
+        <div id="cgListScroll">
+            <table class="data-table cg-table">
                 <thead>
                     <tr>
                         <th>组名称</th>
-                        <th>筛选条件</th>
-                        <th>联系人数量</th>
-                        <th>创建时间</th>
-                        <th>操作</th>
+                        <th style="width:88px;">类型</th>
+                        <th>筛选条件 / 摘要</th>
+                        <th style="width:110px;text-align:right;">联系人数量</th>
+                        <th style="width:180px;">创建时间</th>
+                        <th style="width:185px;text-align:center;">操作</th>
                     </tr>
                 </thead>
                 <tbody id="groupList"></tbody>
@@ -622,127 +977,189 @@
     </div>
 </div>
 
-<!-- 编辑联系人组弹窗 -->
-<div id="editGroupModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
-    <div style="background: var(--card-bg); padding: 20px; border-radius: var(--radius); width: 650px; max-height: 85vh; overflow-y: auto;">
-        <h3 style="margin: 0 0 15px 0;">编辑联系人组</h3>
-        <input type="hidden" id="editGroupId">
-        <input type="hidden" id="editGroupType">
-        <div style="display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 15px;">
-            <input type="text" id="editGroupName" placeholder="组名称" style="width: 160px; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-            <input type="text" id="editGroupDomain" placeholder="域名筛选" style="width: 140px; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-            <div id="editGroupCountryList" style="display: flex; flex-wrap: wrap; gap: 4px; max-width: 300px;">
-                <!-- 国家复选框列表，动态加载 -->
-            </div>
+<!-- 编辑联系人组弹窗（实心不透明，按组类型展示对应表单） -->
+<div id="editGroupModal" class="cg-modal-backdrop" onclick="if(event.target===this)closeEditGroupModal()">
+    <div class="cg-modal-panel">
+        <div class="cg-modal-head">
+            <h3>
+                <span>编辑联系人组</span>
+                <span id="editGroupTypeBadge" class="cg-type-badge dynamic">动态组</span>
+            </h3>
+            <button type="button" class="cg-btn sm" onclick="closeEditGroupModal()">关闭</button>
         </div>
-        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 15px;">
-            <label style="display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--text-main);">
-                <input type="checkbox" id="editGroupHasCli" style="width: 16px; height: 16px;">
-                已关联客户
-            </label>
-            <select id="editGroupSendStatus" style="width: 100px; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                <option value="">发送状态</option>
-                <option value="0">未发送</option>
-                <option value="1">已发送</option>
-            </select>
-            <select id="editGroupReadStatus" style="width: 100px; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                <option value="">已读状态</option>
-                <option value="0">未读</option>
-                <option value="1">已读</option>
-            </select>
-            <select id="editGroupBounceStatus" style="width: 100px; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                <option value="">退信状态</option>
-                <option value="0">未退信</option>
-                <option value="1">已退信</option>
-            </select>
-            <select id="editGroupSendCount" style="width: 100px; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-                <option value="">发送次数</option>
-                <option value="0">0次</option>
-                <option value="1-3">1-3次</option>
-                <option value="4+">4次以上</option>
-            </select>
-            <input type="number" id="editGroupLastSentDays" placeholder="未联系天数" min="1" style="width: 100px; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
-            <label style="display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-muted); cursor: pointer;">
-                <input type="checkbox" id="editGroupIncludeConverted" style="width: 14px; height: 14px;">
-                包含已转客户
-            </label>
-            <select id="editGroupProspectTag" style="width: 100px; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);" title="按系统联系人标识筛选（来自待开发客户 tag，仅 pending 状态）">
-                <option value="">标识：全部</option>
-            </select>
-        </div>
+        <div class="cg-modal-body">
+            <input type="hidden" id="editGroupId">
+            <input type="hidden" id="editGroupType">
 
-        <!-- 联系人列表区域（仅客户组显示） -->
-        <div id="editGroupContactsSection" style="display: none; margin-bottom: 15px; border: 1px solid var(--border); border-radius: var(--radius); padding: 15px; background: var(--bg-secondary);">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                <h4 style="margin: 0; font-size: 14px; color: var(--text-main);">联系人列表</h4>
-                <div>
-                    <span id="editGroupContactsStats" style="font-size: 12px; color: var(--text-muted);"></span>
-                    <button class="btn btn-ghost btn-sm" onclick="loadEditGroupContacts()" title="刷新联系人列表">🔄</button>
+            <!-- A. 客户组编辑表单（cli_group） -->
+            <div id="editCliGroupForm" style="display:none;">
+                <div class="cg-cli-row1">
+                    <input type="text" class="cg-input" id="editCliGroupName" placeholder="组名称（必填）">
+                    <input type="text" class="cg-input" id="editCliGroupCliName" placeholder="客户名称 / 英文名 / 邮箱搜索（可选）">
+                    <select class="cg-select" id="editCliGroupIsKey" onchange="previewEditCliGroupCount()">
+                        <option value="">重点：全部</option>
+                        <option value="1">仅重点 ★</option>
+                        <option value="0">仅普通</option>
+                    </select>
+                    <select class="cg-select" id="editCliGroupStatus" onchange="previewEditCliGroupCount()">
+                        <option value="active">状态：有效</option>
+                        <option value="inactive">状态：停用</option>
+                        <option value="bounced">状态：退信</option>
+                        <option value="">状态：全部</option>
+                    </select>
+                </div>
+                <div class="cg-cli-row2">
+                    <div class="cg-inline-group">
+                        <span class="cg-inline-label">信用等级：</span>
+                        <div id="editCliGroupCreditLevelList" style="display:inline-flex;flex-wrap:wrap;gap:6px;"></div>
+                    </div>
+                    <span class="cg-inline-sep"></span>
+                    <div class="cg-inline-group">
+                        <span class="cg-inline-label">所属地区：</span>
+                        <div id="editCliGroupRegionList" style="display:inline-flex;flex-wrap:wrap;gap:6px;"></div>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                    <span class="cg-hint">修改条件后点击右下角「保存」生效（已有排除邮箱会保留）</span>
+                    <div style="display:inline-flex;align-items:center;gap:8px;">
+                        <span id="editCliGroupPreviewCount" class="cg-preview-pill">预计邮箱数: -</span>
+                        <button type="button" class="cg-btn sm" onclick="previewEditCliGroupCount()">预览人数</button>
+                    </div>
                 </div>
             </div>
-            <div id="editGroupContactsList" style="max-height: 300px; overflow-y: auto;">
-                <!-- 联系人列表，动态加载 -->
+
+            <!-- B. 手动/静态邮件组编辑表单（static） -->
+            <div id="editStaticGroupForm" style="display:none;">
+                <div style="margin-bottom:10px;">
+                    <label style="display:block;font-size:0.82rem;font-weight:700;color:var(--text-muted);margin-bottom:4px;">组名称</label>
+                    <input type="text" class="cg-input" id="editStaticGroupName" placeholder="组名称">
+                </div>
+                <div>
+                    <label style="display:block;font-size:0.82rem;font-weight:700;color:var(--text-muted);margin-bottom:4px;">邮件列表（每行一个：邮箱, 公司名, 专属简称）</label>
+                    <textarea class="cg-textarea" id="editStaticGroupEmails" rows="10" placeholder="test@example.com, 公司名, 专属简称(可选)"></textarea>
+                </div>
             </div>
-            <div id="editGroupContactsPagination" style="display: flex; justify-content: center; gap: 8px; margin-top: 10px;">
-                <!-- 分页按钮，动态加载 -->
+
+            <!-- C. 动态筛选条件组编辑表单（dynamic） -->
+            <div id="editDynamicGroupForm" style="display:none;">
+                <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:10px;margin-bottom:10px;">
+                    <input type="text" class="cg-input" id="editGroupName" placeholder="组名称">
+                    <input type="text" class="cg-input" id="editGroupDomain" placeholder="域名筛选">
+                </div>
+                <div style="margin-bottom:10px;padding:9px 11px;border:1px solid var(--cg-border);border-radius:8px;background:var(--cg-surface-2);">
+                    <span class="cg-inline-label" style="display:block;margin-bottom:6px;">国家：</span>
+                    <div id="editGroupCountryList" style="display:flex;flex-wrap:wrap;gap:5px;"></div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <label class="cg-pill-check" style="padding:3px 9px;">
+                        <input type="checkbox" id="editGroupHasCli"> 已关联客户
+                    </label>
+                    <select class="cg-select" id="editGroupSendStatus" style="width:104px;height:31px;font-size:0.82rem;">
+                        <option value="">发送状态</option>
+                        <option value="0">未发送</option>
+                        <option value="1">已发送</option>
+                    </select>
+                    <select class="cg-select" id="editGroupReadStatus" style="width:104px;height:31px;font-size:0.82rem;">
+                        <option value="">已读状态</option>
+                        <option value="0">未读</option>
+                        <option value="1">已读</option>
+                    </select>
+                    <select class="cg-select" id="editGroupBounceStatus" style="width:104px;height:31px;font-size:0.82rem;">
+                        <option value="">退信状态</option>
+                        <option value="0">未退信</option>
+                        <option value="1">已退信</option>
+                    </select>
+                    <select class="cg-select" id="editGroupSendCount" style="width:104px;height:31px;font-size:0.82rem;">
+                        <option value="">发送次数</option>
+                        <option value="0">0次</option>
+                        <option value="1-3">1-3次</option>
+                        <option value="4+">4次以上</option>
+                    </select>
+                    <input type="number" class="cg-input" id="editGroupLastSentDays" placeholder="未联系天数" min="1" style="width:120px;height:31px;padding:0 9px;font-size:0.82rem;">
+                    <label class="cg-pill-check" style="padding:3px 9px;">
+                        <input type="checkbox" id="editGroupIncludeConverted"> 包含已转客户
+                    </label>
+                    <select class="cg-select" id="editGroupProspectTag" style="width:112px;height:31px;font-size:0.82rem;" title="按系统联系人标识筛选（来自待开发客户 tag，仅 pending 状态）">
+                        <option value="">标识：全部</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 联系人列表区域（仅客户组显示） -->
+            <div id="editGroupContactsSection" class="cg-section-box" style="display:none;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;">
+                    <h4 style="margin:0;font-size:0.9rem;font-weight:800;color:var(--text-main);">当前组内联系人明细</h4>
+                    <div style="display:inline-flex;align-items:center;gap:8px;">
+                        <span id="editGroupContactsStats" style="font-size:0.8rem;color:var(--text-muted);font-weight:600;"></span>
+                        <button type="button" class="cg-btn sm" onclick="loadEditGroupContacts()" title="刷新联系人列表">刷新</button>
+                    </div>
+                </div>
+                <div id="editGroupContactsList" style="max-height:290px;overflow-y:auto;"></div>
+                <div id="editGroupContactsPagination" style="display:flex;justify-content:center;gap:6px;margin-top:9px;"></div>
             </div>
         </div>
-
-        <div style="display: flex; gap: 10px; justify-content: flex-end;">
-            <button class="btn" onclick="closeEditGroupModal()">取消</button>
-            <button class="btn btn-primary" onclick="saveEditGroup()">保存</button>
+        <div class="cg-modal-foot">
+            <button type="button" class="cg-btn" onclick="closeEditGroupModal()">取消</button>
+            <button type="button" class="cg-btn primary" onclick="saveEditGroup()">保存修改</button>
         </div>
     </div>
 </div>
 
-<!-- 添加邮件弹窗 -->
-<div id="addEmailsModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
-    <div style="background: var(--card-bg); padding: 20px; border-radius: var(--radius); width: 450px; max-height: 80vh; overflow-y: auto;">
-        <h3 style="margin: 0 0 15px 0;">添加邮件到组</h3>
-        <div style="margin-bottom: 10px;">
-            <textarea id="emailsInput" placeholder="输入邮件地址，每行一个：&#10;test@example.com, 公司名&#10;user@domain.com" style="width: 100%; height: 150px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main); font-size: 13px; resize: vertical;"></textarea>
+<!-- 添加邮件弹窗（实心不透明） -->
+<div id="addEmailsModal" class="cg-modal-backdrop" onclick="if(event.target===this)closeAddEmailsModal()">
+    <div class="cg-modal-panel" style="max-width:480px;">
+        <div class="cg-modal-head">
+            <h3>添加邮件到组</h3>
+            <button type="button" class="cg-btn sm" onclick="closeAddEmailsModal()">关闭</button>
         </div>
-        <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">格式：邮箱, 公司名（可选）或仅邮箱</div>
-        <div style="display: flex; gap: 10px; justify-content: flex-end;">
-            <button class="btn" onclick="closeAddEmailsModal()">取消</button>
-            <button class="btn btn-primary" onclick="confirmAddEmails()">添加</button>
+        <div class="cg-modal-body">
+            <textarea class="cg-textarea" id="emailsInput" placeholder="输入邮件地址，每行一个：&#10;test@example.com, 公司名, 专属简称(可选)&#10;user@domain.com" style="height:170px;"></textarea>
+            <div class="cg-hint" style="margin-top:8px;">格式：邮箱, 公司名（可选）, 专属简称（可选；留空自动关联客户联系人或按国家兜底）</div>
+        </div>
+        <div class="cg-modal-foot">
+            <button type="button" class="cg-btn" onclick="closeAddEmailsModal()">取消</button>
+            <button type="button" class="cg-btn primary" onclick="confirmAddEmails()">添加</button>
         </div>
     </div>
 </div>
 
-<!-- 修改发件人账号弹窗 -->
-<div id="changeAccountModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
-    <div style="background: var(--card-bg); padding: 20px; border-radius: var(--radius); width: 400px;">
-        <h3 style="margin: 0 0 15px 0;">修改发件人账号</h3>
-        <input type="hidden" id="changeAccountTaskId">
-        <div style="margin-bottom: 15px;">
-            <label style="font-size: 13px; color: var(--text-main); display: block; margin-bottom: 5px;">选择新发件人账号：</label>
-            <select id="changeAccountSelect" style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
+<!-- 修改发件人账号弹窗（实心不透明） -->
+<div id="changeAccountModal" class="cg-modal-backdrop" onclick="if(event.target===this)closeChangeAccountModal()">
+    <div class="cg-modal-panel" style="max-width:430px;">
+        <div class="cg-modal-head">
+            <h3>修改发件人账号</h3>
+            <button type="button" class="cg-btn sm" onclick="closeChangeAccountModal()">关闭</button>
+        </div>
+        <div class="cg-modal-body">
+            <input type="hidden" id="changeAccountTaskId">
+            <label style="font-size:0.84rem;font-weight:700;color:var(--text-muted);display:block;margin-bottom:6px;">选择新发件人账号：</label>
+            <select class="cg-select" id="changeAccountSelect">
                 <option value="">请选择...</option>
             </select>
+            <div class="cg-hint" style="margin-top:10px;">注意：修改后，继续执行时将使用新账号发送剩余邮件</div>
         </div>
-        <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 15px;">注意：修改后，继续执行时将使用新账号发送剩余邮件</div>
-        <div style="display: flex; gap: 10px; justify-content: flex-end;">
-            <button class="btn" onclick="closeChangeAccountModal()">取消</button>
-            <button class="btn btn-primary" onclick="changeTaskAccount()">确认修改</button>
+        <div class="cg-modal-foot">
+            <button type="button" class="cg-btn" onclick="closeChangeAccountModal()">取消</button>
+            <button type="button" class="cg-btn primary" onclick="changeTaskAccount()">确认修改</button>
         </div>
     </div>
 </div>
 
-<!-- 编辑任务名单弹窗 -->
-<div id="editTaskContactsModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
-    <div style="background: var(--card-bg); padding: 20px; border-radius: var(--radius); width: 600px; max-height: 85vh; display: flex; flex-direction: column;">
-        <h3 style="margin: 0 0 10px 0;">编辑任务名单 - <span id="editTaskContactsName"></span></h3>
-        <input type="hidden" id="editTaskContactsId">
-        <div style="display: flex; gap: 8px; margin-bottom: 12px;">
-            <input type="text" id="editTaskContactsSearch" placeholder="搜索客户名或邮箱..." oninput="debouncedLoadEditTaskContacts()" style="flex: 1; padding: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-main); color: var(--text-main);">
+<!-- 编辑任务名单弹窗（实心不透明） -->
+<div id="editTaskContactsModal" class="cg-modal-backdrop" onclick="if(event.target===this)closeEditTaskContactsModal()">
+    <div class="cg-modal-panel" style="max-width:780px;">
+        <div class="cg-modal-head">
+            <h3>编辑任务名单 - <span id="editTaskContactsName"></span></h3>
+            <button type="button" class="cg-btn sm" onclick="closeEditTaskContactsModal()">关闭</button>
         </div>
-        <div id="editTaskContactsStats" style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;"></div>
-        <div id="editTaskContactsList" style="flex: 1; overflow-y: auto; max-height: 50vh;">
-            <!-- 联系人列表动态加载 -->
+        <div class="cg-modal-body">
+            <input type="hidden" id="editTaskContactsId">
+            <input type="text" class="cg-input" id="editTaskContactsSearch" placeholder="搜索客户名、称呼或邮箱..." oninput="debouncedLoadEditTaskContacts()" style="margin-bottom:10px;">
+            <div id="editTaskContactsStats" style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px;font-weight:600;"></div>
+            <div id="editTaskContactsList" style="max-height:48vh;overflow-y:auto;"></div>
         </div>
-        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 15px; padding-top: 10px; border-top: 1px solid var(--border);">
-            <button class="btn" onclick="closeEditTaskContactsModal()">关闭</button>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--cg-border); background: var(--cg-surface-2);">
+            <button type="button" class="cg-btn" onclick="closeEditTaskContactsModal()">关闭</button>
         </div>
     </div>
 </div>
@@ -765,6 +1182,8 @@
         });
         if (tab === 'group') {
             loadGroups();
+            requestAnimationFrame(() => fitGroupListHeight());
+            setTimeout(() => fitGroupListHeight(), 120);
         } else if (tab === 'ai_marketing' && typeof window.initAiMarketingTab === 'function') {
             window.initAiMarketingTab();
         }
@@ -1133,51 +1552,104 @@
         loadGroupsForTask();
     }
 
+    // 联系人组列表铺满到屏幕底部（自适应窗口高度与上方三栏高度变化）
+    function fitGroupListHeight() {
+        const pane = document.getElementById('groupTabContent');
+        const card = document.getElementById('cgListCard');
+        const scroller = document.getElementById('cgListScroll');
+        if (!pane || !card || !scroller || pane.style.display === 'none') return;
+        if (window.innerWidth <= 1180) {
+            card.style.height = '';
+            scroller.style.maxHeight = '65vh';
+            return;
+        }
+        const rect = card.getBoundingClientRect();
+        const availH = Math.max(280, Math.floor(window.innerHeight - rect.top - 14));
+        card.style.height = availH + 'px';
+        scroller.style.maxHeight = 'none';
+    }
+    window.addEventListener('resize', fitGroupListHeight);
+
     // 加载联系人组（用于联系人组Tab）
     async function loadGroups() {
         try {
-            const res = await fetch('/api/group/list');
+            const res = await fetch('/api/group/list?page=1&page_size=200');
             const result = await res.json();
             const data = result.groups || [];
             const tbody = document.getElementById('groupList');
             tbody.innerHTML = '';
+            const typeLabels = { cli_group: '客户组', static: '手动组', dynamic: '动态组' };
             data.forEach(g => {
+                const gType = g.group_type || 'dynamic';
                 let criteriaText = '-';
                 if (g.filter_criteria) {
                     try {
                         const criteria = JSON.parse(g.filter_criteria);
                         const parts = [];
-                        if (criteria.countries && criteria.countries.length > 0) parts.push('国家:' + criteria.countries.join(','));
-                        if (criteria.country) parts.push('国家:' + criteria.country);
-                        if (criteria.domain) parts.push('域名:' + criteria.domain);
+                        if (criteria.credit_levels && criteria.credit_levels.length > 0) {
+                            const cleanCr = Array.from(new Set(criteria.credit_levels.map(x => String(x || '').replace(/\t/g, '').trim().toUpperCase()).filter(Boolean)));
+                            if (cleanCr.length) parts.push('信用: ' + cleanCr.join(' / '));
+                        }
+                        if (criteria.regions && criteria.regions.length > 0) {
+                            const cleanRg = Array.from(new Set(criteria.regions.map(x => String(x || '').replace(/\t/g, '').trim()).filter(Boolean)));
+                            if (cleanRg.length) parts.push('地区: ' + cleanRg.join(' / '));
+                        }
+                        if (criteria.cli_name) parts.push('客户: ' + criteria.cli_name);
+                        if (criteria.is_key === '1' || criteria.is_key === 1) parts.push('仅重点 ★');
+                        else if (criteria.is_key === '0' || criteria.is_key === 0) parts.push('仅普通');
+                        if (criteria.status) {
+                            const stMap = { active: '有效', inactive: '停用', bounced: '退信' };
+                            parts.push('状态: ' + (stMap[criteria.status] || criteria.status));
+                        }
+                        if (criteria.countries && criteria.countries.length > 0) parts.push('国家: ' + criteria.countries.join(', '));
+                        if (criteria.country) parts.push('国家: ' + criteria.country);
+                        if (criteria.domain) parts.push('域名: ' + criteria.domain);
                         if (criteria.has_cli) parts.push('已关联客户');
                         if (criteria.include_converted) parts.push('含已转客户');
-                        if (criteria.send_status !== undefined) parts.push(criteria.send_status == 0 ? '未发送' : '已发送');
-                        if (criteria.read_status !== undefined) parts.push(criteria.read_status == 0 ? '未读' : '已读');
-                        if (criteria.bounce_status !== undefined) parts.push(criteria.bounce_status == 0 ? '未退信' : '已退信');
-                        if (criteria.send_count) parts.push('发送:' + criteria.send_count + '次');
+                        if (criteria.send_status !== undefined && criteria.send_status !== '') parts.push(criteria.send_status == 0 ? '未发送' : '已发送');
+                        if (criteria.read_status !== undefined && criteria.read_status !== '') parts.push(criteria.read_status == 0 ? '未读' : '已读');
+                        if (criteria.bounce_status !== undefined && criteria.bounce_status !== '') parts.push(criteria.bounce_status == 0 ? '未退信' : '已退信');
+                        if (criteria.send_count) parts.push('发送: ' + criteria.send_count + '次');
                         if (criteria.last_sent_days) parts.push(criteria.last_sent_days + '天未联系');
-                        criteriaText = parts.length > 0 ? parts.join(', ') : '-';
+                        criteriaText = parts.length > 0 ? parts.join(' · ') : (gType === 'cli_group' ? '全部客户联系人' : '-');
                     } catch (e) {
                         criteriaText = '-';
                     }
+                } else if (gType === 'cli_group') {
+                    criteriaText = '全部客户联系人';
+                } else if (gType === 'static') {
+                    criteriaText = '手动指定邮箱列表';
                 }
                 let manualText = '';
                 if (g.manual_emails) {
                     try {
                         const manual = JSON.parse(g.manual_emails);
-                        if (manual.length > 0) manualText = '+' + manual.length + '手动';
+                        if (manual.length > 0) manualText = ' (+' + manual.length + '手动)';
                     } catch (e) {}
                 }
                 const tr = document.createElement('tr');
                 tr.dataset.groupId = g.group_id;
                 tr.dataset.groupName = g.group_name;
-                tr.dataset.groupType = g.group_type || 'dynamic';
+                tr.dataset.groupType = gType;
                 tr.dataset.filter = encodeURIComponent(g.filter_criteria || '');
                 tr.dataset.manual = encodeURIComponent(g.manual_emails || '');
-                tr.innerHTML = '<td>' + g.group_name + '</td><td style="font-size: 12px; color: var(--text-muted);">' + criteriaText + manualText + '</td><td>' + (g.contact_count || 0) + '</td><td>' + (g.created_at || '-') + '</td><td><button class="btn btn-sm" onclick="editGroup(\'' + g.group_id + '\')">编辑</button> <button class="btn btn-sm" onclick="exportGroup(\'' + g.group_id + '\')">导出</button> <button class="btn btn-sm" onclick="deleteGroup(\'' + g.group_id + '\')">删除</button></td>';
+                const createdStr = String(g.created_at || '-').replace('T', ' ').slice(0, 19);
+                const escName = String(g.group_name || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const badgeCls = typeLabels[gType] ? gType : 'dynamic';
+                tr.innerHTML =
+                    '<td style="font-weight:700;color:var(--text-main);">' + escName + '</td>' +
+                    '<td><span class="cg-type-badge ' + badgeCls + '">' + (typeLabels[gType] || '动态组') + '</span></td>' +
+                    '<td style="font-size:0.82rem;color:var(--text-muted);">' + criteriaText + manualText + '</td>' +
+                    '<td style="text-align:right;"><span class="cg-count-num">' + (g.contact_count || 0) + '</span></td>' +
+                    '<td style="font-size:0.8rem;color:var(--text-muted);font-family:Consolas,monospace;">' + createdStr + '</td>' +
+                    '<td style="text-align:center;white-space:nowrap;">' +
+                        '<button type="button" class="cg-btn sm" onclick="editGroup(\'' + g.group_id + '\')">编辑</button> ' +
+                        '<button type="button" class="cg-btn sm" onclick="exportGroup(\'' + g.group_id + '\')">导出</button> ' +
+                        '<button type="button" class="cg-btn sm danger-ghost" onclick="deleteGroup(\'' + g.group_id + '\')">删除</button>' +
+                    '</td>';
                 tbody.appendChild(tr);
             });
+            fitGroupListHeight();
         } catch (e) {
             console.error('加载组失败', e);
         }
@@ -1256,11 +1728,20 @@
                     progressBar = `<span style="font-size: 12px; color: var(--text-muted);">${sentCount}/${totalCount}</span>`;
                 }
 
+                const escAttr = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const salSum = (t.salutation_summary || '').trim();
+                const salTip = t.salutation_tooltip || '点击查看名单中的专属简称';
+                const salCell = salSum && salSum !== '-'
+                    ? `<span class="cg-sal-pill" style="cursor:pointer;" title="${escAttr(salTip)}" onclick="showEditTaskContactsModal('${t.task_id}', '${t.task_name.replace(/'/g, "\\'")}')">${escHtml(salSum)}</span>`
+                    : `<span style="font-size:12px;color:var(--text-muted);" title="${escAttr(salTip)}">-</span>`;
+
                 tbody.innerHTML += `<tr data-task-id="${t.task_id}">
                     <td><input type="checkbox" class="task-checkbox" value="${t.task_id}" onchange="updateBatchDeleteBtn()"></td>
                     <td style="font-size: 12px; color: var(--text-muted);">${t.task_id}</td>
                     <td>${t.task_name}</td>
                     <td>${t.account_names || '-'}</td>
+                    <td>${salCell}</td>
                     <td style="color: ${statusColor};">${statusText}</td>
                     <td>${progressBar}</td>
                     <td>${t.created_at || '-'}</td>
@@ -1620,69 +2101,167 @@
         window.open(`/api/group/${group_id}/export`, '_blank');
     }
 
-    // 编辑联系人组
-    function editGroup(group_id) {
-        // 从 DOM 的 data 属性读取数据
-        const row = document.querySelector(`tr[data-group-id="${group_id}"]`);
-        if (!row) {
-            alert('找不到联系人组数据');
+    // 规范化比对（清洗前导空格/制表符）
+    function normalizeCliToken(v) {
+        return String(v || '').replace(/\t/g, '').trim().toLowerCase();
+    }
+
+    function renderCliPillCheckboxes(containerId, items, checkedDefault = true, onchangeJs = '') {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+        el.innerHTML = (items || []).map(val => {
+            const safeVal = String(val || '').replace(/"/g, '&quot;');
+            return `<label class="cg-pill-check">
+                <input type="checkbox" value="${safeVal}" ${checkedDefault ? 'checked' : ''} ${onchangeJs ? `onchange="${onchangeJs}"` : ''}>
+                <span>${safeVal}</span>
+            </label>`;
+        }).join('');
+    }
+
+    // 编辑联系人组（从后端拉取完整最新数据，并按 group_type 显示对应编辑表单）
+    async function editGroup(group_id) {
+        let group = null;
+        try {
+            const res = await fetch(`/api/group/${group_id}/detail`);
+            const data = await res.json();
+            if (data.success && data.group) {
+                group = data.group;
+            }
+        } catch (e) {
+            console.warn('拉取联系人组详情失败，回退 DOM 数据', e);
+        }
+
+        if (!group) {
+            const row = document.querySelector(`tr[data-group-id="${group_id}"]`);
+            if (!row) {
+                alert('找不到联系人组数据');
+                return;
+            }
+            let fc = {};
+            try { fc = row.dataset.filter ? JSON.parse(decodeURIComponent(row.dataset.filter)) : {}; } catch (_) {}
+            group = {
+                group_id,
+                group_name: row.dataset.groupName || '',
+                group_type: row.dataset.groupType || 'dynamic',
+                filter_criteria: fc,
+                email_list: [],
+            };
+        }
+
+        const gType = group.group_type || 'dynamic';
+        const criteria = group.filter_criteria || {};
+
+        document.getElementById('editGroupId').value = group.group_id;
+        document.getElementById('editGroupType').value = gType;
+
+        const badge = document.getElementById('editGroupTypeBadge');
+        if (badge) {
+            const map = { cli_group: '客户组', static: '手动邮件组', dynamic: '动态筛选组' };
+            badge.className = 'cg-type-badge ' + (map[gType] ? gType : 'dynamic');
+            badge.textContent = map[gType] || '动态筛选组';
+        }
+
+        // 切换三种独立表单
+        const cliForm = document.getElementById('editCliGroupForm');
+        const staticForm = document.getElementById('editStaticGroupForm');
+        const dynForm = document.getElementById('editDynamicGroupForm');
+        const contactsSection = document.getElementById('editGroupContactsSection');
+
+        cliForm.style.display = (gType === 'cli_group') ? 'block' : 'none';
+        staticForm.style.display = (gType === 'static') ? 'block' : 'none';
+        dynForm.style.display = (gType === 'dynamic') ? 'block' : 'none';
+        contactsSection.style.display = (gType === 'cli_group') ? 'block' : 'none';
+
+        if (gType === 'cli_group') {
+            // 确保选项已加载
+            if (!window._cliGroupOptionsCache || !window._cliGroupOptionsCache.regions) {
+                await loadCliGroupOptions();
+            }
+            const opts = window._cliGroupOptionsCache || { credit_levels: [], regions: [] };
+            renderCliPillCheckboxes('editCliGroupCreditLevelList', opts.credit_levels, false, 'previewEditCliGroupCount()');
+            renderCliPillCheckboxes('editCliGroupRegionList', opts.regions, false, 'previewEditCliGroupCount()');
+
+            document.getElementById('editCliGroupName').value = group.group_name || '';
+            document.getElementById('editCliGroupCliName').value = criteria.cli_name || '';
+            document.getElementById('editCliGroupIsKey').value = (criteria.is_key !== undefined && criteria.is_key !== null && criteria.is_key !== '') ? String(criteria.is_key) : '';
+            document.getElementById('editCliGroupStatus').value = (criteria.status !== undefined && criteria.status !== null) ? String(criteria.status) : '';
+
+            // 回显信用等级（空数组表示未限制 = 全部勾选）
+            const rawCr = Array.isArray(criteria.credit_levels) ? criteria.credit_levels : [];
+            const normCr = new Set(rawCr.map(normalizeCliToken).filter(Boolean));
+            document.querySelectorAll('#editCliGroupCreditLevelList input[type="checkbox"]').forEach(cb => {
+                cb.checked = normCr.size === 0 ? true : normCr.has(normalizeCliToken(cb.value));
+            });
+
+            // 回显所属地区（兼容历史 "韩国" / "Korea" 混写）
+            const rawRg = Array.isArray(criteria.regions) ? criteria.regions : [];
+            const normRg = new Set(rawRg.map(x => {
+                const t = normalizeCliToken(x);
+                if (t === '韩国' || t === 'kr' || t === '한국') return 'korea';
+                if (t === '日本' || t === 'jp' || t === '일본') return 'japan';
+                if (t === '德国' || t === 'germany' || t === 'de') return 'german';
+                return t;
+            }).filter(Boolean));
+            document.querySelectorAll('#editCliGroupRegionList input[type="checkbox"]').forEach(cb => {
+                const valNorm = normalizeCliToken(cb.value);
+                cb.checked = normRg.size === 0 ? true : normRg.has(valNorm);
+            });
+
+            document.getElementById('editGroupModal').style.display = 'flex';
+            previewEditCliGroupCount();
+            loadEditGroupContacts(group.group_id, 1);
             return;
         }
 
-        const group_name = row.dataset.groupName;
-        const group_type = row.dataset.groupType || 'dynamic';
-        const filter_criteria_encoded = row.dataset.filter;
-
-        document.getElementById('editGroupId').value = group_id;
-        document.getElementById('editGroupType').value = group_type;
-        document.getElementById('editGroupName').value = group_name;
-
-        // 清空所有输入
-        document.getElementById('editGroupDomain').value = '';
-        document.querySelectorAll('#editGroupCountryList input[type="checkbox"]').forEach(cb => cb.checked = false);
-        document.getElementById('editGroupHasCli').checked = false;
-        document.getElementById('editGroupIncludeConverted').checked = false;
-        document.getElementById('editGroupSendStatus').value = '';
-        document.getElementById('editGroupReadStatus').value = '';
-        document.getElementById('editGroupBounceStatus').value = '';
-        document.getElementById('editGroupSendCount').value = '';
-        document.getElementById('editGroupLastSentDays').value = '';
-        document.getElementById('editGroupProspectTag').value = '';
-
-        // 显示/隐藏联系人列表区域（仅客户组显示）
-        const contactsSection = document.getElementById('editGroupContactsSection');
-        if (group_type === 'cli_group') {
-            contactsSection.style.display = 'block';
-            loadEditGroupContacts(group_id, 1);
-        } else {
-            contactsSection.style.display = 'none';
+        if (gType === 'static') {
+            document.getElementById('editStaticGroupName').value = group.group_name || '';
+            const lines = (group.email_list || []).map(item => {
+                const em = (item.email || '').trim();
+                const co = (item.company || '').trim();
+                const sal = (item.salutation || '').trim();
+                return [em, co, sal].filter((v, i) => i === 0 || v || (i === 1 && sal)).join(', ');
+            });
+            document.getElementById('editStaticGroupEmails').value = lines.join('\n');
+            document.getElementById('editGroupModal').style.display = 'flex';
+            return;
         }
 
-        // 解析并填充筛选条件（解码 URL 编码）
-        if (filter_criteria_encoded) {
-            try {
-                const filter_criteria = decodeURIComponent(filter_criteria_encoded);
-                const criteria = JSON.parse(filter_criteria);
-                if (criteria.domain) document.getElementById('editGroupDomain').value = criteria.domain;
-                if (criteria.countries) setSelectedCountries('editGroupCountryList', criteria.countries);
-                if (criteria.country) setSelectedCountries('editGroupCountryList', [criteria.country]); // 兼容旧格式
-                if (criteria.has_cli) document.getElementById('editGroupHasCli').checked = true;
-                if (criteria.include_converted) document.getElementById('editGroupIncludeConverted').checked = true;
-                if (criteria.send_status !== undefined) document.getElementById('editGroupSendStatus').value = criteria.send_status;
-                if (criteria.read_status !== undefined) document.getElementById('editGroupReadStatus').value = criteria.read_status;
-                if (criteria.bounce_status !== undefined) document.getElementById('editGroupBounceStatus').value = criteria.bounce_status;
-                if (criteria.send_count) document.getElementById('editGroupSendCount').value = criteria.send_count;
-                if (criteria.last_sent_days) document.getElementById('editGroupLastSentDays').value = criteria.last_sent_days;
-                // prospect_tag 回显（注意 0 是合法值，必须用 !== undefined 判断）
-                if (criteria.prospect_tag !== undefined && criteria.prospect_tag !== null && criteria.prospect_tag !== '') {
-                    document.getElementById('editGroupProspectTag').value = String(criteria.prospect_tag);
-                }
-            } catch (e) {
-                console.error('解析筛选条件失败', e);
-            }
-        }
+        // dynamic 动态组回显
+        document.getElementById('editGroupName').value = group.group_name || '';
+        document.getElementById('editGroupDomain').value = criteria.domain || '';
+        document.querySelectorAll('#editGroupCountryList input[type="checkbox"]').forEach(cb => { cb.checked = false; });
+        if (criteria.countries) setSelectedCountries('editGroupCountryList', criteria.countries);
+        else if (criteria.country) setSelectedCountries('editGroupCountryList', [criteria.country]);
+        document.getElementById('editGroupHasCli').checked = !!criteria.has_cli;
+        document.getElementById('editGroupIncludeConverted').checked = !!criteria.include_converted;
+        document.getElementById('editGroupSendStatus').value = (criteria.send_status !== undefined && criteria.send_status !== null && criteria.send_status !== '') ? String(criteria.send_status) : '';
+        document.getElementById('editGroupReadStatus').value = (criteria.read_status !== undefined && criteria.read_status !== null && criteria.read_status !== '') ? String(criteria.read_status) : '';
+        document.getElementById('editGroupBounceStatus').value = (criteria.bounce_status !== undefined && criteria.bounce_status !== null && criteria.bounce_status !== '') ? String(criteria.bounce_status) : '';
+        document.getElementById('editGroupSendCount').value = criteria.send_count || '';
+        document.getElementById('editGroupLastSentDays').value = criteria.last_sent_days || '';
+        document.getElementById('editGroupProspectTag').value = (criteria.prospect_tag !== undefined && criteria.prospect_tag !== null && criteria.prospect_tag !== '') ? String(criteria.prospect_tag) : '';
 
         document.getElementById('editGroupModal').style.display = 'flex';
+    }
+
+    async function previewEditCliGroupCount() {
+        const creditLevels = Array.from(document.querySelectorAll('#editCliGroupCreditLevelList input[type="checkbox"]:checked')).map(cb => cb.value);
+        const regions = Array.from(document.querySelectorAll('#editCliGroupRegionList input[type="checkbox"]:checked')).map(cb => cb.value);
+        const cliName = document.getElementById('editCliGroupCliName').value.trim();
+        const isKey = document.getElementById('editCliGroupIsKey').value;
+        const status = document.getElementById('editCliGroupStatus').value;
+        const pill = document.getElementById('editCliGroupPreviewCount');
+        try {
+            const res = await fetch('/api/cli_group/count', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ cli_name: cliName, credit_levels: creditLevels, regions: regions, is_key: isKey, status: status })
+            });
+            const data = await res.json();
+            if (pill) pill.textContent = `预计邮箱数: ${data.count}`;
+        } catch (e) {
+            if (pill) pill.textContent = '预计邮箱数: -';
+        }
     }
 
     // 加载客户组联系人列表（用于编辑弹框）
@@ -1704,40 +2283,40 @@
             const total = data.total || 0;
             const excludedCount = data.excluded_count || 0;
 
-            // 更新统计信息
             const statsEl = document.getElementById('editGroupContactsStats');
-            statsEl.textContent = `共 ${total} 个联系人，已排除 ${excludedCount} 个`;
+            statsEl.textContent = `共 ${total} 位，已排除 ${excludedCount} 位`;
 
-            // 渲染联系人列表
             const listEl = document.getElementById('editGroupContactsList');
             listEl.innerHTML = '';
 
             if (contacts.length === 0) {
-                listEl.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 20px;">暂无联系人</div>';
+                listEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:20px;font-size:0.86rem;">当前筛选条件下暂无联系人</div>';
             } else {
                 contacts.forEach(c => {
                     const isExcluded = c.is_excluded;
-                    const bgStyle = isExcluded ? 'background: #FEE2E2; border: 1px solid #EF4444;' : 'background: var(--card-bg); border: 1px solid var(--border);';
-                    const textStyle = isExcluded ? 'color: #991B1B;' : 'color: var(--text-main);';
-
                     const div = document.createElement('div');
-                    div.style.cssText = `display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; margin: 4px 0; ${bgStyle} border-radius: var(--radius);`;
+                    div.className = 'cg-contact-item' + (isExcluded ? ' excluded' : '');
+                    const keyBadge = c.is_key ? ' <span style="font-size:0.74rem;color:var(--cg-brass);font-weight:700;">★重点</span>' : '';
+                    const salPill = `<span class="cg-sal-pill" title="专属简称 (%#)">${c.salutation_short || c.salutation || '-'}</span>`;
                     div.innerHTML = `
-                        <div style="flex: 1; display: flex; gap: 15px; align-items: center;">
-                            <span style="font-size: 13px; ${textStyle} flex: 1;">${c.company || '-'}</span>
-                            <span style="font-size: 12px; color: var(--text-muted);">${c.domain || '-'}</span>
-                            <span style="font-size: 13px; ${textStyle}">${c.email}</span>
+                        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <b style="font-size:0.86rem;color:${isExcluded ? '#991b1b' : 'var(--text-main)'};">${c.company || '-'}${keyBadge}</b>
+                                ${salPill}
+                                <span style="font-size:0.76rem;color:var(--text-muted);">${c.region || c.country || '-'}</span>
+                                <span style="font-size:0.76rem;color:var(--text-muted);font-family:Consolas,monospace;">${c.domain || '-'}</span>
+                            </div>
+                            <div style="font-size:0.81rem;color:${isExcluded ? '#991b1b' : 'var(--text-muted)'};font-family:Consolas,monospace;">${c.email}</div>
                         </div>
                         ${isExcluded
-                            ? `<button class="btn btn-sm" style="background: #22C55E; color: white;" onclick="restoreEmail('${groupId}', '${c.email}')">恢复</button>`
-                            : `<button class="btn btn-ghost btn-sm" style="color: #DC2626;" onclick="excludeEmail('${groupId}', '${c.email}')">删除</button>`
+                            ? `<button type="button" class="cg-btn sm jade" onclick="restoreEmail('${groupId}', '${c.email}')">恢复</button>`
+                            : `<button type="button" class="cg-btn sm danger-ghost" onclick="excludeEmail('${groupId}', '${c.email}')">排除</button>`
                         }
                     `;
                     listEl.appendChild(div);
                 });
             }
 
-            // 渲染分页
             renderEditGroupContactsPagination(total, page, 30);
         } catch (e) {
             console.error('加载联系人失败', e);
@@ -1752,22 +2331,19 @@
 
         if (totalPages <= 1) return;
 
-        // 上一页
         if (currentPage > 1) {
-            paginationEl.innerHTML += `<button class="btn btn-ghost btn-sm" onclick="loadEditGroupContacts(null, ${currentPage - 1})">上一页</button>`;
+            paginationEl.innerHTML += `<button type="button" class="cg-btn sm" onclick="loadEditGroupContacts(null, ${currentPage - 1})">上一页</button>`;
         }
 
-        // 页码
         const startPage = Math.max(1, currentPage - 2);
         const endPage = Math.min(totalPages, currentPage + 2);
         for (let p = startPage; p <= endPage; p++) {
-            const btnStyle = p === currentPage ? 'btn-primary' : 'btn-ghost';
-            paginationEl.innerHTML += `<button class="btn ${btnStyle} btn-sm" onclick="loadEditGroupContacts(null, ${p})">${p}</button>`;
+            const btnStyle = p === currentPage ? 'primary' : '';
+            paginationEl.innerHTML += `<button type="button" class="cg-btn sm ${btnStyle}" onclick="loadEditGroupContacts(null, ${p})">${p}</button>`;
         }
 
-        // 下一页
         if (currentPage < totalPages) {
-            paginationEl.innerHTML += `<button class="btn btn-ghost btn-sm" onclick="loadEditGroupContacts(null, ${currentPage + 1})">下一页</button>`;
+            paginationEl.innerHTML += `<button type="button" class="cg-btn sm" onclick="loadEditGroupContacts(null, ${currentPage + 1})">下一页</button>`;
         }
     }
 
@@ -1782,9 +2358,7 @@
             const data = await res.json();
 
             if (data.success) {
-                // 刷新联系人列表
                 loadEditGroupContacts(group_id, editGroupContactsPage);
-                // 刷新主列表的联系人数量
                 loadGroups();
             } else {
                 alert('排除失败: ' + data.message);
@@ -1805,9 +2379,7 @@
             const data = await res.json();
 
             if (data.success) {
-                // 刷新联系人列表
                 loadEditGroupContacts(group_id, editGroupContactsPage);
-                // 刷新主列表的联系人数量
                 loadGroups();
             } else {
                 alert('恢复失败: ' + data.message);
@@ -1822,51 +2394,106 @@
         document.getElementById('editGroupModal').style.display = 'none';
     }
 
-    // 保存编辑的联系人组
+    // 保存编辑的联系人组（按组类型分发至正确接口）
     async function saveEditGroup() {
         const group_id = document.getElementById('editGroupId').value;
-        const group_name = document.getElementById('editGroupName').value;
-
-        if (!group_name) {
-            alert('请输入组名称');
-            return;
-        }
-
-        // 收集筛选条件
-        const filterCriteria = {};
-        const domain = document.getElementById('editGroupDomain').value;
-        const countries = getSelectedCountries('editGroupCountryList');
-        const hasCli = document.getElementById('editGroupHasCli').checked;
-        const includeConverted = document.getElementById('editGroupIncludeConverted').checked;
-        const sendStatus = document.getElementById('editGroupSendStatus').value;
-        const readStatus = document.getElementById('editGroupReadStatus').value;
-        const bounceStatus = document.getElementById('editGroupBounceStatus').value;
-        const sendCount = document.getElementById('editGroupSendCount').value;
-        const lastSentDays = document.getElementById('editGroupLastSentDays').value;
-        const prospectTag = document.getElementById('editGroupProspectTag').value;
-
-        if (countries.length > 0) filterCriteria.countries = countries;
-        if (domain) filterCriteria.domain = domain;
-        if (hasCli) filterCriteria.has_cli = true;
-        if (includeConverted) filterCriteria.include_converted = true;
-        if (sendStatus) filterCriteria.send_status = parseInt(sendStatus);
-        if (readStatus) filterCriteria.read_status = parseInt(readStatus);
-        if (bounceStatus) filterCriteria.bounce_status = parseInt(bounceStatus);
-        if (sendCount) filterCriteria.send_count = sendCount;
-        if (lastSentDays) filterCriteria.last_sent_days = parseInt(lastSentDays);
-        // prospect_tag：用户选了"全部"或留空 → 不加条件；选了具体值（含0）→ 加条件
-        if (prospectTag !== '') filterCriteria.prospect_tag = parseInt(prospectTag);
+        const gType = document.getElementById('editGroupType').value || 'dynamic';
 
         try {
+            if (gType === 'cli_group') {
+                const group_name = document.getElementById('editCliGroupName').value.trim();
+                if (!group_name) { alert('请输入组名称'); return; }
+                const credit_levels = Array.from(document.querySelectorAll('#editCliGroupCreditLevelList input[type="checkbox"]:checked')).map(cb => cb.value);
+                const regions = Array.from(document.querySelectorAll('#editCliGroupRegionList input[type="checkbox"]:checked')).map(cb => cb.value);
+                const cli_name = document.getElementById('editCliGroupCliName').value.trim();
+                const is_key = document.getElementById('editCliGroupIsKey').value;
+                const status = document.getElementById('editCliGroupStatus').value;
+
+                const res = await fetch('/api/cli_group/update', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ group_id, group_name, credit_levels, regions, cli_name, is_key, status })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    closeEditGroupModal();
+                    loadGroups();
+                    loadGroupsForTask();
+                    alert('客户组更新成功');
+                } else {
+                    alert('更新失败: ' + (data.message || '未知错误'));
+                }
+                return;
+            }
+
+            if (gType === 'static') {
+                const group_name = document.getElementById('editStaticGroupName').value.trim();
+                if (!group_name) { alert('请输入组名称'); return; }
+                const lines = document.getElementById('editStaticGroupEmails').value.split('\n');
+                const email_list = [];
+                lines.forEach(raw => {
+                    const line = raw.trim();
+                    if (!line) return;
+                    const parts = line.split(/[,，]/).map(s => s.trim());
+                    const email = (parts[0] || '').toLowerCase();
+                    if (email && email.includes('@')) {
+                        email_list.push({ email, company: parts[1] || '', salutation: parts[2] || '' });
+                    }
+                });
+                const res = await fetch('/api/group/update-static', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ group_id, group_name, email_list })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    closeEditGroupModal();
+                    loadGroups();
+                    loadGroupsForTask();
+                    alert('手动邮件组更新成功');
+                } else {
+                    alert('更新失败: ' + (data.message || '未知错误'));
+                }
+                return;
+            }
+
+            // dynamic 动态组保存
+            const group_name = document.getElementById('editGroupName').value.trim();
+            if (!group_name) { alert('请输入组名称'); return; }
+
+            const filterCriteria = {};
+            const domain = document.getElementById('editGroupDomain').value.trim();
+            const countries = getSelectedCountries('editGroupCountryList');
+            const hasCli = document.getElementById('editGroupHasCli').checked;
+            const includeConverted = document.getElementById('editGroupIncludeConverted').checked;
+            const sendStatus = document.getElementById('editGroupSendStatus').value;
+            const readStatus = document.getElementById('editGroupReadStatus').value;
+            const bounceStatus = document.getElementById('editGroupBounceStatus').value;
+            const sendCount = document.getElementById('editGroupSendCount').value;
+            const lastSentDays = document.getElementById('editGroupLastSentDays').value;
+            const prospectTag = document.getElementById('editGroupProspectTag').value;
+
+            if (countries.length > 0) filterCriteria.countries = countries;
+            if (domain) filterCriteria.domain = domain;
+            if (hasCli) filterCriteria.has_cli = true;
+            if (includeConverted) filterCriteria.include_converted = true;
+            if (sendStatus !== '') filterCriteria.send_status = parseInt(sendStatus);
+            if (readStatus !== '') filterCriteria.read_status = parseInt(readStatus);
+            if (bounceStatus !== '') filterCriteria.bounce_status = parseInt(bounceStatus);
+            if (sendCount) filterCriteria.send_count = sendCount;
+            if (lastSentDays) filterCriteria.last_sent_days = parseInt(lastSentDays);
+            if (prospectTag !== '') filterCriteria.prospect_tag = parseInt(prospectTag);
+
             const res = await fetch('/api/group/update', {
                 method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({group_id, group_name, filter_criteria: filterCriteria})
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ group_id, group_name, filter_criteria: filterCriteria })
             });
             const data = await res.json();
             if (data.success) {
                 closeEditGroupModal();
                 loadGroups();
+                loadGroupsForTask();
                 alert('更新成功');
             } else {
                 alert('更新失败: ' + (data.message || '未知错误'));
@@ -1954,36 +2581,18 @@
     // ==================== 客户组功能 ====================
 
     // 加载客户组筛选选项
+    window._cliGroupOptionsCache = { credit_levels: [], regions: [] };
     async function loadCliGroupOptions() {
         try {
             const res = await fetch('/api/cli_group/options');
             const data = await res.json();
+            const credits = data.credit_levels || [];
+            const regions = data.regions || [];
+            window._cliGroupOptionsCache = { credit_levels: credits, regions: regions };
 
-            // 渲染信用等级复选框
-            const creditContainer = document.getElementById('cliGroupCreditLevelList');
-            if (creditContainer && data.credit_levels) {
-                creditContainer.innerHTML = '';
-                data.credit_levels.forEach(level => {
-                    creditContainer.innerHTML += `
-                        <label style="display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-main); cursor: pointer; padding: 2px 6px; border-radius: 4px; background: var(--bg-main);">
-                            <input type="checkbox" value="${level}" checked style="width: 14px; height: 14px;">
-                            ${level}
-                        </label>`;
-                });
-            }
-
-            // 渲染区域复选框
-            const regionContainer = document.getElementById('cliGroupRegionList');
-            if (regionContainer && data.regions) {
-                regionContainer.innerHTML = '';
-                data.regions.forEach(region => {
-                    regionContainer.innerHTML += `
-                        <label style="display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-main); cursor: pointer; padding: 2px 6px; border-radius: 4px; background: var(--bg-main);">
-                            <input type="checkbox" value="${region}" checked style="width: 14px; height: 14px;">
-                            ${region}
-                        </label>`;
-                });
-            }
+            renderCliPillCheckboxes('cliGroupCreditLevelList', credits, true, 'previewCliGroupCount()');
+            renderCliPillCheckboxes('cliGroupRegionList', regions, true, 'previewCliGroupCount()');
+            previewCliGroupCount();
         } catch (e) {
             console.error('加载客户组选项失败', e);
         }
@@ -2010,6 +2619,8 @@
         const cliName = document.getElementById('cliGroupCliName').value;
         const creditLevels = getSelectedCreditLevels();
         const regions = getSelectedCliRegions();
+        const isKey = document.getElementById('cliGroupIsKey') ? document.getElementById('cliGroupIsKey').value : '';
+        const status = document.getElementById('cliGroupStatus') ? document.getElementById('cliGroupStatus').value : '';
 
         try {
             const res = await fetch('/api/cli_group/count', {
@@ -2018,7 +2629,9 @@
                 body: JSON.stringify({
                     cli_name: cliName,
                     credit_levels: creditLevels,
-                    regions: regions
+                    regions: regions,
+                    is_key: isKey,
+                    status: status
                 })
             });
             const data = await res.json();
@@ -2034,6 +2647,8 @@
         const cliName = document.getElementById('cliGroupCliName').value;
         const creditLevels = getSelectedCreditLevels();
         const regions = getSelectedCliRegions();
+        const isKey = document.getElementById('cliGroupIsKey') ? document.getElementById('cliGroupIsKey').value : '';
+        const status = document.getElementById('cliGroupStatus') ? document.getElementById('cliGroupStatus').value : '';
 
         if (!groupName) {
             alert('请输入组名称');
@@ -2048,7 +2663,9 @@
                     group_name: groupName,
                     cli_name: cliName,
                     credit_levels: creditLevels,
-                    regions: regions
+                    regions: regions,
+                    is_key: isKey,
+                    status: status
                 })
             });
             const data = await res.json();
@@ -2056,6 +2673,8 @@
                 alert(data.message);
                 document.getElementById('cliGroupName').value = '';
                 document.getElementById('cliGroupCliName').value = '';
+                if (document.getElementById('cliGroupIsKey')) document.getElementById('cliGroupIsKey').value = '';
+                if (document.getElementById('cliGroupStatus')) document.getElementById('cliGroupStatus').value = 'active';
                 document.getElementById('cliGroupPreviewCount').textContent = '';
                 loadGroups();
                 loadGroupsForTask();
@@ -2154,28 +2773,38 @@
                 return;
             }
 
+            const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
             const rows = [];
             data.contacts.forEach(c => {
                 const displayName = c.name || c.company || '-';
+                const salText = (c.salutation_short || c.salutation || '').trim();
                 const rowStyle = c.is_excluded
-                    ? 'text-decoration: line-through; opacity: 0.6;'
+                    ? 'text-decoration: line-through; opacity: 0.55;'
                     : '';
                 const actionBtn = c.is_excluded
-                    ? `<button class="btn btn-sm" style="background: #22C55E; color: white;" onclick="restoreTaskContact('${taskId}', '${c.email.replace(/'/g, "\\'")}')">恢复</button>`
-                    : `<button class="btn btn-sm" style="color: #DC2626;" onclick="excludeTaskContact('${taskId}', '${c.email.replace(/'/g, "\\'")}')">删除</button>`;
+                    ? `<button type="button" class="cg-btn sm jade" onclick="restoreTaskContact('${taskId}', '${c.email.replace(/'/g, "\\'")}')">恢复</button>`
+                    : `<button type="button" class="cg-btn sm danger-ghost" onclick="excludeTaskContact('${taskId}', '${c.email.replace(/'/g, "\\'")}')">删除</button>`;
 
                 rows.push(`
-                    <div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); ${rowStyle}">
-                        <div style="flex: 1; min-width: 0;">
-                            <span style="font-size: 13px; color: var(--text-main);">${displayName}</span>
-                            <span style="font-size: 12px; color: var(--text-muted); margin-left: 8px;">${c.email}</span>
-                        </div>
-                        <div style="flex-shrink: 0; margin-left: 12px;">
-                            ${actionBtn}
-                        </div>
-                    </div>`);
+                    <tr style="${rowStyle}">
+                        <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(displayName)}">${escHtml(displayName)}</td>
+                        <td style="white-space:nowrap;">${salText ? `<span class="cg-sal-pill" title="专属简称 (%#)">${escHtml(salText)}</span>` : '<span style="color:var(--text-muted);">-</span>'}</td>
+                        <td style="font-size:12px;color:var(--text-muted);font-family:'JetBrains Mono',Consolas,monospace;word-break:break-all;">${escHtml(c.email)}</td>
+                        <td style="width:76px;text-align:center;white-space:nowrap;">${actionBtn}</td>
+                    </tr>`);
             });
-            listEl.innerHTML = rows.join('');
+            listEl.innerHTML = `
+                <table class="data-table cg-table" style="width:100%;">
+                    <thead>
+                        <tr>
+                            <th>客户 / 名称</th>
+                            <th style="width:130px;">专属简称</th>
+                            <th>邮箱</th>
+                            <th style="width:76px;text-align:center;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows.join('')}</tbody>
+                </table>`;
         } catch (e) {
             console.error('加载任务联系人失败:', e);
             alert('加载失败');
@@ -2255,6 +2884,7 @@
                     staticGroupEmails.push({
                         email: email.toLowerCase(),
                         company: parts[1] || '',
+                        salutation: parts[2] || '',
                         contact_name: ''
                     });
                     addedCount++;
@@ -2285,7 +2915,7 @@
             staticGroupEmails.forEach((item, index) => {
                 const div = document.createElement('div');
                 div.style.cssText = 'display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; margin: 2px 0; background: var(--card-bg); border-radius: var(--radius);';
-                div.innerHTML = '<span style="font-size: 13px; color: var(--text-main);">' + item.email + (item.company ? ' <span style="color: var(--text-muted);">(' + item.company + ')</span>' : '') + '</span><button class="btn btn-ghost btn-sm" onclick="removeStaticEmail(' + index + ')">移除</button>';
+                div.innerHTML = '<span style="font-size: 13px; color: var(--text-main);">' + item.email + (item.company ? ' <span style="color: var(--text-muted);">(' + item.company + ')</span>' : '') + (item.salutation ? ' <span style="font-size: 11.5px; padding: 1px 6px; border-radius: 999px; background: rgba(15,118,110,0.1); color: #0f766e; font-weight: 600;">' + item.salutation + '</span>' : '') + '</span><button class="btn btn-ghost btn-sm" onclick="removeStaticEmail(' + index + ')">移除</button>';
                 container.appendChild(div);
             });
         } else {
