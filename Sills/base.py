@@ -847,6 +847,8 @@ def _init_db_sqlite():
         price_jpy REAL,                          -- 日元报价
         platform TEXT,
         vendor_id TEXT,
+        cli_contact_id INTEGER DEFAULT NULL,
+        cli_contact_email TEXT DEFAULT '',
         date_code TEXT,
         delivery_date TEXT,
         emp_id TEXT NOT NULL,
@@ -1367,6 +1369,41 @@ def _init_db_sqlite():
     CREATE INDEX IF NOT EXISTS idx_task_alert_type ON uni_task_alert(alert_type);
     CREATE INDEX IF NOT EXISTS idx_task_alert_ref ON uni_task_alert(ref_type, ref_id);
     CREATE INDEX IF NOT EXISTS idx_task_alert_created ON uni_task_alert(created_at DESC);
+
+    -- 客户联系人/客户邮箱表（每家客户公司唯一一个 PI 收件人）
+    CREATE TABLE IF NOT EXISTS uni_cli_contact (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cli_id TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        contact_name TEXT DEFAULT '',
+        name_en TEXT DEFAULT '',
+        salutation TEXT DEFAULT '',
+        salutation_short TEXT DEFAULT '',
+        position TEXT DEFAULT '',
+        department TEXT DEFAULT '',
+        phone TEXT DEFAULT '',
+        role_tag TEXT DEFAULT '',
+        lang TEXT DEFAULT 'KR',
+        is_key INTEGER DEFAULT 0 CHECK (is_key IN (0, 1)),
+        is_primary INTEGER DEFAULT 0 CHECK (is_primary IN (0, 1)),
+        is_pi_recipient INTEGER DEFAULT 0 CHECK (is_pi_recipient IN (0, 1)),
+        mail_opt_in INTEGER DEFAULT 1 CHECK (mail_opt_in IN (0, 1)),
+        status TEXT DEFAULT 'active' CHECK (status IN ('active', 'inactive', 'bounced')),
+        source TEXT DEFAULT 'manual',
+        seen_in_roles TEXT DEFAULT '',
+        mail_count INTEGER DEFAULT 0,
+        last_mail_at DATETIME,
+        last_sent_at DATETIME,
+        send_count INTEGER DEFAULT 0,
+        remark TEXT DEFAULT '',
+        created_at DATETIME DEFAULT (datetime('now', 'localtime')),
+        updated_at DATETIME DEFAULT (datetime('now', 'localtime')),
+        FOREIGN KEY (cli_id) REFERENCES uni_cli(cli_id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_cli_contact_cli_id ON uni_cli_contact(cli_id);
+    CREATE INDEX IF NOT EXISTS idx_cli_contact_filter ON uni_cli_contact(is_key, mail_opt_in, status, lang);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_cli_contact_unique_pi ON uni_cli_contact(cli_id) WHERE is_pi_recipient = 1;
     """
 
     with get_db_connection() as conn:

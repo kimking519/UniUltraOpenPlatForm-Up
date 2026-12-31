@@ -161,6 +161,8 @@ CREATE TABLE IF NOT EXISTS uni_offer (
     price_jpy DOUBLE PRECISION,                  -- 日元报价
     platform TEXT,
     vendor_id TEXT,
+    cli_contact_id INTEGER DEFAULT NULL,
+    cli_contact_email TEXT DEFAULT '',
     date_code TEXT,
     delivery_date TEXT,
     emp_id TEXT,
@@ -953,6 +955,40 @@ CREATE INDEX IF NOT EXISTS idx_case_type_status ON uni_case(case_type, status, u
 CREATE INDEX IF NOT EXISTS idx_case_stage ON uni_case(stage);
 CREATE INDEX IF NOT EXISTS idx_case_mail ON uni_case(source_mail_id);
 CREATE INDEX IF NOT EXISTS idx_case_event_case ON uni_case_event(case_id, event_id DESC);
+
+-- 6. 客户联系人/客户邮箱表（独立于冷开发池 uni_contact，严格按客户公司维护）
+CREATE TABLE IF NOT EXISTS uni_cli_contact (
+    id SERIAL PRIMARY KEY,
+    cli_id TEXT NOT NULL REFERENCES uni_cli(cli_id) ON DELETE CASCADE,
+    email TEXT NOT NULL UNIQUE,
+    contact_name TEXT DEFAULT '',
+    name_en TEXT DEFAULT '',
+    salutation TEXT DEFAULT '',
+    salutation_short TEXT DEFAULT '',
+    position TEXT DEFAULT '',
+    department TEXT DEFAULT '',
+    phone TEXT DEFAULT '',
+    role_tag TEXT DEFAULT '',
+    lang TEXT DEFAULT 'KR',
+    is_key INTEGER DEFAULT 0 CHECK (is_key IN (0, 1)),
+    is_primary INTEGER DEFAULT 0 CHECK (is_primary IN (0, 1)),
+    is_pi_recipient INTEGER DEFAULT 0 CHECK (is_pi_recipient IN (0, 1)),
+    mail_opt_in INTEGER DEFAULT 1 CHECK (mail_opt_in IN (0, 1)),
+    status TEXT DEFAULT 'active' CHECK (status IN ('active', 'inactive', 'bounced')),
+    source TEXT DEFAULT 'manual',
+    seen_in_roles TEXT DEFAULT '',
+    mail_count INTEGER DEFAULT 0,
+    last_mail_at TIMESTAMP,
+    last_sent_at TIMESTAMP,
+    send_count INTEGER DEFAULT 0,
+    remark TEXT DEFAULT '',
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_cli_contact_cli_id ON uni_cli_contact(cli_id);
+CREATE INDEX IF NOT EXISTS idx_cli_contact_filter ON uni_cli_contact(is_key, mail_opt_in, status, lang);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_cli_contact_unique_pi ON uni_cli_contact(cli_id) WHERE is_pi_recipient = 1;
 """
 
 # 默认管理员插入语句
