@@ -1170,7 +1170,7 @@
             <span class="topbar-divider" aria-hidden="true"></span>
 
             <!-- 下拉分组 1：基础档案 -->
-            <div class="topbar-group {% if active_page in ['cli', 'vendor', 'emp'] %}active{% endif %}">
+            <div class="topbar-group {% if active_page in ['cli', 'cli_contacts', 'vendor', 'emp'] %}active{% endif %}">
                 <button type="button" class="topbar-group-btn" onclick="toggleTopbarDropdown(this, event)">
                     <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
@@ -1181,19 +1181,25 @@
                     </svg>
                 </button>
                 <div class="topbar-dropdown">
-                    <a href="/cli" data-nav-link data-popout="1" class="topbar-dd-item {% if active_page == 'cli' %}active{% endif %}">
+                    <a href="/cli" data-nav-link class="topbar-dd-item {% if active_page == 'cli' %}active{% endif %}">
                         <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
                         </svg>
                         <span>客户表</span>
                     </a>
-                    <a href="/vendor" data-nav-link data-popout="1" class="topbar-dd-item {% if active_page == 'vendor' %}active{% endif %}">
+                    <a href="/cli-contacts" data-nav-link class="topbar-dd-item {% if active_page == 'cli_contacts' %}active{% endif %}">
+                        <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                        </svg>
+                        <span>客户联系人</span>
+                    </a>
+                    <a href="/vendor" data-nav-link class="topbar-dd-item {% if active_page == 'vendor' %}active{% endif %}">
                         <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
                         </svg>
                         <span>供应商表</span>
                     </a>
-                    <a href="/emp" data-nav-link data-popout="1" class="topbar-dd-item {% if active_page == 'emp' %}active{% endif %}">
+                    <a href="/emp" data-nav-link class="topbar-dd-item {% if active_page == 'emp' %}active{% endif %}">
                         <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
                         </svg>
@@ -1601,14 +1607,18 @@
                     const savedWidths = JSON.parse(localStorage.getItem('tableColWidth_' + pageKey) || '{}');
 
                     ths.forEach((th, index) => {
-                        // 跳过操作列（最后一列）
-                        if (index === ths.length - 1) return;
+                        const headerText = th.textContent.trim();
+                        // 仅跳过纯「操作」列；业务数据列（如采购管理的「业务流程节点」）即使在最后一列也允许调整宽度
+                        if (index === ths.length - 1 && headerText === '操作') return;
 
                         // 恢复保存的宽度
                         if (savedWidths[index]) {
                             th.style.width = savedWidths[index] + 'px';
                             th.style.minWidth = savedWidths[index] + 'px';
                         }
+
+                        // 避免重复挂载拖动条
+                        if (th.querySelector('.col-resizer')) return;
 
                         // 创建拖动条
                         const resizer = document.createElement('div');
@@ -1619,10 +1629,7 @@
                         let startX, startWidth, minWidth, isResizing = false;
 
                         // 计算列名最小宽度（列名文本宽度 + padding）
-                        const headerText = th.textContent.trim();
-                        const textWidth = th.querySelector('.col-resizer')
-                            ? headerText.length * 12 + 32  // 估算：每个字符约12px + padding + resizer
-                            : headerText.length * 12 + 32;
+                        const textWidth = headerText.length * 12 + 32;  // 估算：每个字符约12px + padding + resizer
                         minWidth = Math.max(60, textWidth);  // 最小60px
 
                         resizer.addEventListener('mousedown', (e) => {

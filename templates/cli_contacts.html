@@ -1,0 +1,2353 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<style>
+    :root {
+        --cc-ink: #0f2447;
+        --cc-ink-hover: #173463;
+        --cc-brass: #b47b19;
+        --cc-brass-bg: rgba(180, 123, 25, 0.10);
+        --cc-brass-bd: rgba(180, 123, 25, 0.32);
+        --cc-jade: #0f766e;
+        --cc-jade-bg: rgba(15, 118, 110, 0.10);
+        --cc-jade-bd: rgba(15, 118, 110, 0.28);
+        --cc-surface: #ffffff;
+        --cc-surface-2: #f8fafc;
+        --cc-header-bg: #f1f5f9;
+        --cc-row-hover: #f4f7fb;
+        --cc-border: #e2e8f0;
+        --cc-border-strong: #cbd5e1;
+        --cc-shadow-sm: 0 1px 2px rgba(15, 36, 71, 0.05);
+        --cc-shadow-md: 0 8px 24px -6px rgba(15, 36, 71, 0.10), 0 2px 6px rgba(15, 36, 71, 0.04);
+        --cc-sticky-shadow-r: 4px 0 10px -4px rgba(15, 36, 71, 0.12);
+        --cc-sticky-shadow-l: -4px 0 10px -4px rgba(15, 36, 71, 0.12);
+    }
+    [data-theme="dark"] {
+        --cc-ink: #3b82f6;
+        --cc-ink-hover: #2563eb;
+        --cc-brass: #eab308;
+        --cc-brass-bg: rgba(234, 179, 8, 0.13);
+        --cc-brass-bd: rgba(234, 179, 8, 0.34);
+        --cc-jade: #2dd4bf;
+        --cc-jade-bg: rgba(45, 212, 191, 0.12);
+        --cc-jade-bd: rgba(45, 212, 191, 0.30);
+        --cc-surface: #111a2c;
+        --cc-surface-2: #0c1322;
+        --cc-header-bg: #162238;
+        --cc-row-hover: #17253e;
+        --cc-border: #23314a;
+        --cc-border-strong: #334666;
+        --cc-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+        --cc-shadow-md: 0 12px 30px -6px rgba(0, 0, 0, 0.55);
+        --cc-sticky-shadow-r: 4px 0 12px -3px rgba(0, 0, 0, 0.48);
+        --cc-sticky-shadow-l: -4px 0 12px -3px rgba(0, 0, 0, 0.48);
+    }
+
+    @keyframes ccFadeUp {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes ccModalIn {
+        from { opacity: 0; transform: translateY(10px) scale(0.985); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .main-content > .container { padding: 0.7rem 1.05rem 1.15rem !important; max-width: 100% !important; }
+
+    /* ===== 顶部指挥台（第1行：标题 + 4项统计同排） ===== */
+    .cc-masthead {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 0.9rem; flex-wrap: nowrap; margin-bottom: 0.55rem;
+        animation: ccFadeUp 0.24s ease-out both;
+    }
+    .cc-brand-block { display: flex; align-items: center; gap: 0.65rem; min-width: 0; flex-shrink: 1; }
+    .cc-brand-emblem {
+        width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+        background: linear-gradient(145deg, #0f2447 0%, #1d3c73 100%);
+        color: #f4d38c; border: 1px solid rgba(212, 154, 42, 0.35);
+        display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 4px 12px rgba(15, 36, 71, 0.18);
+    }
+    [data-theme="dark"] .cc-brand-emblem {
+        background: linear-gradient(145deg, #172d54 0%, #0f1e3a 100%);
+        border-color: rgba(234, 179, 8, 0.35);
+    }
+    .cc-title-stack { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .cc-eyebrow {
+        font-size: 0.7rem; font-weight: 700; letter-spacing: 0.11em; text-transform: uppercase;
+        color: var(--cc-brass); line-height: 1.1;
+    }
+    .cc-title {
+        font-size: 1.32rem; font-weight: 800; color: var(--text-main); margin: 0;
+        letter-spacing: -0.015em; display: flex; align-items: baseline; gap: 0.5rem; white-space: nowrap;
+    }
+    .cc-title-sub { font-size: 0.85rem; font-weight: 500; color: var(--text-muted); white-space: nowrap; }
+
+    /* 三层操作按钮（放入第2行右侧） */
+    .cc-actions {
+        display: inline-flex; gap: 0.36rem; flex-wrap: nowrap; align-items: center;
+        margin-left: auto; flex: 0 0 auto; padding-left: 0.45rem;
+        border-left: 1px solid var(--cc-border);
+    }
+    .cc-seg-group {
+        display: inline-flex; align-items: center;
+        background: var(--cc-surface-2); border: 1px solid var(--cc-border);
+        border-radius: 8px; padding: 2px; gap: 2px;
+    }
+    .cc-seg-group .cc-btn {
+        border: none; background: transparent; height: 28px; border-radius: 6px; padding: 0 8px;
+        box-shadow: none; font-size: 0.82rem;
+    }
+    .cc-seg-group .cc-btn:hover { background: var(--cc-surface); color: var(--text-main); }
+    .cc-seg-group .cc-btn.ai-trigger {
+        color: var(--cc-jade); font-weight: 700; background: var(--cc-jade-bg);
+    }
+    .cc-seg-group .cc-btn.ai-trigger:hover { filter: brightness(0.95); color: var(--cc-jade); }
+    .cc-seg-divider { width: 1px; height: 15px; background: var(--cc-border); margin: 0 1px; }
+
+    .cc-btn {
+        height: 32px; padding: 0 10px; border-radius: 7px; font-size: 0.83rem; font-weight: 600;
+        border: 1px solid var(--cc-border); background: var(--cc-surface); color: var(--text-main);
+        cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+        transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease, box-shadow 0.14s ease;
+        box-shadow: var(--cc-shadow-sm); text-decoration: none;
+    }
+    .cc-btn svg { width: 14px; height: 14px; flex-shrink: 0; stroke-width: 1.9; }
+    .cc-btn:hover { border-color: var(--cc-border-strong); background: var(--cc-surface-2); }
+    .cc-btn:active:not(:disabled) { transform: translateY(0.5px); }
+    .cc-btn.primary {
+        background: var(--cc-ink); border-color: var(--cc-ink); color: #ffffff;
+        box-shadow: 0 2px 8px rgba(15, 36, 71, 0.22);
+    }
+    .cc-btn.primary:hover { background: var(--cc-ink-hover); border-color: var(--cc-ink-hover); color: #ffffff; }
+    .cc-btn.accent { background: #0f766e; border-color: #0f766e; color: #ffffff; }
+    .cc-btn.accent:hover { background: #0d625c; border-color: #0d625c; color: #ffffff; }
+    .cc-btn.warn {
+        background: var(--cc-brass-bg); border-color: var(--cc-brass-bd); color: var(--cc-brass);
+    }
+    .cc-btn.warn:hover { background: rgba(180, 123, 25, 0.18); border-color: var(--cc-brass); }
+    .cc-btn.warn-solid { background: #b47b19; border-color: #b47b19; color: #ffffff; }
+    .cc-btn.warn-solid:hover { background: #966412; color: #ffffff; }
+    .cc-btn.danger { background: #dc2626; border-color: #dc2626; color: #ffffff; }
+    .cc-btn.danger:hover { background: #b91c1c; color: #ffffff; }
+    .cc-btn.ghost-danger { background: transparent; border-color: transparent; color: #dc2626; box-shadow: none; }
+    .cc-btn.ghost-danger:hover { background: rgba(220, 38, 38, 0.1); border-color: rgba(220, 38, 38, 0.25); }
+    .cc-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+    /* ===== 可点击 KPI 统计块（位于第1行右侧，与标题同排） ===== */
+    .cc-kpi-grid {
+        display: inline-flex; align-items: center; gap: 0.5rem; flex: 0 0 auto; flex-wrap: nowrap;
+    }
+    .cc-kpi-card {
+        position: relative; overflow: hidden; text-align: left; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 0.55rem;
+        padding: 0.36rem 0.78rem; border-radius: 9px;
+        background: var(--cc-surface); border: 1px solid var(--cc-border);
+        box-shadow: var(--cc-shadow-sm); white-space: nowrap;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease, background-color 0.16s ease;
+    }
+    .cc-kpi-card::after {
+        content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px;
+        background: transparent; transition: background-color 0.16s ease;
+    }
+    .cc-kpi-card:hover { border-color: var(--cc-border-strong); transform: translateY(-1px); box-shadow: var(--cc-shadow-md); }
+    .cc-kpi-card.active { border-color: var(--cc-ink); background: var(--cc-surface-2); }
+    .cc-kpi-card.active::after { background: var(--cc-ink); }
+    .cc-kpi-card.kpi-gold.active { border-color: var(--cc-brass); }
+    .cc-kpi-card.kpi-gold.active::after { background: var(--cc-brass); }
+    .cc-kpi-card.kpi-jade.active { border-color: var(--cc-jade); }
+    .cc-kpi-card.kpi-jade.active::after { background: var(--cc-jade); }
+
+    .cc-kpi-meta { display: inline-flex; align-items: baseline; gap: 6px; }
+    .cc-kpi-label { font-size: 0.82rem; font-weight: 600; color: var(--text-muted); }
+    .cc-kpi-val {
+        font-size: 1.18rem; font-weight: 800; line-height: 1.1; color: var(--text-main);
+        font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+        font-variant-numeric: tabular-nums;
+    }
+    .cc-kpi-card.kpi-gold .cc-kpi-val { color: var(--cc-brass); }
+    .cc-kpi-card.kpi-navy .cc-kpi-val { color: var(--cc-ink); }
+    .cc-kpi-card.kpi-jade .cc-kpi-val { color: var(--cc-jade); }
+    .cc-kpi-icon {
+        width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center;
+        background: var(--cc-surface-2); color: var(--text-muted); border: 1px solid var(--cc-border);
+    }
+    .cc-kpi-card.kpi-gold .cc-kpi-icon { background: var(--cc-brass-bg); color: var(--cc-brass); border-color: var(--cc-brass-bd); }
+    .cc-kpi-card.kpi-navy .cc-kpi-icon { background: rgba(15, 36, 71, 0.08); color: var(--cc-ink); border-color: rgba(15, 36, 71, 0.2); }
+    [data-theme="dark"] .cc-kpi-card.kpi-navy .cc-kpi-icon { background: rgba(59, 130, 246, 0.14); border-color: rgba(59, 130, 246, 0.3); }
+    .cc-kpi-card.kpi-jade .cc-kpi-icon { background: var(--cc-jade-bg); color: var(--cc-jade); border-color: var(--cc-jade-bd); }
+
+    /* ===== 第2行：筛选控件 + 操作按钮 合并单行 ===== */
+    .cc-filters {
+        display: flex; gap: 0.24rem; flex-wrap: nowrap; align-items: center;
+        overflow-x: auto; scrollbar-width: none;
+        padding: 0.38rem 0.5rem; margin-bottom: 0.55rem;
+        background: var(--cc-surface); border: 1px solid var(--cc-border);
+        border-radius: 10px; box-shadow: var(--cc-shadow-sm);
+        animation: ccFadeUp 0.28s ease-out 0.06s both;
+    }
+    .cc-filters::-webkit-scrollbar { display: none; }
+    .cc-search-wrap {
+        position: relative; display: inline-flex; align-items: center; flex: 0 0 auto;
+    }
+    .cc-search-icon {
+        position: absolute; left: 7px; width: 13px; height: 13px; color: var(--text-muted); pointer-events: none;
+    }
+    .cc-search-clear {
+        position: absolute; right: 4px; width: 16px; height: 16px; border-radius: 50%;
+        border: none; background: transparent; color: var(--text-muted); cursor: pointer;
+        display: none; align-items: center; justify-content: center; font-size: 13px; line-height: 1; padding: 0;
+    }
+    .cc-search-clear:hover { background: var(--cc-border); color: var(--text-main); }
+    .cc-search-wrap.has-val .cc-search-clear { display: inline-flex; }
+
+    .cc-filters input, .cc-filters select {
+        height: 30px; width: auto !important; flex: 0 0 auto;
+        padding: 0 0.36rem; font-size: 0.76rem; box-sizing: border-box;
+        border: 1px solid var(--cc-border); border-radius: 6px;
+        background: var(--cc-surface-2); color: var(--text-main);
+        transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+    }
+    .cc-filters input:focus, .cc-filters select:focus {
+        outline: none; border-color: var(--cc-ink);
+        box-shadow: 0 0 0 2.5px rgba(15, 36, 71, 0.12);
+        background: var(--cc-surface);
+    }
+    [data-theme="dark"] .cc-filters input:focus, [data-theme="dark"] .cc-filters select:focus {
+        box-shadow: 0 0 0 2.5px rgba(59, 130, 246, 0.22);
+    }
+    .cc-filters select.is-active, .cc-filters input.is-active {
+        border-color: var(--cc-jade); background: var(--cc-jade-bg); color: var(--text-main); font-weight: 600;
+    }
+    .cc-filters select { padding-right: 1.1rem; padding-left: 0.32rem; font-size: 0.76rem; }
+    .cc-filters input[type="text"] { width: 122px !important; padding-left: 22px; padding-right: 16px; font-size: 0.76rem; }
+    .cc-filters #fltCli { width: 82px !important; max-width: 96px; }
+    .cc-filters #fltRegion { width: 72px !important; max-width: 86px; }
+    .cc-filters #fltCredit { width: 68px !important; max-width: 80px; }
+    .cc-filters .cc-btn { flex: 0 0 auto; height: 30px; padding: 0 7px; font-size: 0.76rem; gap: 3px; }
+    .cc-filters .cc-btn svg { width: 13px; height: 13px; }
+    .cc-filters .cc-seg-group { padding: 1px; gap: 1px; }
+    .cc-filters .cc-seg-group .cc-btn { height: 26px; padding: 0 6px; font-size: 0.76rem; }
+    .cc-actions {
+        display: inline-flex; gap: 0.24rem; flex-wrap: nowrap; align-items: center;
+        margin-left: auto; flex: 0 0 auto; padding-left: 0.3rem;
+        border-left: 1px solid var(--cc-border);
+    }
+
+    /* ===== 底部悬浮批量操作坞 ===== */
+    .cc-batch-bar {
+        position: fixed; bottom: 18px; left: 50%; z-index: 2500;
+        transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none;
+        display: flex; align-items: center; gap: 0.75rem; flex-wrap: nowrap;
+        padding: 0.55rem 0.8rem 0.55rem 1.05rem; border-radius: 12px;
+        background: #0f1f3d; color: #f8fafc;
+        border: 1px solid rgba(212, 154, 42, 0.42);
+        box-shadow: 0 18px 40px rgba(7, 15, 32, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+        font-size: 0.88rem;
+        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+    }
+    .cc-batch-bar.show { transform: translateX(-50%) translateY(0); opacity: 1; pointer-events: auto; }
+    .cc-batch-count-badge {
+        display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+        font-weight: 600; color: #e2e8f0;
+    }
+    .cc-batch-count-badge b {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px;
+        background: #d49a2a; color: #0f172a; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 0.84rem;
+    }
+    .cc-batch-bar .cc-btn {
+        height: 31px; padding: 0 11px; font-size: 0.84rem;
+        background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.16); color: #f1f5f9;
+        box-shadow: none;
+    }
+    .cc-batch-bar .cc-btn:hover { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.32); color: #ffffff; }
+    .cc-batch-bar .cc-btn.dock-ai { background: #0f766e; border-color: #14b8a6; color: #ffffff; }
+    .cc-batch-bar .cc-btn.dock-ai:hover { background: #0d9488; }
+    .cc-batch-bar .cc-btn.dock-send { background: #b47b19; border-color: #eab308; color: #ffffff; }
+    .cc-batch-bar .cc-btn.dock-send:hover { background: #ca8a04; }
+    .cc-batch-bar .cc-btn.danger { background: rgba(220, 38, 38, 0.85); border-color: #ef4444; color: #ffffff; }
+
+    /* ===== 主表格工作台 ===== */
+    .cc-card {
+        background: var(--cc-surface); border: 1px solid var(--cc-border); border-radius: 12px;
+        box-shadow: var(--cc-shadow-md); overflow: hidden;
+        animation: ccFadeUp 0.3s ease-out 0.12s both;
+    }
+    .cc-table-wrap {
+        overflow: auto; max-height: calc(100vh - 246px); min-height: 360px;
+        scrollbar-width: thin; scrollbar-color: var(--cc-border-strong) transparent;
+    }
+    .cc-table-wrap::-webkit-scrollbar { width: 8px; height: 8px; }
+    .cc-table-wrap::-webkit-scrollbar-thumb { background: var(--cc-border-strong); border-radius: 999px; }
+    .cc-table-wrap::-webkit-scrollbar-track { background: transparent; }
+
+    .cc-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.9rem; }
+    .cc-table thead th {
+        position: sticky; top: 0; z-index: 6;
+        background: var(--cc-header-bg); color: var(--text-muted);
+        font-size: 0.84rem; font-weight: 700; letter-spacing: 0.015em; text-align: left;
+        padding: 0.6rem 0.7rem;
+        border-bottom: 1.5px solid var(--cc-border-strong);
+        border-right: 1px solid var(--cc-border);
+        white-space: nowrap;
+    }
+    .cc-table thead th:last-child { border-right: none; }
+    .cc-table tbody td {
+        padding: 0.56rem 0.7rem;
+        border-bottom: 1px solid var(--cc-border);
+        border-right: 1px solid rgba(148, 163, 184, 0.14);
+        vertical-align: middle; color: var(--text-main);
+        background: var(--cc-surface);
+        transition: background-color 0.1s ease;
+    }
+    .cc-table tbody td:last-child { border-right: none; }
+    .cc-table tbody tr:hover td { background: var(--cc-row-hover); }
+    .cc-table tbody tr.is-selected td { background: #edf7f6; }
+    [data-theme="dark"] .cc-table tbody tr.is-selected td { background: #142a37; }
+    .cc-pos-cell {
+        display: flex; align-items: center; gap: 6px; max-width: 230px;
+    }
+    .cc-pos-text {
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.87rem; color: var(--text-main);
+    }
+
+    /* 横向冻结：左勾选 + 记录ID + 客户公司，右操作列（强制实心背景与高层级，杜绝暗色模式透字） */
+    #cliContactsTable th.col-sticky-chk,
+    #cliContactsTable td.col-sticky-chk {
+        position: sticky; left: 0; z-index: 12; width: 36px; min-width: 36px; max-width: 36px; text-align: center;
+        background-color: var(--cc-surface);
+        isolation: isolate;
+    }
+    #cliContactsTable thead th.col-sticky-chk { z-index: 18; background-color: var(--cc-header-bg); }
+    #cliContactsTable th.col-sticky-id,
+    #cliContactsTable td.col-sticky-id {
+        position: sticky; left: 36px; z-index: 12; width: 62px; min-width: 62px; max-width: 62px; text-align: center;
+        background-color: var(--cc-surface);
+        font-family: 'JetBrains Mono', Consolas, monospace; font-size: 0.82rem; font-weight: 700;
+        color: var(--text-muted); font-variant-numeric: tabular-nums;
+        isolation: isolate;
+    }
+    #cliContactsTable thead th.col-sticky-id { z-index: 18; background-color: var(--cc-header-bg); }
+    #cliContactsTable th.col-sticky-cli,
+    #cliContactsTable td.col-sticky-cli {
+        position: sticky; left: 98px; z-index: 12;
+        background-color: var(--cc-surface);
+        box-shadow: var(--cc-sticky-shadow-r);
+        isolation: isolate;
+    }
+    #cliContactsTable thead th.col-sticky-cli { z-index: 18; background-color: var(--cc-header-bg); }
+    #cliContactsTable th.col-sticky-act,
+    #cliContactsTable td.col-sticky-act {
+        position: sticky; right: 0; z-index: 14;
+        background-color: var(--cc-surface);
+        box-shadow: var(--cc-sticky-shadow-l);
+        isolation: isolate;
+    }
+    #cliContactsTable thead th.col-sticky-act { z-index: 18; background-color: var(--cc-header-bg); }
+    #cliContactsTable tbody tr:hover td.col-sticky-chk,
+    #cliContactsTable tbody tr:hover td.col-sticky-id,
+    #cliContactsTable tbody tr:hover td.col-sticky-cli,
+    #cliContactsTable tbody tr:hover td.col-sticky-act {
+        background-color: var(--cc-row-hover);
+    }
+    #cliContactsTable tbody tr.is-selected td.col-sticky-chk,
+    #cliContactsTable tbody tr.is-selected td.col-sticky-id,
+    #cliContactsTable tbody tr.is-selected td.col-sticky-cli,
+    #cliContactsTable tbody tr.is-selected td.col-sticky-act {
+        background-color: #edf7f6;
+    }
+    [data-theme="dark"] #cliContactsTable tbody tr.is-selected td.col-sticky-chk,
+    [data-theme="dark"] #cliContactsTable tbody tr.is-selected td.col-sticky-id,
+    [data-theme="dark"] #cliContactsTable tbody tr.is-selected td.col-sticky-cli,
+    [data-theme="dark"] #cliContactsTable tbody tr.is-selected td.col-sticky-act {
+        background-color: #142a37;
+    }
+
+    /* 邮箱单元格 + 悬停一键复制 */
+    .cc-email-cell {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+        font-size: 0.86rem; color: var(--text-main); white-space: nowrap;
+    }
+    .cc-copy-btn {
+        opacity: 0; width: 22px; height: 22px; border-radius: 5px; border: 1px solid transparent;
+        background: transparent; color: var(--text-muted); cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center; padding: 0;
+        transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+    }
+    .cc-table tbody tr:hover .cc-copy-btn, .cc-copy-btn:focus { opacity: 1; }
+    .cc-copy-btn:hover { background: var(--cc-surface-2); border-color: var(--cc-border); color: var(--cc-ink); }
+
+    /* 精致标签与开关徽章 */
+    .cc-cli-code {
+        display: inline-block; margin-left: 5px; padding: 1px 6px; border-radius: 4px;
+        font-family: 'JetBrains Mono', Consolas, monospace; font-size: 0.76rem; font-weight: 600;
+        background: var(--cc-surface-2); color: var(--text-muted); border: 1px solid var(--cc-border);
+    }
+    .cc-credit-chip {
+        display: inline-flex; align-items: center; justify-content: center; min-width: 26px;
+        padding: 2px 7px; border-radius: 5px; font-size: 0.8rem; font-weight: 800;
+        font-family: 'JetBrains Mono', Consolas, monospace;
+        background: var(--cc-surface-2); color: var(--text-muted); border: 1px solid var(--cc-border);
+    }
+    .cc-credit-chip.grade-a { background: var(--cc-jade-bg); color: var(--cc-jade); border-color: var(--cc-jade-bd); }
+    .cc-credit-chip.grade-b { background: var(--cc-brass-bg); color: var(--cc-brass); border-color: var(--cc-brass-bd); }
+    .cc-credit-chip.grade-c { background: rgba(100, 116, 139, 0.12); color: var(--text-muted); border-color: var(--cc-border); }
+
+    .cc-short-pill {
+        display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 6px;
+        font-size: 0.84rem; font-weight: 700; white-space: nowrap;
+        background: var(--cc-jade-bg); color: var(--cc-jade); border: 1px solid var(--cc-jade-bd);
+    }
+    .cc-badge {
+        display: inline-flex; align-items: center; gap: 3px; padding: 2px 9px; border-radius: 999px;
+        font-size: 0.8rem; font-weight: 700; white-space: nowrap; transition: all 0.12s ease;
+    }
+    .cc-badge.pi { background: rgba(15, 36, 71, 0.10); color: #0f2447; border: 1px solid rgba(15, 36, 71, 0.28); }
+    .cc-badge.pi-off { background: transparent; color: var(--text-muted); border: 1px dashed var(--cc-border-strong); font-weight: 500; }
+    .cc-badge.pi-off:hover { border-color: var(--cc-ink); color: var(--cc-ink); }
+    .cc-badge.key { background: var(--cc-brass-bg); color: var(--cc-brass); border: 1px solid var(--cc-brass-bd); }
+    .cc-badge.opt-on { background: var(--cc-jade-bg); color: var(--cc-jade); border: 1px solid var(--cc-jade-bd); }
+    .cc-badge.opt-off { background: rgba(148, 163, 184, 0.14); color: var(--text-muted); border: 1px solid transparent; }
+    .cc-badge.lang {
+        font-family: 'JetBrains Mono', Consolas, monospace; font-size: 0.78rem; letter-spacing: 0.03em;
+        background: var(--cc-surface-2); color: var(--text-main); border: 1px solid var(--cc-border);
+    }
+    [data-theme="dark"] .cc-badge.pi { background: rgba(59, 130, 246, 0.18); color: #93c5fd; border-color: rgba(59, 130, 246, 0.36); }
+    .cc-toggle-btn { cursor: pointer; background: none; padding: 0; border: none; }
+    .cc-row-act-btn {
+        height: 28px; padding: 0 9px; border-radius: 6px; font-size: 0.82rem; font-weight: 600;
+        border: 1px solid var(--cc-border); background: var(--cc-surface); color: var(--text-main);
+        cursor: pointer; transition: all 0.12s ease;
+    }
+    .cc-row-act-btn:hover { border-color: var(--cc-ink); color: var(--cc-ink); background: var(--cc-surface-2); }
+    .cc-row-act-btn.del { color: #dc2626; border-color: transparent; background: transparent; }
+    .cc-row-act-btn.del:hover { background: rgba(220, 38, 38, 0.10); border-color: rgba(220, 38, 38, 0.28); }
+
+    .cc-pagination {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 0.6rem 0.95rem; border-top: 1px solid var(--cc-border);
+        background: var(--cc-surface-2); font-size: 0.88rem; color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+    }
+    #pageIndicator {
+        font-family: 'JetBrains Mono', Consolas, monospace; font-weight: 700; color: var(--text-main);
+        padding: 0 6px;
+    }
+
+    /* ===== 弹窗精修 ===== */
+    .cc-modal-bg {
+        display: none; position: fixed; inset: 0; z-index: 4000;
+        background: rgba(9, 16, 30, 0.54); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+        align-items: center; justify-content: center; padding: 16px;
+    }
+    /* AI 批量匹配大弹窗关闭全屏实时模糊，防止长表格增量渲染时拖慢 GPU/主线程 */
+    #aiEnrichModal.cc-modal-bg {
+        backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(9, 16, 30, 0.64);
+    }
+    .cc-modal-bg.open { display: flex; }
+    .cc-modal {
+        background: var(--cc-surface); color: var(--text-main);
+        border: 1px solid var(--cc-border); border-radius: 14px;
+        box-shadow: 0 24px 60px rgba(6, 12, 26, 0.36);
+        width: 100%; max-width: 740px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;
+        animation: ccModalIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .cc-modal.wide { max-width: 1120px; }
+    .cc-modal-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        padding: 13px 18px; border-bottom: 1px solid var(--cc-border);
+        background: var(--cc-surface-2);
+    }
+    .cc-modal-head h3 {
+        margin: 0; font-size: 1.08rem; font-weight: 800; color: var(--text-main);
+        display: inline-flex; align-items: center; gap: 8px; letter-spacing: -0.01em;
+    }
+    .cc-modal-body { padding: 16px 18px; overflow-y: auto; flex: 1; }
+    .cc-modal-foot {
+        display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+        padding: 11px 18px; border-top: 1px solid var(--cc-border); background: var(--cc-surface-2);
+    }
+    .cc-section-eyebrow {
+        grid-column: 1 / -1; display: flex; align-items: center; gap: 8px;
+        font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+        color: var(--text-muted); margin-top: 4px;
+    }
+    .cc-section-eyebrow::after { content: ""; flex: 1; height: 1px; background: var(--cc-border); }
+
+    .cc-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 15px; }
+    .cc-field label { display: block; font-size: 0.84rem; color: var(--text-muted); margin-bottom: 4px; font-weight: 600; }
+    .cc-field input, .cc-field select, .cc-field textarea {
+        width: 100%; box-sizing: border-box; padding: 7px 10px; font-size: 0.9rem;
+        border: 1px solid var(--cc-border); border-radius: 7px;
+        background: var(--cc-surface-2); color: var(--text-main);
+        transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .cc-field input:focus, .cc-field select:focus, .cc-field textarea:focus {
+        outline: none; border-color: var(--cc-ink); box-shadow: 0 0 0 2.5px rgba(15, 36, 71, 0.12);
+        background: var(--cc-surface);
+    }
+    .cc-var-chip {
+        display: inline-flex; padding: 3px 9px; border-radius: 6px; font-size: 0.82rem; font-weight: 700;
+        border: 1px solid var(--cc-border); background: var(--cc-surface-2); color: var(--cc-ink); cursor: pointer;
+        transition: all 0.12s ease;
+    }
+    .cc-var-chip:hover { background: var(--cc-jade-bg); border-color: var(--cc-jade-bd); color: var(--cc-jade); }
+    .cc-preview-box {
+        border: 1px solid var(--cc-border); border-radius: 8px; background: #ffffff; color: #0f172a;
+        padding: 12px 14px; min-height: 180px; max-height: 360px; overflow-y: auto; line-height: 1.6;
+    }
+    .cc-ai-chip {
+        display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+        border: 1px solid var(--cc-border); border-radius: 999px; font-size: 0.86rem; font-weight: 600;
+        cursor: pointer; background: var(--cc-surface-2); color: var(--text-muted);
+        transition: all 0.12s ease;
+    }
+    .cc-ai-chip:has(input:checked) {
+        background: var(--cc-jade-bg); border-color: var(--cc-jade-bd); color: var(--cc-jade);
+    }
+    .cc-mode-tabs {
+        display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px;
+        background: var(--cc-surface-2); border: 1px solid var(--cc-border);
+    }
+    .cc-mode-tab {
+        height: 32px; padding: 0 14px; border: none; border-radius: 7px; cursor: pointer;
+        background: transparent; color: var(--text-muted); font-size: 0.87rem; font-weight: 700;
+        display: inline-flex; align-items: center; gap: 6px; transition: all 0.14s ease;
+    }
+    .cc-mode-tab:hover { color: var(--text-main); }
+    .cc-mode-tab.active {
+        background: var(--cc-ink); color: #ffffff; box-shadow: 0 2px 8px rgba(15, 36, 71, 0.22);
+    }
+    .cc-mode-tab.active.fast {
+        background: #0f766e; color: #ffffff; box-shadow: 0 2px 8px rgba(15, 118, 110, 0.24);
+    }
+
+    /* 轻量 Toast */
+    .cc-toast {
+        position: fixed; right: 20px; bottom: 22px; z-index: 5000;
+        padding: 8px 14px; border-radius: 9px; font-size: 0.79rem; font-weight: 600;
+        background: #0f2447; color: #f8fafc; border: 1px solid rgba(212, 154, 42, 0.45);
+        box-shadow: 0 10px 28px rgba(7, 15, 32, 0.35);
+        opacity: 0; transform: translateY(10px); pointer-events: none;
+        transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+    .cc-toast.show { opacity: 1; transform: translateY(0); }
+
+    /* 表格行右键菜单 */
+    .cc-ctx-menu {
+        position: fixed; z-index: 4600; display: none; flex-direction: column;
+        min-width: 196px; padding: 5px; border-radius: 10px;
+        background: var(--cc-surface); color: var(--text-main);
+        border: 1px solid var(--cc-border-strong);
+        box-shadow: 0 16px 38px rgba(7, 15, 32, 0.28), 0 2px 6px rgba(7, 15, 32, 0.1);
+        font-size: 0.85rem;
+    }
+    .cc-ctx-head {
+        padding: 5px 10px 6px; font-size: 0.76rem; font-weight: 700; color: var(--text-muted);
+        border-bottom: 1px solid var(--cc-border); margin-bottom: 4px;
+        display: flex; align-items: center; justify-content: space-between;
+    }
+    .cc-ctx-item {
+        display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+        padding: 7px 10px; border: none; border-radius: 6px; background: transparent;
+        color: var(--text-main); font-size: 0.85rem; font-weight: 600; cursor: pointer;
+        transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .cc-ctx-item svg { width: 15px; height: 15px; flex-shrink: 0; opacity: 0.85; }
+    .cc-ctx-item:hover { background: var(--cc-surface-2); color: var(--cc-ink); }
+    .cc-ctx-item.ai { color: var(--cc-jade); }
+    .cc-ctx-item.ai:hover { background: var(--cc-jade-bg); color: var(--cc-jade); }
+    .cc-ctx-item.danger { color: #dc2626; }
+    .cc-ctx-item.danger:hover { background: rgba(220, 38, 38, 0.11); color: #dc2626; }
+    .cc-ctx-sep { height: 1px; background: var(--cc-border); margin: 4px 6px; }
+</style>
+
+<!-- 第1行：标题 + 4项统计同排 -->
+<div class="cc-masthead">
+    <div class="cc-brand-block">
+        <div class="cc-brand-emblem" aria-hidden="true">
+            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+        </div>
+        <div class="cc-title-stack">
+            <span class="cc-eyebrow">Client Directory · Email Registry</span>
+            <h1 class="cc-title">
+                客户联系人
+                <span class="cc-title-sub">客户邮箱库 · PI 唯一收件人 &amp; 称呼体系</span>
+            </h1>
+        </div>
+    </div>
+
+    <!-- 可点击 KPI 统计块（联动筛选） -->
+    <div class="cc-kpi-grid">
+        <button type="button" class="cc-kpi-card" id="kpiCardAll" onclick="applyKpiFilter('all')" title="点击查看全部联系人">
+            <div class="cc-kpi-icon">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
+            </div>
+            <div class="cc-kpi-meta">
+                <span class="cc-kpi-label">全部</span>
+                <span class="cc-kpi-val" id="statTotal">0</span>
+            </div>
+        </button>
+        <button type="button" class="cc-kpi-card kpi-gold" id="kpiCardKey" onclick="applyKpiFilter('key')" title="点击仅筛选重点联系人">
+            <div class="cc-kpi-icon">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/></svg>
+            </div>
+            <div class="cc-kpi-meta">
+                <span class="cc-kpi-label">重点</span>
+                <span class="cc-kpi-val" id="statKey">0</span>
+            </div>
+        </button>
+        <button type="button" class="cc-kpi-card kpi-navy" id="kpiCardPi" onclick="applyKpiFilter('pi')" title="点击仅筛选唯一 PI/CI 收件人">
+            <div class="cc-kpi-icon">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z"/></svg>
+            </div>
+            <div class="cc-kpi-meta">
+                <span class="cc-kpi-label">PI收件人</span>
+                <span class="cc-kpi-val" id="statPi">0</span>
+            </div>
+        </button>
+        <button type="button" class="cc-kpi-card kpi-jade" id="kpiCardSendable" onclick="applyKpiFilter('sendable')" title="点击仅筛选允许发信的联系人">
+            <div class="cc-kpi-icon">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5"/></svg>
+            </div>
+            <div class="cc-kpi-meta">
+                <span class="cc-kpi-label">允许发信</span>
+                <span class="cc-kpi-val" id="statSendable">0</span>
+            </div>
+        </button>
+    </div>
+</div>
+
+<!-- 第2行：筛选控件 + 操作按钮 同在一行 -->
+<div class="cc-filters">
+    <div class="cc-search-wrap" id="searchWrap">
+        <svg class="cc-search-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+        <input type="text" id="fltSearch" placeholder="搜姓名/简称/英文/邮箱/客户" oninput="debouncedLoadContacts()" onkeydown="if(event.key==='Enter'){clearTimeout(searchTimer);ccPage=1;loadContacts();}">
+        <button type="button" class="cc-search-clear" onclick="document.getElementById('fltSearch').value='';ccPage=1;loadContacts();" title="清除关键词">&times;</button>
+    </div>
+    <select id="fltCli" onchange="ccPage=1;loadContacts();" title="按客户公司筛选">
+        <option value="">全部客户</option>
+        {% for c in cli_list %}
+        <option value="{{ c.cli_id }}" {% if init_cli_id == c.cli_id %}selected{% endif %}>{{ c.cli_id }} · {{ c.cli_name }}</option>
+        {% endfor %}
+    </select>
+    <select id="fltRegion" onchange="ccPage=1;loadContacts();" title="按客户所属地区筛选">
+        <option value="">地区(全)</option>
+        {% for r in region_options %}
+        <option value="{{ r }}">{{ r }}</option>
+        {% endfor %}
+    </select>
+    <select id="fltCredit" onchange="ccPage=1;loadContacts();" title="按公司信用等级筛选">
+        <option value="">信用(全)</option>
+        {% for cr in credit_options %}
+        <option value="{{ cr }}">{{ cr }}级</option>
+        {% endfor %}
+    </select>
+    <select id="fltKey" onchange="ccPage=1;loadContacts();" title="按重点状态筛选">
+        <option value="">重点(全)</option>
+        <option value="1">仅重点 ★</option>
+        <option value="0">仅普通</option>
+    </select>
+    <select id="fltPi" onchange="ccPage=1;loadContacts();" title="按 PI 收件人筛选">
+        <option value="">PI(全)</option>
+        <option value="1">仅 PI</option>
+        <option value="0">非 PI</option>
+    </select>
+    <select id="fltLang" onchange="ccPage=1;loadContacts();" title="按语种筛选">
+        <option value="">语种(全)</option>
+        <option value="KR">KR 韩语</option>
+        <option value="EN">EN 英语</option>
+        <option value="ZH">ZH 中文</option>
+        <option value="JP">JP 日语</option>
+    </select>
+    <select id="fltOptIn" onchange="ccPage=1;loadContacts();" title="按发信开关筛选">
+        <option value="">发信(全)</option>
+        <option value="1">允许发信</option>
+        <option value="0">已关闭</option>
+    </select>
+    <select id="fltStatus" onchange="ccPage=1;loadContacts();" title="按状态筛选">
+        <option value="">状态(全)</option>
+        <option value="active">有效</option>
+        <option value="inactive">停用</option>
+        <option value="bounced">退信</option>
+    </select>
+    <select id="fltPageSize" onchange="changePageSize(this.value)" title="每页显示条数">
+        <option value="20">20/页</option>
+        <option value="50" selected>50/页</option>
+        <option value="100">100/页</option>
+        <option value="200">200/页</option>
+    </select>
+    <button type="button" class="cc-btn" onclick="resetFilters()">重置</button>
+
+    <div class="cc-actions">
+        <div class="cc-seg-group" role="group" aria-label="智能数据工具">
+            <button type="button" class="cc-btn ai-trigger" onclick="openAiEnrichModal()" title="使用 AI 提取或极速修复姓名、英文名、专属称呼、专属简称等字段">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+                AI匹配
+            </button>
+            <span class="cc-seg-divider"></span>
+            <button type="button" class="cc-btn" onclick="openInboxScanModal()" title="扫描收件箱与已发送的收件人/发件人/CC，筛选客户公司邮箱">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+                扫描
+            </button>
+            <span class="cc-seg-divider"></span>
+            <button type="button" class="cc-btn" onclick="syncFromCliTable()" title="把客户表 uni_cli 中现有的邮箱与发送邮箱同步到联系人表">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+                同步
+            </button>
+        </div>
+        <button type="button" class="cc-btn warn" onclick="openSendModal()" title="向已勾选的联系人按动态模板生成草稿或创建限速发送任务">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"/></svg>
+            发信
+        </button>
+        <a href="/api/cli-contacts/export" class="cc-btn" title="全量导出全部客户联系人的所有字段为 Excel">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+            导出
+        </a>
+        <button type="button" class="cc-btn primary" onclick="openContactModal()">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+            新增
+        </button>
+    </div>
+</div>
+
+<!-- 底部悬浮批量操作坞 -->
+<div class="cc-batch-bar" id="batchBar">
+    <span class="cc-batch-count-badge">已勾选 <b id="batchCount">0</b> 位</span>
+    <div style="display:flex;gap:5px;flex-wrap:nowrap;align-items:center;">
+        <button type="button" class="cc-btn dock-ai" onclick="openAiEnrichModal()">AI 匹配选中</button>
+        <button type="button" class="cc-btn dock-send" onclick="openSendModal()">重点发信</button>
+        <button type="button" class="cc-btn" onclick="runBatch('mark_key')">标为重点</button>
+        <button type="button" class="cc-btn" onclick="runBatch('unmark_key')">取消重点</button>
+        <button type="button" class="cc-btn" onclick="runBatch('opt_in')">允许发信</button>
+        <button type="button" class="cc-btn" onclick="runBatch('opt_out')">关闭发信</button>
+        <button type="button" class="cc-btn danger" onclick="runBatch('delete')">删除</button>
+    </div>
+</div>
+
+<!-- 联系人主表 -->
+<div class="cc-card">
+    <div class="cc-table-wrap">
+        <table class="cc-table data-table" id="cliContactsTable">
+            <thead>
+                <tr>
+                    <th class="col-sticky-chk"><input type="checkbox" id="chkAllContacts" onclick="toggleAllContacts(this)"></th>
+                    <th class="col-sticky-id" title="客户联系人邮件编码记录ID（uni_cli_contact.id）">ID</th>
+                    <th class="col-sticky-cli">客户公司</th>
+                    <th title="同步自客户表，只读不可编辑">公司英文名</th>
+                    <th title="同步自客户表，只读不可编辑">所属区域</th>
+                    <th style="text-align:center;" title="同步自客户表，只读不可编辑">信用</th>
+                    <th>姓名</th>
+                    <th>英文名</th>
+                    <th>专属称呼</th>
+                    <th>专属简称</th>
+                    <th>邮箱地址</th>
+                    <th>职位 / 部门 / 角色</th>
+                    <th>语种</th>
+                    <th style="text-align:center;">重点</th>
+                    <th style="text-align:center;" title="每家客户公司只能有唯一一个 PI 收件人">PI收件人(唯一)</th>
+                    <th style="text-align:center;">发信</th>
+                    <th>往来 / 角色</th>
+                </tr>
+            </thead>
+            <tbody id="contactsTbody">
+                <tr><td colspan="17" style="text-align:center;padding:28px;color:var(--text-muted);">加载中...</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="cc-pagination">
+        <span id="pageSummary">共 0 条</span>
+        <div style="display:flex;gap:6px;align-items:center;">
+            <button type="button" class="cc-btn" id="btnPrevPage" onclick="changePage(-1)">上一页</button>
+            <span id="pageIndicator">1 / 1</span>
+            <button type="button" class="cc-btn" id="btnNextPage" onclick="changePage(1)">下一页</button>
+        </div>
+    </div>
+</div>
+
+<!-- 弹窗 1：新增 / 编辑联系人 -->
+<div class="cc-modal-bg" id="contactModal">
+    <div class="cc-modal">
+        <div class="cc-modal-head">
+            <h3 id="contactModalTitle">新增客户联系人</h3>
+            <button type="button" class="cc-btn" onclick="closeModal('contactModal')">关闭</button>
+        </div>
+        <div class="cc-modal-body">
+            <input type="hidden" id="editContactId" value="">
+            <div class="cc-form-grid">
+                <div class="cc-section-eyebrow">客户归属</div>
+                <div class="cc-field">
+                    <label>所属客户公司 *</label>
+                    <select id="fCliId" onchange="syncReadonlyCliFields()">
+                        <option value="">-- 请选择客户 --</option>
+                        {% for c in cli_list %}
+                        <option value="{{ c.cli_id }}">{{ c.cli_id }} · {{ c.cli_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="cc-field">
+                    <label>邮箱地址 *</label>
+                    <input type="email" id="fEmail" placeholder="name@company.com">
+                </div>
+                <div class="cc-field" style="grid-column: 1 / -1; display:grid; grid-template-columns: 2fr 1fr 0.8fr; gap: 10px; padding: 9px 11px; border: 1px dashed var(--cc-border-strong); border-radius: 9px; background: var(--cc-surface-2);">
+                    <div class="cc-field">
+                        <label>公司英文名（客户表只读）</label>
+                        <input type="text" id="fCliNameEnRo" readonly disabled style="opacity:0.75;cursor:not-allowed;" placeholder="-">
+                    </div>
+                    <div class="cc-field">
+                        <label>所属区域（客户表只读）</label>
+                        <input type="text" id="fCliRegionRo" readonly disabled style="opacity:0.75;cursor:not-allowed;" placeholder="-">
+                    </div>
+                    <div class="cc-field">
+                        <label>信用等级（客户表只读）</label>
+                        <input type="text" id="fCliCreditRo" readonly disabled style="opacity:0.75;cursor:not-allowed;text-align:center;font-weight:700;" placeholder="-">
+                    </div>
+                </div>
+                <div class="cc-section-eyebrow">身份与称呼体系</div>
+                <div class="cc-field">
+                    <label>姓名</label>
+                    <input type="text" id="fContactName" placeholder="不限语言，如：김동현 / Donghyun Kim / 张伟">
+                </div>
+                <div class="cc-field">
+                    <label>英文名（PI/CI 单据优先使用）</label>
+                    <input type="text" id="fNameEn" placeholder="如：Donghyun Kim">
+                </div>
+                <div class="cc-field">
+                    <label>专属称呼（用于模板 {称呼}）</label>
+                    <input type="text" id="fSalutation" placeholder="如：김동현 과장님 / Mr. Kim（留空自动兜底）">
+                </div>
+                <div class="cc-field">
+                    <label>专属简称（用于模板 %# / {简称}）</label>
+                    <input type="text" id="fSalutationShort" placeholder="如：김과장님 / 박대표님 / 张经理">
+                </div>
+                <div class="cc-section-eyebrow">职位角色与发信风控</div>
+                <div class="cc-field">
+                    <label>职位 / 头衔（用于模板 {职位}）</label>
+                    <input type="text" id="fPosition" placeholder="如：과장 / Purchasing Manager">
+                </div>
+                <div class="cc-field">
+                    <label>部门（用于模板 {部门}）</label>
+                    <input type="text" id="fDepartment" placeholder="如：자재팀 / 采购部 / 品质部">
+                </div>
+                <div class="cc-field">
+                    <label>电话</label>
+                    <input type="text" id="fPhone" placeholder="直线 / 手机">
+                </div>
+                <div class="cc-field">
+                    <label>业务角色标签</label>
+                    <input type="text" id="fRoleTag" placeholder="如：采购,决策人 / 品质 / 研发 / 财务">
+                </div>
+                <div class="cc-field">
+                    <label>常用邮件语种</label>
+                    <select id="fLang">
+                        <option value="KR">KR（韩语）</option>
+                        <option value="EN">EN（英语）</option>
+                        <option value="ZH">ZH（中文）</option>
+                        <option value="JP">JP（日语）</option>
+                    </select>
+                </div>
+                <div class="cc-field">
+                    <label>联系人状态</label>
+                    <select id="fStatus">
+                        <option value="active">有效 (active)</option>
+                        <option value="inactive">离职/停用 (inactive)</option>
+                        <option value="bounced">退信失效 (bounced)</option>
+                    </select>
+                </div>
+                <div class="cc-field" style="display:flex;flex-direction:column;justify-content:center;gap:6px;padding-top:14px;">
+                    <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;color:var(--text-main);">
+                        <input type="checkbox" id="fIsPi" style="width:auto;"> <b>设为 PI/CI 收件人</b>（每家客户公司唯一）
+                    </label>
+                    <div style="display:flex;gap:14px;flex-wrap:wrap;">
+                        <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;color:var(--text-main);">
+                            <input type="checkbox" id="fIsKey" style="width:auto;"> ⭐ 重点联系人
+                        </label>
+                        <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;color:var(--text-main);">
+                            <input type="checkbox" id="fMailOptIn" checked style="width:auto;"> 允许重点/模板发信
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="cc-field" style="margin-top:10px;">
+                <label>备注（关注物料/品牌/沟通偏好）</label>
+                <textarea id="fRemark" rows="2" placeholder="可选备注..."></textarea>
+            </div>
+        </div>
+        <div class="cc-modal-foot">
+            <button type="button" class="cc-btn" onclick="closeModal('contactModal')">取消</button>
+            <button type="button" class="cc-btn primary" onclick="saveContact(false)">保存联系人</button>
+        </div>
+    </div>
+</div>
+
+<!-- 弹窗 2：从收件箱扫描提取客户邮件 -->
+<div class="cc-modal-bg" id="scanModal">
+    <div class="cc-modal wide">
+        <div class="cc-modal-head">
+            <h3>🔍 从收件箱 / 已发送（收件人 &amp; CC）扫描客户邮箱</h3>
+            <button type="button" class="cc-btn" onclick="closeModal('scanModal')">关闭</button>
+        </div>
+        <div class="cc-modal-body">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+                <select id="scanCliFilter" style="width:auto !important;max-width:200px;height:30px;padding:0 1.5rem 0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg-main);color:var(--text-main);">
+                    <option value="">全部客户公司</option>
+                    {% for c in cli_list %}
+                    <option value="{{ c.cli_id }}">{{ c.cli_id }} · {{ c.cli_name }}</option>
+                    {% endfor %}
+                </select>
+                <label style="font-size:0.8rem;display:inline-flex;align-items:center;gap:4px;">
+                    <input type="checkbox" id="scanOnlyNew" checked onchange="renderScanResults()"> 仅显示尚未入库的新邮箱
+                </label>
+                <label style="font-size:0.8rem;display:inline-flex;align-items:center;gap:4px;">
+                    <input type="checkbox" id="scanIncludeSent" checked> 同时扫描已发送
+                </label>
+                <button type="button" class="cc-btn primary" id="btnRunScan" onclick="runInboxScan()">重新扫描</button>
+                <span id="scanSummary" style="font-size:0.78rem;color:var(--text-muted);margin-left:auto;"></span>
+            </div>
+            <div class="cc-table-wrap" style="max-height:54vh;overflow-y:auto;border:1px solid var(--border);border-radius:8px;">
+                <table class="cc-table">
+                    <thead>
+                        <tr>
+                            <th style="width:32px;text-align:center;"><input type="checkbox" id="chkScanAll" onclick="toggleScanAll(this)"></th>
+                            <th>邮箱地址</th>
+                            <th>归属客户公司</th>
+                            <th>识别姓名</th>
+                            <th>英文名</th>
+                            <th>职位</th>
+                            <th>匹配方式 / 出现位置</th>
+                            <th>往来数</th>
+                            <th style="text-align:center;">重点⭐</th>
+                        </tr>
+                    </thead>
+                    <tbody id="scanTbody">
+                        <tr><td colspan="9" style="text-align:center;padding:24px;color:var(--text-muted);">点击「重新扫描」开始提取...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="cc-modal-foot">
+            <span id="scanSelectedHint" style="margin-right:auto;font-size:0.8rem;color:var(--text-muted);">已选 0 条</span>
+            <button type="button" class="cc-btn" onclick="closeModal('scanModal')">关闭</button>
+            <button type="button" class="cc-btn primary" id="btnImportScanned" onclick="importSelectedScanned()">批量入库选中的邮箱</button>
+        </div>
+    </div>
+</div>
+
+<!-- 弹窗 3：向选中重点联系人动态模板发信（草稿 / 限速任务） -->
+<div class="cc-modal-bg" id="sendModal">
+    <div class="cc-modal wide">
+        <div class="cc-modal-head">
+            <h3>✉️ 重点客户动态模板发信（已选 <span id="sendTargetCount">0</span> 位联系人）</h3>
+            <button type="button" class="cc-btn" onclick="closeModal('sendModal')">关闭</button>
+        </div>
+        <div class="cc-modal-body" style="display:grid;grid-template-columns:1.15fr 0.85fr;gap:14px;">
+            <div style="display:flex;flex-direction:column;gap:8px;min-width:0;">
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <select id="sendTemplateSelect" style="flex:1;min-width:180px;height:30px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg-main);color:var(--text-main);">
+                        <option value="">-- 从已有邮件模板加载 --</option>
+                        {% for t in email_templates %}
+                        <option value="{{ t.template_id }}">{{ t.template_name }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="button" class="cc-btn" onclick="applySelectedTemplate()">载入模板</button>
+                    <button type="button" class="cc-btn" id="sendHtmlModeBtn" onclick="toggleSendHtmlMode()">&lt;/&gt; HTML</button>
+                </div>
+
+                <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;font-size:0.75rem;color:var(--text-muted);">
+                    <span>动态变量（点击插入）：</span>
+                    <button type="button" class="cc-var-chip" onclick="insertSendVar('@#')" title="公司名简写">@# (公司)</button>
+                    <button type="button" class="cc-var-chip" onclick="insertSendVar('%#')" title="专属简称简写">%# (简称)</button>
+                    <button type="button" class="cc-var-chip" onclick="insertSendVar('{公司名}')">{公司名}</button>
+                    <button type="button" class="cc-var-chip" onclick="insertSendVar('{公司全称}')">{公司全称}</button>
+                    <button type="button" class="cc-var-chip" onclick="insertSendVar('{称呼}')">{称呼}</button>
+                    <button type="button" class="cc-var-chip" onclick="insertSendVar('{简称}')">{简称}</button>
+                    <button type="button" class="cc-var-chip" onclick="insertSendVar('{姓名}')">{姓名}</button>
+                    <button type="button" class="cc-var-chip" onclick="insertSendVar('{英文名}')">{英文名}</button>
+                    <button type="button" class="cc-var-chip" onclick="insertSendVar('{职位}')">{职位}</button>
+                    <button type="button" class="cc-var-chip" onclick="insertSendVar('{部门}')">{部门}</button>
+                </div>
+
+                <div class="cc-field">
+                    <label>邮件标题（支持动态变量）*</label>
+                    <input type="text" id="sendSubject" placeholder="如：[{公司名}] {称呼}，最新现货库存与优势物料推荐" onfocus="lastSendFocus='subject'" oninput="debouncedRefreshSendPreview()">
+                </div>
+
+                <div class="cc-field" style="flex:1;display:flex;flex-direction:column;">
+                    <label>邮件正文（支持富文本与 &lt;/&gt; HTML 源码）*</label>
+                    <div id="sendBodyVisual" contenteditable="true" onfocus="lastSendFocus='body'" oninput="debouncedRefreshSendPreview()" style="min-height:210px;max-height:310px;overflow-y:auto;padding:10px;border:1px solid var(--border);border-radius:6px;background:#ffffff;color:#0f172a;line-height:1.6;outline:none;"></div>
+                    <textarea id="sendBodyHtml" spellcheck="false" onfocus="lastSendFocus='body'" oninput="debouncedRefreshSendPreview()" placeholder="粘贴完整 HTML 代码（支持 {公司名}、{称呼}、{英文名}、{职位} 等动态变量）..." style="display:none;min-height:210px;max-height:310px;font-family:Consolas,monospace;font-size:12px;line-height:1.55;"></textarea>
+                </div>
+
+                <div style="padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-main);display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <div class="cc-field">
+                        <label>任务名称（仅创建群发任务时必填）</label>
+                        <input type="text" id="sendTaskName" placeholder="如：重点客户12月优势物料推送">
+                    </div>
+                    <div class="cc-field">
+                        <label>发件人账号（仅群发任务使用）</label>
+                        <select id="sendAccountId">
+                            <option value="">-- 选择发件账号 --</option>
+                            {% for a in email_accounts %}
+                            <option value="{{ a.account_id }}">{{ a.email }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：实时逐人预览 -->
+            <div style="display:flex;flex-direction:column;gap:8px;min-width:0;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                    <b style="font-size:0.84rem;">真实替换效果预览</b>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        <select id="previewContactSelect" onchange="renderSelectedPreview()" style="width:auto !important;height:28px;max-width:210px;font-size:0.76rem;border:1px solid var(--border);border-radius:6px;background:var(--bg-main);color:var(--text-main);"></select>
+                        <button type="button" class="cc-btn" style="height:28px;padding:0 8px;" onclick="refreshSendPreview()">刷新预览</button>
+                    </div>
+                </div>
+                <div style="font-size:0.78rem;padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg-main);">
+                    <div><span style="color:var(--text-muted);">收件人：</span><b id="prevTo">-</b></div>
+                    <div style="margin-top:3px;"><span style="color:var(--text-muted);">主　题：</span><b id="prevSubject">-</b></div>
+                </div>
+                <div id="prevBodyHtml" class="cc-preview-box">输入标题与内容后自动预览替换效果...</div>
+                <div style="font-size:0.74rem;color:var(--text-muted);line-height:1.5;">
+                    • <b>生成邮件草稿</b>：为每位联系人分别生成一封独立草稿存入「邮件中心 → 草稿箱」，适合高价值 VIP 人工确认后逐封发送。<br>
+                    • <b>创建限速任务</b>：自动把每人替换好的 HTML 放入「开发信任务管理」限速队列，支持查看进度与发送日志。
+                </div>
+            </div>
+        </div>
+        <div class="cc-modal-foot">
+            <button type="button" class="cc-btn" onclick="closeModal('sendModal')">取消</button>
+            <button type="button" class="cc-btn accent" id="btnCreateDrafts" onclick="submitCreateDrafts()">📝 一键生成邮件中心草稿</button>
+            <button type="button" class="cc-btn primary" id="btnCreateTask" onclick="submitCreateTask(false)">📋 创建限速任务（待启动）</button>
+            <button type="button" class="cc-btn warn" id="btnCreateTaskStart" onclick="submitCreateTask(true)">🚀 创建并立即发送</button>
+        </div>
+    </div>
+</div>
+
+<!-- 弹窗 4：AI 自动匹配联系人字段（可选模型 + 可选字段 + 先对比预览再写入） -->
+<div class="cc-modal-bg" id="aiEnrichModal">
+    <div class="cc-modal wide" style="max-width:1180px;">
+        <div class="cc-modal-head">
+            <h3>
+                <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color:var(--cc-jade);"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+                AI 智能提取与匹配联系人档案
+            </h3>
+            <button type="button" class="cc-btn" onclick="closeAiEnrichModal()">关闭</button>
+        </div>
+        <div class="cc-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+            <!-- 模式切换：全面邮件提取 vs 无邮件极速修复（姓名/英文名/专属简称） -->
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <div class="cc-mode-tabs" role="tablist">
+                    <button type="button" class="cc-mode-tab active" id="aiModeTabMail" onclick="setAiEnrichMode('mail')">
+                        从过往邮件全面提取
+                    </button>
+                    <button type="button" class="cc-mode-tab fast" id="aiModeTabIdentity" onclick="setAiEnrichMode('identity_only')">
+                        ⚡ 仅修复姓名 / 英文名 / 专属简称（不读邮件 · 极速批量）
+                    </button>
+                </div>
+                <span id="aiModeDesc" style="font-size:0.84rem;color:var(--text-muted);">读取过往邮件签名档与往来记录，全面补全联系人档案</span>
+            </div>
+
+            <!-- 配置行 1：模型 + 范围 + 覆盖策略 -->
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 12px;border:1px solid var(--cc-border);border-radius:10px;background:var(--cc-surface-2);">
+                <div style="display:inline-flex;align-items:center;gap:6px;">
+                    <span style="font-size:0.88rem;font-weight:700;white-space:nowrap;">AI 模型：</span>
+                    <select id="aiEnrichModel" style="width:auto !important;min-width:220px;height:33px;padding:0 1.6rem 0 9px;font-size:0.87rem;border:1px solid var(--cc-border);border-radius:7px;background:var(--cc-surface);color:var(--text-main);">
+                        {% if ai_models %}
+                            {% for m in ai_models %}
+                            <option value="{{ m.id }}" {% if m.is_default %}selected{% endif %}>{{ m.name }} · {{ m.provider_label }} ({{ m.model }})</option>
+                            {% endfor %}
+                        {% else %}
+                            <option value="">（未配置已启用 AI 模型，请先到系统设置启用）</option>
+                        {% endif %}
+                    </select>
+                </div>
+
+                <div id="aiScopeSelectedBox" style="display:none;font-size:0.88rem;padding:4px 10px;border-radius:7px;background:var(--cc-jade-bg);border:1px solid var(--cc-jade-bd);color:var(--cc-jade);font-weight:700;">
+                    匹配范围：已勾选的 <span id="aiScopeSelectedCnt">0</span> 位联系人
+                </div>
+                <div id="aiScopeAutoBox" style="display:inline-flex;align-items:center;gap:6px;font-size:0.88rem;">
+                    <span style="font-weight:700;">匹配范围：</span>
+                    <span style="color:var(--text-muted);">未勾选时自动挑选</span>
+                    <select id="aiAutoLimit" style="width:auto !important;height:32px;padding:0 1.5rem 0 9px;font-size:0.86rem;border:1px solid var(--cc-border);border-radius:7px;background:var(--cc-surface);color:var(--text-main);">
+                        <option value="0" selected>全部（全量，不限条数）</option>
+                        <option value="10">前 10 人（快速试跑）</option>
+                        <option value="30">前 30 人</option>
+                        <option value="50">前 50 人</option>
+                        <option value="100">前 100 人</option>
+                        <option value="200">前 200 人</option>
+                    </select>
+                </div>
+
+                <div style="margin-left:auto;display:inline-flex;align-items:center;gap:14px;flex-wrap:wrap;">
+                    <label style="display:inline-flex;align-items:center;gap:5px;font-size:0.87rem;cursor:pointer;font-weight:600;color:var(--cc-jade);white-space:nowrap;" title="全量匹配时推荐勾选：每匹配出一条立即写入数据库，绝不修改唯一 PI 收件人">
+                        <input type="checkbox" id="aiAutoSaveChk" style="width:auto;"> 边匹配边自动写入（全量推荐）
+                    </label>
+                    <label style="display:inline-flex;align-items:center;gap:5px;font-size:0.87rem;cursor:pointer;white-space:nowrap;" title="默认仅补充空白字段，保护你手动维护过的数据">
+                        <input type="checkbox" id="aiOverwriteChk" style="width:auto;"> 允许覆盖已有值（默认仅补空）
+                    </label>
+                </div>
+            </div>
+
+            <!-- 配置行 2：自由勾选需要匹配的字段 -->
+            <div style="padding:10px 12px;border:1px solid var(--cc-border);border-radius:10px;background:var(--cc-surface);">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                    <span style="font-size:0.88rem;font-weight:700;">勾选需要 AI 匹配的字段（绝不自动改动「唯一 PI 收件人」）：</span>
+                    <div style="display:flex;gap:6px;">
+                        <button type="button" class="cc-btn" style="height:27px;padding:0 9px;font-size:0.82rem;" onclick="toggleAiFieldsAll(true)">全选</button>
+                        <button type="button" class="cc-btn" style="height:27px;padding:0 9px;font-size:0.82rem;" onclick="toggleAiFieldsAll(false)">全不选</button>
+                    </div>
+                </div>
+                <div style="display:flex;gap:7px;flex-wrap:wrap;" id="aiFieldsWrap">
+                    {% for f in ai_enrich_fields %}
+                    <label class="cc-ai-chip" data-field-key="{{ f.key }}">
+                        <input type="checkbox" class="ai-field-chk" value="{{ f.key }}" {% if f.default %}checked{% endif %} style="width:auto;">
+                        <span>{{ f.label }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- 执行控制与进度条 -->
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <button type="button" class="cc-btn primary" id="btnStartAiEnrich" onclick="startAiEnrich()">▶ 开始 AI 提取匹配</button>
+                <button type="button" class="cc-btn danger" id="btnStopAiEnrich" style="display:none;" onclick="stopAiEnrich()">⏹ 停止</button>
+                <div style="flex:1;min-width:180px;height:10px;background:var(--cc-surface-2);border:1px solid var(--cc-border);border-radius:999px;overflow:hidden;">
+                    <div id="aiProgressBar" style="width:0%;height:100%;background:linear-gradient(90deg,#0f2447 0%,#0f766e 100%);transition:width 0.25s ease;"></div>
+                </div>
+                <span id="aiProgressText" style="font-size:0.86rem;color:var(--text-muted);white-space:nowrap;font-variant-numeric:tabular-nums;">待启动</span>
+            </div>
+
+            <!-- 对比预览表（原值 -> AI建议值，可微调后写入） -->
+            <div class="cc-table-wrap" style="max-height:46vh;overflow-y:auto;border:1px solid var(--border);border-radius:8px;">
+                <table class="cc-table" id="aiResultTable">
+                    <thead id="aiResultThead">
+                        <tr>
+                            <th style="width:32px;text-align:center;"><input type="checkbox" id="chkAiResAll" onclick="toggleAiResAll(this)"></th>
+                            <th>客户 / 邮箱</th>
+                            <th>状态</th>
+                            <th>匹配字段变动预览（可直接微调）</th>
+                            <th>AI 提取依据</th>
+                        </tr>
+                    </thead>
+                    <tbody id="aiResultTbody">
+                        <tr><td colspan="5" style="text-align:center;padding:26px;color:var(--text-muted);">选择模型与需要匹配的字段后，点击「开始 AI 提取匹配」预览结果，确认后再写入数据库</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="cc-modal-foot">
+            <span id="aiApplySummary" style="margin-right:auto;font-size:0.8rem;color:var(--text-muted);"></span>
+            <button type="button" class="cc-btn" onclick="closeAiEnrichModal()">关闭</button>
+            <button type="button" class="cc-btn primary" id="btnApplyAiEnrich" disabled onclick="applySelectedAiEnrich()">确认写入所选更新</button>
+        </div>
+    </div>
+</div>
+
+<div class="cc-toast" id="ccToast" role="status" aria-live="polite"></div>
+
+<!-- 表格行右键菜单（单选可编辑/删除，多选可批量删除及快捷操作） -->
+<div class="cc-ctx-menu" id="ccRowContextMenu" role="menu">
+    <div class="cc-ctx-head"><span id="ccCtxHead">已选 0 位联系人</span></div>
+    <button type="button" class="cc-ctx-item" id="ccCtxEditBtn" onclick="ctxEditContact()">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
+        <span>编辑联系人</span>
+    </button>
+    <button type="button" class="cc-ctx-item ai" onclick="hideCcCtxMenu(); openAiEnrichModal();">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+        <span id="ccCtxAiLabel">AI 自动匹配</span>
+    </button>
+    <button type="button" class="cc-ctx-item" onclick="hideCcCtxMenu(); openSendModal();">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"/></svg>
+        <span id="ccCtxSendLabel">重点发信</span>
+    </button>
+    <div class="cc-ctx-sep"></div>
+    <button type="button" class="cc-ctx-item" onclick="hideCcCtxMenu(); runBatch('mark_key');">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/></svg>
+        <span>标为重点</span>
+    </button>
+    <button type="button" class="cc-ctx-item" onclick="hideCcCtxMenu(); runBatch('unmark_key');">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>取消重点</span>
+    </button>
+    <div class="cc-ctx-sep"></div>
+    <button type="button" class="cc-ctx-item danger" onclick="ctxDeleteContacts()">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+        <span id="ccCtxDeleteLabel">删除联系人</span>
+    </button>
+</div>
+
+<script>
+const CLI_OPTIONS = {{ cli_list | tojson }};
+let ccPage = 1;
+let ccPageSize = (function() {
+    try {
+        const saved = parseInt(localStorage.getItem('cli_contacts_page_size') || '50', 10);
+        return [20, 50, 100, 200].includes(saved) ? saved : 50;
+    } catch (_) { return 50; }
+})();
+
+function changePageSize(val) {
+    const n = parseInt(val, 10) || 50;
+    ccPageSize = n;
+    try { localStorage.setItem('cli_contacts_page_size', String(n)); } catch (_) {}
+    ccPage = 1;
+    loadContacts();
+}
+let ccTotal = 0;
+let ccItems = [];
+let scanItems = [];
+let sendHtmlMode = false;
+let lastSendFocus = 'body';
+let previewList = [];
+let previewTimer = null;
+let searchTimer = null;
+
+function debouncedLoadContacts() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+        ccPage = 1;
+        loadContacts();
+    }, 250);
+}
+
+function esc(s) {
+    return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+
+function getSelectedContactIds() {
+    return Array.from(document.querySelectorAll('.cc-row-chk:checked')).map(cb => Number(cb.value)).filter(Boolean);
+}
+
+let lastContactCheckbox = null;
+let shouldClearContactSelection = false;
+
+function syncSelectAllContacts() {
+    const sa = document.getElementById('chkAllContacts');
+    const cbs = Array.from(document.querySelectorAll('#cliContactsTable .cc-row-chk'));
+    const checkedCount = cbs.filter(cb => cb.checked).length;
+    if (sa) {
+        sa.checked = cbs.length > 0 && checkedCount === cbs.length;
+        sa.indeterminate = checkedCount > 0 && checkedCount < cbs.length;
+    }
+    return checkedCount;
+}
+
+function syncBatchBar() {
+    const checkboxes = document.querySelectorAll('#cliContactsTable .cc-row-chk');
+    let cnt = 0;
+    checkboxes.forEach(cb => {
+        const tr = cb.closest('tr');
+        if (tr) tr.classList.toggle('is-selected', cb.checked);
+        if (cb.checked) cnt++;
+    });
+    syncSelectAllContacts();
+    const bar = document.getElementById('batchBar');
+    document.getElementById('batchCount').textContent = cnt;
+    bar.classList.toggle('show', cnt > 0);
+}
+
+let ccToastTimer = null;
+function showCcToast(msg) {
+    const el = document.getElementById('ccToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(ccToastTimer);
+    ccToastTimer = setTimeout(() => el.classList.remove('show'), 1900);
+}
+
+async function copyContactEmail(email) {
+    if (!email) return;
+    try {
+        await navigator.clipboard.writeText(email);
+        showCcToast(`已复制邮箱：${email}`);
+    } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = email;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showCcToast(`已复制邮箱：${email}`);
+    }
+}
+
+function applyKpiFilter(mode) {
+    const fltKey = document.getElementById('fltKey');
+    const fltPi = document.getElementById('fltPi');
+    const fltOptIn = document.getElementById('fltOptIn');
+    if (mode === 'all') {
+        fltKey.value = ''; fltPi.value = ''; fltOptIn.value = '';
+    } else if (mode === 'key') {
+        const next = fltKey.value === '1' ? '' : '1';
+        fltKey.value = next; fltPi.value = ''; fltOptIn.value = '';
+    } else if (mode === 'pi') {
+        const next = fltPi.value === '1' ? '' : '1';
+        fltPi.value = next; fltKey.value = ''; fltOptIn.value = '';
+    } else if (mode === 'sendable') {
+        const next = fltOptIn.value === '1' ? '' : '1';
+        fltOptIn.value = next; fltKey.value = ''; fltPi.value = '';
+    }
+    ccPage = 1;
+    loadContacts();
+}
+
+function syncFilterHighlights() {
+    const ids = ['fltCli','fltRegion','fltCredit','fltKey','fltPi','fltLang','fltOptIn','fltStatus'];
+    ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('is-active', Boolean(el.value));
+    });
+    const srch = document.getElementById('fltSearch');
+    const srchWrap = document.getElementById('searchWrap');
+    if (srch && srchWrap) {
+        srchWrap.classList.toggle('has-val', Boolean(srch.value.trim()));
+        srch.classList.toggle('is-active', Boolean(srch.value.trim()));
+    }
+    const kVal = document.getElementById('fltKey')?.value || '';
+    const pVal = document.getElementById('fltPi')?.value || '';
+    const oVal = document.getElementById('fltOptIn')?.value || '';
+    document.getElementById('kpiCardAll')?.classList.toggle('active', !kVal && !pVal && !oVal);
+    document.getElementById('kpiCardKey')?.classList.toggle('active', kVal === '1');
+    document.getElementById('kpiCardPi')?.classList.toggle('active', pVal === '1');
+    document.getElementById('kpiCardSendable')?.classList.toggle('active', oVal === '1');
+}
+
+function toggleAllContacts(source) {
+    // 完全对齐报价订单逻辑：当前有任意勾选时点击全选框一律取消全选，无勾选时才全选
+    const checkboxes = Array.from(document.querySelectorAll('#cliContactsTable .cc-row-chk'));
+    const anyChecked = checkboxes.some(cb => cb.checked);
+    const targetChecked = !anyChecked && checkboxes.length > 0;
+    checkboxes.forEach(cb => { cb.checked = targetChecked; });
+    if (source) {
+        source.checked = targetChecked;
+        source.indeterminate = false;
+    }
+    lastContactCheckbox = null;
+    shouldClearContactSelection = false;
+    syncBatchBar();
+}
+
+function hideCcCtxMenu() {
+    const menu = document.getElementById('ccRowContextMenu');
+    if (menu) menu.style.display = 'none';
+}
+
+function ctxEditContact() {
+    hideCcCtxMenu();
+    const ids = getSelectedContactIds();
+    if (ids.length === 1) {
+        openContactModal(ids[0]);
+    }
+}
+
+function ctxDeleteContacts() {
+    hideCcCtxMenu();
+    const ids = getSelectedContactIds();
+    if (!ids.length) return;
+    if (ids.length === 1) {
+        const item = ccItems.find(x => x.id === ids[0]);
+        removeContact(ids[0], item ? item.email : String(ids[0]));
+    } else {
+        runBatch('delete');
+    }
+}
+
+function resetFilters() {
+    ['fltSearch','fltCli','fltRegion','fltCredit','fltKey','fltPi','fltLang','fltOptIn','fltStatus'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+    });
+    ccPage = 1;
+    loadContacts();
+}
+
+async function loadContacts() {
+    syncFilterHighlights();
+    const params = new URLSearchParams({
+        page: String(ccPage),
+        page_size: String(ccPageSize),
+        search: document.getElementById('fltSearch').value.trim(),
+        cli_id: document.getElementById('fltCli').value,
+        region: document.getElementById('fltRegion').value,
+        credit_level: document.getElementById('fltCredit').value,
+        is_key: document.getElementById('fltKey').value,
+        is_pi: document.getElementById('fltPi').value,
+        lang: document.getElementById('fltLang').value,
+        mail_opt_in: document.getElementById('fltOptIn').value,
+        status: document.getElementById('fltStatus').value,
+    });
+    const res = await fetch('/api/cli-contacts/list?' + params.toString());
+    const data = await res.json();
+    if (!data.success) return;
+
+    ccItems = data.items || [];
+    ccTotal = data.total || 0;
+    const st = data.stats || {};
+    document.getElementById('statTotal').textContent = st.total_all || 0;
+    document.getElementById('statKey').textContent = st.key_all || 0;
+    document.getElementById('statPi').textContent = st.pi_all || 0;
+    document.getElementById('statSendable').textContent = st.sendable_all || 0;
+
+    const tbody = document.getElementById('contactsTbody');
+    if (!ccItems.length) {
+        tbody.innerHTML = '<tr><td colspan="17" style="text-align:center;padding:30px;color:var(--text-muted);">暂无客户联系人，可点击上方「收件箱扫描」或「同步客户表」快速建立</td></tr>';
+    } else {
+        tbody.innerHTML = ccItems.map(it => {
+            const cnCell = it.contact_name ? `<span style="font-weight:600;">${esc(it.contact_name)}</span>` : '<span style="color:var(--text-muted);">-</span>';
+            const enCell = it.name_en ? `<span style="color:var(--cc-ink);font-weight:500;">${esc(it.name_en)}</span>` : '<span style="color:var(--text-muted);">-</span>';
+            const cliEnCell = it.cli_name_en ? `<span style="color:var(--text-muted);max-width:185px;display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;" title="${esc(it.cli_name_en)}（来自客户表，只读）">${esc(it.cli_name_en)}</span>` : '<span style="color:var(--text-muted);">-</span>';
+            const regionCell = `<span style="color:var(--text-muted);white-space:nowrap;" title="来自客户表，只读">${esc(it.region || '-')}</span>`;
+            const crRaw = String(it.credit_level || '').trim().toUpperCase();
+            const crCls = crRaw.startsWith('A') ? 'grade-a' : (crRaw.startsWith('B') ? 'grade-b' : 'grade-c');
+            const creditCell = crRaw ? `<span class="cc-credit-chip ${crCls}" title="来自客户表，只读">${esc(it.credit_level)}</span>` : '<span style="color:var(--text-muted);">-</span>';
+            const posDeptText = [it.position, it.department].filter(Boolean).join(' · ');
+            const posLine = (posDeptText || it.role_tag)
+                ? `<div class="cc-pos-cell" title="${esc([posDeptText, it.role_tag].filter(Boolean).join(' | '))}">${posDeptText ? `<span class="cc-pos-text">${esc(posDeptText)}</span>` : ''}${it.role_tag ? `<span class="cc-badge lang">${esc(it.role_tag)}</span>` : ''}</div>`
+                : '<span style="color:var(--text-muted);">-</span>';
+            const statusTag = it.status === 'inactive' ? '<span class="cc-badge opt-off">停用</span>' : (it.status === 'bounced' ? '<span class="cc-badge" style="background:rgba(220,38,38,.12);color:#dc2626;border:1px solid rgba(220,38,38,.25);">退信</span>' : '');
+            const safeEmailAttr = esc(it.email).replace(/'/g, '&#39;');
+            return `<tr data-contact-id="${it.id}">
+                <td class="col-sticky-chk checkbox-col"><input type="checkbox" class="cc-row-chk row-checkbox" value="${it.id}"></td>
+                <td class="col-sticky-id" title="记录ID: ${it.id}">${it.id}</td>
+                <td class="col-sticky-cli" style="white-space:nowrap;"><b style="font-weight:700;">${esc(it.cli_name)}</b><span class="cc-cli-code">${esc(it.cli_id)}</span></td>
+                <td>${cliEnCell}</td>
+                <td>${regionCell}</td>
+                <td style="text-align:center;">${creditCell}</td>
+                <td style="white-space:nowrap;">${cnCell} ${statusTag}</td>
+                <td style="white-space:nowrap;">${enCell}</td>
+                <td style="white-space:nowrap;">${it.salutation ? esc(it.salutation) : '<span style="color:var(--text-muted);">-</span>'}</td>
+                <td style="white-space:nowrap;">${it.salutation_short ? `<span class="cc-short-pill">${esc(it.salutation_short)}</span>` : '<span style="color:var(--text-muted);">-</span>'}</td>
+                <td>
+                    <span class="cc-email-cell">
+                        <span>${esc(it.email)}</span>
+                        <button type="button" class="cc-copy-btn" onclick="copyContactEmail('${safeEmailAttr}')" title="复制邮箱地址" aria-label="复制邮箱地址">
+                            <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                        </button>
+                    </span>
+                </td>
+                <td>${posLine}</td>
+                <td><span class="cc-badge lang">${esc(it.lang || 'KR')}</span></td>
+                <td style="text-align:center;">
+                    <button type="button" class="cc-toggle-btn" onclick="quickToggleKey(${it.id}, ${it.is_key ? 0 : 1})" title="点击切换重点联系人">
+                        <span class="cc-badge ${it.is_key ? 'key' : 'pi-off'}">${it.is_key ? '★ 重点' : '普通'}</span>
+                    </button>
+                </td>
+                <td style="text-align:center;">
+                    <button type="button" class="cc-toggle-btn" onclick="quickTogglePi(${it.id}, ${it.is_pi_recipient ? 0 : 1})" title="每家客户公司唯一一个 PI 收件人">
+                        <span class="cc-badge ${it.is_pi_recipient ? 'pi' : 'pi-off'}">${it.is_pi_recipient ? '✓ PI收件人' : '设为PI'}</span>
+                    </button>
+                </td>
+                <td style="text-align:center;">
+                    <button type="button" class="cc-toggle-btn" onclick="quickToggleOptIn(${it.id}, ${it.mail_opt_in ? 0 : 1})">
+                        <span class="cc-badge ${it.mail_opt_in ? 'opt-on' : 'opt-off'}">${it.mail_opt_in ? '允许' : '关闭'}</span>
+                    </button>
+                </td>
+                <td style="white-space:nowrap;font-size:0.84rem;color:var(--text-muted);font-variant-numeric:tabular-nums;">
+                    <b style="color:var(--text-main);">${it.mail_count || 0}</b>封 ${it.seen_in_roles ? `<span style="margin-left:3px;opacity:0.85;">[${esc(it.seen_in_roles)}]</span>` : ''}
+                </td>
+            </tr>`;
+        }).join('');
+    }
+    const totalPages = Math.max(1, Math.ceil(ccTotal / ccPageSize));
+    document.getElementById('pageSummary').textContent = `共 ${ccTotal} 条`;
+    document.getElementById('pageIndicator').textContent = `${ccPage} / ${totalPages}`;
+    document.getElementById('btnPrevPage').disabled = ccPage <= 1;
+    document.getElementById('btnNextPage').disabled = ccPage >= totalPages;
+    const chkAll = document.getElementById('chkAllContacts');
+    if (chkAll) { chkAll.checked = false; chkAll.indeterminate = false; }
+    lastContactCheckbox = null;
+    shouldClearContactSelection = false;
+    syncBatchBar();
+}
+
+function changePage(delta) {
+    const totalPages = Math.max(1, Math.ceil(ccTotal / ccPageSize));
+    ccPage = Math.max(1, Math.min(totalPages, ccPage + delta));
+    loadContacts();
+}
+
+function syncReadonlyCliFields() {
+    const cid = document.getElementById('fCliId').value;
+    const found = CLI_OPTIONS.find(c => c.cli_id === cid);
+    document.getElementById('fCliNameEnRo').value = found ? (found.cli_name_en || '-') : '-';
+    document.getElementById('fCliRegionRo').value = found ? (found.region || '-') : '-';
+    document.getElementById('fCliCreditRo').value = found ? (found.credit_level || '-') : '-';
+}
+
+function openContactModal(id) {
+    const item = id ? ccItems.find(x => x.id === id) : null;
+    document.getElementById('editContactId').value = item ? item.id : '';
+    document.getElementById('contactModalTitle').textContent = item ? '编辑客户联系人' : '新增客户联系人';
+    document.getElementById('fCliId').value = item ? item.cli_id : (document.getElementById('fltCli').value || '');
+    syncReadonlyCliFields();
+    document.getElementById('fEmail').value = item ? item.email : '';
+    document.getElementById('fContactName').value = item ? (item.contact_name || '') : '';
+    document.getElementById('fNameEn').value = item ? (item.name_en || '') : '';
+    document.getElementById('fSalutation').value = item ? (item.salutation || '') : '';
+    document.getElementById('fSalutationShort').value = item ? (item.salutation_short || '') : '';
+    document.getElementById('fPosition').value = item ? (item.position || '') : '';
+    document.getElementById('fDepartment').value = item ? (item.department || '') : '';
+    document.getElementById('fPhone').value = item ? (item.phone || '') : '';
+    document.getElementById('fRoleTag').value = item ? (item.role_tag || '') : '';
+    document.getElementById('fLang').value = item ? (item.lang || 'KR') : 'KR';
+    document.getElementById('fStatus').value = item ? (item.status || 'active') : 'active';
+    document.getElementById('fIsPi').checked = !!(item && item.is_pi_recipient);
+    document.getElementById('fIsKey').checked = !!(item && item.is_key);
+    document.getElementById('fMailOptIn').checked = item ? !!item.mail_opt_in : true;
+    document.getElementById('fRemark').value = item ? (item.remark || '') : '';
+    openModal('contactModal');
+}
+
+async function saveContact(replacePi) {
+    const id = document.getElementById('editContactId').value;
+    const payload = {
+        cli_id: document.getElementById('fCliId').value,
+        email: document.getElementById('fEmail').value.trim(),
+        contact_name: document.getElementById('fContactName').value.trim(),
+        name_en: document.getElementById('fNameEn').value.trim(),
+        salutation: document.getElementById('fSalutation').value.trim(),
+        salutation_short: document.getElementById('fSalutationShort').value.trim(),
+        position: document.getElementById('fPosition').value.trim(),
+        department: document.getElementById('fDepartment').value.trim(),
+        phone: document.getElementById('fPhone').value.trim(),
+        role_tag: document.getElementById('fRoleTag').value.trim(),
+        lang: document.getElementById('fLang').value,
+        status: document.getElementById('fStatus').value,
+        is_pi_recipient: document.getElementById('fIsPi').checked ? 1 : 0,
+        is_key: document.getElementById('fIsKey').checked ? 1 : 0,
+        mail_opt_in: document.getElementById('fMailOptIn').checked ? 1 : 0,
+        remark: document.getElementById('fRemark').value.trim(),
+        replace_pi: !!replacePi,
+    };
+    const url = id ? `/api/cli-contacts/update/${id}` : '/api/cli-contacts/add';
+    const res = await fetch(url, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+    const data = await res.json();
+    if (!data.success) {
+        if (data.code === 'PI_EXISTS') {
+            if (confirm(data.message)) {
+                return saveContact(true);
+            }
+            return;
+        }
+        alert(data.message || '保存失败');
+        return;
+    }
+    closeModal('contactModal');
+    loadContacts();
+}
+
+async function quickToggleKey(id, val) {
+    const res = await fetch(`/api/cli-contacts/update/${id}`, {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ is_key: val })
+    });
+    const d = await res.json();
+    if (!d.success) alert(d.message || '操作失败');
+    loadContacts();
+}
+
+async function quickToggleOptIn(id, val) {
+    const res = await fetch(`/api/cli-contacts/update/${id}`, {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ mail_opt_in: val })
+    });
+    const d = await res.json();
+    if (!d.success) alert(d.message || '操作失败');
+    loadContacts();
+}
+
+async function quickTogglePi(id, val, replacePi = false) {
+    const res = await fetch(`/api/cli-contacts/set-pi/${id}`, {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ enabled: !!val, replace_pi: !!replacePi })
+    });
+    const d = await res.json();
+    if (!d.success) {
+        if (d.code === 'PI_EXISTS') {
+            if (confirm(d.message)) return quickTogglePi(id, val, true);
+            return;
+        }
+        alert(d.message || '设置失败');
+        return;
+    }
+    loadContacts();
+}
+
+async function removeContact(id, email) {
+    if (!confirm(`确定删除联系人 ${email} 吗？`)) return;
+    const res = await fetch(`/api/cli-contacts/delete/${id}`, { method: 'POST' });
+    const d = await res.json();
+    if (!d.success) alert(d.message || '删除失败');
+    loadContacts();
+}
+
+async function runBatch(action) {
+    const ids = getSelectedContactIds();
+    if (!ids.length) return alert('请先勾选联系人');
+    if (action === 'delete' && !confirm(`确定删除选中的 ${ids.length} 位联系人吗？`)) return;
+    const res = await fetch('/api/cli-contacts/batch', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ ids, action })
+    });
+    const d = await res.json();
+    alert(d.message || (d.success ? '完成' : '失败'));
+    loadContacts();
+}
+
+async function syncFromCliTable() {
+    if (!confirm('将把客户表（uni_cli）中尚未录入的「邮箱」与「发送邮箱」同步至客户联系人表，已存在的联系人不会被覆盖。确定继续吗？')) return;
+    const res = await fetch('/api/cli-contacts/sync-cli', { method: 'POST' });
+    const d = await res.json();
+    alert(d.message || '同步完成');
+    loadContacts();
+}
+
+/* ==================== 收件箱扫描提取向导 ==================== */
+function openInboxScanModal() {
+    document.getElementById('scanCliFilter').value = document.getElementById('fltCli').value || '';
+    openModal('scanModal');
+    runInboxScan();
+}
+
+async function runInboxScan() {
+    const btn = document.getElementById('btnRunScan');
+    btn.disabled = true;
+    btn.textContent = '扫描中...';
+    document.getElementById('scanTbody').innerHTML = '<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--text-muted);">正在扫描收件箱与已发送邮件的收件人 / 发件人 / CC...</td></tr>';
+    try {
+        const res = await fetch('/api/cli-contacts/scan-inbox', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                cli_id: document.getElementById('scanCliFilter').value,
+                include_sent: document.getElementById('scanIncludeSent').checked
+            })
+        });
+        const d = await res.json();
+        if (!d.success) { alert(d.message || '扫描失败'); return; }
+        scanItems = d.items || [];
+        document.getElementById('scanSummary').textContent = `扫描 ${d.total_scanned_mails} 封邮件 · 匹配 ${d.total_found} 个客户邮箱（新发现 ${d.new_count} 个，已入库 ${d.existing_count} 个）`;
+        renderScanResults();
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '重新扫描';
+    }
+}
+
+function renderScanResults() {
+    const onlyNew = document.getElementById('scanOnlyNew').checked;
+    const visible = scanItems.map((it, idx) => ({ ...it, _idx: idx })).filter(it => !onlyNew || !it.already_saved);
+    const tbody = document.getElementById('scanTbody');
+    if (!visible.length) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--text-muted);">没有符合条件的待入库邮箱</td></tr>';
+        updateScanSelectedHint();
+        return;
+    }
+    const cliSelectHtml = (selId) => CLI_OPTIONS.map(c => `<option value="${esc(c.cli_id)}" ${c.cli_id === selId ? 'selected' : ''}>${esc(c.cli_id)} · ${esc(c.cli_name)}</option>`).join('');
+    const matchBadge = { known: '客户已知', domain: '企业域名', thread_cc: '同邮件CC', thread_multi: '多客户线程' };
+    tbody.innerHTML = visible.map(it => `
+        <tr data-scan-idx="${it._idx}">
+            <td style="text-align:center;"><input type="checkbox" class="scan-row-chk" value="${it._idx}" ${!it.already_saved && (it.match_type === 'known' || it.match_type === 'domain') ? 'checked' : ''} onchange="updateScanSelectedHint()"></td>
+            <td style="font-family:Consolas,monospace;font-size:0.76rem;">
+                <div>${esc(it.email)} ${it.already_saved ? '<span class="cc-badge opt-on">已入库</span>' : ''}</div>
+                <div style="font-size:0.7rem;color:var(--text-muted);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(it.sample_subject)}">${esc(it.sample_subject)}</div>
+            </td>
+            <td><select class="scan-cli" style="height:26px;font-size:0.76rem;max-width:165px;border:1px solid var(--border);border-radius:4px;background:var(--bg-main);color:var(--text-main);">${cliSelectHtml(it.cli_id)}</select></td>
+            <td><input type="text" class="scan-name" value="${esc(it.contact_name)}" style="width:110px;height:26px;padding:0 6px;font-size:0.76rem;border:1px solid var(--border);border-radius:4px;background:var(--bg-main);color:var(--text-main);"></td>
+            <td><input type="text" class="scan-name-en" value="${esc(it.name_en)}" style="width:110px;height:26px;padding:0 6px;font-size:0.76rem;border:1px solid var(--border);border-radius:4px;background:var(--bg-main);color:var(--text-main);"></td>
+            <td><input type="text" class="scan-pos" value="" placeholder="职位" style="width:88px;height:26px;padding:0 6px;font-size:0.76rem;border:1px solid var(--border);border-radius:4px;background:var(--bg-main);color:var(--text-main);"></td>
+            <td style="white-space:nowrap;font-size:0.74rem;"><span class="cc-badge lang">${matchBadge[it.match_type] || it.match_type}</span> <span style="color:var(--text-muted);">${esc(it.seen_in_roles)}</span></td>
+            <td style="text-align:center;font-weight:700;">${it.mail_count}</td>
+            <td style="text-align:center;"><input type="checkbox" class="scan-key"></td>
+        </tr>
+    `).join('');
+    updateScanSelectedHint();
+}
+
+function toggleScanAll(master) {
+    document.querySelectorAll('.scan-row-chk').forEach(cb => { cb.checked = master.checked; });
+    updateScanSelectedHint();
+}
+
+function updateScanSelectedHint() {
+    const cnt = document.querySelectorAll('.scan-row-chk:checked').length;
+    document.getElementById('scanSelectedHint').textContent = `已选 ${cnt} 条`;
+}
+
+async function importSelectedScanned() {
+    const rows = Array.from(document.querySelectorAll('#scanTbody tr')).filter(tr => tr.querySelector('.scan-row-chk:checked'));
+    if (!rows.length) return alert('请先勾选要入库的邮箱');
+    const items = rows.map(tr => {
+        const base = scanItems[Number(tr.dataset.scanIdx)];
+        return {
+            email: base.email,
+            cli_id: tr.querySelector('.scan-cli').value,
+            contact_name: tr.querySelector('.scan-name').value.trim(),
+            name_en: tr.querySelector('.scan-name-en').value.trim(),
+            position: tr.querySelector('.scan-pos').value.trim(),
+            is_key: tr.querySelector('.scan-key').checked ? 1 : 0,
+            seen_in_roles: base.seen_in_roles,
+            mail_count: base.mail_count,
+            last_mail_at: base.last_mail_at,
+            lang: base.lang,
+        };
+    });
+    const btn = document.getElementById('btnImportScanned');
+    btn.disabled = true;
+    try {
+        const res = await fetch('/api/cli-contacts/import-scanned', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ items })
+        });
+        const d = await res.json();
+        alert(d.message || '导入完成');
+        closeModal('scanModal');
+        loadContacts();
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+/* ==================== 重点发信（动态变量 + HTML源码 + 预览） ==================== */
+function getSendBodyHtml() {
+    return sendHtmlMode ? document.getElementById('sendBodyHtml').value : document.getElementById('sendBodyVisual').innerHTML;
+}
+
+function setSendBodyHtml(html) {
+    const val = String(html || '');
+    document.getElementById('sendBodyVisual').innerHTML = val;
+    document.getElementById('sendBodyHtml').value = val;
+}
+
+function toggleSendHtmlMode(force) {
+    const vis = document.getElementById('sendBodyVisual');
+    const ta = document.getElementById('sendBodyHtml');
+    const btn = document.getElementById('sendHtmlModeBtn');
+    const next = typeof force === 'boolean' ? force : !sendHtmlMode;
+    if (next === sendHtmlMode) return;
+    if (next) {
+        ta.value = vis.innerHTML;
+        vis.style.display = 'none';
+        ta.style.display = 'block';
+        btn.textContent = '可视化预览';
+        btn.classList.add('primary');
+        sendHtmlMode = true;
+    } else {
+        vis.innerHTML = ta.value;
+        ta.style.display = 'none';
+        vis.style.display = 'block';
+        btn.textContent = '</> HTML';
+        btn.classList.remove('primary');
+        sendHtmlMode = false;
+    }
+    debouncedRefreshSendPreview();
+}
+
+function insertSendVar(token) {
+    if (lastSendFocus === 'subject') {
+        const inp = document.getElementById('sendSubject');
+        const s = inp.selectionStart ?? inp.value.length;
+        const e = inp.selectionEnd ?? inp.value.length;
+        inp.value = inp.value.slice(0, s) + token + inp.value.slice(e);
+        inp.focus();
+        inp.setSelectionRange(s + token.length, s + token.length);
+    } else if (sendHtmlMode) {
+        const ta = document.getElementById('sendBodyHtml');
+        const s = ta.selectionStart ?? ta.value.length;
+        const e = ta.selectionEnd ?? ta.value.length;
+        ta.value = ta.value.slice(0, s) + token + ta.value.slice(e);
+        ta.focus();
+        ta.setSelectionRange(s + token.length, s + token.length);
+    } else {
+        const vis = document.getElementById('sendBodyVisual');
+        vis.focus();
+        document.execCommand('insertText', false, token);
+    }
+    debouncedRefreshSendPreview();
+}
+
+async function applySelectedTemplate() {
+    const tid = document.getElementById('sendTemplateSelect').value;
+    if (!tid) return alert('请先选择模板');
+    const res = await fetch(`/api/template/${tid}`);
+    const d = await res.json();
+    if (d.success && d.template) {
+        document.getElementById('sendSubject').value = d.template.subject || '';
+        setSendBodyHtml(d.template.body || '');
+        refreshSendPreview();
+    } else {
+        alert(d.message || '加载模板失败');
+    }
+}
+
+function openSendModal() {
+    const ids = getSelectedContactIds();
+    if (!ids.length) return alert('请先在列表中勾选要发送邮件的客户联系人');
+    document.getElementById('sendTargetCount').textContent = ids.length;
+    if (!document.getElementById('sendTaskName').value.trim()) {
+        const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        document.getElementById('sendTaskName').value = `重点客户推送_${today}_${ids.length}人`;
+    }
+    openModal('sendModal');
+    refreshSendPreview();
+}
+
+function debouncedRefreshSendPreview() {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(refreshSendPreview, 320);
+}
+
+async function refreshSendPreview() {
+    const ids = getSelectedContactIds();
+    if (!ids.length) return;
+    const res = await fetch('/api/cli-contacts/preview-send', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            ids,
+            subject: document.getElementById('sendSubject').value,
+            body_html: getSendBodyHtml()
+        })
+    });
+    const d = await res.json();
+    if (!d.success) return;
+    previewList = d.previews || [];
+    const sel = document.getElementById('previewContactSelect');
+    const prevVal = sel.value;
+    sel.innerHTML = previewList.map((p, idx) => `<option value="${idx}">${esc(p.cli_name)} · ${esc(p.contact_name || p.email)}${p.mail_opt_in ? '' : ' [禁发]'}</option>`).join('');
+    if (prevVal && Number(prevVal) < previewList.length) sel.value = prevVal;
+    renderSelectedPreview();
+}
+
+function renderSelectedPreview() {
+    const idx = Number(document.getElementById('previewContactSelect').value || 0);
+    const p = previewList[idx];
+    if (!p) {
+        document.getElementById('prevTo').textContent = '-';
+        document.getElementById('prevSubject').textContent = '-';
+        document.getElementById('prevBodyHtml').innerHTML = '';
+        return;
+    }
+    document.getElementById('prevTo').textContent = `${p.cli_name} <${p.email}>` + (p.position ? ` (${p.position})` : '');
+    document.getElementById('prevSubject').textContent = p.subject || '（空主题）';
+    document.getElementById('prevBodyHtml').innerHTML = p.body_html || '<span style="color:#94a3b8;">（空正文）</span>';
+}
+
+async function submitCreateDrafts() {
+    const ids = getSelectedContactIds();
+    const subject = document.getElementById('sendSubject').value.trim();
+    const body_html = getSendBodyHtml().trim();
+    if (!subject || !body_html) return alert('请先填写邮件标题与正文');
+    if (!confirm(`将为选中的 ${ids.length} 位联系人分别生成独立邮件草稿存入草稿箱（不会自动发送），确定继续吗？`)) return;
+
+    const btn = document.getElementById('btnCreateDrafts');
+    btn.disabled = true;
+    try {
+        const res = await fetch('/api/cli-contacts/create-drafts', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ ids, subject, body_html })
+        });
+        const d = await res.json();
+        alert(d.message || (d.success ? '草稿已生成' : '生成失败'));
+        if (d.success && d.first_draft_id && confirm('是否立即打开邮件中心查看刚生成的草稿？')) {
+            window.open(`/mail?draft_id=${d.first_draft_id}`, '_blank');
+        }
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function submitCreateTask(startNow) {
+    const ids = getSelectedContactIds();
+    const task_name = document.getElementById('sendTaskName').value.trim();
+    const account_id = document.getElementById('sendAccountId').value;
+    const subject = document.getElementById('sendSubject').value.trim();
+    const body_html = getSendBodyHtml().trim();
+    if (!task_name) return alert('请填写任务名称');
+    if (!account_id) return alert('请选择发件人账号');
+    if (!subject || !body_html) return alert('请先填写邮件标题与正文');
+    if (startNow && !confirm(`确定创建并立即向选中的 ${ids.length} 位重点客户联系人限速发送吗？`)) return;
+
+    const res = await fetch('/api/cli-contacts/create-task', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            ids, task_name, account_ids: [account_id], subject, body_html, start_now: !!startNow
+        })
+    });
+    const d = await res.json();
+    alert(d.message || (d.success ? '任务已创建' : '创建失败'));
+    if (d.success) {
+        closeModal('sendModal');
+        loadContacts();
+    }
+}
+
+/* ==================== AI 自动匹配（可选模型 + 可选字段 + 预览确认） ==================== */
+const AI_FIELD_LABELS = {
+    {% for f in ai_enrich_fields %}'{{ f.key }}': '{{ f.label }}',{% endfor %}
+};
+let aiJobId = '';
+let aiEnrichMode = 'mail';
+let aiPollTimer = null;
+let aiPollInFlight = false;
+let aiLatestResults = [];
+let aiActiveFields = [];
+let aiNextResultIndex = 0;
+let aiPollErrorCount = 0;
+const AI_IDENTITY_KEYS = ['contact_name', 'name_en', 'salutation_short'];
+
+function setAiEnrichMode(mode) {
+    aiEnrichMode = (mode === 'identity_only') ? 'identity_only' : 'mail';
+    const tabMail = document.getElementById('aiModeTabMail');
+    const tabId = document.getElementById('aiModeTabIdentity');
+    const desc = document.getElementById('aiModeDesc');
+    const startBtn = document.getElementById('btnStartAiEnrich');
+    const overwriteChk = document.getElementById('aiOverwriteChk');
+
+    tabMail?.classList.toggle('active', aiEnrichMode === 'mail');
+    tabId?.classList.toggle('active', aiEnrichMode === 'identity_only');
+
+    document.querySelectorAll('#aiFieldsWrap .cc-ai-chip').forEach(lbl => {
+        const key = lbl.dataset.fieldKey || '';
+        const cb = lbl.querySelector('.ai-field-chk');
+        if (aiEnrichMode === 'identity_only') {
+            const keep = AI_IDENTITY_KEYS.includes(key);
+            lbl.style.display = keep ? 'inline-flex' : 'none';
+            if (cb) cb.checked = keep;
+        } else {
+            lbl.style.display = 'inline-flex';
+            if (cb) cb.checked = (key !== 'remark');
+        }
+    });
+
+    if (aiEnrichMode === 'identity_only') {
+        if (desc) desc.textContent = '不读任何邮件！直接从现有「专属称呼 / 姓名 / 英文名 / 职位」每批 15 人打包极速修复';
+        if (startBtn) startBtn.textContent = '⚡ 开始极速修复（不读邮件）';
+        if (overwriteChk) overwriteChk.checked = true;
+    } else {
+        if (desc) desc.textContent = '读取过往邮件签名档与往来记录，全面补全联系人档案';
+        if (startBtn) startBtn.textContent = '▶ 开始 AI 提取匹配';
+        if (overwriteChk) overwriteChk.checked = false;
+    }
+}
+
+function openAiEnrichModal() {
+    const ids = getSelectedContactIds();
+    const selBox = document.getElementById('aiScopeSelectedBox');
+    const autoBox = document.getElementById('aiScopeAutoBox');
+    if (ids.length > 0) {
+        document.getElementById('aiScopeSelectedCnt').textContent = ids.length;
+        selBox.style.display = 'inline-block';
+        autoBox.style.display = 'none';
+    } else {
+        selBox.style.display = 'none';
+        autoBox.style.display = 'inline-flex';
+    }
+    openModal('aiEnrichModal');
+}
+
+function closeAiEnrichModal() {
+    if (aiPollTimer) { clearTimeout(aiPollTimer); aiPollTimer = null; }
+    aiPollInFlight = false;
+    closeModal('aiEnrichModal');
+}
+
+function toggleAiFieldsAll(checked) {
+    document.querySelectorAll('#aiFieldsWrap .cc-ai-chip').forEach(lbl => {
+        if (lbl.style.display === 'none') return;
+        const cb = lbl.querySelector('.ai-field-chk');
+        if (cb) cb.checked = checked;
+    });
+}
+
+function getSelectedAiFields() {
+    return Array.from(document.querySelectorAll('#aiFieldsWrap .cc-ai-chip'))
+        .filter(lbl => lbl.style.display !== 'none')
+        .map(lbl => lbl.querySelector('.ai-field-chk'))
+        .filter(cb => cb && cb.checked)
+        .map(cb => cb.value);
+}
+
+async function startAiEnrich() {
+    const fields = getSelectedAiFields();
+    if (!fields.length) return alert('请至少勾选 1 个需要 AI 匹配的字段');
+    const accountId = document.getElementById('aiEnrichModel').value;
+    if (!accountId) return alert('请先选择一个已启用的 AI 模型');
+
+    const ids = getSelectedContactIds();
+    const overwrite = document.getElementById('aiOverwriteChk').checked;
+    const autoSave = document.getElementById('aiAutoSaveChk').checked;
+    const rawLimVal = document.getElementById('aiAutoLimit').value;
+    const limit = rawLimVal === '' ? 0 : parseInt(rawLimVal, 10);
+    const cliId = document.getElementById('fltCli').value || '';
+
+    const startBtn = document.getElementById('btnStartAiEnrich');
+    const stopBtn = document.getElementById('btnStopAiEnrich');
+    startBtn.disabled = true;
+    document.getElementById('btnApplyAiEnrich').disabled = true;
+    document.getElementById('aiProgressBar').style.width = '4%';
+    document.getElementById('aiProgressText').textContent = '正在启动 AI 匹配任务...';
+    document.getElementById('aiResultTbody').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-muted);">AI 正在阅读过往往来邮件并提取字段，请稍候...</td></tr>';
+
+    try {
+        const res = await fetch('/api/cli-contacts/ai-enrich/start', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                ids,
+                fields,
+                account_id: accountId,
+                overwrite,
+                auto_save: autoSave,
+                auto_pick_missing: ids.length === 0,
+                cli_id: cliId,
+                limit,
+                mode: aiEnrichMode
+            })
+        });
+        const d = await res.json();
+        if (!d.success) {
+            alert(d.message || '启动失败');
+            startBtn.disabled = false;
+            document.getElementById('aiProgressText').textContent = '启动失败';
+            return;
+        }
+        aiJobId = d.job_id;
+        aiActiveFields = fields;
+        aiLatestResults = [];
+        aiNextResultIndex = 0;
+        aiPollErrorCount = 0;
+        aiPollInFlight = false;
+        stopBtn.disabled = false;
+        stopBtn.textContent = '⏹ 停止';
+        stopBtn.style.display = 'inline-flex';
+        if (aiPollTimer) { clearTimeout(aiPollTimer); aiPollTimer = null; }
+        pollAiEnrichStatus();
+    } catch (e) {
+        alert('请求异常: ' + e.message);
+        startBtn.disabled = false;
+    }
+}
+
+async function stopAiEnrich() {
+    const stopBtn = document.getElementById('btnStopAiEnrich');
+    const startBtn = document.getElementById('btnStartAiEnrich');
+    if (aiPollTimer) { clearTimeout(aiPollTimer); aiPollTimer = null; }
+    aiPollInFlight = false;
+    stopBtn.disabled = true;
+    stopBtn.textContent = '停止中...';
+    document.getElementById('aiProgressText').textContent = '正在立即停止...';
+
+    try {
+        if (aiJobId) {
+            await fetch(`/api/cli-contacts/ai-enrich/stop/${aiJobId}`, { method: 'POST' });
+            const stRes = await fetch(`/api/cli-contacts/ai-enrich/status/${aiJobId}?since=${aiNextResultIndex}`);
+            if (stRes.ok) {
+                const d = await stRes.json();
+                if (d.success) {
+                    const pct = d.total > 0 ? Math.round((d.done / d.total) * 100) : 0;
+                    document.getElementById('aiProgressBar').style.width = pct + '%';
+                    const savedTxt = d.auto_save ? ` / 已自动写入 ${d.saved || 0}` : '';
+                    document.getElementById('aiProgressText').textContent =
+                        `已中止 · ${d.done}/${d.total}（可更新 ${d.matched}${savedTxt} / 无变化 ${d.unchanged} / 无邮件 ${d.no_mail} / 失败 ${d.failed}）`;
+                    appendAiEnrichResults(d.results || []);
+                    if (typeof d.next_index === 'number') aiNextResultIndex = d.next_index;
+                } else {
+                    document.getElementById('aiProgressText').textContent =
+                        `已中止（${d.message || '任务已结束'}）` + (aiLatestResults.length ? ` · 已保留 ${aiLatestResults.length} 条结果` : '');
+                }
+            }
+        }
+    } catch (_) {
+        document.getElementById('aiProgressText').textContent = '已中止（已保留当前结果）';
+    } finally {
+        stopBtn.disabled = false;
+        stopBtn.textContent = '⏹ 停止';
+        stopBtn.style.display = 'none';
+        startBtn.disabled = false;
+        if (document.getElementById('aiAutoSaveChk').checked) {
+            loadContacts();
+        }
+    }
+}
+
+async function pollAiEnrichStatus() {
+    if (!aiJobId || aiPollInFlight) return;
+    aiPollInFlight = true;
+    let shouldScheduleNext = false;
+    try {
+        const res = await fetch(`/api/cli-contacts/ai-enrich/status/${aiJobId}?since=${aiNextResultIndex}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const d = await res.json();
+        aiPollErrorCount = 0;
+        if (!d.success) {
+            document.getElementById('btnStartAiEnrich').disabled = false;
+            document.getElementById('btnStopAiEnrich').style.display = 'none';
+            const kept = aiLatestResults.length;
+            document.getElementById('aiProgressText').textContent =
+                `任务已中断（${d.message || '服务已重启或任务已过期'}）` +
+                (kept > 0 ? ` · 下方已保留已完成的 ${kept} 条结果，可直接应用或重新开始` : ' · 请重新点击「开始 AI 匹配」');
+            return;
+        }
+
+        const pct = d.total > 0 ? Math.round((d.done / d.total) * 100) : 0;
+        document.getElementById('aiProgressBar').style.width = pct + '%';
+        const statusLabel = d.status === 'running' ? '运行中' : (d.status === 'stopped' ? '已中止' : (d.status === 'failed' ? '异常中止' : '已完成'));
+        const savedTxt = d.auto_save ? ` / 已自动写入 ${d.saved || 0}` : '';
+        document.getElementById('aiProgressText').textContent =
+            `${statusLabel} · ${d.done}/${d.total}（可更新 ${d.matched}${savedTxt} / 无变化 ${d.unchanged} / 无邮件 ${d.no_mail} / 失败 ${d.failed}）` +
+            (d.error ? ` · ${d.error}` : '');
+
+        const delta = d.results || [];
+        if (delta.length > 0) {
+            appendAiEnrichResults(delta);
+        }
+        if (typeof d.next_index === 'number') {
+            aiNextResultIndex = d.next_index;
+        }
+
+        if (d.status === 'running') {
+            shouldScheduleNext = true;
+        } else {
+            document.getElementById('btnStartAiEnrich').disabled = false;
+            document.getElementById('btnStopAiEnrich').style.display = 'none';
+            if (d.auto_save && (d.saved || 0) > 0) {
+                loadContacts();
+            }
+        }
+    } catch (err) {
+        aiPollErrorCount += 1;
+        if (aiPollErrorCount >= 5) {
+            document.getElementById('btnStartAiEnrich').disabled = false;
+            document.getElementById('btnStopAiEnrich').style.display = 'none';
+            document.getElementById('aiProgressText').textContent =
+                `连接后端状态连续失败（${err && err.message ? err.message : '网络异常'}），已停止轮询，请检查服务后重试`;
+        } else {
+            shouldScheduleNext = true;
+        }
+    } finally {
+        aiPollInFlight = false;
+        if (shouldScheduleNext && aiJobId) {
+            aiPollTimer = setTimeout(pollAiEnrichStatus, 1800);
+        }
+    }
+}
+
+function buildAiEnrichRowHtml(r, idx) {
+    const statusMap = {
+        matched: '<span class="cc-badge opt-on">有可更新</span>',
+        unchanged: '<span class="cc-badge pi-off">无变化</span>',
+        no_mail: '<span class="cc-badge opt-off">无邮件</span>',
+        error: '<span class="cc-badge" style="background:rgba(239,68,68,.14);color:#dc2626;">失败</span>',
+        skipped: '<span class="cc-badge opt-off">跳过</span>',
+    };
+    const upd = r.updates || {};
+    const cur = r.current || {};
+    const keys = Object.keys(upd);
+    const hasUpd = keys.length > 0;
+    let diffHtml = '<span style="color:var(--text-muted);font-size:0.76rem;">无新增/变动字段</span>';
+    if (hasUpd) {
+        if (r.auto_saved) {
+            // 已自动写入的行采用超轻量纯文本胶囊，避免全量任务生成数千个表单控件卡死主线程
+            diffHtml = keys.map(k => {
+                const lbl = AI_FIELD_LABELS[k] || k;
+                const oldVal = k === 'is_key' ? (cur[k] ? '★重点' : '普通') : (cur[k] || '空');
+                const newVal = k === 'is_key' ? (Number(upd[k]) === 1 ? '★重点' : '普通') : upd[k];
+                return `<span style="display:inline-flex;align-items:center;gap:4px;margin:2px 5px 2px 0;padding:3px 8px;border:1px solid var(--cc-jade-bd);border-radius:5px;background:var(--cc-jade-bg);font-size:0.84rem;">
+                    <b>${esc(lbl)}:</b> <span style="color:var(--text-muted);text-decoration:line-through;">${esc(oldVal)}</span> → <b style="color:var(--cc-jade);">${esc(newVal)}</b>
+                </span>`;
+            }).join('');
+        } else {
+            diffHtml = keys.map(k => {
+                const lbl = AI_FIELD_LABELS[k] || k;
+                const oldVal = k === 'is_key' ? (cur[k] ? '★重点' : '普通') : (cur[k] || '空');
+                if (k === 'is_key') {
+                    return `<div style="display:inline-flex;align-items:center;gap:5px;margin:2px 6px 2px 0;padding:3px 7px;border:1px solid var(--cc-border);border-radius:5px;background:var(--cc-surface-2);font-size:0.84rem;">
+                        <b>${esc(lbl)}:</b> <span style="color:var(--text-muted);text-decoration:line-through;">${oldVal}</span> →
+                        <select class="ai-edit-val" data-res-idx="${idx}" data-key="${k}" style="width:auto !important;height:25px;padding:0 5px;font-size:0.84rem;border:1px solid var(--cc-border);border-radius:4px;">
+                            <option value="1" ${Number(upd[k])===1?'selected':''}>★重点</option>
+                            <option value="0" ${Number(upd[k])===0?'selected':''}>普通</option>
+                        </select>
+                    </div>`;
+                }
+                if (k === 'lang') {
+                    return `<div style="display:inline-flex;align-items:center;gap:5px;margin:2px 6px 2px 0;padding:3px 7px;border:1px solid var(--cc-border);border-radius:5px;background:var(--cc-surface-2);font-size:0.84rem;">
+                        <b>${esc(lbl)}:</b> <span style="color:var(--text-muted);text-decoration:line-through;">${esc(oldVal)}</span> →
+                        <select class="ai-edit-val" data-res-idx="${idx}" data-key="${k}" style="width:auto !important;height:25px;padding:0 5px;font-size:0.84rem;border:1px solid var(--cc-border);border-radius:4px;">
+                            ${['KR','EN','ZH','JP'].map(lg => `<option value="${lg}" ${upd[k]===lg?'selected':''}>${lg}</option>`).join('')}
+                        </select>
+                    </div>`;
+                }
+                return `<div style="display:inline-flex;align-items:center;gap:5px;margin:2px 6px 2px 0;padding:3px 7px;border:1px solid var(--cc-border);border-radius:5px;background:var(--cc-surface-2);font-size:0.84rem;">
+                    <b>${esc(lbl)}:</b> <span style="color:var(--text-muted);text-decoration:line-through;">${esc(oldVal)}</span> →
+                    <input type="text" class="ai-edit-val" data-res-idx="${idx}" data-key="${k}" value="${esc(upd[k])}" style="width:130px;height:25px;padding:0 6px;font-size:0.84rem;border:1px solid var(--cc-ink);border-radius:4px;background:var(--cc-surface);color:var(--text-main);">
+                </div>`;
+            }).join('');
+        }
+    }
+
+    const statusBadge = r.auto_saved
+        ? '<span class="cc-badge opt-on">已自动写入</span>'
+        : (statusMap[r.status] || esc(r.status));
+    const canApply = hasUpd && !r.auto_saved;
+    return `<tr data-ai-idx="${idx}">
+        <td style="text-align:center;"><input type="checkbox" class="ai-res-chk" value="${idx}" ${canApply ? 'checked' : 'disabled'} onchange="updateAiApplySummary()"></td>
+        <td style="white-space:nowrap;"><b>${esc(r.cli_name)}</b><div style="font-family:Consolas,monospace;font-size:0.82rem;color:var(--text-muted);">${esc(r.email)}</div></td>
+        <td style="white-space:nowrap;">${statusBadge}</td>
+        <td>${diffHtml}</td>
+        <td style="font-size:0.84rem;color:var(--text-muted);max-width:260px;">${esc(r.reason || '')}</td>
+    </tr>`;
+}
+
+function appendAiEnrichResults(newRows) {
+    if (!newRows || !newRows.length) return;
+    const tbody = document.getElementById('aiResultTbody');
+    const wasEmpty = aiLatestResults.length === 0;
+    const startIdx = aiLatestResults.length;
+    aiLatestResults.push(...newRows);
+    const htmlChunk = newRows.map((r, offset) => buildAiEnrichRowHtml(r, startIdx + offset)).join('');
+    if (wasEmpty) {
+        tbody.innerHTML = htmlChunk;
+    } else {
+        tbody.insertAdjacentHTML('beforeend', htmlChunk);
+    }
+    updateAiApplySummary();
+}
+
+function toggleAiResAll(master) {
+    document.querySelectorAll('.ai-res-chk:not(:disabled)').forEach(cb => { cb.checked = master.checked; });
+    updateAiApplySummary();
+}
+
+function updateAiApplySummary() {
+    const cnt = document.querySelectorAll('.ai-res-chk:checked').length;
+    document.getElementById('aiApplySummary').textContent = cnt > 0 ? `已勾选 ${cnt} 条待写入更新` : '暂无勾选待写入记录';
+    document.getElementById('btnApplyAiEnrich').disabled = cnt === 0;
+}
+
+async function applySelectedAiEnrich() {
+    const checkedRows = Array.from(document.querySelectorAll('#aiResultTbody tr')).filter(tr => tr.querySelector('.ai-res-chk:checked'));
+    if (!checkedRows.length) return alert('请先勾选要写入的匹配结果');
+    const items = checkedRows.map(tr => {
+        const idx = Number(tr.dataset.aiIdx);
+        const rec = aiLatestResults[idx];
+        const updates = {};
+        tr.querySelectorAll('.ai-edit-val').forEach(inp => {
+            const k = inp.dataset.key;
+            updates[k] = k === 'is_key' ? Number(inp.value) : inp.value.trim();
+        });
+        return { id: rec.id, updates };
+    });
+
+    const btn = document.getElementById('btnApplyAiEnrich');
+    btn.disabled = true;
+    try {
+        const res = await fetch('/api/cli-contacts/ai-enrich/apply', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ items })
+        });
+        const d = await res.json();
+        alert(d.message || (d.success ? '写入成功' : '写入失败'));
+        if (d.success) {
+            closeAiEnrichModal();
+            loadContacts();
+        }
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const psEl = document.getElementById('fltPageSize');
+    if (psEl) psEl.value = String(ccPageSize);
+
+    const contactsTable = document.getElementById('cliContactsTable');
+    if (contactsTable) {
+        // 1. Shift+点击区间连选（完全对齐报价订单 offer.html）
+        contactsTable.addEventListener('click', (event) => {
+            const checkbox = event.target.closest('.cc-row-chk');
+            if (!checkbox) return;
+            const checkboxes = Array.from(contactsTable.querySelectorAll('.cc-row-chk'));
+            if (event.shiftKey && lastContactCheckbox && checkboxes.includes(lastContactCheckbox)) {
+                const start = checkboxes.indexOf(lastContactCheckbox);
+                const end = checkboxes.indexOf(checkbox);
+                const from = Math.min(start, end);
+                const to = Math.max(start, end);
+                if (shouldClearContactSelection) {
+                    checkboxes.forEach(cb => { cb.checked = false; });
+                }
+                checkboxes.slice(from, to + 1).forEach(cb => { cb.checked = true; });
+                shouldClearContactSelection = false;
+                syncBatchBar();
+            } else {
+                lastContactCheckbox = checkbox;
+                shouldClearContactSelection = true;
+            }
+        });
+
+        // 2. 监听所有行勾选框变化（含全站 Ctrl+左键 触发的 change 事件）
+        contactsTable.addEventListener('change', (e) => {
+            if (e.target && e.target.classList && e.target.classList.contains('cc-row-chk')) {
+                syncBatchBar();
+            }
+        });
+
+        // 3. 表格行右键菜单（单选可编辑/删除，多选隐藏编辑、支持批量删除与快捷操作）
+        contactsTable.addEventListener('contextmenu', (e) => {
+            const tr = e.target.closest('tbody tr');
+            if (!tr) return;
+            const cb = tr.querySelector('.cc-row-chk');
+            if (!cb) return;
+            e.preventDefault();
+            if (!cb.checked) {
+                contactsTable.querySelectorAll('.cc-row-chk').forEach(x => { x.checked = false; });
+                cb.checked = true;
+                lastContactCheckbox = cb;
+                shouldClearContactSelection = true;
+                syncBatchBar();
+            }
+            const cnt = getSelectedContactIds().length;
+            const head = document.getElementById('ccCtxHead');
+            const editBtn = document.getElementById('ccCtxEditBtn');
+            const aiLbl = document.getElementById('ccCtxAiLabel');
+            const sendLbl = document.getElementById('ccCtxSendLabel');
+            const delLbl = document.getElementById('ccCtxDeleteLabel');
+            if (head) head.textContent = `已选 ${cnt} 位联系人`;
+            if (editBtn) editBtn.style.display = cnt === 1 ? 'flex' : 'none';
+            if (aiLbl) aiLbl.textContent = cnt > 1 ? `批量 AI 匹配 (${cnt})` : 'AI 自动匹配';
+            if (sendLbl) sendLbl.textContent = cnt > 1 ? `批量重点发信 (${cnt})` : '重点发信';
+            if (delLbl) delLbl.textContent = cnt > 1 ? `批量删除 (${cnt})` : '删除联系人';
+
+            const menu = document.getElementById('ccRowContextMenu');
+            if (!menu) return;
+            menu.style.display = 'flex';
+            const mw = menu.offsetWidth || 200;
+            const mh = menu.offsetHeight || 260;
+            const left = Math.max(8, Math.min(e.clientX, window.innerWidth - mw - 8));
+            const top = Math.max(8, Math.min(e.clientY, window.innerHeight - mh - 8));
+            menu.style.left = left + 'px';
+            menu.style.top = top + 'px';
+        });
+    }
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('#ccRowContextMenu')) hideCcCtxMenu();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') hideCcCtxMenu();
+    });
+    window.addEventListener('scroll', hideCcCtxMenu, true);
+
+    loadContacts();
+});
+</script>
+{% endblock %}

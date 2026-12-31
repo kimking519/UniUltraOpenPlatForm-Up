@@ -446,7 +446,15 @@
                     <td {% if current_user.rule=='3' or current_user.rule=='0'
                         %}ondblclick="makeEditable(this, '{{ item.cli_id }}', 'cli_name_en')" {% endif %} title="{{ item.cli_name_en or '' }}"><div class="cli-clamp">{{ item.cli_name_en or '' }}</div></td>
                     <td style="white-space: nowrap;" {% if current_user.rule=='3' or current_user.rule=='0'
-                        %}ondblclick="makeEditable(this, '{{ item.cli_id }}', 'contact_name')" {% endif %}>{{ item.contact_name or '' }}</td>
+                        %}ondblclick="makeEditable(this, '{{ item.cli_id }}', 'contact_name')" {% endif %}>
+                        <span>{{ item.contact_name or '' }}</span>
+                        {% set csum = (contact_summary_map or {}).get(item.cli_id) %}
+                        <a href="/cli-contacts?cli_id={{ item.cli_id }}" onclick="event.stopPropagation();"
+                           title="{% if csum and csum.pi_email %}PI收件人: {{ csum.pi_name or '-' }} ({{ csum.pi_email }}) · 点击管理该客户联系人{% else %}点击管理该客户联系人 / 设置唯一 PI 收件人{% endif %}"
+                           style="display:inline-flex;align-items:center;gap:2px;margin-left:5px;padding:1px 6px;border-radius:999px;font-size:0.7rem;font-weight:600;text-decoration:none;border:1px solid rgba(79,70,229,0.32);background:rgba(79,70,229,0.08);color:#4f46e5;">
+                            👤{{ csum.total if csum else 0 }}{% if csum and csum.pi_email %}·PI{% endif %}
+                        </a>
+                    </td>
                     <td {% if current_user.rule=='3' or current_user.rule=='0'
                         %}ondblclick="makeEditable(this, '{{ item.cli_id }}', 'address')" {% endif %} title="{{ item.address or '' }}"><div class="cli-clamp">{{ item.address or '' }}</div></td>
                     <td style="white-space: nowrap;" {% if current_user.rule=='3' or current_user.rule=='0'
