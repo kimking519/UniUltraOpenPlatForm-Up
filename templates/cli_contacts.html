@@ -227,6 +227,20 @@
     .cc-filters #fltCredit { width: 68px !important; max-width: 80px; }
     .cc-filters .cc-btn { flex: 0 0 auto; height: 30px; padding: 0 7px; font-size: 0.76rem; gap: 3px; }
     .cc-filters .cc-btn svg { width: 13px; height: 13px; }
+
+    /* 修复全局清空按钮包装器与页面 122px 定宽冲突导致搜索框只显示一半的问题 */
+    .cc-filters .cc-search-wrap { width: 240px !important; flex: 0 0 240px !important; position: relative; }
+    .cc-filters .cc-search-wrap .global-search-wrap {
+        width: 240px !important; min-width: 240px !important; max-width: 240px !important;
+        display: flex !important; flex: 1 1 240px !important;
+    }
+    .cc-filters .cc-search-wrap input#fltSearch,
+    .cc-filters .global-search-wrap > input#fltSearch {
+        width: 100% !important; min-width: 0 !important; max-width: none !important;
+        box-sizing: border-box !important; padding-left: 28px !important; padding-right: 30px !important;
+    }
+    .cc-filters .cc-search-wrap > .cc-search-clear { display: none !important; }
+    .cc-filters .cc-search-icon { left: 8px; z-index: 2; }
     .cc-filters .cc-seg-group { padding: 1px; gap: 1px; }
     .cc-filters .cc-seg-group .cc-btn { height: 26px; padding: 0 6px; font-size: 0.76rem; }
     .cc-actions {
