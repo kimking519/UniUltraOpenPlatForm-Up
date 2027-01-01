@@ -3101,4 +3101,183 @@
     });
 </script>
 <script src="/static/js/ai_marketing_mail.js?v=1"></script>
+<style id="emailTaskNavyGoldTheme">
+    /* ===== 开发信任务管理 蓝黄（藏青蓝 + 黄铜金）主题 ===== */
+    :root {
+        --et-ink: #0f2447;
+        --et-ink-hover: #173463;
+        --et-blue: #1d4ed8;
+        --et-brass: #b47b19;
+        --et-brass-bright: #d49a2a;
+        --et-brass-bg: rgba(180, 123, 25, 0.10);
+        --et-brass-bd: rgba(180, 123, 25, 0.32);
+        --et-surface: #ffffff;
+        --et-surface-2: #f8fafc;
+        --et-header-bg: #f3f6fb;
+        --et-hover: #f3f7fd;
+        --et-border: #e2e8f0;
+        --et-border-strong: #cbd5e1;
+        --et-shadow: 0 8px 24px -6px rgba(15, 36, 71, 0.09), 0 2px 6px rgba(15, 36, 71, 0.04);
+    }
+    [data-theme="dark"] {
+        --et-ink: #60a5fa;
+        --et-blue: #60a5fa;
+        --et-brass: #eab308;
+        --et-brass-bg: rgba(234, 179, 8, 0.12);
+        --et-brass-bd: rgba(234, 179, 8, 0.34);
+        --et-surface: #111a2c;
+        --et-surface-2: #0c1322;
+        --et-header-bg: #162238;
+        --et-hover: #17253e;
+        --et-border: #23314a;
+        --et-border-strong: #334666;
+        --et-shadow: 0 12px 30px -6px rgba(0, 0, 0, 0.5);
+    }
+
+    /* 顶部标题栏 */
+    .page-header {
+        background: var(--et-surface);
+        border: 1px solid var(--et-border);
+        border-left: 3px solid var(--et-brass-bright);
+        border-radius: 12px;
+        padding: 0.6rem 0.9rem;
+        box-shadow: 0 1px 3px rgba(15, 36, 71, 0.05);
+    }
+    .page-header h1 { font-size: 1.28rem; color: var(--et-ink); gap: 0.55rem; }
+    [data-theme="dark"] .page-header h1 { color: #f8fafc; }
+    .page-header h1 svg {
+        width: 22px; height: 22px;
+        padding: 6px; box-sizing: content-box;
+        border-radius: 9px;
+        color: #f4d38c;
+        background: linear-gradient(145deg, #0f2447 0%, #1d3c73 100%);
+        border: 1px solid rgba(212, 154, 42, 0.35);
+    }
+
+    /* Tab 按钮：激活藏青金边，未激活干净描边 */
+    #tabTask, #tabGroup, #tabAiMarketing {
+        border-radius: 8px !important;
+        padding: 0.44rem 0.95rem !important;
+        font-size: 0.85rem !important;
+        font-weight: 600 !important;
+        transition: background-color .14s ease, color .14s ease, border-color .14s ease, box-shadow .14s ease;
+    }
+    #tabTask.btn-ghost, #tabGroup.btn-ghost, #tabAiMarketing.btn-ghost {
+        background: var(--et-surface) !important;
+        border: 1px solid var(--et-border) !important;
+        color: #334155 !important;
+        box-shadow: none !important;
+    }
+    [data-theme="dark"] #tabTask.btn-ghost, [data-theme="dark"] #tabGroup.btn-ghost, [data-theme="dark"] #tabAiMarketing.btn-ghost {
+        color: #cbd5e1 !important;
+    }
+    #tabTask.btn-ghost:hover, #tabGroup.btn-ghost:hover, #tabAiMarketing.btn-ghost:hover {
+        background: var(--et-hover) !important;
+        border-color: rgba(29, 78, 216, 0.32) !important;
+        color: #0f2447 !important;
+    }
+    #tabTask.btn-primary, #tabGroup.btn-primary, #tabAiMarketing.btn-primary {
+        background: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%) !important;
+        border: 1px solid rgba(212, 154, 42, 0.5) !important;
+        color: #ffffff !important;
+        box-shadow: 0 3px 10px rgba(15, 36, 71, 0.2) !important;
+    }
+    [data-theme="dark"] #tabTask.btn-primary, [data-theme="dark"] #tabGroup.btn-primary, [data-theme="dark"] #tabAiMarketing.btn-primary {
+        color: #ffffff !important;
+    }
+
+    /* 页面通用按钮（主按钮藏青，普通按钮干净描边） */
+    #taskTabContent .btn-primary, #aiMarketingTabContent .btn-primary, #taskTabContent button.btn-primary, #aiMarketingTabContent button.btn-primary {
+        background: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%) !important;
+        border-color: rgba(212, 154, 42, 0.42) !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 8px rgba(15, 36, 71, 0.16);
+    }
+    #taskTabContent .btn-primary:hover, #aiMarketingTabContent .btn-primary:hover {
+        background: linear-gradient(135deg, #173463 0%, #24498a 100%) !important;
+        border-color: rgba(234, 179, 8, 0.65) !important;
+    }
+    #taskTabContent .btn:not(.btn-primary), #aiMarketingTabContent .btn:not(.btn-primary) {
+        background: var(--et-surface) !important;
+        border-color: var(--et-border) !important;
+        color: #334155 !important;
+    }
+    [data-theme="dark"] #taskTabContent .btn:not(.btn-primary), [data-theme="dark"] #aiMarketingTabContent .btn:not(.btn-primary) {
+        color: #cbd5e1 !important;
+        background: var(--et-surface-2) !important;
+    }
+    #taskTabContent .btn:not(.btn-primary):hover, #aiMarketingTabContent .btn:not(.btn-primary):hover {
+        border-color: var(--et-brass-bd) !important;
+        background: var(--et-hover) !important;
+    }
+    .page-header > .btn { background: var(--et-surface-2) !important; border: 1px solid var(--et-border) !important; color: var(--et-ink) !important; border-radius: 8px; }
+    [data-theme="dark"] .page-header > .btn { color: #cbd5e1 !important; }
+
+    /* 卡片分组 */
+    .settings-section {
+        background: var(--et-surface) !important;
+        border: 1px solid var(--et-border) !important;
+        border-radius: 12px !important;
+        box-shadow: var(--et-shadow);
+        padding: 16px 18px !important;
+    }
+    .settings-section h3 {
+        color: var(--et-ink);
+        border-left: 3px solid var(--et-brass-bright);
+        padding-left: 9px;
+        font-size: 14.5px !important;
+    }
+    [data-theme="dark"] .settings-section h3 { color: #f1f5f9; }
+
+    /* 表单输入聚焦与框底色 */
+    #taskTabContent input[type="text"], #taskTabContent input[type="number"], #taskTabContent select, #taskTabContent textarea,
+    .aim-input, .aim-select, .aim-textarea {
+        background: var(--et-surface-2) !important;
+        border: 1px solid var(--et-border) !important;
+        border-radius: 7px !important;
+        transition: border-color .14s ease, box-shadow .14s ease, background-color .14s ease;
+    }
+    #taskTabContent input:focus, #taskTabContent select:focus, #taskTabContent textarea:focus,
+    .aim-input:focus, .aim-select:focus, .aim-textarea:focus {
+        outline: none !important;
+        background: var(--et-surface) !important;
+        border-color: #1d4ed8 !important;
+        box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12) !important;
+    }
+
+    /* 表格表头（吸顶不透明） */
+    .data-table thead th, .data-table th {
+        background: var(--et-header-bg) !important;
+        color: var(--et-ink) !important;
+        border-bottom: 2px solid rgba(180, 123, 25, 0.5) !important;
+        font-weight: 700 !important;
+    }
+    [data-theme="dark"] .data-table thead th, [data-theme="dark"] .data-table th { color: #cbd5e1 !important; border-bottom-color: rgba(234, 179, 8, 0.4) !important; }
+    .data-table tbody tr:hover { background: var(--et-hover) !important; }
+
+    /* 任务管理内可点账号/联系人列表项与编辑器工具栏 */
+    #availableAccountsList > div:hover, #selectedAccountsList > div:hover { background: var(--et-hover) !important; border-color: rgba(29, 78, 216, 0.25) !important; }
+    #taskTabContent [contenteditable="true"] { background: var(--et-surface) !important; }
+
+    /* AI 个性化营销专属组件 */
+    .aim-acc-chip { background: var(--et-surface) !important; border-color: var(--et-border) !important; }
+    .aim-acc-chip.active {
+        background: rgba(29, 78, 216, 0.09) !important;
+        border-color: #1d4ed8 !important;
+        color: #1d4ed8 !important;
+    }
+    .aim-stat-pill { background: rgba(29, 78, 216, 0.10) !important; color: #1d4ed8 !important; }
+    .aim-slot-btn {
+        border-color: rgba(180, 123, 25, 0.34) !important;
+        background: rgba(180, 123, 25, 0.10) !important;
+        color: #b47b19 !important;
+    }
+    [data-theme="dark"] .aim-slot-btn { color: #eab308 !important; border-color: rgba(234, 179, 8, 0.4) !important; background: rgba(234, 179, 8, 0.12) !important; }
+    .aim-slot-btn:hover { background: rgba(180, 123, 25, 0.18) !important; }
+    .aim-kpi-card, .aim-sample-card, .aim-item-row { background: var(--et-surface-2) !important; border-color: var(--et-border) !important; }
+    .aim-kpi-card.active, .aim-sample-card.active { border-color: #1d4ed8 !important; background: rgba(29, 78, 216, 0.07) !important; box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.14) !important; }
+    .aim-kpi-card.active::after, .aim-kpi-card .aim-kpi-num { color: #0f2447; }
+    [data-theme="dark"] .aim-kpi-card.active .aim-kpi-num { color: #93c5fd; }
+    .cg-contact-item { border-color: var(--et-border) !important; }
+</style>
 {% endblock %}
