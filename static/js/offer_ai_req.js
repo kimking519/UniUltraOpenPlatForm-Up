@@ -496,7 +496,8 @@
             return;
         }
 
-        const accountId = textModelEl ? textModelEl.value : '';
+        let accountId = textModelEl ? textModelEl.value : '';
+        if (typeof window.getOfferUnifiedAgentId === 'function' && window.getOfferUnifiedAgentId()) { accountId = window.getOfferUnifiedAgentId(); }
         const visionAccountId = visionModelEl ? visionModelEl.value : '';
         if (accountId) localStorage.setItem(STORAGE_TEXT_MODEL, accountId);
         if (visionAccountId) localStorage.setItem(STORAGE_VISION_MODEL, visionAccountId);
@@ -596,7 +597,8 @@
                 .filter(Boolean);
         }
 
-        const accountId = textModelEl ? textModelEl.value : '';
+        let accountId = textModelEl ? textModelEl.value : '';
+        if (typeof window.getOfferUnifiedAgentId === 'function' && window.getOfferUnifiedAgentId()) { accountId = window.getOfferUnifiedAgentId(); }
         if (accountId) localStorage.setItem(STORAGE_TEXT_MODEL, accountId);
 
         _isAnalyzing = true;
