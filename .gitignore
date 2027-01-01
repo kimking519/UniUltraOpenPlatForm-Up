@@ -65,6 +65,7 @@ secrets/
 openclaw_skills/
 *.png
 !static/images/unicorn_icon.png
+!static/images/uni_logo.png
 tests/reports/
 performance_test_report.txt
 
@@ -122,6 +123,7 @@ config/operator_sessions.json
 data/draft_attachments/
 data/mail_attachments/
 data/customer_profiles/
+data/qq_collect_jobs/
 data/mail_attachments/
 .cache/
 # OP 个人长期记忆（本地业务隐私记忆，不入库）

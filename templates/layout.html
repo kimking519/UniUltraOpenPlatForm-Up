@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/png" href="{{ url_for('static', path='/images/unicorn_icon.png') }}?v=20261229b">
+    <link rel="icon" type="image/png" href="{{ url_for('static', path='/images/uni_logo.png') }}?v=20270101a">
     <!-- Prevent flash on theme load - must be before CSS -->
     <script>
         (function() {
@@ -1097,6 +1097,102 @@
             color: #c7d2fe;
         }
     </style>
+    <!-- ==================== 顶部导航蓝黄（藏青蓝 + 黄铜金）主题 ==================== -->
+    <style id="topbarNavyGoldTheme">
+        .topbar {
+            background: #ffffff !important;
+            border-bottom: 1px solid rgba(180, 123, 25, 0.30) !important;
+            box-shadow: 0 2px 10px rgba(15, 36, 71, 0.06) !important;
+        }
+        [data-theme="dark"] .topbar {
+            background: #0c1526 !important;
+            border-bottom-color: rgba(212, 154, 42, 0.32) !important;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45) !important;
+        }
+        .topbar-logo-icon {
+            border: 1px solid rgba(212, 154, 42, 0.42) !important;
+            background: #ffffff !important;
+            padding: 2px !important;
+            border-radius: 9px !important;
+        }
+        .topbar-logo-text {
+            background: linear-gradient(135deg, #0f2447 0%, #1d4ed8 65%, #b47b19 100%) !important;
+            -webkit-background-clip: text !important;
+            -webkit-text-fill-color: transparent !important;
+            background-clip: text !important;
+        }
+        [data-theme="dark"] .topbar-logo-text {
+            background: linear-gradient(135deg, #60a5fa 0%, #93c5fd 60%, #eab308 100%) !important;
+            -webkit-background-clip: text !important;
+            -webkit-text-fill-color: transparent !important;
+            background-clip: text !important;
+        }
+        .topbar-brand { border-right-color: rgba(180, 123, 25, 0.28) !important; }
+        .topbar-link, .topbar-group-btn {
+            background: #f8fafc !important;
+            border-color: #e2e8f0 !important;
+            color: #334155 !important;
+            height: 36px !important;
+            border-radius: 8px !important;
+            transition: background-color .14s ease, border-color .14s ease, color .14s ease, box-shadow .14s ease !important;
+        }
+        [data-theme="dark"] .topbar-link, [data-theme="dark"] .topbar-group-btn {
+            background: #131f35 !important;
+            border-color: #23314a !important;
+            color: #e2e8f0 !important;
+        }
+        .topbar-link:hover, .topbar-group-btn:hover {
+            background: #eef5ff !important;
+            border-color: rgba(29, 78, 216, 0.32) !important;
+            color: #0f2447 !important;
+            box-shadow: 0 2px 8px rgba(15, 36, 71, 0.08) !important;
+        }
+        [data-theme="dark"] .topbar-link:hover, [data-theme="dark"] .topbar-group-btn:hover {
+            background: #17253e !important;
+            border-color: rgba(96, 165, 250, 0.4) !important;
+            color: #ffffff !important;
+        }
+        .topbar-link.active,
+        .topbar-group.active > .topbar-group-btn,
+        [data-theme="dark"] .topbar-link.active,
+        [data-theme="dark"] .topbar-group.active > .topbar-group-btn {
+            background: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%) !important;
+            border-color: rgba(212, 154, 42, 0.52) !important;
+            color: #ffffff !important;
+            font-weight: 600;
+            box-shadow: 0 3px 10px rgba(15, 36, 71, 0.24), inset 0 -2px 0 rgba(234, 179, 8, 0.55) !important;
+        }
+        .topbar-link.active .topbar-icon,
+        .topbar-group.active > .topbar-group-btn .topbar-icon { color: #f4d38c; }
+        .topbar-link.active:hover, .topbar-group.active > .topbar-group-btn:hover {
+            background: linear-gradient(135deg, #173463 0%, #24498a 100%) !important;
+            border-color: rgba(234, 179, 8, 0.7) !important;
+            color: #ffffff !important;
+        }
+        .topbar-link.active .menu-popout-btn { background: rgba(234, 179, 8, 0.2) !important; color: #f4d38c !important; }
+        .topbar-link.active .menu-popout-btn:hover { background: rgba(234, 179, 8, 0.34) !important; color: #ffffff !important; }
+        .topbar-dd-item:hover { background: #f1f6fd !important; color: #0f2447 !important; }
+        [data-theme="dark"] .topbar-dd-item:hover { background: #17253e !important; color: #ffffff !important; }
+        .topbar-dd-item.active { background: rgba(15, 36, 71, 0.08) !important; color: #0f2447 !important; font-weight: 600; }
+        [data-theme="dark"] .topbar-dd-item.active { background: rgba(59, 130, 246, 0.18) !important; color: #93c5fd !important; }
+        .topbar-dropdown { border-color: rgba(180, 123, 25, 0.28) !important; border-radius: 10px !important; }
+        [data-theme="dark"] .topbar-dropdown { background: #111a2c !important; border-color: #23314a !important; }
+        .topbar-icon-btn { background: #f8fafc !important; border-color: #e2e8f0 !important; color: #475569 !important; }
+        .topbar-icon-btn:hover { background: rgba(180, 123, 25, 0.1) !important; border-color: rgba(180, 123, 25, 0.4) !important; color: #b47b19 !important; }
+        [data-theme="dark"] .topbar-icon-btn { background: #131f35 !important; border-color: #23314a !important; color: #cbd5e1 !important; }
+        [data-theme="dark"] .topbar-icon-btn:hover { border-color: rgba(234, 179, 8, 0.4) !important; color: #eab308 !important; }
+        .topbar-user-btn { background: #f8fafc !important; border-color: rgba(180, 123, 25, 0.28) !important; color: #0f2447 !important; }
+        [data-theme="dark"] .topbar-user-btn { background: #131f35 !important; border-color: #23314a !important; color: #f1f5f9 !important; }
+        .topbar-user-avatar { background: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%) !important; color: #f4d38c !important; border: 1px solid rgba(212, 154, 42, 0.45); }
+        .topbar-fx-bar { background: rgba(180, 123, 25, 0.07) !important; border-color: rgba(180, 123, 25, 0.24) !important; }
+        [data-theme="dark"] .topbar-fx-bar { background: rgba(234, 179, 8, 0.08) !important; border-color: rgba(234, 179, 8, 0.25) !important; }
+        .topbar-fx-label { color: #0f766e !important; }
+        .topbar-fx-chip strong { color: #0f2447 !important; }
+        [data-theme="dark"] .topbar-fx-chip strong { color: #f4d38c !important; }
+        .topbar-mobile-drawer { background: #ffffff !important; }
+        [data-theme="dark"] .topbar-mobile-drawer { background: #0c1526 !important; }
+        .topbar-mobile-drawer a.active { background: #0f2447 !important; color: #ffffff !important; }
+    </style>
     {% block extra_css %}{% endblock %}
 </head>
 
@@ -1110,7 +1206,7 @@
 
         <a href="/" class="topbar-brand">
             <div class="topbar-logo-icon">
-                <img src="{{ url_for('static', path='/images/unicorn_icon.png') }}?v=20261229b" alt="Unicorn Logo">
+                <img src="{{ url_for('static', path='/images/uni_logo.png') }}?v=20270101a" alt="Unicorn Logo">
             </div>
             <span class="topbar-logo-text">UniUltra</span>
         </a>
