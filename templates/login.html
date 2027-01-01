@@ -5,230 +5,191 @@
     <link rel="icon" type="image/png" href="{{ url_for('static', path='/images/uni_logo.png') }}?v=20270101a">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>登录 - UniUltra</title>
+    <title>登录 - 优尼肯ERP平台</title>
     <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}?v=2.0">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
     <style>
         body {
+            display: flex;
             justify-content: center;
             align-items: center;
             min-height: 100vh;
-            background: linear-gradient(135deg, #0F172A 0%, #1E293B 50%, #0F172A 100%);
+            background:
+                radial-gradient(circle at 18% 82%, rgba(212, 154, 42, 0.16) 0%, transparent 42%),
+                radial-gradient(circle at 84% 18%, rgba(212, 154, 42, 0.12) 0%, transparent 40%),
+                radial-gradient(circle at 55% 45%, rgba(44, 82, 150, 0.30) 0%, transparent 55%),
+                linear-gradient(135deg, #071226 0%, #0f2447 52%, #132a50 100%);
             position: relative;
             overflow: hidden;
+            box-sizing: border-box;
         }
-
-        /* Animated background - 简化动画提升性能 */
         body::before {
             content: '';
             position: absolute;
             top: 0;
             left: 0;
-            width: 100%;
-            height: 100%;
-            background:
-                radial-gradient(circle at 20% 80%, rgba(99, 102, 241, 0.15) 0%, transparent 50%),
-                radial-gradient(circle at 80% 20%, rgba(139, 92, 246, 0.15) 0%, transparent 50%),
-                radial-gradient(circle at 40% 40%, rgba(16, 185, 129, 0.1) 0%, transparent 40%);
-            /* 移除持续动画，改为静态背景 */
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent 0%, rgba(212, 154, 42, 0.35) 25%, #eab308 50%, rgba(212, 154, 42, 0.35) 75%, transparent 100%);
+            pointer-events: none;
         }
+        .particles { display: none; }
 
-        /* Floating particles - 移除动画提升性能 */
-        .particles {
-            display: none;
-        }
-
-        /* Login Card - 简化效果提升性能 */
         .login-card {
-            width: 420px;
-            padding: 3rem;
-            background: rgba(30, 41, 59, 0.95);
-            border-radius: 24px;
+            width: 430px;
+            max-width: calc(100vw - 2rem);
+            padding: 2.6rem 2.6rem 2rem;
+            background: linear-gradient(165deg, rgba(19, 40, 76, 0.96) 0%, rgba(11, 25, 50, 0.97) 100%);
+            border: 1px solid rgba(212, 154, 42, 0.38);
+            border-top: 3px solid #d49a2a;
+            border-radius: 20px;
+            box-sizing: border-box;
             box-shadow:
-                0 25px 50px -12px rgba(0, 0, 0, 0.5),
-                0 0 0 1px rgba(255, 255, 255, 0.1);
+                0 30px 70px -18px rgba(0, 0, 0, 0.65),
+                0 0 40px rgba(212, 154, 42, 0.08);
             position: relative;
             z-index: 10;
-            animation: cardSlideIn 0.6s ease-out;
+            animation: cardSlideIn 0.5s ease-out;
         }
 
         @keyframes cardSlideIn {
-            from {
-                opacity: 0;
-                transform: translateY(30px) scale(0.95);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0) scale(1);
-            }
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
         }
 
-        /* Glow effect */
         .login-card::before {
             content: '';
             position: absolute;
-            top: -1px;
-            left: -1px;
-            right: -1px;
-            bottom: -1px;
-            background: linear-gradient(135deg, rgba(99, 102, 241, 0.3), rgba(139, 92, 246, 0.3), rgba(16, 185, 129, 0.3));
-            border-radius: 25px;
+            inset: -1px;
+            background: linear-gradient(135deg, rgba(234, 179, 8, 0.35), transparent 35%, transparent 65%, rgba(212, 154, 42, 0.25));
+            border-radius: 20px;
             z-index: -1;
             opacity: 0;
             transition: opacity 0.3s ease;
         }
+        .login-card:hover::before { opacity: 1; }
 
-        .login-card:hover::before {
-            opacity: 1;
+        .login-header { text-align: center; margin-bottom: 2rem; }
+        .login-logo {
+            width: 64px;
+            height: 64px;
+            object-fit: contain;
+            background: #ffffff;
+            border: 1px solid rgba(212, 154, 42, 0.55);
+            border-radius: 16px;
+            padding: 5px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+            margin-bottom: 1.1rem;
         }
-
-        .login-header {
-            text-align: center;
-            margin-bottom: 2.5rem;
-        }
-
         .login-header h1 {
-            font-size: 2.5rem;
+            font-size: 1.85rem;
             font-weight: 700;
-            background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 50%, #10B981 100%);
+            letter-spacing: 0.06em;
+            background: linear-gradient(135deg, #fbefc4 0%, #f4d38c 35%, #eab308 75%, #d49a2a 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
-            margin-bottom: 0.5rem;
+            margin: 0 0 0.55rem 0;
         }
-
         .login-header p {
-            color: rgba(241, 245, 249, 0.7);
-            font-size: 0.95rem;
+            color: rgba(226, 232, 240, 0.72);
+            font-size: 0.92rem;
+            letter-spacing: 0.08em;
+            margin: 0;
         }
 
-        .input-group {
-            margin-bottom: 1.5rem;
-        }
-
+        .input-group { margin-bottom: 1.3rem; }
         .input-group label {
             display: block;
             margin-bottom: 0.5rem;
-            font-weight: 500;
-            color: rgba(241, 245, 249, 0.9);
-            font-size: 0.9rem;
+            font-weight: 600;
+            color: #f4d38c;
+            font-size: 0.88rem;
+            letter-spacing: 0.04em;
         }
-
         .input-group input {
             width: 100%;
-            padding: 1rem 1.25rem;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 12px;
-            font-size: 1rem;
-            color: #F1F5F9;
-            transition: all 0.3s ease;
+            padding: 0.85rem 1.1rem;
+            background: rgba(7, 18, 38, 0.62);
+            border: 1px solid rgba(212, 154, 42, 0.28);
+            border-radius: 11px;
+            font-size: 0.98rem;
+            color: #f8fafc;
+            box-sizing: border-box;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
         }
-
-        .input-group input::placeholder {
-            color: rgba(241, 245, 249, 0.4);
-        }
-
+        .input-group input::placeholder { color: rgba(203, 213, 225, 0.36); }
         .input-group input:focus {
             outline: none;
-            background: rgba(255, 255, 255, 0.08);
-            border-color: rgba(99, 102, 241, 0.5);
-            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+            background: rgba(7, 18, 38, 0.85);
+            border-color: #eab308;
+            box-shadow: 0 0 0 3px rgba(212, 154, 42, 0.22);
         }
 
         .remember-row {
             display: flex;
             align-items: center;
             gap: 0.5rem;
-            margin: -0.5rem 0 1.25rem 0;
-            font-size: 0.88rem;
-            color: rgba(241, 245, 249, 0.85);
+            margin: -0.2rem 0 1.3rem 0;
+            font-size: 0.86rem;
+            color: rgba(226, 232, 240, 0.82);
             cursor: pointer;
             user-select: none;
         }
-
         .remember-row input[type="checkbox"] {
             width: 16px;
             height: 16px;
-            accent-color: #6366F1;
+            accent-color: #d49a2a;
             cursor: pointer;
             margin: 0;
         }
 
         .login-btn {
             width: 100%;
-            padding: 1rem;
-            font-size: 1rem;
-            font-weight: 600;
-            margin-top: 0.5rem;
-            background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%);
-            color: white;
-            border: none;
-            border-radius: 12px;
+            padding: 0.92rem;
+            font-size: 1.02rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            margin-top: 0.2rem;
+            background: linear-gradient(135deg, #1d3c73 0%, #0f2447 100%);
+            color: #f4d38c;
+            border: 1px solid #d49a2a;
+            border-radius: 11px;
             cursor: pointer;
-            transition: all 0.3s ease;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
             position: relative;
             overflow: hidden;
+            box-sizing: border-box;
         }
-
-        .login-btn::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: -100%;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-            transition: left 0.5s ease;
-        }
-
         .login-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 30px rgba(99, 102, 241, 0.4);
+            background: linear-gradient(135deg, #264c8c 0%, #16335f 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 10px 28px rgba(15, 36, 71, 0.45), 0 0 18px rgba(212, 154, 42, 0.22);
         }
-
-        .login-btn:hover::before {
-            left: 100%;
-        }
-
-        .login-btn:active {
-            transform: translateY(0);
-        }
+        .login-btn:active { transform: translateY(0); }
 
         .error-msg {
-            color: #F87171;
+            color: #fca5a5;
             text-align: center;
             margin-top: 1rem;
-            font-size: 0.9rem;
-            padding: 0.75rem;
-            background: rgba(239, 68, 68, 0.1);
-            border-radius: 8px;
-            border: 1px solid rgba(239, 68, 68, 0.2);
+            font-size: 0.88rem;
+            padding: 0.7rem;
+            background: rgba(239, 68, 68, 0.12);
+            border-radius: 9px;
+            border: 1px solid rgba(239, 68, 68, 0.28);
         }
 
-        /* Footer */
         .login-footer {
             text-align: center;
-            margin-top: 2rem;
-            padding-top: 1.5rem;
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            margin-top: 1.8rem;
+            padding-top: 1.2rem;
+            border-top: 1px solid rgba(212, 154, 42, 0.18);
         }
+        .login-footer p { color: rgba(244, 211, 140, 0.55); font-size: 0.8rem; margin: 0; letter-spacing: 0.06em; }
 
-        .login-footer p {
-            color: rgba(241, 245, 249, 0.5);
-            font-size: 0.8rem;
-        }
-
-        /* Responsive */
         @media (max-width: 480px) {
-            .login-card {
-                width: 90%;
-                padding: 2rem;
-            }
-
-            .login-header h1 {
-                font-size: 2rem;
-            }
+            .login-card { width: calc(100vw - 2rem); padding: 2rem 1.5rem 1.5rem; }
+            .login-header h1 { font-size: 1.6rem; }
         }
     </style>
 </head>
@@ -236,7 +197,8 @@
 <body>
     <div class="login-card fade-in">
         <div class="login-header">
-            <h1>UniUltra</h1>
+            <img class="login-logo" src="{{ url_for('static', path='/images/uni_logo.png') }}?v=20270101a" alt="优尼肯">
+            <h1>优尼肯ERP平台</h1>
             <p>请输入凭据登录平台</p>
         </div>
         <form action="/login" method="post">
@@ -258,7 +220,7 @@
             {% endif %}
         </form>
         <div class="login-footer">
-            <p>UniUltra Open Platform v2.0</p>
+            <p>优尼肯ERP平台 v2.0</p>
         </div>
     </div>
 </body>
