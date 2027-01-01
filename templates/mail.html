@@ -738,8 +738,11 @@
         font-size: 0.8075rem;
         line-height: 1.3;
         color: var(--text-muted);
+        display: block;
+        white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+        min-width: 0;
     }
 
     .sender-email-row {
@@ -747,11 +750,36 @@
         align-items: center;
         gap: 4px;
         min-width: 0;
+        overflow: hidden;
     }
 
     .sender-email-row .sender-email {
         flex: 0 1 auto;
         min-width: 0;
+        display: block;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .draft-recip-count-badge {
+        margin-left: 4px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        line-height: 1.45;
+        color: #0f2447;
+        background: rgba(212, 154, 42, 0.20);
+        border: 1px solid rgba(180, 123, 25, 0.36);
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+
+    [data-theme="dark"] .draft-recip-count-badge {
+        color: #f4d38c;
+        background: rgba(212, 154, 42, 0.20);
+        border-color: rgba(212, 154, 42, 0.42);
     }
 
     .mail-copy-btn {
@@ -3681,6 +3709,7 @@
                                                 <span>同时包含客户表邮箱</span>
                                             </label>
                                             <button type="button" id="restoreInboxSentBtn" class="btn btn-primary btn-sm" onclick="startRestoreInboxSentMails()">恢复收件箱联系人的已发邮件</button>
+                                            <button type="button" id="stopRestoreInboxSentBtn" class="btn btn-sm" style="display: none; background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5;" onclick="stopRestoreInboxSentMails()">停止</button>
                                         </div>
                                         <div id="restoreInboxSentStatus" style="margin-top: 8px; font-size: 0.78rem; color: var(--text-muted); display: none;"></div>
                                     </div>
@@ -6046,7 +6075,27 @@
             let displayAddrTitle = displayAddr;
             let senderDisplayTitle = senderDisplay;
 
-            if (isSentRow) {
+            if (isDraft) {
+                // 草稿收件人：群发时只显示首位收件人邮箱 + 总人数徽标，悬停查看完整名单，避免整串地址撑高列表行
+                const rawToList = String(email.to_addr || '')
+                    .split(/[,;](?=(?:[^"]*"[^"]*")*[^"]*$)/)
+                    .map(s => s.trim())
+                    .filter(Boolean);
+                const firstRaw = rawToList[0] || '';
+                const mEmail = firstRaw.match(/[\w.-]+@[\w.-]+\.\w+/);
+                displayAddr = mEmail ? mEmail[0].trim() : firstRaw.replace(/<[^>]*>/g, '').trim();
+                senderDisplay = rawToList.length ? '草稿收件人' : '未填写收件人';
+                const cleanLines = rawToList.map(s => (s.replace(/\s+/g, ' ').trim()));
+                if (rawToList.length > 1) {
+                    const fullTip = cleanLines.map((s, idx) => `${idx + 1}. ${s}`).join('\n');
+                    senderDisplayTitle = fullTip;
+                    displayAddrTitle = fullTip;
+                    extraRecipBadgeHtml = `<span class="draft-recip-count-badge" title="${escapeHtml(fullTip)}">共${rawToList.length}人</span>`;
+                } else {
+                    senderDisplayTitle = '草稿收件人';
+                    displayAddrTitle = displayAddr || firstRaw;
+                }
+            } else if (isSentRow) {
                 const dets = Array.isArray(email.recipient_read_details) ? email.recipient_read_details : [];
                 const toDets = dets.filter(d => d && d.role === 'to');
                 const primary = toDets[0] || dets[0] || null;
@@ -9634,59 +9683,54 @@
         const originalCc = ccRow.style.display !== 'none' ? (document.getElementById('detailCc').textContent || '').trim() : '';
         const subject = (document.getElementById('detailSubject').textContent || '').trim();
 
-        // 解析邮箱地址
-        function extractEmail(str) {
-            const match = String(str || '').match(/[\w.-]+@[\w.-]+\.\w+/);
-            return match ? match[0].toLowerCase() : String(str || '').trim().toLowerCase();
-        }
+        // 提取字符串中的所有纯邮箱地址（兼容 "姓名" <邮箱>、<邮箱>、折叠换行 \r\n\t、逗号/分号/空格混合分隔）
+        const extractAllEmails = (str) => {
+            const raw = String(str || '').replace(/\r?\n\s*/g, ' ');
+            const matches = raw.match(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g) || [];
+            return matches.map(e => e.trim().toLowerCase());
+        };
 
-        // 全部回复：收件人只放原发件人，其余收件人 + 原抄送人均放入 CC（排除自己与重复项）
-        // （若对“自己发出的邮件”点全部回复，则保留原收件人在 To、原抄送人在 CC）
-        const fromEmail = extractEmail(from);
         const myEmails = new Set((Array.isArray(window.myAccountEmails) ? window.myAccountEmails : []).map(e => String(e || '').trim().toLowerCase()).filter(Boolean));
-        const splitAddrs = (str) => String(str || '')
-            .split(/[,;](?=(?:[^"]*"[^"]*")*[^"]*$)/)
-            .map(s => s.trim())
-            .filter(Boolean);
-
-        const toList = [];
-        const ccList = [];
-        const seen = new Set();
+        const fromEmails = extractAllEmails(from);
+        const fromEmail = fromEmails[0] || '';
         const isSelfSent = !!(fromEmail && myEmails.has(fromEmail));
 
+        const toEmails = [];
+        const ccEmails = [];
+        const seenTo = new Set();
+        const seenCc = new Set();
+
+        const pushUnique = (arr, seen, em) => {
+            if (!em || seen.has(em)) return;
+            seen.add(em);
+            arr.push(em);
+        };
+
         if (!isSelfSent) {
-            if (from) {
-                toList.push(from);
-                if (fromEmail) seen.add(fromEmail);
-            }
-            // 原邮件的其他收件人 + 原抄送人全部放入 CC
-            [...splitAddrs(to), ...splitAddrs(originalCc)].forEach(addr => {
-                const em = extractEmail(addr);
-                if (!em || seen.has(em) || myEmails.has(em)) return;
-                seen.add(em);
-                ccList.push(addr);
+            // 非自己发出的邮件：发件人放 To，原 To（除自己）+ 原 CC（除自己）全部放 CC，CC 只写纯邮箱地址
+            pushUnique(toEmails, seenTo, fromEmail || from);
+            [...extractAllEmails(to), ...extractAllEmails(originalCc)].forEach(em => {
+                if (myEmails.has(em) || seenTo.has(em)) return;
+                pushUnique(ccEmails, seenCc, em);
             });
         } else {
-            splitAddrs(to).forEach(addr => {
-                const em = extractEmail(addr);
-                if (!em || seen.has(em) || myEmails.has(em)) return;
-                seen.add(em);
-                toList.push(addr);
+            // 自己发出的邮件：原 To（除自己）留在 To，原 CC（除自己）留在 CC
+            extractAllEmails(to).forEach(em => {
+                if (myEmails.has(em)) return;
+                pushUnique(toEmails, seenTo, em);
             });
-            splitAddrs(originalCc).forEach(addr => {
-                const em = extractEmail(addr);
-                if (!em || seen.has(em) || myEmails.has(em)) return;
-                seen.add(em);
-                ccList.push(addr);
+            extractAllEmails(originalCc).forEach(em => {
+                if (myEmails.has(em) || seenTo.has(em)) return;
+                pushUnique(ccEmails, seenCc, em);
             });
         }
 
-        const allTo = toList.join(', ');
-        const filteredCc = ccList.join(', ');
+        const allTo = toEmails.join(', ');
+        const cleanCc = ccEmails.join(', ');
         const reSubject = subject.toLowerCase().startsWith('re:') ? subject : ('Re: ' + subject);
-
         const quoted = getCurrentQuotedOriginalEmail(to, originalCc, subject);
-        openComposePanel(allTo, reSubject, quoted.text, filteredCc, quoted.html);
+
+        openComposePanel(allTo, reSubject, quoted.text, cleanCc, quoted.html);
     }
 
     // 转发
@@ -10462,10 +10506,16 @@
         const quoted = getCurrentQuotedOriginalEmail(toAddr, ccAddr, origSubj);
         const cached = loadAiReplyCache(currentMailId);
 
+        const myEmailsSet = new Set((Array.isArray(window.myAccountEmails) ? window.myAccountEmails : []).map(e => String(e || '').trim().toLowerCase()).filter(Boolean));
+        // CC 只放原邮件 CC 中的纯邮箱地址（不带姓名/尖括号/换行，不用旧缓存覆盖，排除自己邮箱）
+        const cleanOrigCc = Array.from(new Set(
+            (String(ccAddr || '').match(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g) || []).map(e => e.trim().toLowerCase())
+        )).filter(e => !myEmailsSet.has(e));
+
         aiReplyState = {
             mailId: currentMailId,
             to: allTo,
-            cc: (cached && cached.cc !== undefined) ? cached.cc : ccAddr,
+            cc: cleanOrigCc.join(', '),
             quotedText: quoted.text,
             quotedHtml: quoted.html,
             version: (cached && cached.version) ? cached.version : 0,
@@ -15994,10 +16044,28 @@ async function startRestoreInboxSentMails() {
     }
 }
 
+async function stopRestoreInboxSentMails() {
+    const stopBtn = document.getElementById('stopRestoreInboxSentBtn');
+    if (stopBtn) { stopBtn.disabled = true; stopBtn.textContent = '停止中...'; }
+    try {
+        const r = await fetch('/api/mail/restore-inbox-sent/stop', { method: 'POST' });
+        const d = await r.json();
+        const stEl = document.getElementById('restoreInboxSentStatus');
+        const btn = document.getElementById('restoreInboxSentBtn');
+        if (__restoreInboxSentTimer) { clearInterval(__restoreInboxSentTimer); __restoreInboxSentTimer = null; }
+        if (stEl) { stEl.style.display = 'block'; stEl.style.color = '#d97706'; stEl.textContent = (d.state && d.state.message) || '已停止恢复'; }
+        if (btn) { btn.disabled = false; btn.textContent = '恢复收件箱联系人的已发邮件'; }
+        if (stopBtn) { stopBtn.style.display = 'none'; stopBtn.disabled = false; stopBtn.textContent = '停止'; }
+    } catch (e) {
+        if (stopBtn) { stopBtn.disabled = false; stopBtn.textContent = '停止'; }
+    }
+}
+
 async function pollRestoreInboxSentStatus() {
     if (__restoreInboxSentTimer) clearInterval(__restoreInboxSentTimer);
     const tick = async () => {
         const btn = document.getElementById('restoreInboxSentBtn');
+        const stopBtn = document.getElementById('stopRestoreInboxSentBtn');
         const stEl = document.getElementById('restoreInboxSentStatus');
         try {
             const r = await fetch('/api/mail/restore-inbox-sent/status');
@@ -16006,15 +16074,17 @@ async function pollRestoreInboxSentStatus() {
             if (!st) return;
             if (stEl) {
                 stEl.style.display = 'block';
-                stEl.style.color = st.status === 'error' ? '#dc2626' : (st.status === 'completed' ? '#059669' : '#4f46e5');
+                stEl.style.color = st.status === 'error' ? '#dc2626' : (st.status === 'stopped' ? '#d97706' : (st.status === 'completed' ? '#059669' : '#4f46e5'));
                 stEl.textContent = st.message || '';
             }
             if (st.running) {
                 if (btn) { btn.disabled = true; btn.textContent = '精准恢复中...'; }
+                if (stopBtn) { stopBtn.style.display = 'inline-block'; stopBtn.disabled = false; stopBtn.textContent = '停止'; }
             } else {
                 clearInterval(__restoreInboxSentTimer);
                 __restoreInboxSentTimer = null;
                 if (btn) { btn.disabled = false; btn.textContent = '恢复收件箱联系人的已发邮件'; }
+                if (stopBtn) { stopBtn.style.display = 'none'; }
                 if (st.status === 'completed' && st.saved_count > 0) {
                     if (typeof showToast === 'function') showToast(st.message, 'success');
                     if (typeof loadEmails === 'function') loadEmails();
@@ -16031,4 +16101,477 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 
+<style id="mailNavyGoldTheme">
+    /* ===== 邮件中心 蓝黄（藏青蓝 + 黄铜金）主题优化层 ===== */
+    :root {
+        --mg-ink: #0f2447;
+        --mg-ink-hover: #173463;
+        --mg-blue: #1d4ed8;
+        --mg-blue-soft: rgba(29, 78, 216, 0.08);
+        --mg-brass: #b47b19;
+        --mg-brass-bright: #d49a2a;
+        --mg-brass-bg: rgba(180, 123, 25, 0.10);
+        --mg-brass-bd: rgba(180, 123, 25, 0.32);
+        --mg-surface: #ffffff;
+        --mg-surface-2: #f8fafc;
+        --mg-header-bg: #f3f6fb;
+        --mg-hover: #f3f7fd;
+        --mg-border: #e2e8f0;
+        --mg-border-strong: #cbd5e1;
+        --mg-shadow-sm: 0 1px 2px rgba(15, 36, 71, 0.05);
+        --mg-shadow-md: 0 6px 20px -6px rgba(15, 36, 71, 0.09), 0 1px 4px rgba(15, 36, 71, 0.04);
+    }
+    [data-theme="dark"] {
+        --mg-ink: #60a5fa;
+        --mg-ink-hover: #3b82f6;
+        --mg-blue: #60a5fa;
+        --mg-blue-soft: rgba(59, 130, 246, 0.14);
+        --mg-brass: #eab308;
+        --mg-brass-bright: #d49a2a;
+        --mg-brass-bg: rgba(234, 179, 8, 0.12);
+        --mg-brass-bd: rgba(234, 179, 8, 0.34);
+        --mg-surface: #111a2c;
+        --mg-surface-2: #0c1322;
+        --mg-header-bg: #162238;
+        --mg-hover: #17253e;
+        --mg-border: #23314a;
+        --mg-border-strong: #334666;
+        --mg-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+        --mg-shadow-md: 0 10px 26px -6px rgba(0, 0, 0, 0.5);
+    }
+
+    .main-content { background: #f4f7fc !important; }
+    [data-theme="dark"] .main-content { background: #0a111f !important; }
+
+    /* 三栏容器边框与阴影 */
+    .mail-sidebar {
+        background: var(--mg-surface) !important;
+        border: 1px solid var(--mg-border) !important;
+        border-radius: 12px !important;
+        box-shadow: var(--mg-shadow-sm);
+        margin: 6px 0 6px 8px;
+        height: calc(100% - 12px) !important;
+    }
+    .mail-main {
+        background: var(--mg-surface) !important;
+        border: 1px solid var(--mg-border) !important;
+        border-radius: 12px !important;
+        box-shadow: var(--mg-shadow-md);
+        margin: 6px 6px 6px 0.4rem !important;
+        height: calc(100% - 12px) !important;
+    }
+    .mail-detail-panel {
+        background: var(--mg-surface) !important;
+        border: 1px solid var(--mg-border) !important;
+        border-radius: 12px !important;
+        box-shadow: var(--mg-shadow-md);
+        margin: 6px 8px 6px 0;
+        height: calc(100% - 12px) !important;
+    }
+    .mail-resizer:hover, .mail-resizer.dragging { background: var(--mg-brass-bright) !important; }
+
+    /* 左侧写邮件按钮：藏青金边 */
+    .compose-btn {
+        background: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%) !important;
+        border: 1px solid rgba(212, 154, 42, 0.45) !important;
+        color: #ffffff !important;
+        box-shadow: 0 4px 12px rgba(15, 36, 71, 0.2) !important;
+        border-radius: 9px !important;
+    }
+    .compose-btn:hover {
+        background: linear-gradient(135deg, #173463 0%, #24498a 100%) !important;
+        border-color: rgba(234, 179, 8, 0.68) !important;
+        box-shadow: 0 6px 16px rgba(15, 36, 71, 0.28) !important;
+        transform: translateY(-1px);
+    }
+
+    /* 文件夹列表 */
+    .folder-item { color: #334155; transition: background-color .15s ease, color .15s ease, box-shadow .15s ease; }
+    [data-theme="dark"] .folder-item { color: #cbd5e1; }
+    .folder-item:hover { background: var(--mg-hover) !important; }
+    .folder-item.active,
+    .folder-item.active:hover {
+        background: rgba(180, 123, 25, 0.11) !important;
+        color: #0f2447 !important;
+        font-weight: 700;
+        box-shadow: inset 3px 0 0 #d49a2a !important;
+    }
+    [data-theme="dark"] .folder-item.active,
+    [data-theme="dark"] .folder-item.active:hover {
+        background: rgba(234, 179, 8, 0.13) !important;
+        color: #eab308 !important;
+        box-shadow: inset 3px 0 0 #eab308 !important;
+    }
+    .folder-item.active svg { color: #b47b19; }
+    [data-theme="dark"] .folder-item.active svg { color: #eab308; }
+    .folder-badge {
+        background: rgba(15, 36, 71, 0.09) !important;
+        color: #0f2447 !important;
+        font-variant-numeric: tabular-nums;
+    }
+    [data-theme="dark"] .folder-badge { background: rgba(96, 165, 250, 0.18) !important; color: #93c5fd !important; }
+    .folder-item.active .folder-badge {
+        background: #b47b19 !important;
+        color: #ffffff !important;
+    }
+
+    /* 同步状态小卡片与按钮 */
+    .sidebar-sync-box { background: var(--mg-surface-2) !important; border-color: var(--mg-border) !important; }
+
+    /* 工具栏与表单控件 */
+    .mail-toolbar {
+        background: var(--mg-surface) !important;
+        border-bottom: 1px solid var(--mg-border) !important;
+    }
+    .mail-toolbar .toolbar-btn, .toolbar-btn {
+        background: var(--mg-surface-2) !important;
+        border: 1px solid var(--mg-border) !important;
+        border-radius: 7px !important;
+        color: #334155 !important;
+        transition: background-color .14s ease, border-color .14s ease, color .14s ease;
+    }
+    [data-theme="dark"] .mail-toolbar .toolbar-btn, [data-theme="dark"] .toolbar-btn {
+        background: var(--mg-surface-2) !important;
+        color: #cbd5e1 !important;
+    }
+    .mail-toolbar .toolbar-btn:hover, .toolbar-btn:hover {
+        background: #eef5ff !important;
+        border-color: rgba(29, 78, 216, 0.32) !important;
+        color: #0f2447 !important;
+    }
+    [data-theme="dark"] .mail-toolbar .toolbar-btn:hover, [data-theme="dark"] .toolbar-btn:hover {
+        background: #17253e !important;
+        border-color: rgba(96, 165, 250, 0.4) !important;
+        color: #ffffff !important;
+    }
+    .page-size-select:hover, .customer-filter-select:hover { border-color: var(--mg-brass-bd) !important; }
+    .page-size-select:focus, .customer-filter-select:focus,
+    .mail-toolbar input[type="text"]:focus, .mail-container select:focus, .mail-container input:focus {
+        outline: none !important;
+        border-color: #1d4ed8 !important;
+        box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12) !important;
+    }
+    .toggle-switch input:checked + .toggle-slider { background-color: #0f2447 !important; }
+
+    /* 列表表头 / 分组行 / 邮件项 */
+    .mail-list-header {
+        background: var(--mg-header-bg) !important;
+        border-bottom: 2px solid rgba(180, 123, 25, 0.45) !important;
+        color: #0f2447 !important;
+    }
+    [data-theme="dark"] .mail-list-header { color: #cbd5e1 !important; border-bottom-color: rgba(234, 179, 8, 0.4) !important; }
+    .mail-group-header {
+        background: #f7f9fd !important;
+        border-bottom: 1px solid var(--mg-border) !important;
+        color: #0f2447 !important;
+    }
+    [data-theme="dark"] .mail-group-header { background: #131d31 !important; border-bottom-color: var(--mg-border) !important; color: #cbd5e1 !important; }
+    .mail-group-header:hover { background: #eef4fc !important; }
+    [data-theme="dark"] .mail-group-header:hover { background: #17253e !important; }
+    .mail-item { transition: background-color .12s ease !important; }
+    .mail-item:hover { background: var(--mg-hover) !important; }
+    .mail-item.selected,
+    .mail-item:has(.mail-checkbox:checked),
+    [data-theme="dark"] .mail-item.selected,
+    [data-theme="dark"] .mail-item:has(.mail-checkbox:checked) {
+        background: #eaf2ff !important;
+        box-shadow: inset 3px 0 0 #1d4ed8 !important;
+    }
+    [data-theme="dark"] .mail-item.selected,
+    [data-theme="dark"] .mail-item:has(.mail-checkbox:checked) { background: rgba(59, 130, 246, 0.17) !important; box-shadow: inset 3px 0 0 #60a5fa !important; }
+    .mail-item.selected:hover, .mail-item:has(.mail-checkbox:checked):hover { background: #e2edff !important; }
+    [data-theme="dark"] .mail-item.selected:hover, [data-theme="dark"] .mail-item:has(.mail-checkbox:checked):hover { background: rgba(59, 130, 246, 0.25) !important; }
+
+    /* 未读点用黄铜金强调，未读标题藏青加粗 */
+    .mail-unread-dot { background: #d49a2a !important; box-shadow: 0 0 0 2px rgba(212, 154, 42, 0.2) !important; }
+    .mail-item.unread .sender-name, .mail-item.unread .sender-name-text, .mail-item.unread .mail-subject { color: #0f2447; }
+    [data-theme="dark"] .mail-item.unread .sender-name, [data-theme="dark"] .mail-item.unread .sender-name-text, [data-theme="dark"] .mail-item.unread .mail-subject { color: #f8fafc; }
+
+    /* 客户胶囊标签：蓝调（取代原紫色） */
+    .mail-customer-badge {
+        background: rgba(29, 78, 216, 0.09) !important;
+        color: #1d4ed8 !important;
+        border-color: rgba(29, 78, 216, 0.25) !important;
+    }
+    html[data-theme="dark"] .mail-customer-badge, [data-theme="dark"] .mail-customer-badge {
+        background: rgba(59, 130, 246, 0.17) !important;
+        color: #93c5fd !important;
+        border-color: rgba(59, 130, 246, 0.32) !important;
+    }
+
+    /* 分页按钮 */
+    .pagination button {
+        border-radius: 7px !important;
+        border: 1px solid var(--mg-border) !important;
+        background: var(--mg-surface) !important;
+        color: #334155 !important;
+    }
+    [data-theme="dark"] .pagination button { color: #cbd5e1 !important; }
+    .pagination button:hover:not(:disabled) { border-color: var(--mg-brass-bd) !important; color: #b47b19 !important; background: var(--mg-brass-bg) !important; }
+
+    /* 主按钮（蓝金藏青实心），保留删除类红色语义 */
+    .main-content .btn-primary:not(.danger):not(.btn-danger),
+    .modal .btn-primary:not(.danger):not(.btn-danger) {
+        background: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%) !important;
+        border-color: rgba(212, 154, 42, 0.38) !important;
+        color: #ffffff !important;
+    }
+    .main-content .btn-primary:not(.danger):not(.btn-danger):hover,
+    .modal .btn-primary:not(.danger):not(.btn-danger):hover {
+        background: linear-gradient(135deg, #173463 0%, #24498a 100%) !important;
+        border-color: rgba(234, 179, 8, 0.6) !important;
+    }
+
+    /* 子视图导航标签（开发信任务 / 营销等内嵌页签） */
+    .ms-nav-btn.active, .tab-btn.active, .nav-tab.active {
+        background: rgba(15, 36, 71, 0.09) !important;
+        color: #0f2447 !important;
+        border-color: rgba(180, 123, 25, 0.4) !important;
+    }
+    [data-theme="dark"] .ms-nav-btn.active, [data-theme="dark"] .tab-btn.active, [data-theme="dark"] .nav-tab.active {
+        background: rgba(234, 179, 8, 0.14) !important;
+        color: #eab308 !important;
+    }
+
+    /* 搜索关键词高亮统一为暖金 */
+    mark.mail-find-hl { background: #fef08a !important; color: #78350f !important; }
+
+    /* 详情面板头部细金线点缀 */
+    .detail-panel-header, .email-detail-header {
+        border-bottom-color: rgba(180, 123, 25, 0.26) !important;
+    }
+
+    /* ===== 顶部工具栏（同时含 mail-list-header 类）强制纯白背景 ===== */
+    .mail-container .mail-toolbar.mail-list-header {
+        background: #ffffff !important;
+        border-bottom: 1px solid #e2e8f0 !important;
+    }
+    [data-theme="dark"] .mail-container .mail-toolbar.mail-list-header {
+        background: #111a2c !important;
+        border-bottom-color: #23314a !important;
+    }
+    .mail-container .mail-toolbar.mail-list-header .toolbar-btn,
+    .mail-container .mail-toolbar.mail-list-header .customer-filter-select,
+    .mail-container .mail-toolbar.mail-list-header .mail-search-content-toggle,
+    .mail-container .mail-toolbar.mail-list-header .page-size-select {
+        background: #ffffff !important;
+        border-color: #cbd5e1 !important;
+    }
+    [data-theme="dark"] .mail-container .mail-toolbar.mail-list-header .toolbar-btn,
+    [data-theme="dark"] .mail-container .mail-toolbar.mail-list-header .customer-filter-select,
+    [data-theme="dark"] .mail-container .mail-toolbar.mail-list-header .mail-search-content-toggle,
+    [data-theme="dark"] .mail-container .mail-toolbar.mail-list-header .page-size-select {
+        background: #0c1322 !important;
+        border-color: #334666 !important;
+    }
+
+    /* ===== 邮件详情面板 蓝金细节 ===== */
+    .mail-detail-panel .detail-panel-toolbar {
+        background: var(--mg-surface, #ffffff) !important;
+        border-bottom: 1px solid rgba(180, 123, 25, 0.32) !important;
+        box-shadow: 0 1px 4px rgba(15, 36, 71, 0.04);
+    }
+    .mail-detail-panel .detail-toolbar-btn {
+        background: var(--mg-surface-2, #f8fafc) !important;
+        border-color: var(--mg-border, #e2e8f0) !important;
+        color: #334155 !important;
+        border-radius: 7px !important;
+        transition: background-color .14s ease, border-color .14s ease, color .14s ease !important;
+    }
+    [data-theme="dark"] .mail-detail-panel .detail-toolbar-btn { color: #cbd5e1 !important; background: #0c1322 !important; }
+    .mail-detail-panel .detail-toolbar-btn:hover { background: #eef5ff !important; border-color: rgba(29, 78, 216, 0.32) !important; color: #0f2447 !important; filter: none !important; }
+    [data-theme="dark"] .mail-detail-panel .detail-toolbar-btn:hover { background: #17253e !important; color: #ffffff !important; }
+
+    .mail-detail-panel .detail-toolbar-btn.primary {
+        background: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%) !important;
+        border-color: rgba(212, 154, 42, 0.45) !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 8px rgba(15, 36, 71, 0.18);
+    }
+    .mail-detail-panel .detail-toolbar-btn.primary:hover {
+        background: linear-gradient(135deg, #173463 0%, #24498a 100%) !important;
+        border-color: rgba(234, 179, 8, 0.7) !important;
+        color: #ffffff !important;
+    }
+
+    /* AI 按钮用黄铜金软底 */
+    .mail-detail-panel .detail-toolbar-btn.ai {
+        background: rgba(180, 123, 25, 0.10) !important;
+        border-color: rgba(180, 123, 25, 0.34) !important;
+        color: #b47b19 !important;
+    }
+    .mail-detail-panel .detail-toolbar-btn.ai:hover { background: rgba(180, 123, 25, 0.18) !important; color: #8f5e0d !important; }
+    [data-theme="dark"] .mail-detail-panel .detail-toolbar-btn.ai { background: rgba(234, 179, 8, 0.13) !important; border-color: rgba(234, 179, 8, 0.36) !important; color: #eab308 !important; }
+
+    /* 详情标题与头部卡片 */
+    .mail-detail-panel .email-detail-header {
+        background: var(--mg-surface, #ffffff) !important;
+        border: 1px solid var(--mg-border, #e2e8f0) !important;
+        border-left: 3px solid #d49a2a !important;
+        border-radius: 10px !important;
+        box-shadow: 0 2px 8px rgba(15, 36, 71, 0.04);
+    }
+    .mail-detail-panel .email-detail-subject { color: #0f2447 !important; }
+    [data-theme="dark"] .mail-detail-panel .email-detail-subject { color: #f8fafc !important; }
+    .mail-detail-panel .email-meta-row .meta-label { color: #64748b !important; }
+    [data-theme="dark"] .mail-detail-panel .email-meta-row .meta-label { color: #94a3b8 !important; }
+    .mail-detail-panel .email-meta-toggle { color: #1d4ed8 !important; }
+    [data-theme="dark"] .mail-detail-panel .email-meta-toggle { color: #60a5fa !important; }
+    .mail-detail-panel .email-detail-body { background: var(--mg-surface, #ffffff) !important; }
+    .mail-detail-panel #detailAttachmentsBar .detail-att-card, .mail-detail-panel .detail-att-card {
+        border-color: rgba(29, 78, 216, 0.22) !important;
+    }
+
+    /* ===== 弹窗/展开组件：AI回复草稿助手、新邮件、AI分析卡、录入询价 蓝金主题 ===== */
+    /* 详情工具栏右侧 AI 模型下拉 */
+    .mail-detail-panel .detail-toolbar-ai-select {
+        background: #ffffff !important;
+        border: 1px solid rgba(180, 123, 25, 0.36) !important;
+        color: #0f2447 !important;
+        border-radius: 8px !important;
+    }
+    [data-theme="dark"] .mail-detail-panel .detail-toolbar-ai-select { background: #0c1322 !important; color: #e2e8f0 !important; }
+
+    /* 录入询价按钮与展开框 */
+    .mail-detail-panel #toggleMailInquiryBtn {
+        color: #b47b19 !important;
+        border-color: rgba(180, 123, 25, 0.38) !important;
+        background: rgba(180, 123, 25, 0.10) !important;
+    }
+    .mail-detail-panel #toggleMailInquiryBtn:hover { background: rgba(180, 123, 25, 0.18) !important; }
+    [data-theme="dark"] .mail-detail-panel #toggleMailInquiryBtn { color: #eab308 !important; }
+    .mail-inquiry-box {
+        background: var(--mg-surface, #ffffff) !important;
+        border: 1px solid rgba(180, 123, 25, 0.34) !important;
+        border-left: 3px solid #d49a2a !important;
+        border-radius: 10px !important;
+        box-shadow: 0 6px 20px rgba(15, 36, 71, 0.08) !important;
+    }
+    .mail-inq-smart-card { border-color: var(--mg-border, #e2e8f0) !important; background: var(--mg-surface-2, #f8fafc) !important; }
+    [data-theme="dark"] .mail-inq-smart-card { border-color: #23314a !important; }
+    .mail-inq-smart-head { color: #0f2447 !important; font-weight: 700; }
+    [data-theme="dark"] .mail-inq-smart-head { color: #eab308 !important; }
+    .mail-inq-smart-textarea:focus, .mail-inq-cli-select:focus, .mail-inq-manual-grid input:focus {
+        outline: none !important;
+        border-color: #1d4ed8 !important;
+        box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12) !important;
+    }
+    .mail-inq-submit-btn {
+        background: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%) !important;
+        border: 1px solid rgba(212, 154, 42, 0.45) !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 8px rgba(15, 36, 71, 0.16) !important;
+    }
+    .mail-inq-submit-btn:hover { background: linear-gradient(135deg, #173463 0%, #24498a 100%) !important; }
+
+    /* AI 分析卡片 */
+    #mailAiAnalysisCard {
+        border-color: rgba(180, 123, 25, 0.34) !important;
+        box-shadow: 0 4px 14px rgba(15, 36, 71, 0.05) !important;
+    }
+    #mailAiAnalysisCard strong[style*="--primary"] { color: #0f2447 !important; }
+    [data-theme="dark"] #mailAiAnalysisCard strong[style*="--primary"] { color: #eab308 !important; }
+
+    /* 新邮件写信面板 */
+    #composePanel {
+        border-color: rgba(180, 123, 25, 0.42) !important;
+        box-shadow: 0 18px 46px rgba(15, 36, 71, 0.24) !important;
+    }
+    .compose-panel .compose-panel-header {
+        background: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%) !important;
+        border-bottom: 1px solid rgba(212, 154, 42, 0.4) !important;
+        color: #ffffff !important;
+    }
+    .compose-panel .compose-panel-header h3 { color: #ffffff !important; }
+    #composePanel .btn-send {
+        background: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%) !important;
+        border: 1px solid rgba(212, 154, 42, 0.5) !important;
+        color: #ffffff !important;
+        box-shadow: 0 3px 10px rgba(15, 36, 71, 0.2) !important;
+    }
+    #composePanel .btn-send:hover {
+        background: linear-gradient(135deg, #173463 0%, #24498a 100%) !important;
+        border-color: rgba(234, 179, 8, 0.72) !important;
+    }
+    #composePanel .compose-field input:focus { box-shadow: inset 0 -1px 0 rgba(180, 123, 25, 0.5); }
+
+    /* AI 回复草稿助手弹窗 */
+    #aiReplyModal #aiReplyModalCard {
+        border-color: rgba(180, 123, 25, 0.42) !important;
+        box-shadow: 0 24px 60px rgba(15, 36, 71, 0.3) !important;
+        border-top: 3px solid #0f2447 !important;
+    }
+    #aiReplyModal h3 { color: #0f2447 !important; }
+    [data-theme="dark"] #aiReplyModal h3 { color: #f8fafc !important; }
+    #aiReplyModal #aiReplyVersionBadge {
+        background: rgba(180, 123, 25, 0.12) !important;
+        color: #b47b19 !important;
+        border: 1px solid rgba(180, 123, 25, 0.3) !important;
+    }
+    #aiReplyModal .btn-primary, #aiReplyModal #aiReplySaveBtn {
+        background: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%) !important;
+        border-color: rgba(212, 154, 42, 0.45) !important;
+        color: #ffffff !important;
+    }
+    #aiReplyModal .btn-primary:hover, #aiReplyModal #aiReplySaveBtn:hover {
+        background: linear-gradient(135deg, #173463 0%, #24498a 100%) !important;
+        border-color: rgba(234, 179, 8, 0.7) !important;
+    }
+    #aiReplyModal #aiReplySuggestBtn, #aiReplyModal #aiReplyReviseBtn {
+        background: rgba(180, 123, 25, 0.09) !important;
+        border-color: rgba(180, 123, 25, 0.34) !important;
+        color: #b47b19 !important;
+    }
+    [data-theme="dark"] #aiReplyModal #aiReplySuggestBtn, [data-theme="dark"] #aiReplyModal #aiReplyReviseBtn { color: #eab308 !important; }
+    #aiReplyModal .detail-toolbar-ai-select {
+        background: #ffffff !important;
+        border-color: rgba(180, 123, 25, 0.36) !important;
+        color: #0f2447 !important;
+    }
+    [data-theme="dark"] #aiReplyModal .detail-toolbar-ai-select { background: #0c1322 !important; color: #e2e8f0 !important; }
+    /* 覆盖弹窗内联的紫色修改建议框与 label */
+    #aiReplyModal div[style*="rgba(99,102,241"] {
+        background: rgba(180, 123, 25, 0.06) !important;
+        border-color: rgba(180, 123, 25, 0.28) !important;
+    }
+    #aiReplyModal label[style*="#4F46E5"] { color: #b47b19 !important; }
+    #aiReplyModal textarea:focus, #aiReplyModal input:focus, #aiReplyModal select:focus {
+        outline: none !important;
+        border-color: #1d4ed8 !important;
+        box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12) !important;
+    }
+
+    /* ===== AI 回复草稿助手 字号与详情/工具栏平衡（统一 13.8~14.4px 正文档） ===== */
+    #aiReplyModal #aiReplyModalCard h3 { font-size: 1.08rem !important; font-weight: 700 !important; }
+    #aiReplyModal .detail-toolbar-ai-select { font-size: 0.85rem !important; height: 32px !important; padding: 0.25rem 0.55rem !important; }
+    #aiReplyModal #aiReplyVersionBadge { font-size: 0.78rem !important; padding: 2px 9px !important; }
+    #aiReplyModal .btn-sm { font-size: 0.85rem !important; padding: 0.36rem 0.78rem !important; min-height: 32px !important; }
+    #aiReplyModal .btn { font-size: 0.85rem !important; }
+
+    /* 顶部收件人/抄送/标题信息块 */
+    #aiReplyModal div[style*="font-size: 0.7575rem"] { font-size: 0.86rem !important; line-height: 1.6 !important; }
+    #aiReplyModal #aiReplyCc { font-size: 0.86rem !important; padding: 0.35rem 0.6rem !important; }
+
+    /* 区块标签与状态条 */
+    #aiReplyModal label[style*="font-size: 0.7575rem"] { font-size: 0.86rem !important; font-weight: 600 !important; }
+    #aiReplyModal label[style*="font-size: 0.7375rem"] { font-size: 0.86rem !important; font-weight: 600 !important; margin-bottom: 4px !important; }
+    #aiReplyModal #aiReplyStatus { font-size: 0.85rem !important; padding: 0.5rem 0.75rem !important; }
+
+    /* 输入框与多行正文 */
+    #aiReplyModal #aiReplyInstruction,
+    #aiReplyModal #aiReplyBody {
+        font-size: 0.9rem !important;
+        line-height: 1.6 !important;
+        padding: 0.6rem 0.78rem !important;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif !important;
+    }
+    #aiReplyModal #aiReplySubject,
+    #aiReplyModal #aiReplySalutation,
+    #aiReplyModal #aiReplyFeedback {
+        font-size: 0.88rem !important;
+        padding: 0.45rem 0.65rem !important;
+    }
+    #aiReplyModal #aiReplyFeedback + button, #aiReplyModal #aiReplyReviseBtn { font-size: 0.85rem !important; }
+    #aiReplyModal #aiReplyRichPreview { font-size: 0.9rem; }
+</style>
 {% endblock %}
