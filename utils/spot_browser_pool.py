@@ -1,108 +1,102 @@
-"""三平台现货查询常驻浏览器池：每平台独立线程持有持久化 StealthySession，避免每次重开浏览器与弹窗连环触发。
+"""三平台现货查询浏览器层（固定使用本机 ego lite 执行）。
 
-设计要点：
-1. Patchright/Scrapling 同步 API 要求同一线程内使用，因此每个平台固定一个专属守护线程与任务队列；
-2. 每个平台使用独立 user_data_dir（.cache/spot_profile/<platform>），跨批次、跨两轮复用 Cookie 与本地存储；
-3. 人工验证弹窗在同一 user_data_dir 上以有界面模式打开（先关无头会话释放目录锁），验证通过后重启无头会话直接继承；
-4. 同一 job_id 内每平台最多弹一次人工验证窗口，避免第1轮/第2轮/多个型号连环弹窗卡死；
-5. 导航使用 domcontentloaded + 短条件等待，不等待整页 network_idle，单平台异常不影响其他平台。
+报价订单右键「最优现货价」调用 pool_fetch_page(platform_key, url, ...)：
+1. 通过 ego-browser CLI 连接正在运行的 ego lite（默认 Profile 1，带用户登录会话），在其内打开立创/云汉/圣禾堂搜索页；
+2. 抓取完成后在 Python 侧用 scrapling.parser.Selector 包装 HTML，兼容 price_engine 原有解析（.css/.get_all_text/html_content）；
+3. 非验证码页抓完自动关闭临时标签页；遇到验证码时关闭标签并返回 captcha 标记（manual_verify=True 时把页面留在 ego lite 交人工处理），不弹旧的无头浏览器窗口；
+4. 每个平台一把锁串行访问，三个平台之间并行，单平台异常不影响其他平台。
 """
 
 from __future__ import annotations
 
-import queue
+import base64
+import json
+import os
+import subprocess
 import threading
 import time
-from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
-_ROOT = Path(__file__).resolve().parent.parent
-PROFILE_ROOT = _ROOT / ".cache" / "spot_profile"
+EGO_BROWSER_EXE = os.environ.get(
+    "SPOT_EGO_BROWSER_EXE",
+    r"C:\Program Files\Citro Labs\ego lite\Application\Current\ego-browser.exe",
+)
+EGO_PROFILE_ID = os.environ.get("SPOT_EGO_PROFILE_ID", "Profile 1")
 
 PLATFORM_POOL_CFG: dict[str, dict[str, Any]] = {
-    "lcsc": {
-        "label": "立创",
-        "disable_resources": False,
-        "action_timeout_ms": 5500,
-    },
-    "ickey": {
-        "label": "云汉",
-        "disable_resources": False,
-        "action_timeout_ms": 8000,
-    },
-    "bomman": {
-        "label": "圣禾堂",
-        "disable_resources": True,
-        "action_timeout_ms": 6500,
-    },
+    "lcsc": {"label": "立创", "ready_timeout_ms": 11000},
+    "ickey": {"label": "云汉", "ready_timeout_ms": 12000},
+    "bomman": {"label": "圣禾堂", "ready_timeout_ms": 12000},
 }
 
-_POPUP_LOCK = threading.Lock()
-_POPUP_TRIED: set[tuple[str, str]] = set()
-_POOLS: dict[str, "_PlatformWorker"] = {}
-_POOLS_LOCK = threading.Lock()
+_PLATFORM_LOCKS: dict[str, threading.Lock] = {k: threading.Lock() for k in PLATFORM_POOL_CFG}
+
+# 与旧版抓取池一致的验证码/拦截判定口径（price_engine 亦调用）
+_JS_FETCH_SCRIPT = r"""
+const platform = __PLATFORM_JSON__;
+const url = __URL_JSON__;
+const readyTimeoutMs = __TIMEOUT_JSON__;
+const profileId = __PROFILE_JSON__;
+const spaceName = __SPACE_JSON__;
+
+const task = await createTaskSpace(spaceName, { profileId });
+const p1 = task.page("p1");
+let html = "";
+let finalUrl = "";
+let handoff = false;
+try {
+  await p1.goto(url).catch(() => {});
+  const startAt = Date.now();
+  while (Date.now() - startAt < readyTimeoutMs) {
+    const st = await p1.evaluate((pk) => {
+      const t = document.body ? document.body.innerText : '';
+      const href = location.href;
+      if (pk === 'lcsc') {
+        const el = document.getElementById('__NEXT_DATA__');
+        return {
+          ready: !!(el && el.textContent.includes('productRecordList')),
+          stop: href.includes('passport.jlc.com/login') || t.includes('请按住滑块') || t.includes('拖动到最右边')
+        };
+      }
+      if (pk === 'ickey') {
+        const els = Array.from(document.querySelectorAll('.site-product-item'));
+        const ok = els.some(e => /库[ ]?存/.test(e.innerText || ''));
+        const geo = els.length === 0 && (!!document.querySelector('.geetest_subitem') || t.includes('Click to verify') || t.includes('登录后搜索'));
+        return {
+          ready: ok || geo || t.includes('相关的结果约 0 条'),
+          stop: t.includes('请按住滑块') || t.includes('拖动到最右边') || t.includes('Click to verify')
+        };
+      }
+      return {
+        ready: ((t.includes('¥') || t.includes('￥')) && (t.includes('库存') || t.includes('起订'))),
+        stop: t.includes('请按住滑块') || t.includes('拖动到最右边')
+      };
+    }, platform);
+    if (st.ready || st.stop) break;
+    await new Promise(r => setTimeout(r, 300));
+  }
+  await new Promise(r => setTimeout(r, 350));
+  html = await p1.evaluate(() => "<!DOCTYPE html>\n" + document.documentElement.outerHTML);
+  finalUrl = await p1.evaluate(() => location.href);
+} catch (e) {
+  console.log("__SPOT_ERROR__" + String(e && e.message || e));
+}
+
+if (html.length > 0) {
+  console.log("__SPOT_HTML_B64__" + Buffer.from(html, "utf8").toString("base64"));
+}
+console.log("__SPOT_META__" + JSON.stringify({ url: finalUrl, htmlLen: html.length }));
+"""
 
 
-def _claim_popup_once(platform_key: str, job_id: str) -> bool:
-    scope = str(job_id or "").strip() or "manual_default_scope"
-    with _POPUP_LOCK:
-        key = (scope, platform_key)
-        if key in _POPUP_TRIED:
-            return False
-        _POPUP_TRIED.add(key)
-        if len(_POPUP_TRIED) > 5000:
-            for k in list(_POPUP_TRIED)[:2500]:
-                _POPUP_TRIED.discard(k)
-        return True
-
-
-def _fast_goto_setup(page) -> None:
-    if getattr(page, "_uni_fast_goto", False):
-        return
-    orig_goto = page.goto
-
-    def fast_goto(url, **kw):
-        kw["wait_until"] = "domcontentloaded"
-        kw.setdefault("timeout", 12000)
-        return orig_goto(url, **kw)
-
-    page.goto = fast_goto
-    try:
-        page._uni_fast_goto = True
-    except Exception:
-        pass
-
-
-def _page_action_for(platform_key: str):
-    timeout_ms = int(PLATFORM_POOL_CFG[platform_key]["action_timeout_ms"])
-
-    def _act(page):
-        try:
-            if platform_key == "lcsc":
-                page.wait_for_function(
-                    "() => { const el = document.getElementById('__NEXT_DATA__'); if (el && el.textContent.includes('productRecordList')) return true; const t = document.body ? document.body.innerText : ''; return location.href.includes('passport.jlc.com/login') || t.includes('请按住滑块') || t.includes('拖动到最右边'); }",
-                    timeout=timeout_ms,
-                )
-            elif platform_key == "ickey":
-                page.wait_for_function(
-                    "() => { const els = Array.from(document.querySelectorAll('.site-product-item')); const ok = els.some(e => /库[ ]?存/.test(e.innerText || '')); const t = document.body ? document.body.innerText : ''; const geo = els.length === 0 && (!!document.querySelector('.geetest_subitem') || t.includes('Click to verify') || t.includes('登录后搜索')); return ok || geo || t.includes('请按住滑块') || t.includes('拖动到最右边') || t.includes('相关的结果约 0 条'); }",
-                    timeout=timeout_ms,
-                )
-            elif platform_key == "bomman":
-                page.wait_for_function(
-                    "() => { const t = document.body ? document.body.innerText : ''; return ((t.includes('¥') || t.includes('￥')) && (t.includes('库存') || t.includes('起订'))) || t.includes('请按住滑块') || t.includes('拖动到最右边'); }",
-                    timeout=timeout_ms,
-                )
-        except Exception:
-            pass
-
-    return _act
+def _is_captcha_html(html: str) -> bool:
+    from utils.price_engine import _is_captcha_page
+    return _is_captcha_page(html)
 
 
 def _is_blocked_html(platform_key: str, html: str) -> bool:
     import re as _re
-    from utils.price_engine import _is_captcha_page
-    if _is_captcha_page(html):
+    if _is_captcha_html(html):
         return True
     if platform_key == "ickey" and html:
         has_rows = bool(_re.search(r'class="[^"]*\bsite-product-item\b', html))
@@ -117,182 +111,122 @@ def _is_lcsc_login_redirect(html: str) -> bool:
     return bool(html) and ("productRecordList" not in html) and ("passport.jlc.com/login" in html or len(html) < 40000)
 
 
-class _PlatformWorker:
-    def __init__(self, platform_key: str):
-        self.platform_key = platform_key
-        self.cfg = PLATFORM_POOL_CFG[platform_key]
-        self.user_data_dir = str(PROFILE_ROOT / platform_key)
-        self._tasks: queue.Queue = queue.Queue()
-        self._thread: threading.Thread | None = None
-        self._session = None
-        self._start_lock = threading.Lock()
-        self._last_url = ""
-
-    def _ensure_thread(self) -> None:
-        with self._start_lock:
-            if self._thread is not None and self._thread.is_alive():
-                return
-            Path(self.user_data_dir).mkdir(parents=True, exist_ok=True)
-            self._thread = threading.Thread(target=self._run_loop, name=f"spot-browser-{self.platform_key}", daemon=True)
-            self._thread.start()
-
-    def _close_session(self) -> None:
-        if self._session is not None:
-            try:
-                self._session.close()
-            except Exception:
-                pass
-            self._session = None
-
-    def _prepare_cookies_for_url(self, url: str) -> None:
-        try:
-            ctx = self._session.context
-            from utils.interactive_captcha import load_saved_cookies_for_url
-            existing = ctx.cookies() or []
-            saved = load_saved_cookies_for_url(url)
-            if self.platform_key == "lcsc":
-                # 立创 ft_rid 为一次性挑战令牌，跨会话残留会触发 302 跳登录，每次导航前剔除并补齐已验证 Cookie
-                keep = [c for c in existing if c.get("name") != "ft_rid"]
-                by_key = {(str(c.get("name")), str(c.get("domain")), str(c.get("path"))): c for c in keep}
-                for c in saved:
-                    k = (str(c.get("name")), str(c.get("domain")), str(c.get("path")))
-                    by_key.setdefault(k, c)
-                merged = list(by_key.values())
-                ctx.clear_cookies()
-                if merged:
-                    ctx.add_cookies(merged)
-            elif len(existing) < 5 and saved:
-                ctx.add_cookies(saved)
-        except Exception as e:
-            print(f"[SpotPool] {self.platform_key} Cookie 准备跳过: {e}")
-
-    def _ensure_session(self):
-        if self._session is not None:
-            try:
-                _ = self._session.context.pages
-                return self._session
-            except Exception:
-                self._close_session()
-
-        from scrapling.engines._browsers._stealth import StealthySession
-        s = StealthySession(
-            headless=True,
-            disable_resources=bool(self.cfg["disable_resources"]),
-            timeout=16000,
-            retries=1,
-            user_data_dir=self.user_data_dir,
-            load_dom=False,
-            network_idle=False,
+def _handoff_in_ego(platform_key: str, url: str) -> None:
+    """人工核验模式：在 ego lite 中打开页面并交还控制权，供用户手动完成滑块/验证。"""
+    label = PLATFORM_POOL_CFG.get(platform_key, {}).get("label", platform_key)
+    script = f"""
+const task = await createTaskSpace("ERP-现货人工核验-{int(time.time())}", {{ profileId: {json.dumps(EGO_PROFILE_ID)} }});
+const p1 = task.page("p1");
+await p1.goto({json.dumps(url)}).catch(() => {{}});
+await task.handOff();
+console.log("__SPOT_HANDOFF_OK__");
+"""
+    try:
+        subprocess.run(
+            [EGO_BROWSER_EXE, "nodejs"],
+            input=script.encode("utf-8"),
+            capture_output=True,
+            timeout=30,
         )
-        s.start()
-        self._session = s
-        url_map = {
-            "lcsc": "https://so.szlcsc.com/",
-            "ickey": "https://search.ickey.cn/",
-            "bomman": "https://www.bomman.com/",
-        }
-        self._prepare_cookies_for_url(url_map.get(self.platform_key, "https://www.bomman.com/"))
-        return s
+    except Exception as e:
+        print(f"[SpotEgo] 人工核验交接异常（{label}）: {e}")
 
-    def _run_loop(self) -> None:
+
+def _ego_fetch_once(platform_key: str, url: str, timeout_s: float = 50.0) -> str:
+    """在 ego lite 打开 url 并返回渲染后的完整 HTML；失败抛异常或返回空串。"""
+    if platform_key not in PLATFORM_POOL_CFG:
+        raise ValueError(f"未知现货平台: {platform_key}")
+    cfg = PLATFORM_POOL_CFG[platform_key]
+    script = (
+        _JS_FETCH_SCRIPT
+        .replace("__PLATFORM_JSON__", json.dumps(platform_key))
+        .replace("__URL_JSON__", json.dumps(url))
+        .replace("__TIMEOUT_JSON__", json.dumps(cfg["ready_timeout_ms"]))
+        .replace("__PROFILE_JSON__", json.dumps(EGO_PROFILE_ID))
+        .replace("__SPACE_JSON__", json.dumps(f"ERP-现货-{platform_key}-{int(time.time() * 1000)}"))
+        + f"""
+await task.finish({{ keep: [] }}).catch(() => {{}});
+"""
+    )
+
+    proc = subprocess.Popen(
+        [EGO_BROWSER_EXE, "nodejs"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    out_chunks: list[bytes] = []
+
+    def _reader():
         try:
-            import atexit
-            atexit.register(self._close_session)
-        except Exception:
-            pass
-        while True:
-            task = self._tasks.get()
-            if task is None:
-                break
-            fn, args, kwargs, out_q = task
-            try:
-                out_q.put((True, fn(*args, **kwargs)))
-            except Exception as e:
-                self._close_session()
-                out_q.put((False, e))
-
-    def submit(self, fn, *args, timeout: float = 30.0, **kwargs):
-        self._ensure_thread()
-        out_q: queue.Queue = queue.Queue(maxsize=1)
-        self._tasks.put((fn, args, kwargs, out_q))
-        ok, val = out_q.get(timeout=timeout)
-        if not ok:
-            raise val
-        return val
-
-    def _fetch_once(self):
-        s = self._ensure_session()
-        self._prepare_cookies_for_url(self._last_url)
-        return s.fetch(
-            self._last_url,
-            timeout=16000,
-            load_dom=False,
-            network_idle=False,
-            page_setup=_fast_goto_setup,
-            page_action=_page_action_for(self.platform_key),
-            wait=150,
-        )
-
-    def _do_fetch(self, url: str, manual_verify: bool, job_id: str):
-        self._last_url = url
-        page = self._fetch_once()
-        html = ""
-        try:
-            html = str(getattr(page, "html_content", "") or "")
-        except Exception:
-            html = ""
-
-        if self.platform_key == "lcsc" and _is_lcsc_login_redirect(html) and not _is_blocked_html(self.platform_key, html):
-            self._close_session()
-            page = self._fetch_once()
-            html = str(getattr(page, "html_content", "") or "")
-
-        if self.platform_key == "lcsc" and _is_lcsc_login_redirect(html) and not _is_blocked_html(self.platform_key, html):
-            return None, False
-
-        if not _is_blocked_html(self.platform_key, html):
-            return page, False
-
-        if not manual_verify:
-            return None, True
-
-        if not _claim_popup_once(self.platform_key, job_id):
-            return None, True
-
-        self._close_session()
-        from utils.interactive_captcha import solve_captcha_page
-        try:
-            solved = solve_captcha_page(url, self.cfg["label"], timeout_sec=90, profile_dir=self.user_data_dir, platform_key=self.platform_key)
-        except Exception as e:
-            print(f"[SpotPool] {self.platform_key} 人工验证异常: {e}")
-            solved = None
-
-        try:
-            self._close_session()
+            if proc.stdout:
+                for chunk in iter(lambda: proc.stdout.read(65536), b""):
+                    if not chunk:
+                        break
+                    out_chunks.append(chunk)
         except Exception:
             pass
 
-        if solved is not None:
-            s_html = str(getattr(solved, "html_content", "") or "")
-            if s_html and not _is_blocked_html(self.platform_key, s_html):
-                return solved, False
+    rt = threading.Thread(target=_reader, daemon=True)
+    rt.start()
+    try:
+        proc.stdin.write(script.encode("utf-8"))
+        proc.stdin.close()
+        proc.wait(timeout=timeout_s)
+    except Exception:
+        try:
+            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, timeout=8)
+        except Exception:
+            proc.kill()
+        raise
+    finally:
+        rt.join(timeout=5)
+
+    out = b"".join(out_chunks).decode("utf-8", errors="replace")
+    b64_line = ""
+    for line in out.splitlines():
+        if line.startswith("__SPOT_HTML_B64__"):
+            b64_line = line[len("__SPOT_HTML_B64__"):].strip()
+    if not b64_line:
+        tail = out[-400:].replace("\n", " ")
+        raise RuntimeError(f"ego lite 未返回页面 HTML：{tail}")
+    return base64.b64decode(b64_line).decode("utf-8", errors="replace")
+
+
+def _fetch_with_locks(platform_key: str, url: str, manual_verify: bool, job_id: str):
+    from scrapling.parser import Selector
+
+    try:
+        html = _ego_fetch_once(platform_key, url)
+    except Exception as e:
+        print(f"[SpotEgo] {platform_key} ego 抓取异常: {type(e).__name__}: {str(e)[:150]}")
+        return None, False
+
+    if not html:
+        return None, False
+
+    # 立创极端情况下短暂空壳页：重开一次即可，不做无头兜底（固定 ego lite）
+    if platform_key == "lcsc" and _is_lcsc_login_redirect(html) and not _is_blocked_html(platform_key, html):
+        time.sleep(0.8)
+        try:
+            html2 = _ego_fetch_once(platform_key, url)
+            if html2 and len(html2) > len(html):
+                html = html2
+        except Exception:
+            pass
+
+    if _is_blocked_html(platform_key, html) or (platform_key == "lcsc" and _is_lcsc_login_redirect(html)):
+        if manual_verify:
+            _handoff_in_ego(platform_key, url)
         return None, True
 
-    def fetch(self, url: str, manual_verify: bool = False, job_id: str = ""):
-        budget = 110.0 if manual_verify else 30.0
-        try:
-            return self.submit(self._do_fetch, url, manual_verify, job_id, timeout=budget)
-        except Exception as e:
-            print(f"[SpotPool] {self.platform_key} 抓取异常: {type(e).__name__}: {str(e)[:120]}")
-            return None, False
+    return Selector(html), False
 
 
 def pool_fetch_page(platform_key: str, url: str, manual_verify: bool = False, job_id: str = ""):
-    """返回 (page_obj_or_None, captcha_bool)。captcha_bool=True 表示被验证码/拦截挡住且未完成人工验证。"""
-    with _POOLS_LOCK:
-        worker = _POOLS.get(platform_key)
-        if worker is None:
-            worker = _PlatformWorker(platform_key)
-            _POOLS[platform_key] = worker
-    page, is_captcha = worker.fetch(url, manual_verify=manual_verify, job_id=job_id)
-    return page, is_captcha
+    """固定在本机 ego lite 中打开页面并抓取。返回 (Selector_page_or_None, captcha_bool)。"""
+    if platform_key not in PLATFORM_POOL_CFG:
+        return None, False
+    lock = _PLATFORM_LOCKS[platform_key]
+    with lock:
+        return _fetch_with_locks(platform_key, url, manual_verify, job_id)

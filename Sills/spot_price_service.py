@@ -363,7 +363,7 @@ def apply_best_spot_to_offers(offer_ids: list[str], force_refresh: bool = False,
     mpns: list[str] = []
     offer_query_mpn: dict[str, str] = {}
     for o in offers:
-        target = str(o.get("inquiry_mpn") or o.get("quoted_mpn") or "").strip()
+        target = str(o.get("quoted_mpn") or o.get("inquiry_mpn") or "").strip()
         offer_query_mpn[o["offer_id"]] = target
         if target and target.upper() not in [m.upper() for m in mpns] and len(mpns) < 5:
             mpns.append(target)
@@ -445,14 +445,11 @@ def apply_best_spot_to_offers(offer_ids: list[str], force_refresh: bool = False,
         tier_txt = f"{best['tier']['qty_label']}:{best['tier']['price_label']}"
         dc = best["dc"]
         if model_diff:
-            fields_to_write["quoted_mpn"] = matched_mpn
             auto_line = (
-                f"{AUTO_REMARK_PREFIX}实时现货优选·实际型号 {matched_mpn}（与原型号 {query_mpn} 不一致，请核对后缀/参数差异！）"
+                f"{AUTO_REMARK_PREFIX}实时现货优选·平台匹配型号 {matched_mpn}（与原型号 {query_mpn} 不一致，报价型号保持原型号不变）"
                 f"｜{plat_label}｜单价¥{final_price}｜库存{final_stock}｜阶梯 {tier_txt}｜DC {dc}"
             )
         else:
-            if not str(o.get("quoted_mpn") or "").strip():
-                fields_to_write["quoted_mpn"] = matched_mpn
             auto_line = (
                 f"{AUTO_REMARK_PREFIX}实时现货优选·{plat_label}精确匹配｜单价¥{final_price}"
                 f"｜库存{final_stock}｜阶梯 {tier_txt}｜DC {dc}"
@@ -487,7 +484,7 @@ def apply_best_spot_to_offers(offer_ids: list[str], force_refresh: bool = False,
             "qty_updated": qty_updated,
             "quoted_qty": final_stock if qty_updated else orig_quoted_qty,
             "unit_price": final_price,
-            "quoted_mpn_new": fields_to_write.get("quoted_mpn", ""),
+            "quoted_mpn_new": "",
             "remark_new": fields_to_write["remark"],
             "link": best["link"],
             "warnings": warnings,
