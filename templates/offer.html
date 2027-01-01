@@ -6286,6 +6286,21 @@
             [data-theme="dark"] .spc-btn-sub { border-color: #475569; color: #e2e8f0; }
             [data-theme="dark"] .offer-ctx-submenu { background: #1e293b; color: #f1f5f9; border-color: #334155; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); }
             .offer-ctx-subwrap.sub-open > .offer-ctx-submenu { display: flex; }
+            .offer-ctx-menu { background: #ffffff; color: #0f2447; border: 1px solid rgba(180,123,25,0.38); border-top: 3px solid #d49a2a; border-radius: 11px; box-shadow: 0 16px 40px rgba(15,36,71,0.20); }
+            [data-theme="dark"] .offer-ctx-menu { background: #111a2c; color: #e2e8f0; border-color: rgba(212,154,42,0.36); border-top-color: #d49a2a; box-shadow: 0 16px 40px rgba(0,0,0,0.55); }
+            .offer-ctx-head { color: #0f2447; font-weight: 700; }
+            [data-theme="dark"] .offer-ctx-head { color: #f4d38c; }
+            .offer-ctx-item:hover { background: rgba(212,154,42,0.14); color: #0f2447; }
+            [data-theme="dark"] .offer-ctx-item:hover { background: rgba(212,154,42,0.20); color: #f4d38c; }
+            .offer-ctx-subwrap.sub-open > .offer-ctx-item { background: rgba(212,154,42,0.12); color: #0f2447; }
+            [data-theme="dark"] .offer-ctx-subwrap.sub-open > .offer-ctx-item { background: rgba(212,154,42,0.18); color: #f4d38c; }
+            .offer-ctx-submenu { background: #ffffff; color: #0f2447; border: 1px solid rgba(180,123,25,0.38); border-top: 2px solid #d49a2a; border-radius: 10px; box-shadow: 0 16px 40px rgba(15,36,71,0.22); }
+            [data-theme="dark"] .offer-ctx-submenu { background: #111a2c; color: #e2e8f0; border-color: rgba(212,154,42,0.36); }
+            .offer-ctx-item.danger, [data-theme="dark"] .offer-ctx-item.danger { color: #dc2626; }
+            [data-theme="dark"] .offer-ctx-item.danger { color: #f87171; }
+            .offer-ctx-item.danger:hover, [data-theme="dark"] .offer-ctx-item.danger:hover { background: rgba(239,68,68,0.12); color: #dc2626; }
+            .offer-ctx-item.plat-all { color: #b47b19; }
+            [data-theme="dark"] .offer-ctx-item.plat-all { color: #eab308; }
         `;
         document.head.appendChild(styleEl);
 
@@ -6294,10 +6309,15 @@
         menu.className = 'offer-ctx-menu';
         menu.innerHTML = `
             <div class="offer-ctx-head" id="offerCtxHead">已选 1 条报价</div>
-            <button type="button" class="offer-ctx-item" data-act="pin"><span>置顶</span></button>
-            <button type="button" class="offer-ctx-item" data-act="unpin"><span>取消置顶</span></button>
-            <button type="button" class="offer-ctx-item" data-act="price-inc"><span>加价（默认15%）</span></button>
-            <button type="button" class="offer-ctx-item" data-act="reinsert"><span>重插报价</span></button>
+            <div class="offer-ctx-subwrap">
+                <button type="button" class="offer-ctx-item offer-ctx-parent" data-sub="1"><span>操作</span><span class="offer-ctx-arrow">▶</span></button>
+                <div class="offer-ctx-submenu">
+                    <button type="button" class="offer-ctx-item" data-act="pin"><span>置顶</span></button>
+                    <button type="button" class="offer-ctx-item" data-act="unpin"><span>取消置顶</span></button>
+                    <button type="button" class="offer-ctx-item" data-act="price-inc"><span>加价（默认15%）</span></button>
+                    <button type="button" class="offer-ctx-item" data-act="reinsert"><span>重插报价</span></button>
+                </div>
+            </div>
             <div class="offer-ctx-subwrap">
                 <button type="button" class="offer-ctx-item offer-ctx-parent" data-sub="1"><span>平台搜索</span><span class="offer-ctx-arrow">▶</span></button>
                 <div class="offer-ctx-submenu" id="offerPlatformSubmenu">
@@ -6315,7 +6335,6 @@
                     <button type="button" class="offer-ctx-item" data-act="spot" title="固定使用 ego lite 查询立创/云汉/圣禾堂最优现货价并写回"><span>最优现货价</span></button>
                     <button type="button" class="offer-ctx-item qq-collect-item" data-qqcollect="ic" title="在 ego lite 运行 IC网插件采集单个型号供应商 QQ，参数自动保存在本机"><span>IC网QQ搜集</span></button>
                     <button type="button" class="offer-ctx-item qq-collect-item" data-qqcollect="hqew" title="在 ego lite 运行华强网插件采集单个型号供应商 QQ，参数自动保存在本机"><span>华强网QQ搜索</span></button>
-                    <button type="button" class="offer-ctx-item" id="offerCtxUniqqOpen" title="按当前右键型号查找最新采集结果，在独立 UniQQ 宿主窗口中带参打开（同型号不重复开窗口）"><span>UniQQ（最新结果）</span></button>
                 </div>
             </div>
             <div class="offer-ctx-subwrap">
@@ -6361,7 +6380,7 @@
             { key: 'bomman', label: '圣禾堂', url: m => `https://www.bomman.com/global-search?searchWord=${encodeURIComponent(m)}` }
         ];
 
-        // ===== 二级菜单通用展开/收起（平台搜索 / 转入 / 生成单据 / 复制共用） =====
+        // ===== 二级菜单通用展开/收起（操作 / 平台搜索 / AI询价 / 转入 / 生成单据 / 复制共用） =====
         const ctxSubWraps = Array.from(menu.querySelectorAll('.offer-ctx-subwrap'));
         let subHideTimer = null;
 
@@ -8256,14 +8275,6 @@
             const item = e.target.closest('.offer-ctx-item');
             if (!item) return;
             e.stopPropagation();
-            if (item.id === 'offerCtxUniqqOpen') {
-                hideMenu();
-                const mpns = getSelectedMpns();
-                const targetMpn = mpns[0] || '';
-                const inquiryText = getRowInquiryText(getSelectedRowTr(), targetMpn);
-                openUniqqFromRightClick(targetMpn, inquiryText);
-                return;
-            }
             const qqSource = item.dataset.qqcollect;
             if (qqSource) {
                 hideMenu();
