@@ -353,6 +353,311 @@
 
 </style>
 
+<style id="dashNavyGoldTheme">
+    /* ==================== 总控制台专属：蓝金主题（藏青蓝 + 黄铜金） ==================== */
+    .dash-navy-gold {
+        --dg-navy: #0f2447;
+        --dg-navy2: #1d3c73;
+        --dg-gold: #b47b19;
+        --dg-gold2: #d49a2a;
+        --dg-gold-light: #f4d38c;
+        --primary: #0f2447;
+        --primary-hover: #1d3c73;
+        --primary-gradient: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%);
+    }
+    [data-theme="dark"] .dash-navy-gold {
+        --primary: #eab308;
+        --primary-hover: #f4d38c;
+        --primary-gradient: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%);
+    }
+
+    /* 入场柔和上浮动效（不影响功能） */
+    @keyframes dashGoldFadeIn {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .dash-navy-gold > .dash-world-bar { animation: dashGoldFadeIn .34s ease-out both; }
+    .dash-navy-gold .hc-panel { animation: dashGoldFadeIn .4s ease-out .05s both; }
+    .dash-navy-gold .todo-panel { animation: dashGoldFadeIn .4s ease-out .1s both; }
+    @media (prefers-reduced-motion: reduce) {
+        .dash-navy-gold > .dash-world-bar, .dash-navy-gold .hc-panel, .dash-navy-gold .todo-panel { animation: none !important; }
+    }
+
+    /* 顶部时区与节假日横条 */
+    .dash-navy-gold .dash-world-bar {
+        background: var(--card-bg-solid, #ffffff);
+        border: 1px solid rgba(180, 123, 25, 0.26);
+        border-left: 4px solid var(--dg-gold2);
+        box-shadow: 0 4px 18px rgba(15, 36, 71, 0.06);
+        color: var(--text-main);
+    }
+    .dash-navy-gold .dash-clock-pill {
+        background: rgba(15, 36, 71, 0.035);
+        border-color: rgba(15, 36, 71, 0.10);
+    }
+    .dash-navy-gold .dash-clock-tag {
+        background: #0f2447;
+        color: #f4d38c;
+        font-weight: 700;
+    }
+    .dash-navy-gold .dash-clock-tag.kr {
+        background: rgba(212, 154, 42, 0.16);
+        color: #8a5d10;
+    }
+    [data-theme="dark"] .dash-navy-gold .dash-clock-tag.kr {
+        background: rgba(212, 154, 42, 0.20);
+        color: #eab308;
+    }
+    .dash-navy-gold .dash-clock-val { color: var(--text-main); }
+    .dash-navy-gold .dash-hol-cc { background: rgba(15, 36, 71, 0.10); color: #0f2447; }
+    [data-theme="dark"] .dash-navy-gold .dash-hol-cc { background: rgba(212, 154, 42, 0.18); color: #eab308; }
+    .dash-navy-gold .dash-hol-cc.jp { background: rgba(29, 60, 115, 0.12); color: #1d4ed8; }
+    [data-theme="dark"] .dash-navy-gold .dash-hol-cc.jp { background: rgba(96, 165, 250, 0.18); color: #93c5fd; }
+    .dash-navy-gold .dash-bar-sep { background: rgba(180, 123, 25, 0.25); }
+
+    /* 主面板卡片与顶部藏青金渐变线 */
+    .dash-navy-gold .hc-panel,
+    .dash-navy-gold .todo-panel {
+        background: var(--card-bg-solid, #ffffff);
+        border: 1px solid rgba(180, 123, 25, 0.26);
+        border-radius: 14px;
+        box-shadow: 0 6px 24px -8px rgba(15, 36, 71, 0.10);
+        backdrop-filter: blur(12px);
+    }
+    [data-theme="dark"] .dash-navy-gold .hc-panel,
+    [data-theme="dark"] .dash-navy-gold .todo-panel {
+        background: #111a2c;
+        border-color: rgba(212, 154, 42, 0.24);
+        box-shadow: 0 8px 26px -10px rgba(0, 0, 0, 0.45);
+    }
+    .dash-navy-gold .hc-panel { border-top: none; }
+    .dash-navy-gold .hc-panel::before {
+        height: 4px;
+        background: linear-gradient(90deg, #0f2447 0%, #1d3c73 48%, #d49a2a 100%);
+        opacity: 1;
+    }
+    .dash-navy-gold .todo-panel { border-top: 3px solid rgba(212, 154, 42, 0.72); }
+    .dash-navy-gold .todo-topbar { border-bottom-color: rgba(180, 123, 25, 0.22); }
+
+    /* 图标与标题徽章 */
+    .dash-navy-gold .hc-icon,
+    .dash-navy-gold .todo-brand-icon {
+        background: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%);
+        color: #f4d38c !important;
+        border: 1px solid rgba(212, 154, 42, 0.48);
+        box-shadow: 0 6px 16px -4px rgba(15, 36, 71, 0.28) !important;
+    }
+    .dash-navy-gold .hc-title,
+    .dash-navy-gold .todo-panel-title,
+    .dash-navy-gold .hc-card-name,
+    .dash-navy-gold .hc-card-title-txt { color: #0f2447; }
+    [data-theme="dark"] .dash-navy-gold .hc-title,
+    [data-theme="dark"] .dash-navy-gold .todo-panel-title,
+    [data-theme="dark"] .dash-navy-gold .hc-card-name,
+    [data-theme="dark"] .dash-navy-gold .hc-card-title-txt { color: #f4f6fb; }
+    .dash-navy-gold .hc-module-tag {
+        background: rgba(15, 36, 71, 0.08);
+        color: #0f2447;
+        border: 1px solid rgba(180, 123, 25, 0.28);
+    }
+    [data-theme="dark"] .dash-navy-gold .hc-module-tag {
+        background: rgba(212, 154, 42, 0.14);
+        color: #f4d38c;
+    }
+
+    /* 主按钮：藏青渐变 + 金边金字 */
+    .dash-navy-gold .hc-btn-primary,
+    .dash-navy-gold .todo-primary-add-btn,
+    .dash-navy-gold .hc-btn-link.primary,
+    .dash-navy-gold .todo-inline-create-btn {
+        background: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%) !important;
+        color: #f4d38c !important;
+        border: 1px solid #d49a2a !important;
+        box-shadow: 0 4px 14px rgba(15, 36, 71, 0.18);
+        font-weight: 700;
+    }
+    .dash-navy-gold .hc-btn-primary:hover,
+    .dash-navy-gold .todo-primary-add-btn:hover,
+    .dash-navy-gold .hc-btn-link.primary:hover,
+    .dash-navy-gold .todo-inline-create-btn:hover {
+        background: linear-gradient(135deg, #173564 0%, #285096 100%) !important;
+        box-shadow: 0 8px 22px rgba(15, 36, 71, 0.26), 0 0 0 1px rgba(212, 154, 42, 0.35) !important;
+        filter: brightness(1.06) !important;
+    }
+
+    /* 次按钮 / 文字按钮 */
+    .dash-navy-gold .hc-btn,
+    .dash-navy-gold .todo-quick-btn {
+        background: var(--card-bg-solid, #ffffff);
+        color: #0f2447;
+        border-color: rgba(180, 123, 25, 0.34);
+    }
+    [data-theme="dark"] .dash-navy-gold .hc-btn,
+    [data-theme="dark"] .dash-navy-gold .todo-quick-btn {
+        background: #17243e;
+        color: #e2e8f0;
+        border-color: rgba(212, 154, 42, 0.28);
+    }
+    .dash-navy-gold .hc-btn:hover,
+    .dash-navy-gold .todo-quick-btn:hover {
+        border-color: #b47b19;
+        color: #0f2447;
+        background: rgba(180, 123, 25, 0.07);
+    }
+    [data-theme="dark"] .dash-navy-gold .hc-btn:hover,
+    [data-theme="dark"] .dash-navy-gold .todo-quick-btn:hover {
+        border-color: #eab308;
+        color: #f4d38c;
+        background: rgba(212, 154, 42, 0.12);
+    }
+    .dash-navy-gold .hc-btn-link {
+        background: rgba(180, 123, 25, 0.09);
+        color: #8a5d10;
+        border-color: rgba(180, 123, 25, 0.28);
+    }
+    [data-theme="dark"] .dash-navy-gold .hc-btn-link { color: #f4d38c; }
+    .dash-navy-gold .hc-btn-link.primary { background: linear-gradient(135deg, #0f2447, #1d3c73) !important; color: #f4d38c !important; }
+
+    /* 页签激活态：藏青金边 */
+    .dash-navy-gold .hc-tabs { background: rgba(15, 36, 71, 0.05); border: 1px solid rgba(15, 36, 71, 0.06); }
+    [data-theme="dark"] .dash-navy-gold .hc-tabs { background: rgba(255, 255, 255, 0.04); border-color: rgba(255,255,255,0.05); }
+    .dash-navy-gold .hc-tab.active,
+    .dash-navy-gold .todo-view-tab.active,
+    [data-theme="dark"] .dash-navy-gold .hc-tab.active,
+    [data-theme="dark"] .dash-navy-gold .todo-view-tab.active {
+        background: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%);
+        color: #f4d38c !important;
+        border-color: rgba(212, 154, 42, 0.55);
+        box-shadow: 0 4px 12px rgba(15, 36, 71, 0.20);
+    }
+    .dash-navy-gold .todo-view-tab.active .todo-tab-badge,
+    .dash-navy-gold .todo-view-tab.active .todo-tab-badge[data-theme="dark"],
+    [data-theme="dark"] .dash-navy-gold .todo-view-tab.active .todo-tab-badge {
+        background: rgba(244, 211, 140, 0.20);
+        color: #f4d38c;
+    }
+    .dash-navy-gold .hc-tab.active .hc-tab-cnt:not(.good):not(.bad) { background: rgba(244, 211, 140, 0.2); color: #f4d38c; }
+    .dash-navy-gold .hc-tab-cnt.good { background: rgba(16, 185, 129, 0.16); }
+    .dash-navy-gold .hc-tab:hover { color: #1d3c73; }
+    .dash-navy-gold .hc-tab.active:hover { color: #f4d38c; }
+
+    /* 开关、输入框聚焦 */
+    .dash-navy-gold .hc-switch input:checked + .hc-switch-track { background: #1d3c73; box-shadow: inset 0 0 0 1px rgba(212, 154, 42, 0.55); }
+    .dash-navy-gold .hc-cfg-input:focus,
+    .dash-navy-gold .hc-cfg-select:focus,
+    .dash-navy-gold .hc-search:focus,
+    .dash-navy-gold .todo-panel input[type="text"].todo-search-input:focus,
+    .dash-navy-gold .todo-panel input[type="text"].todo-top-create-input:focus,
+    .dash-navy-gold .todo-panel textarea.todo-top-create-input:focus,
+    .dash-navy-gold .todo-panel select.todo-create-select:focus {
+        border-color: #b47b19;
+        box-shadow: 0 0 0 3px rgba(212, 154, 42, 0.15);
+    }
+    .dash-navy-gold .todo-search-input { border-color: rgba(180, 123, 25, 0.25); }
+
+    /* 体检概览与指标小卡 */
+    .dash-navy-gold .hc-summary-box {
+        background: rgba(15, 36, 71, 0.025);
+        border-color: rgba(180, 123, 25, 0.20);
+    }
+    [data-theme="dark"] .dash-navy-gold .hc-summary-box { background: rgba(15, 26, 46, 0.45); }
+    .dash-navy-gold .hc-gauge-box,
+    .dash-navy-gold .hc-score-eval {
+        background: var(--card-bg-solid, #ffffff);
+        border-color: rgba(180, 123, 25, 0.22);
+    }
+    [data-theme="dark"] .dash-navy-gold .hc-gauge-box,
+    [data-theme="dark"] .dash-navy-gold .hc-score-eval { background: #0d1628; }
+    .dash-navy-gold .hc-card {
+        background: rgba(255, 255, 255, 0.94);
+        border-color: rgba(15, 36, 71, 0.12);
+    }
+    [data-theme="dark"] .dash-navy-gold .hc-card {
+        background: rgba(22, 35, 60, 0.72);
+        border-color: rgba(148, 163, 184, 0.14);
+    }
+    .dash-navy-gold .hc-card[data-action="toggle"]:hover { border-color: rgba(212, 154, 42, 0.52); }
+    .dash-navy-gold .hc-card.is-active {
+        border-color: #d49a2a;
+        box-shadow: 0 0 0 2px rgba(212, 154, 42, 0.20), 0 10px 24px -12px rgba(15, 36, 71, 0.22);
+    }
+    .dash-navy-gold .hc-card-foot { color: #1d3c73; }
+    [data-theme="dark"] .dash-navy-gold .hc-card-foot { color: #eab308; }
+    .dash-navy-gold .hc-score-chip.warn { background: rgba(212, 154, 42, 0.10); color: #b45309; border-color: rgba(212, 154, 42, 0.30); }
+    [data-theme="dark"] .dash-navy-gold .hc-score-chip.warn { color: #fbbf24; }
+    /* 风险预警保留紫色语义分类色（与图例紫点一致，和品牌主色区分） */
+    .dash-navy-gold .hc-badge.warn { background: rgba(168, 85, 247, 0.12); color: #7e22ce; }
+    [data-theme="dark"] .dash-navy-gold .hc-badge.warn { color: #d8b4fe; }
+
+    /* 详情抽屉 / 表格 / 引导框 */
+    .dash-navy-gold .hc-detail-dock-panel {
+        background: var(--card-bg-solid, #ffffff);
+        border-color: rgba(180, 123, 25, 0.30);
+        box-shadow: 0 -8px 32px rgba(15, 36, 71, 0.12);
+    }
+    [data-theme="dark"] .dash-navy-gold .hc-detail-dock-panel { background: #111a2c; }
+    .dash-navy-gold .hc-table th {
+        background: #f3f6fc;
+        color: #0f2447;
+        border-bottom-color: rgba(180, 123, 25, 0.30);
+    }
+    [data-theme="dark"] .dash-navy-gold .hc-table th { background: #16243f; color: #f4d38c; }
+    .dash-navy-gold .hc-table-wrap { border-color: rgba(180, 123, 25, 0.20); }
+    [data-theme="dark"] .dash-navy-gold .hc-table-wrap { background: rgba(15, 23, 42, 0.4); }
+    .dash-navy-gold .hc-table tbody tr:hover td { background: rgba(212, 154, 42, 0.06); }
+    .dash-navy-gold .hc-rec-id { color: #1d3c73; }
+    [data-theme="dark"] .dash-navy-gold .hc-rec-id { color: #eab308; }
+    .dash-navy-gold .hc-guide-box { background: rgba(29, 60, 115, 0.05); border-color: rgba(29, 60, 115, 0.14); }
+    [data-theme="dark"] .dash-navy-gold .hc-guide-box { background: rgba(29, 60, 115, 0.18); }
+    .dash-navy-gold .hc-guide-box.fix-guide { background: rgba(16, 185, 129, 0.07); border-color: rgba(16, 185, 129, 0.16); }
+    .dash-navy-gold .hc-cfg-input, .dash-navy-gold .hc-cfg-select, .dash-navy-gold .hc-search {
+        border-color: rgba(15, 36, 71, 0.18);
+    }
+
+    /* 待办内部元素去紫 */
+    .dash-navy-gold .todo-top-create-bar { background: rgba(180, 123, 25, 0.06); border-color: rgba(180, 123, 25, 0.24); }
+    .dash-navy-gold .todo-inline-create { background: rgba(180, 123, 25, 0.05); border-color: rgba(180, 123, 25, 0.32); }
+    .dash-navy-gold .todo-panel .todo-item:hover,
+    .dash-navy-gold .todo-two-col .todo-item:hover {
+        background: rgba(212, 154, 42, 0.06);
+        border-color: rgba(212, 154, 42, 0.30);
+    }
+    .dash-navy-gold .todo-child-badge,
+    .dash-navy-gold .todo-origin-badge {
+        color: #1d3c73;
+        background: rgba(15, 36, 71, 0.07);
+        border-color: rgba(15, 36, 71, 0.14);
+    }
+    [data-theme="dark"] .dash-navy-gold .todo-child-badge,
+    [data-theme="dark"] .dash-navy-gold .todo-origin-badge {
+        color: #eab308;
+        background: rgba(212, 154, 42, 0.12);
+        border-color: rgba(212, 154, 42, 0.24);
+    }
+    .dash-navy-gold .todo-act-btn:hover,
+    .dash-navy-gold .todo-collapse-btn:hover,
+    .dash-navy-gold .todo-step-add-btn:hover {
+        color: #1d3c73;
+        border-color: #b47b19;
+        background: rgba(212, 154, 42, 0.08);
+    }
+    .dash-navy-gold .todo-act-btn.success:hover { color: #059669; border-color: rgba(16,185,129,0.45); background: rgba(16,185,129,0.07); }
+    .dash-navy-gold .todo-act-btn.danger:hover { color: #dc2626; border-color: rgba(239,68,68,0.45); background: rgba(239,68,68,0.07); }
+    .dash-navy-gold .todo-hint-dot { background: #1d3c73; }
+    .dash-navy-gold .todo-inline-cancel-btn { border-color: rgba(15,36,71,0.2); }
+    .dash-navy-gold .todo-act-btn[data-action="dispatch-ai"] {
+        color: #1d3c73 !important;
+        border-color: rgba(180, 123, 25, 0.42) !important;
+        background: rgba(180, 123, 25, 0.08) !important;
+    }
+    [data-theme="dark"] .dash-navy-gold .todo-act-btn[data-action="dispatch-ai"] {
+        color: #f4d38c !important;
+        border-color: rgba(212, 154, 42, 0.45) !important;
+        background: rgba(212, 154, 42, 0.14) !important;
+    }
+</style>
+
+<div class="dash-navy-gold">
 <div class="dash-world-bar" aria-label="中韩实时时间与韩日节假日提醒">
     <div class="dash-clocks">
         <div class="dash-clock-pill" title="中国标准时间 (Asia/Shanghai, UTC+8)">
@@ -531,5 +836,6 @@
 {% include "partials/health_check_panel.html" %}
 
 {% include "partials/todo_panel.html" %}
+</div>
 
 {% endblock %}
