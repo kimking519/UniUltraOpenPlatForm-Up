@@ -132,7 +132,7 @@ async function loadCases() {
     document.getElementById('ccDetailPanel').innerHTML = `
       <div class="cc-empty">
         <div style="font-weight:700;font-size:0.95rem;color:var(--text-main);">当前视图暂无跟单记录</div>
-        <div style="font-size:0.8rem;margin-top:0.35rem;">可在 <strong>「CEO 指挥会话」</strong> 直接下达指令，或点击右上角 <strong>「+ 录 Case」</strong> / <strong>「巡查新邮件」</strong>。</div>
+        <div style="font-size:0.8rem;margin-top:0.35rem;">可在 <strong>「CEO 指挥会话」</strong> 直接下达指令，或点击右上角 <strong>「+ 录 Case」</strong> 录入跟单。</div>
       </div>`;
   }
 }
@@ -1135,8 +1135,10 @@ async function clearPendingCases() {
 
 async function triggerMailPatrol() {
   const btn = document.getElementById('patrolMailBtn');
-  btn.disabled = true;
-  btn.textContent = '巡查中...';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '巡查中...';
+  }
   try {
     const res = await fetch('/api/case/patrol-mail', { method: 'POST' });
     const d = await res.json();
@@ -1149,8 +1151,10 @@ async function triggerMailPatrol() {
     }
     notify(d.summary || d.message || '巡查结果已汇报至左侧 AI CEO 聊天区');
   } finally {
-    btn.disabled = false;
-    btn.textContent = '巡查新邮件';
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '巡查新邮件';
+    }
   }
 }
 
