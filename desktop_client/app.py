@@ -175,9 +175,43 @@ class DesktopApi:
     def bind_window(self, win):
         self._win = win
 
-    def open_new_window(self, target_url: str = "/", page_title: str = "") -> bool:
-        """在同一 WebView2 进程内打开独立子窗口（共享登录态，支持双屏/分屏并行操作）"""
+    def open_new_window(
+        self,
+        target_url: str = "/",
+        page_title: str = "",
+        dedupe_key: str = "",
+        import_payload_json: str = "",
+        on_top: bool = False,
+    ) -> bool:
+        """在同一 WebView2 进程内打开独立子窗口（共享登录态）。
+
+        传 dedupe_key（如 uniqq:<型号>）时按 key 去重：同型号窗口已开则聚焦已有窗口并注入参数，不重复新建。
+        """
         try:
+            try:
+                from window_registry import (
+                    find_open_window,
+                    focus_window,
+                    inject_import_to_window,
+                    register_window,
+                )
+            except ImportError:
+                from desktop_client.window_registry import (
+                    find_open_window,
+                    focus_window,
+                    inject_import_to_window,
+                    register_window,
+                )
+
+            dkey = (dedupe_key or "").strip()
+            if dkey:
+                exist = find_open_window(dkey)
+                if exist is not None:
+                    focus_window(exist)
+                    if import_payload_json:
+                        inject_import_to_window(exist, import_payload_json)
+                    return True
+
             raw = (target_url or "/").strip()
             if raw.startswith("http://") or raw.startswith("https://"):
                 full_url = raw
@@ -207,6 +241,9 @@ class DesktopApi:
                 "text_select": True,
                 "background_color": "#0F172A",
             }
+            # UniQQ 等工具窗口默认系统级置顶，可在窗口内按钮关闭
+            if on_top or "uniqq" in str(target_url or "").lower():
+                child_kwargs["on_top"] = True
             # 相对当前窗口轻微错开，方便一眼看到新弹出的独立窗口
             if self._win is not None:
                 try:
@@ -219,8 +256,32 @@ class DesktopApi:
 
             child_win = webview.create_window(**child_kwargs)
             child_api.bind_window(child_win)
+            if dkey:
+                register_window(dkey, child_win)
             desktop_js = build_desktop_script(self._zoom)
-            child_win.events.loaded += lambda: child_win.evaluate_js(desktop_js)
+
+            def _on_child_loaded():
+                try:
+                    child_win.evaluate_js(desktop_js)
+                except Exception:
+                    pass
+                try:
+                    child_win.set_title(win_title)
+                except Exception:
+                    pass
+
+            child_win.events.loaded += lambda: _on_child_loaded()
+            return True
+        except Exception:
+            return False
+
+    def set_window_on_top(self, on_top: bool = True) -> bool:
+        """设置当前调用窗口（UniQQ 子窗口自身）是否置顶到系统最外层；返回 True 表示调用成功。"""
+        try:
+            win = self._win
+            if win is None:
+                return False
+            win.on_top = bool(on_top)
             return True
         except Exception:
             return False
