@@ -449,6 +449,8 @@ from routes.doc_studio import create_doc_studio_router
 app.include_router(create_doc_studio_router(templates, login_required))
 from routes.cli_contact import create_cli_contact_router
 app.include_router(create_cli_contact_router(templates, login_required))
+from routes.qq_collect import create_qq_collect_router
+app.include_router(create_qq_collect_router(login_required))
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request, current_user: dict = Depends(get_current_user)):
@@ -6741,19 +6743,19 @@ async def api_mail_analyze(mail_id: int, request: Request, current_user: dict = 
     customer_info = f"{cli_full_name} ({cli_name}, {cli_id})" if cli_id else "未关联客户"
 
     system_prompt = (
-        "你是 UniUltra 电子元器件外贸 ERP 系统的 AI 业务分析助手。"
+        "你是 UniUltra 电子元器件外贸 ERP 系统的 AI 业务分析助手。分析必须简单明了、言简意赅、结论先行，禁止客套话、背景铺垫和复述邮件原文。"
         "我们面向韩国、欧美、日本等客户做电子元器件贸易，内部岗位编制为："
         "901 AI CEO / 902 需求与风控 / 903 寻源核价采购 / 904 商务报价与单证 / 905 财务核销 / 906 履约物流与售后 / 907 销售营销。"
         "请用简洁专业中文分析邮件，并严格返回合法 JSON 对象（不要加多余解释），字段如下：\n"
         "{\n"
         '  "intent": "邮件类型（如：客户询价(RFQ)/正式订单(PO)/交期催单/付款通知/售后异常/供应商报价/开发信回复/其他）",\n'
         '  "priority": "紧急|高|普通|低",\n'
-        '  "summary": "1-2句话总结当前最新邮件的核心意思",\n'
-        '  "key_info": ["提取的关键信息：当前邮件提及的型号、品牌、数量、目标价、交期、币种等，没有则空数组"],\n'
+        '  "summary": "一句话结论（不超过40个汉字），直接说清对方要做什么/要什么，不写寒暄客套",\n'
+        '  "key_info": ["最多3条核心硬数据：型号/数量/目标价/交期/单号等，每条不超过18字，没有则空数组，不重复summary"],\n'
         '  "inquiry_lines": ["仅从【当前最新邮件正文】提取本次提及需要询价、采购、补货或售后补发的元器件型号，严禁提取【历史引用邮件】或 Original/From/Sent/原始邮件 之后的历史旧型号！若当前最新正文完全未提及具体元器件型号（如仅确认/催单/致谢），才返回空数组 []。格式严格按「型号 品牌 数量」用单个空格分隔（数量仅保留纯数字不含单位和逗号，品牌未提及时写未知，例如：LTM4644MPY#PBF ADI 70）"],\n'
-        '  "risks": ["排坑与风险提示：后缀不全、停产、交期紧、未关联客户、非正规需求等，没有则空数组"],\n'
+        '  "risks": ["最多2条真实风险，每条不超过18字（如后缀不全/交期紧/无报价历史），无风险必须返回 []，禁止硬凑"],\n'
         '  "recommended_role": "建议交办岗位（如：902 需求与风控）",\n'
-        '  "suggestions": ["具体下一步操作建议与回复方向（2-4条）"]\n'
+        '  "suggestions": ["最多2条下一步动作，以动词开头，每条不超过20字（如：回复确认交期 / 查询现货报价）"]\n'
         "}"
     )
     user_prompt = (
@@ -6830,6 +6832,31 @@ async def api_mail_analyze(mail_id: int, request: Request, current_user: dict = 
                     filtered_lines.append(ln)
             cleaned_lines = filtered_lines
         analysis["inquiry_lines"] = cleaned_lines
+
+    # 简洁性硬护栏：即使模型偶发啰嗦，也对展示字段做条数与长度收敛（不改动 inquiry_lines 型号提取）
+    def _short_txt(s, max_len):
+        t = _re.sub(r"\s+", " ", str(s or "")).strip()
+        t = _re.sub(r"^(尊敬的客户您好|您好|你好|感谢来信|感谢您的来信)[，,：:\s]*", "", t)
+        if len(t) <= max_len:
+            return t
+        cut = max(t.rfind(p, 0, max_len + 1) for p in ("。", "；", "，", "；", ",", ";", " "))
+        if cut < int(max_len * 0.5):
+            cut = max_len - 1
+        return t[:cut].rstrip("，,；;。 ") + "…"
+
+    def _short_list(val, max_items, max_len):
+        if isinstance(val, str):
+            items = [ln.strip() for ln in _re.split(r"[\n;；]+", val) if ln.strip()]
+        elif isinstance(val, list):
+            items = [str(x).strip() for x in val if str(x or "").strip()]
+        else:
+            items = []
+        return [_short_txt(x, max_len) for x in items[:max_items]]
+
+    analysis["summary"] = _short_txt(analysis.get("summary"), 58)
+    analysis["key_info"] = _short_list(analysis.get("key_info"), 3, 26)
+    analysis["risks"] = _short_list(analysis.get("risks"), 2, 26)
+    analysis["suggestions"] = _short_list(analysis.get("suggestions"), 2, 30)
 
     from Sills.ai_agent_config import save_mail_analysis_cache
     cached = save_mail_analysis_cache(mail_id, analysis, meta)
