@@ -1061,3 +1061,19 @@ Playwright 实测：3666 人名单打开弹窗渲染耗时约 1.03 秒，搜索�
 - **现象**：在采购管理表格「供应商」列选择供应商后，页面自动刷新并滑回顶部，打断连续操作。
 - **根因**：`templates/buy.html` 的 `updateVendorChange` 在 `/api/buy/update` 成功后执行 `window.location.reload()`。
 - **修复**：改为局部更新不刷新页面：成功后仅更新当前行隐藏 select 的已保存值（`data-saved-vendor`）、自定义下拉按钮文字与供应商地址单元格，并以浅绿闪烁提示已保存，保留原纵向/横向滚动位置；并发重复提交去重（`data-saving`）；失败或网络异常时自动回滚到上次已保存的供应商、按钮文字与地址并提示。已用 Playwright 验证成功与失败回滚场景下页面零导航、目标行视口坐标完全不变。
+
+## 2027-01-01：邮件中心草稿箱群发草稿收件人串换行撑高整行
+
+### 问题现象
+草稿箱里群发草稿把 `to_addr` 整串十几个收件人原样塞进左侧 `.sender-email`，在窄列里换行十余行，整行高度被撑到 400 多像素，邮件主题与日期被挤到右侧垂直居中位置，列表严重错位难以浏览；「复制」按钮复制的也是整段多人字符串。
+
+### 根因
+1. CSS `.sender-email` 设置了 `overflow: hidden; text-overflow: ellipsis` 却**缺少 `white-space: nowrap`**，导致文本可任意折行，省略失效；
+2. `renderSingleMailRow` 的草稿分支直接把 `email.to_addr` 原值赋给 `displayAddr`，未像已发送邮件（`isSentRow`）那样按引号感知的分隔符拆分首位收件人。
+
+### 修复方案（templates/mail.html）
+- CSS `.sender-email` 及 `.sender-email-row .sender-email` 增加 `display: block; white-space: nowrap; min-width: 0`（`.sender-email-row` 加 `overflow: hidden`），所有邮件行发件人邮箱强制单行省略，防同类撑高。
+- JS 新增 `isDraft` 分支：按引号感知正则 `/[,;](?=(?:[^"]*"[^"]*")*[^"]*$)/` 拆分 `to_addr`，提取首位收件人纯邮箱赋给 `displayAddr`（复制按钮只复制该邮箱），保留「草稿收件人」标签与「草」头像；多人时右侧显示蓝金「共N人」徽标，徽标与邮箱的 `title` 悬停展示完整编号收件人名单；独立 `.draft-recip-count-badge` CSS 类适配深浅模式（深色用亮金 `#f4d38c` 字）。
+
+### 回归验证
+Playwright 在 2000px 宽视口对真实 8001 草稿箱（20 封含 5 个群发草稿）测试：浅色/深色全部行高统一 74px，首位邮箱无逗号多行、`white-space=nowrap`、主题与日期在同一行高度内、徽标对比度正常，0 JS 报错。
