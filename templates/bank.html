@@ -436,26 +436,6 @@
     </div>
 </div>
 
-<!-- 统计卡片 -->
-<div class="stats-grid">
-    <div class="stat-card">
-        <div class="stat-label">总流入金额</div>
-        <div class="stat-value green" id="statIncome">--</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-label">总流出金额</div>
-        <div class="stat-value red" id="statExpense">--</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-label">未匹配金额</div>
-        <div class="stat-value orange" id="statUnmatched">--</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-label">流水总数</div>
-        <div class="stat-value" id="statTotal">--</div>
-    </div>
-</div>
-
 <!-- 流水列表 -->
 <div class="bank-table-wrapper" style="padding: 1rem;">
     <table class="bank-table" id="bankTable">
@@ -836,10 +816,14 @@ function updateStats(items) {
         }
         if (tx.is_matched === 0) unmatched += tx.transaction_amount;
     });
-    document.getElementById('statIncome').textContent = income.toFixed(2);
-    document.getElementById('statExpense').textContent = expense.toFixed(2);
-    document.getElementById('statUnmatched').textContent = unmatched.toFixed(2);
-    document.getElementById('statTotal').textContent = total;
+    const elIncome = document.getElementById('statIncome');
+    if (elIncome) elIncome.textContent = income.toFixed(2);
+    const elExpense = document.getElementById('statExpense');
+    if (elExpense) elExpense.textContent = expense.toFixed(2);
+    const elUnmatched = document.getElementById('statUnmatched');
+    if (elUnmatched) elUnmatched.textContent = unmatched.toFixed(2);
+    const elTotal = document.getElementById('statTotal');
+    if (elTotal) elTotal.textContent = total;
 }
 
 function openLinkModal(txId, amount, payer, time) {
@@ -1124,4 +1108,239 @@ function deleteTx(txId) {
     });
 })();
 </script>
+
+<style id="bankBlueGoldTheme">
+    .page-header h1 { color: #0f2447; }
+    [data-theme="dark"] .page-header h1 { color: #f4d38c; }
+    .page-header h1 svg { color: #b47b19; }
+    [data-theme="dark"] .page-header h1 svg { color: #eab308; }
+    .selection-info { color: #b47b19 !important; font-weight: 600; }
+    [data-theme="dark"] .selection-info { color: #eab308 !important; }
+
+    .header-filters input, .header-filters select,
+    #linkModal .order-search input, #linkModal .allocation-input {
+        background: #ffffff !important;
+        color: #0f2447 !important;
+        border: 1px solid rgba(180, 123, 25, 0.30) !important;
+        border-radius: 8px;
+    }
+    [data-theme="dark"] .header-filters input, [data-theme="dark"] .header-filters select,
+    [data-theme="dark"] #linkModal .order-search input, [data-theme="dark"] #linkModal .allocation-input {
+        background: #17243e !important;
+        color: #e2e8f0 !important;
+        border-color: rgba(212, 154, 42, 0.32) !important;
+    }
+    .header-filters input:focus, .header-filters select:focus,
+    #linkModal .order-search input:focus, #linkModal .allocation-input:focus {
+        border-color: #d49a2a !important;
+        box-shadow: 0 0 0 3px rgba(212, 154, 42, 0.16) !important;
+        outline: none !important;
+    }
+
+    .btn-import, .btn-action.primary, #linkModal .btn-confirm {
+        background: linear-gradient(135deg, #0f2447, #1d3c73) !important;
+        color: #f4d38c !important;
+        border: 1px solid #d49a2a !important;
+        border-radius: 8px;
+        box-shadow: 0 4px 14px rgba(15, 36, 71, 0.18);
+        text-decoration: none;
+        font-weight: 600;
+    }
+    .btn-import { display: inline-flex; justify-content: center; }
+    .btn-import:hover, .btn-action.primary:hover, #linkModal .btn-confirm:hover {
+        background: linear-gradient(135deg, #173564, #285096) !important;
+        color: #f4d38c !important;
+        box-shadow: 0 6px 18px rgba(15, 36, 71, 0.24), 0 0 0 1px rgba(212, 154, 42, 0.32);
+        transform: translateY(-1px) scale(1);
+        filter: none;
+    }
+
+    .btn-export, .btn-action:not(.primary):not(.danger), #linkModal .btn-cancel {
+        background: #ffffff !important;
+        color: #0f2447 !important;
+        border: 1px solid rgba(180, 123, 25, 0.38) !important;
+        border-radius: 8px;
+        font-weight: 600;
+        text-decoration: none;
+    }
+    [data-theme="dark"] .btn-export, [data-theme="dark"] .btn-action:not(.primary):not(.danger),
+    [data-theme="dark"] #linkModal .btn-cancel {
+        background: #17243e !important;
+        color: #e2e8f0 !important;
+        border-color: rgba(212, 154, 42, 0.32) !important;
+    }
+    .btn-export:hover, .btn-action:not(.primary):not(.danger):hover, #linkModal .btn-cancel:hover {
+        background: rgba(212, 154, 42, 0.10) !important;
+        color: #0f2447 !important;
+        border-color: #b47b19 !important;
+        filter: none;
+        transform: translateY(-1px);
+    }
+    [data-theme="dark"] .btn-export:hover, [data-theme="dark"] .btn-action:not(.primary):not(.danger):hover,
+    [data-theme="dark"] #linkModal .btn-cancel:hover {
+        background: rgba(212, 154, 42, 0.14) !important;
+        color: #f4d38c !important;
+    }
+
+    .btn-batch-delete {
+        background: #dc2626 !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(185, 28, 28, 0.35) !important;
+        border-radius: 8px;
+        font-weight: 600;
+        box-shadow: 0 3px 10px rgba(220, 38, 38, 0.18);
+    }
+    .btn-batch-delete:hover { background: #b91c1c !important; opacity: 1; }
+    .btn-action.danger { background: #ffffff !important; border-color: rgba(220, 38, 38, 0.45) !important; color: #dc2626 !important; }
+    .btn-action.danger:hover { background: rgba(220, 38, 38, 0.08) !important; }
+
+    .stat-card {
+        background: #ffffff;
+        border: 1px solid rgba(180, 123, 25, 0.26);
+        border-top: 3px solid rgba(212, 154, 42, 0.75);
+        border-radius: 14px;
+        box-shadow: 0 6px 24px -8px rgba(15, 36, 71, 0.10);
+    }
+    [data-theme="dark"] .stat-card { background: #111a2c; border-color: rgba(212, 154, 42, 0.24); border-top-color: rgba(212, 154, 42, 0.75); }
+    .stat-card .stat-label { color: #64748b; font-weight: 500; }
+    [data-theme="dark"] .stat-card .stat-label { color: #94a3b8; }
+    .stat-card .stat-value:not(.green):not(.red):not(.orange) { color: #0f2447; }
+    [data-theme="dark"] .stat-card .stat-value:not(.green):not(.red):not(.orange) { color: #f4d38c; }
+    .stat-value.green { color: #059669; }
+    .stat-value.red { color: #dc2626; }
+    .stat-value.orange { color: #d97706; }
+    [data-theme="dark"] .stat-value.green { color: #34d399; }
+    [data-theme="dark"] .stat-value.red { color: #f87171; }
+    [data-theme="dark"] .stat-value.orange { color: #fbbf24; }
+
+    .bank-table-wrapper {
+        background: #ffffff;
+        border: 1px solid rgba(180, 123, 25, 0.26);
+        border-top: 3px solid rgba(212, 154, 42, 0.75);
+        border-radius: 14px;
+        box-shadow: 0 6px 24px -8px rgba(15, 36, 71, 0.10);
+    }
+    [data-theme="dark"] .bank-table-wrapper { background: #111a2c; border-color: rgba(212, 154, 42, 0.24); border-top-color: rgba(212, 154, 42, 0.75); }
+    .bank-table th,
+    [data-theme="dark"] .bank-table th {
+        background: linear-gradient(180deg, #f4f7fc, #ebf1fa) !important;
+        color: #0f2447 !important;
+        border-bottom: 2px solid #d49a2a !important;
+    }
+    [data-theme="dark"] .bank-table th {
+        background: linear-gradient(180deg, #18294a, #13213b) !important;
+        color: #f4d38c !important;
+    }
+    .bank-table th svg, .bank-table th .sort-icon { color: #b47b19; }
+    [data-theme="dark"] .bank-table th svg, [data-theme="dark"] .bank-table th .sort-icon { color: #eab308; }
+    .bank-table td { border-bottom-color: rgba(15, 36, 71, 0.08); }
+    [data-theme="dark"] .bank-table td { border-bottom-color: rgba(148, 163, 184, 0.12); color: #e2e8f0; }
+    .bank-table tbody tr:nth-child(odd) td { background: #ffffff; }
+    .bank-table tbody tr:nth-child(even) td { background: #f8fafd; }
+    .bank-table tbody tr:hover td { background: rgba(212, 154, 42, 0.12); }
+    [data-theme="dark"] .bank-table tbody tr:nth-child(odd) td { background: #111a2c; }
+    [data-theme="dark"] .bank-table tbody tr:nth-child(even) td { background: #15233e; }
+    [data-theme="dark"] .bank-table tbody tr:hover td { background: rgba(212, 154, 42, 0.16); }
+    .bank-table input[type="checkbox"] { accent-color: #1d3c73; }
+    .col-resize-handle:hover::after, .col-resize-handle.active::after { background: #d49a2a !important; }
+    .col-resize-handle:hover, .col-resize-handle.active { background: rgba(212, 154, 42, 0.16) !important; }
+
+    .pagination button {
+        background: #ffffff !important;
+        color: #0f2447 !important;
+        border: 1px solid rgba(180, 123, 25, 0.38) !important;
+        border-radius: 999px;
+        font-weight: 600;
+    }
+    [data-theme="dark"] .pagination button {
+        background: #17243e !important;
+        color: #e2e8f0 !important;
+        border-color: rgba(212, 154, 42, 0.32) !important;
+    }
+    .pagination button:hover:not(:disabled) { background: rgba(212, 154, 42, 0.12) !important; border-color: #d49a2a !important; }
+    .pagination button.active, .pagination button.active:hover {
+        background: linear-gradient(135deg, #0f2447, #1d3c73) !important;
+        color: #f4d38c !important;
+        border-color: #d49a2a !important;
+    }
+
+    #linkModal .modal-content {
+        background: #ffffff !important;
+        border: 1px solid rgba(212, 154, 42, 0.42) !important;
+        border-top: 3px solid #d49a2a !important;
+        border-radius: 14px !important;
+        box-shadow: 0 24px 60px rgba(15, 36, 71, 0.26) !important;
+    }
+    [data-theme="dark"] #linkModal .modal-content {
+        background: #111a2c !important;
+        border-color: rgba(212, 154, 42, 0.42) !important;
+        border-top-color: #d49a2a !important;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
+    }
+    #linkModal .modal-header {
+        background: rgba(180, 123, 25, 0.06);
+        border: 1px solid rgba(212, 154, 42, 0.28);
+        border-radius: 10px;
+        padding: 0.65rem 0.85rem;
+    }
+    [data-theme="dark"] #linkModal .modal-header { background: rgba(212, 154, 42, 0.10); }
+    #linkModal .modal-header h3 { color: #0f2447; font-weight: 700; }
+    [data-theme="dark"] #linkModal .modal-header h3 { color: #f4d38c; }
+    #linkModal .modal-close { color: #0f2447; background: transparent; border-radius: 6px; }
+    #linkModal .modal-close:hover { background: rgba(212, 154, 42, 0.15); color: #b47b19; }
+    [data-theme="dark"] #linkModal .modal-close { color: #f4d38c; }
+    #linkModal .modal-body .tx-info {
+        background: #f8fafd;
+        border: 1px solid rgba(180, 123, 25, 0.20);
+        border-radius: 10px;
+    }
+    [data-theme="dark"] #linkModal .modal-body .tx-info { background: #15233e; border-color: rgba(212, 154, 42, 0.22); }
+    #linkModal .tx-info-label { color: #64748b; }
+    [data-theme="dark"] #linkModal .tx-info-label { color: #94a3b8; }
+    #linkModal .tx-info-value { color: #0f2447; }
+    [data-theme="dark"] #linkModal .tx-info-value { color: #e2e8f0; }
+    #linkModal .order-item { background: #ffffff; border-color: rgba(180, 123, 25, 0.20); }
+    [data-theme="dark"] #linkModal .order-item { background: #15233e; border-color: rgba(212, 154, 42, 0.20); }
+    #linkModal .order-item:hover { background: #fdf6e7; border-color: rgba(212, 154, 42, 0.55); }
+    [data-theme="dark"] #linkModal .order-item:hover { background: #232a3c; }
+    #linkModal .order-item.selected {
+        background: #fbf0d7 !important;
+        border-color: #d49a2a !important;
+        box-shadow: inset 3px 0 0 #1d3c73;
+    }
+    [data-theme="dark"] #linkModal .order-item.selected { background: #233252 !important; box-shadow: inset 3px 0 0 #eab308; }
+    #linkModal .order-item.selected .order-item-no { color: #0f2447; }
+    [data-theme="dark"] #linkModal .order-item.selected .order-item-no { color: #f4d38c; }
+
+    #bankRowContextMenu {
+        background: #ffffff !important;
+        color: #0f2447 !important;
+        border: 1px solid rgba(180, 123, 25, 0.38) !important;
+        border-top: 3px solid #d49a2a !important;
+        border-radius: 10px !important;
+        box-shadow: 0 14px 36px rgba(15, 36, 71, 0.20) !important;
+    }
+    [data-theme="dark"] #bankRowContextMenu { background: #111a2c !important; color: #e2e8f0 !important; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.50) !important; }
+    #bankRowContextMenu .ctx-header { color: #0f2447 !important; border-bottom-color: rgba(180, 123, 25, 0.20) !important; font-weight: 600; }
+    [data-theme="dark"] #bankRowContextMenu .ctx-header { color: #f4d38c !important; border-bottom-color: rgba(212, 154, 42, 0.22) !important; }
+    #bankRowContextMenu .ctx-item { color: #0f2447; }
+    [data-theme="dark"] #bankRowContextMenu .ctx-item { color: #e2e8f0; }
+    #bankRowContextMenu .ctx-item:hover { background: rgba(212, 154, 42, 0.14) !important; color: #0f2447 !important; }
+    [data-theme="dark"] #bankRowContextMenu .ctx-item:hover { background: rgba(212, 154, 42, 0.20) !important; color: #f4d38c !important; }
+    #bankRowContextMenu .ctx-item.danger { color: #dc2626 !important; }
+    #bankRowContextMenu .ctx-item.danger:hover { background: rgba(220, 38, 38, 0.10) !important; color: #dc2626 !important; }
+    [data-theme="dark"] #bankRowContextMenu .ctx-item.danger, [data-theme="dark"] #bankRowContextMenu .ctx-item.danger:hover { color: #f87171 !important; }
+    #bankRowContextMenu .ctx-divider { background: rgba(180, 123, 25, 0.18) !important; }
+    .header-filters .btn-action { padding: 0.4rem 0.65rem; white-space: nowrap; }
+    #linkModal .order-search input { min-width: 0; }
+    #linkModal .order-search .btn-action { flex: 0 0 auto; white-space: nowrap; padding: 0.45rem 0.85rem; }
+    #linkModal .modal-footer {
+        background: transparent !important;
+        padding: 0.85rem 0 0 !important;
+        border-top: 1px solid rgba(180, 123, 25, 0.20) !important;
+        border-radius: 0 !important;
+    }
+    [data-theme="dark"] #linkModal .modal-footer { border-top-color: rgba(212, 154, 42, 0.22) !important; }
+</style>
+
 {% endblock %}
