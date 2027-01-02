@@ -3,6 +3,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 from contextlib import asynccontextmanager
 import asyncio
 import threading
@@ -198,7 +199,9 @@ async def lifespan(app: FastAPI):
         pass
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, title="天聚ERP平台")
+# 开启 GZip 压缩，降低报价/订单等大 HTML 页面传输体积
+app.add_middleware(GZipMiddleware, minimum_size=2048)
 
 # 超轻量请求耗时中间件：仅对 >=500ms 慢接口写入内存环形缓冲（跳过静态资源与 SSE 流）
 import time as _perf_time
@@ -215,6 +218,19 @@ async def perf_timing_middleware(request: Request, call_next):
         record_request_timing(request.method, path, response.status_code, dur_ms)
     except Exception:
         pass
+    return response
+
+# 静态资源缓存：1 小时强缓存 + 后台重验证，避免切页时重复阻塞确认 CSS/JS
+@app.middleware("http")
+async def static_cache_headers_middleware(request: Request, call_next):
+    path = request.url.path
+    response = await call_next(request)
+    if path.startswith("/static/") and response.status_code == 200:
+        response.headers["Cache-Control"] = "public, max-age=3600, stale-while-revalidate=86400"
+    elif (request.method == "GET" and path != "/logout" and not path.startswith("/api/")
+          and response.status_code == 200 and "text/html" in response.headers.get("content-type", "")):
+        # 短时私有缓存：支撑顶栏悬停预取秒开，30 秒后自动过期不影响数据新鲜度
+        response.headers["Cache-Control"] = "private, max-age=30"
     return response
 
 # 内部服务API密钥（用于skill调用绕过认证）
@@ -1481,11 +1497,54 @@ async def offer_page(request: Request, current_user: dict = Depends(login_requir
     cli_list, _ = get_cli_list(page=1, page_size=1000)
     recent_client_list = get_recent_offer_clients()
     empty_customer_count = count_empty_customer_offers()
+    # 服务端预计算批次分组类与今日标记，避免首帧白底等 DOMContentLoaded JS 补类后再渐变变深
+    from datetime import datetime as _dt_offer
+    def _parse_offer_ts(val):
+        if val is None:
+            return None
+        if isinstance(val, _dt_offer):
+            try:
+                return val.timestamp()
+            except Exception:
+                return None
+        s = str(val).strip()
+        if not s:
+            return None
+        try:
+            return _dt_offer.fromisoformat(s.replace(' ', 'T')).timestamp()
+        except Exception:
+            return None
+    offer_row_cls_map = {}
+    offer_today_str = _dt_offer.now().strftime('%Y-%m-%d')
+    _batch_idx = 0
+    _prev_cli = None
+    _prev_date = None
+    _prev_ts = None
+    for _i, _r in enumerate(results):
+        _cli = str(_r.get('cli_id') or '').strip()
+        _dt_str = str(_r.get('offer_date') or '').strip()[:10]
+        _ts = _parse_offer_ts(_r.get('created_at'))
+        _cls = []
+        if _i > 0:
+            _same_cli = bool(_cli and _prev_cli and _cli == _prev_cli)
+            _same_date = bool(_dt_str and _prev_date and _dt_str == _prev_date)
+            _within = (_ts is not None and _prev_ts is not None and abs(_ts - _prev_ts) <= 5.0)
+            if not (_same_cli and _same_date and _within):
+                _batch_idx += 1
+                _cls.append('offer-batch-start')
+        _cls.append('offer-batch-even' if _batch_idx % 2 == 0 else 'offer-batch-odd')
+        if _dt_str == offer_today_str:
+            _cls.append('offer-row-today')
+        offer_row_cls_map[str(_r.get('offer_id'))] = ' '.join(_cls)
+        _prev_cli, _prev_date, _prev_ts = _cli, _dt_str, _ts
+
     return templates.TemplateResponse("offer.html", {
         "request": request,
         "active_page": "offer",
         "current_user": current_user,
         "items": results,
+        "offer_row_cls_map": offer_row_cls_map,
+        "offer_today_str": offer_today_str,
         "offer_mgr_map": offer_mgr_map,
         "total": total,
         "page": page,
@@ -6743,7 +6802,7 @@ async def api_mail_analyze(mail_id: int, request: Request, current_user: dict = 
     customer_info = f"{cli_full_name} ({cli_name}, {cli_id})" if cli_id else "未关联客户"
 
     system_prompt = (
-        "你是 UniUltra 电子元器件外贸 ERP 系统的 AI 业务分析助手。分析必须简单明了、言简意赅、结论先行，禁止客套话、背景铺垫和复述邮件原文。"
+        "你是 天聚ERP平台的 AI 业务分析助手。分析必须简单明了、言简意赅、结论先行，禁止客套话、背景铺垫和复述邮件原文。"
         "我们面向韩国、欧美、日本等客户做电子元器件贸易，内部岗位编制为："
         "901 AI CEO / 902 需求与风控 / 903 寻源核价采购 / 904 商务报价与单证 / 905 财务核销 / 906 履约物流与售后 / 907 销售营销。"
         "请用简洁专业中文分析邮件，并严格返回合法 JSON 对象（不要加多余解释），字段如下：\n"
@@ -6993,7 +7052,7 @@ async def api_mail_ai_reply_suggest(mail_id: int, request: Request, current_user
         pass
 
     system_prompt = (
-        "你是 UniUltra 电子元器件外贸团队的专业商务邮件助理。\n"
+        "你是 天聚ERP平台的专业商务邮件助理。\n"
         "现在业务员刚点开「AI 回复」，请先根据当前邮件、与该联系人的历史往来记录以及系统邮件签名，"
         "用**简洁清晰的中文**提出一份可直接编辑修改的回复要点建议（供业务员审核和补充具体价格/交期后再生成正式外语邮件）。\n"
         "要求：\n"
@@ -7112,7 +7171,7 @@ async def api_mail_ai_reply_draft(mail_id: int, request: Request, current_user: 
         )
 
     system_prompt = (
-        "你是 UniUltra 电子元器件外贸团队的专业商务邮件助理。\n"
+        "你是 天聚ERP平台的专业商务邮件助理。\n"
         f"当前系统配置的真实邮件签名模板如下：\n```\n{sig_block}\n```\n"
         f"{slot_rule}\n"
         "3. 语言严格与原邮件正文及历史往来语言保持一致（韩语/日语/英语/中文），若用户修改意见明确指定语言则以用户为准。**当目标语言为韩语、日语或英语时，正文中严禁出现任何中文字符（包括中文标点`【】`）以及`【待填】`、`[待填]`、`TBD`等占位符！** 若要点中存在未填写具体数值的项目，请自然改写为地道商务表达（如“确认后尽快发正式报价单”或礼貌请对方确认），绝不把占位符直出。\n"
