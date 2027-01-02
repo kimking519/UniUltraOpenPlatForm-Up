@@ -1,6 +1,6 @@
 """三平台现货查询浏览器层（固定使用本机 ego lite 执行）。
 
-报价订单右键「最优现货价」调用 pool_fetch_page(platform_key, url, ...)：
+询价记录右键「最优现货价」调用 pool_fetch_page(platform_key, url, ...)：
 1. 通过 ego-browser CLI 连接正在运行的 ego lite（默认 Profile 1，带用户登录会话），在其内打开立创/云汉/圣禾堂搜索页；
 2. 抓取完成后在 Python 侧用 scrapling.parser.Selector 包装 HTML，兼容 price_engine 原有解析（.css/.get_all_text/html_content）；
 3. 非验证码页抓完自动关闭临时标签页；遇到验证码时关闭标签并返回 captcha 标记（manual_verify=True 时把页面留在 ego lite 交人工处理），不弹旧的无头浏览器窗口；

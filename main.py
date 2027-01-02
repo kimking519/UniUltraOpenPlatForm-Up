@@ -13,7 +13,7 @@ from Sills.db_emp import get_emp_list, add_employee, batch_import_text, verify_l
 from Sills.db_vendor import add_vendor, batch_import_vendor_text, update_vendor, delete_vendor
 from Sills.db_cli import get_cli_list, add_cli, batch_import_cli_text, update_cli, delete_cli
 from Sills.db_quote import get_quote_list, add_quote, batch_import_quote_text, batch_import_quote_from_rows, delete_quote, update_quote, batch_delete_quote, batch_copy_quote, batch_add_quotes
-from Sills.db_offer import get_offer_list, get_all_offers, get_recent_offer_clients, add_offer, batch_import_offer_text, update_offer, delete_offer, batch_delete_offer, batch_convert_from_quote, count_empty_customer_offers
+from Sills.db_offer import get_offer_list, get_all_offers, get_recent_offer_clients, get_frequent_trading_clients, add_offer, batch_import_offer_text, update_offer, delete_offer, batch_delete_offer, batch_convert_from_quote, count_empty_customer_offers
 from Sills.db_order import get_order_list, add_order, update_order_status, update_order, delete_order, batch_import_order, batch_delete_order, batch_convert_from_offer, get_order_by_id
 from Sills.db_buy import get_buy_list, add_buy, update_buy_node, update_buy, delete_buy, batch_import_buy, batch_delete_buy, batch_convert_from_order, batch_mark_shipped
 from Sills.db_order_manager import (
@@ -153,6 +153,8 @@ async def lifespan(app: FastAPI):
     init_db()
     init_todo_table()
     init_ai_governance_tables()
+    from Sills.db_supplier_quote import init_supplier_quote_table
+    init_supplier_quote_table()
     try:
         from Sills.db_biz_capability import seed_default_capabilities
         from Sills.db_agent_employee import seed_default_agents
@@ -467,6 +469,8 @@ from routes.cli_contact import create_cli_contact_router
 app.include_router(create_cli_contact_router(templates, login_required))
 from routes.qq_collect import create_qq_collect_router
 app.include_router(create_qq_collect_router(login_required))
+from routes.supplier_quote import create_supplier_quote_router
+app.include_router(create_supplier_quote_router(templates, login_required))
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request, current_user: dict = Depends(get_current_user)):
@@ -1495,7 +1499,8 @@ async def offer_page(request: Request, current_user: dict = Depends(login_requir
     from Sills.db_vendor import get_vendors_for_offer_dropdown
     vendor_list = get_vendors_for_offer_dropdown()
     cli_list, _ = get_cli_list(page=1, page_size=1000)
-    recent_client_list = get_recent_offer_clients()
+    recent_client_list = get_recent_offer_clients(limit=10)
+    frequent_client_list = get_frequent_trading_clients(limit=10)
     empty_customer_count = count_empty_customer_offers()
     # 服务端预计算批次分组类与今日标记，避免首帧白底等 DOMContentLoaded JS 补类后再渐变变深
     from datetime import datetime as _dt_offer
@@ -1561,6 +1566,7 @@ async def offer_page(request: Request, current_user: dict = Depends(login_requir
         "vendor_list": vendor_list,
         "cli_list": cli_list,
         "recent_client_list": recent_client_list,
+        "frequent_client_list": frequent_client_list,
         "empty_customer_count": empty_customer_count
     })
 
@@ -1893,7 +1899,7 @@ async def get_server_memory_api():
 
 @app.get("/api/offer/recent-clients")
 async def api_offer_recent_clients(current_user: dict = Depends(login_required)):
-    """获取报价订单最近使用的客户列表（供邮件详情快速录入询价复用）"""
+    """获取询价记录最近使用的客户列表（供邮件详情快速录入询价复用）"""
     from Sills.db_offer import get_recent_offer_clients
     return {"success": True, "items": get_recent_offer_clients()}
 
@@ -1915,7 +1921,7 @@ async def offer_copy_history_api(request: Request, current_user: dict = Depends(
 
 @app.get("/api/offer/cli-contacts")
 async def offer_cli_contacts_api(cli_id: str = "", current_user: dict = Depends(login_required)):
-    """按当前客户编号获取可选联系人（重要联系人置顶），供报价订单下拉筛选。"""
+    """按当前客户编号获取可选联系人（重要联系人置顶），供询价记录下拉筛选。"""
     from Sills.db_cli_contact import get_cli_contacts_for_offer_dropdown
     items = get_cli_contacts_for_offer_dropdown(cli_id)
     return {"success": True, "items": items}
@@ -2511,7 +2517,7 @@ def _style_export_worksheet(ws, col_widths):
 
 @app.get("/api/offer/export_all")
 async def offer_export_all(current_user: dict = Depends(login_required)):
-    """全量导出所有报价订单为 Excel (.xlsx)：前15列与导入模板完全一致，后面追加全部其余字段"""
+    """全量导出所有询价记录为 Excel (.xlsx)：前15列与导入模板完全一致，后面追加全部其余字段"""
     rows = get_all_offers()
 
     columns = [
@@ -2531,7 +2537,7 @@ async def offer_export_all(current_user: dict = Depends(login_required)):
 
     wb = openpyxl.Workbook()
     ws = wb.active
-    ws.title = '报价订单'
+    ws.title = '询价记录'
     ws.append(columns)
 
     for r in rows:
@@ -3732,7 +3738,7 @@ async def api_order_manager_batch_convert_offers(request: Request, current_user:
 
 @app.post("/api/order_manager/batch_to_purchase")
 async def api_order_manager_batch_to_purchase(request: Request, current_user: dict = Depends(login_required)):
-    """将客户订单中选中的报价订单转采购（先创建销售订单，再创建采购单）"""
+    """将客户订单中选中的询价记录转采购（先创建销售订单，再创建采购单）"""
     from Sills.db_order_manager import get_all_manager_orders_for_purchase
     from Sills.db_buy import add_buy
     from Sills.db_order import add_order
@@ -3747,14 +3753,14 @@ async def api_order_manager_batch_to_purchase(request: Request, current_user: di
 
     offers = get_all_manager_orders_for_purchase(manager_ids)
     if not offers:
-        return {"success": False, "message": "客户订单中没有可转采购的报价订单"}
+        return {"success": False, "message": "客户订单中没有可转采购的询价记录"}
 
     # 如果有选中的报价ID，只处理选中的
     if selected_offer_ids:
         offers = [o for o in offers if o['offer_id'] in selected_offer_ids]
 
     if not offers:
-        return {"success": False, "message": "请选择要转采购的报价订单"}
+        return {"success": False, "message": "请选择要转采购的询价记录"}
 
     success_count = 0
     errors = []
@@ -3862,10 +3868,10 @@ async def api_order_manager_generate_pi_ci_kr(request: Request, current_user: di
             customer_order_no = manager.get('customer_order_no', 'UNKNOWN')
             cli_name = manager.get('cli_name', 'Unknown')
 
-            # 获取关联的报价订单
+            # 获取关联的询价记录
             offers = get_manager_offers(manager_id)
             if not offers:
-                errors.append(f"{customer_order_no}: 没有关联的报价订单")
+                errors.append(f"{customer_order_no}: 没有关联的询价记录")
                 continue
 
             offer_ids = [o['offer_id'] for o in offers]
@@ -3962,10 +3968,10 @@ async def api_order_manager_generate_pi_ci_us(request: Request, current_user: di
             customer_order_no = manager.get('customer_order_no', 'UNKNOWN')
             cli_name = manager.get('cli_name', 'Unknown')
 
-            # 获取关联的报价订单
+            # 获取关联的询价记录
             offers = get_manager_offers(manager_id)
             if not offers:
-                errors.append(f"{customer_order_no}: 没有关联的报价订单")
+                errors.append(f"{customer_order_no}: 没有关联的询价记录")
                 continue
 
             offer_ids = [o['offer_id'] for o in offers]
@@ -4061,7 +4067,7 @@ async def api_order_manager_generate_pi(request: Request, current_user: dict = D
 
             offers = get_manager_offers(manager_id)
             if not offers:
-                errors.append(f"{customer_order_no}: 没有关联的报价订单")
+                errors.append(f"{customer_order_no}: 没有关联的询价记录")
                 continue
 
             offer_ids = [o['offer_id'] for o in offers]
@@ -4143,7 +4149,7 @@ async def api_order_manager_generate_ci(request: Request, current_user: dict = D
 
             offers = get_manager_offers(manager_id)
             if not offers:
-                errors.append(f"{customer_order_no}: 没有关联的报价订单")
+                errors.append(f"{customer_order_no}: 没有关联的询价记录")
                 continue
 
             offer_ids = [o['offer_id'] for o in offers]

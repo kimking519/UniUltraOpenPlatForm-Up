@@ -5,7 +5,7 @@ import io
 from datetime import datetime
 from Sills.base import get_db_connection, get_exchange_rates
 
-def get_recent_offer_clients(limit=5):
+def get_recent_offer_clients(limit=10):
     """查询全系统最近新增报价使用过的客户，去重后按最近时间排序"""
     with get_db_connection() as conn:
         rows = conn.execute("""
@@ -17,6 +17,22 @@ def get_recent_offer_clients(limit=5):
             WHERE o.created_at IS NOT NULL
             GROUP BY COALESCE(o.cli_id, q.cli_id), c.cli_name
             ORDER BY last_used_at DESC
+            LIMIT ?
+        """, (limit,)).fetchall()
+        return [dict(row) for row in rows]
+
+
+def get_frequent_trading_clients(limit=10):
+    """查询经常交易的客户（按客户订单数降序，同次数按最近交易时间降序）"""
+    with get_db_connection() as conn:
+        rows = conn.execute("""
+            SELECT c.cli_id, c.cli_name,
+                   COUNT(*) AS order_cnt,
+                   MAX(m.created_at) AS last_order_at
+            FROM uni_order_manager m
+            JOIN uni_cli c ON m.cli_id = c.cli_id
+            GROUP BY c.cli_id, c.cli_name
+            ORDER BY order_cnt DESC, last_order_at DESC
             LIMIT ?
         """, (limit,)).fetchall()
         return [dict(row) for row in rows]
@@ -125,6 +141,21 @@ def get_offer_list(page=1, page_size=10, search_kw="", start_date="", end_date="
 
         # 批量统计当前页型号 1 年内的历史报价提醒（单次聚合查询，不改表结构）
         _attach_mpn_year_history_hints(conn, results)
+
+        # 批量附加每个 offer_id 对应的供应商报价记录数与选定状态
+        try:
+            from Sills.db_supplier_quote import get_quote_counts_by_offer_ids
+            sq_map = get_quote_counts_by_offer_ids([r.get("offer_id") for r in results])
+            for r in results:
+                info = sq_map.get(str(r.get("offer_id") or "").strip()) or {}
+                r["sq_count"] = int(info.get("count") or 0)
+                r["sq_has_selected"] = int(info.get("has_selected") or 0)
+                r["sq_min_cost_rmb"] = info.get("min_cost_rmb")
+        except Exception:
+            for r in results:
+                r["sq_count"] = 0
+                r["sq_has_selected"] = 0
+                r["sq_min_cost_rmb"] = None
 
         return results, total
 

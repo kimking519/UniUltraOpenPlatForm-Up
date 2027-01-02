@@ -24,6 +24,7 @@ from Sills.mail_sent_filter import (
     get_sent_restore_status,
     set_sent_filter_config,
     start_restore_inbox_contacts_sent_mails,
+    stop_restore_inbox_contacts_sent_mails,
 )
 
 
@@ -202,6 +203,10 @@ def create_customer_profile_router(login_required) -> APIRouter:
     @router.get("/api/mail/restore-inbox-sent/status")
     async def api_mail_restore_inbox_sent_status(current_user: dict = Depends(login_required)):
         return {"success": True, "state": get_sent_restore_status()}
+
+    @router.post("/api/mail/restore-inbox-sent/stop")
+    async def api_mail_restore_inbox_sent_stop(current_user: dict = Depends(login_required)):
+        return stop_restore_inbox_contacts_sent_mails()
 
     @router.get("/api/mail/contact-aliases")
     async def api_mail_contact_aliases_get(current_user: dict = Depends(login_required)):

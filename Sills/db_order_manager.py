@@ -649,7 +649,7 @@ def delete_manager(manager_id, cascade=False):
 
 
 def add_offer_to_manager(manager_id, offer_id):
-    """添加报价订单到客户订单（自动创建销售订单）"""
+    """添加询价记录到客户订单（自动创建销售订单）"""
     try:
         with get_db_connection() as conn:
             # 检查客户订单是否存在
@@ -657,10 +657,10 @@ def add_offer_to_manager(manager_id, offer_id):
             if not manager:
                 return False, "客户订单不存在"
 
-            # 检查报价订单是否存在
+            # 检查询价记录是否存在
             offer = conn.execute("SELECT offer_id FROM uni_offer WHERE offer_id = ?", (offer_id,)).fetchone()
             if not offer:
-                return False, "报价订单不存在"
+                return False, "询价记录不存在"
 
             # 检查报价是否已关联到此客户订单（通过销售订单）
             existing_rel = conn.execute("""
@@ -669,7 +669,7 @@ def add_offer_to_manager(manager_id, offer_id):
                 WHERE r.manager_id = ? AND o.offer_id = ?
             """, (manager_id, offer_id)).fetchone()
             if existing_rel:
-                return False, "该报价订单已关联到此客户订单"
+                return False, "该询价记录已关联到此客户订单"
 
             # 检查是否已有销售订单
             existing_order = conn.execute("SELECT order_id FROM uni_order WHERE offer_id = ?", (offer_id,)).fetchone()
@@ -724,7 +724,7 @@ def add_offer_to_manager(manager_id, offer_id):
 
 
 def remove_offer_from_manager(manager_id, offer_id):
-    """从客户订单移除报价订单（通过销售订单）"""
+    """从客户订单移除询价记录（通过销售订单）"""
     try:
         with get_db_connection() as conn:
             # 找到关联的销售订单
@@ -907,7 +907,7 @@ def recalculate_managers_for_offer(offer_id: str) -> int:
 
 
 def get_manager_offers(manager_id):
-    """获取客户订单关联的所有报价订单（通过销售订单）"""
+    """获取客户订单关联的所有询价记录（通过销售订单）"""
     with get_db_connection() as conn:
         rows = conn.execute("""
             SELECT o.*, c.cli_name, v.vendor_name, ord.order_id,
@@ -962,7 +962,7 @@ def get_manager_offers(manager_id):
 
 
 def get_available_offers_for_manager(cli_id=None, manager_id=None):
-    """获取可添加到客户订单的报价订单（未被关联到任何客户订单的）"""
+    """获取可添加到客户订单的询价记录（未被关联到任何客户订单的）"""
     with get_db_connection() as conn:
         query = """
             SELECT o.offer_id, o.offer_date, o.quoted_mpn, o.inquiry_mpn,
@@ -980,7 +980,7 @@ def get_available_offers_for_manager(cli_id=None, manager_id=None):
             query += " AND COALESCE(o.cli_id, q.cli_id) = ?"
             params.append(cli_id)
 
-        # 如果指定了 manager_id，可以显示该客户订单已关联的报价订单
+        # 如果指定了 manager_id，可以显示该客户订单已关联的询价记录
         if manager_id:
             query = query.replace(
                 "WHERE ord.order_id NOT IN (SELECT order_id FROM uni_order_manager_rel)",

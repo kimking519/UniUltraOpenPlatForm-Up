@@ -79,7 +79,7 @@ def generate_contract_from_manager(manager_id, output_dir=None):
     # 2. 获取关联的报价数据
     offers = get_manager_offers(manager_id)
     if not offers:
-        return False, "没有关联的报价订单"
+        return False, "没有关联的询价记录"
 
     # 3. 设置输出目录
     if not output_dir:

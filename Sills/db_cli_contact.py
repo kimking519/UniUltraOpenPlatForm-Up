@@ -301,7 +301,7 @@ def get_pi_recipient_for_cli(cli_id: Optional[str]) -> Optional[dict[str, Any]]:
 
 
 def get_cli_contacts_for_offer_dropdown(cli_id: Optional[str]) -> list[dict[str, Any]]:
-    """报价订单按所属客户筛选可用联系人，重要联系人优先（重点 -> PI收件人 -> 往来邮件数 -> ID）。"""
+    """询价记录按所属客户筛选可用联系人，重要联系人优先（重点 -> PI收件人 -> 往来邮件数 -> ID）。"""
     cid = str(cli_id or "").strip()
     if not cid:
         return []

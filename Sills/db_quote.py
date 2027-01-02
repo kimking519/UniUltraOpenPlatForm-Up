@@ -328,7 +328,7 @@ def batch_delete_quote(quote_ids):
             return True, "批量删除成功"
     except Exception as e:
         if "FOREIGN KEY constraint failed" in str(e):
-            return False, "删除失败：部分记录已被[报价订单]引用，请先删除对应的报价。"
+            return False, "删除失败：部分记录已被[询价记录]引用，请先删除对应的报价。"
         return False, str(e)
 
 def batch_copy_quote(quote_ids):

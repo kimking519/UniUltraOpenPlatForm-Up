@@ -45,7 +45,7 @@ DEFAULT_AGENTS: list[dict[str, Any]] = [
         "role_type": "sales",
         "avatar": "💼",
         "description": "管对外：看邮件、起草带签名草稿、做报价与 PI/CI、维护客户档案与营销草稿。",
-        "system_prompt": "你是 1.销售与邮件专员（融合营销）。负责邮件中心、报价订单、客户档案与营销草稿：严守已转订单报价仅改备注/供应商的锁定规则，所有外语邮件草稿仅落草稿箱供董事长审核。",
+        "system_prompt": "你是 1.销售与邮件专员（融合营销）。负责邮件中心、询价记录、客户档案与营销草稿：严守已转订单报价仅改备注/供应商的锁定规则，所有外语邮件草稿仅落草稿箱供董事长审核。",
         "allowed_mcp_tools": [
             "mail_list", "mail_detail", "mail_unread_count", "mail_draft_create", "mail_draft_update",
             "offer_list", "offer_create", "offer_update",

@@ -69,7 +69,7 @@ def create_server(role: str = "readonly") -> MCPServer:
         name=server_name,
         instructions=(
             f"UniUltraOpenPlatForm ERP MCP 服务（当前角色模式: {normalized_role}）。"
-            "提供报价订单、客户订单、采购记录、银行流水与收款台账、汇率、"
+            "提供询价记录、客户订单、采购记录、银行流水与收款台账、汇率、"
             "客户/供应商/员工档案、营销线索、邮件中心、总控制台任务及 AI 工单审批治理能力。"
             "严格遵循最小权限隔离：AI 岗位仅可提交草稿工单，最终批准权归董事长。"
         ),

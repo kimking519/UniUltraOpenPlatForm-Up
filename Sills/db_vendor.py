@@ -188,7 +188,7 @@ def get_all_vendors(search_kw: str = "", vendor_type: str = "", vendor_level: st
 
 
 def get_vendors_for_offer_dropdown() -> list[dict]:
-    """报价订单供应商下拉排序（方案A，不改表结构）：
+    """询价记录供应商下拉排序（方案A，不改表结构）：
     非黑名单优先 -> 供应商等级(A/B/C/D) -> 历史采购频次(uni_buy) -> 历史报价频次(uni_offer) -> vendor_id。
     """
     sql = """

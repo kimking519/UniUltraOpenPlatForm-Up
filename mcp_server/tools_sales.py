@@ -1,4 +1,4 @@
-"""销售与采购域 MCP 工具（报价订单读写、客户订单增强读、采购管理只读）。"""
+"""销售与采购域 MCP 工具（询价记录读写、客户订单增强读、采购管理只读）。"""
 
 import re
 from typing import Any, Optional
@@ -98,7 +98,7 @@ def register_sales_tools(mcp: MCPServer, role: str = "readonly") -> None:
         is_transferred: str = "",
         status: str = "",
     ) -> dict[str, Any]:
-        """查询报价订单列表（只读）。
+        """查询询价记录列表（只读）。
 
         Args:
             page: 页码，从 1 开始。
@@ -284,7 +284,7 @@ def register_sales_tools(mcp: MCPServer, role: str = "readonly") -> None:
             emp_id: str = "",
             status: str = "询价中",
         ) -> dict[str, Any]:
-            """批量或单条录入报价订单（受控写入，自动按推荐汇率补算多币种与组合信息并写入审计日志）。
+            """批量或单条录入询价记录（受控写入，自动按推荐汇率补算多币种与组合信息并写入审计日志）。
 
             Args:
                 cli_id: 客户编号（必填，如 C071）。

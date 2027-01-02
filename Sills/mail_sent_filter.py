@@ -23,8 +23,26 @@ from Sills.base import get_db_connection
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 FILTER_CFG_FILE = PROJECT_ROOT / "config" / "mail_sync_filter.json"
 _EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
+# 腾讯企业邮等 IMAP 服务器在 BODY.PEEK[HEADER.FIELDS (TO CC BCC)] 中会返回 ENVELOPE 元组格式：
+# ("display" NIL "local_part" "domain.com")，需同步提取
+_IMAP_ADDR_TUPLE_RE = re.compile(r'NIL\s+"([^"\s@]+)"\s+"([^"\s@]+\.[^"\s@]+)"', re.IGNORECASE)
+
+
+def _extract_emails_from_text(text: str) -> Set[str]:
+    """同时提取标准 user@domain 与 IMAP ENVELOPE 元组 NIL "user" "domain" 中的全部邮箱。"""
+    out: Set[str] = set()
+    if not text:
+        return out
+    for em in _EMAIL_RE.findall(text):
+        out.add(em.lower())
+    for local_part, domain in _IMAP_ADDR_TUPLE_RE.findall(text):
+        cand = f"{local_part}@{domain}".lower()
+        if _EMAIL_RE.fullmatch(cand):
+            out.add(cand)
+    return out
 
 _RESTORE_LOCK = threading.Lock()
+_RESTORE_CANCEL_EVENT = threading.Event()
 _RESTORE_STATE: Dict[str, Any] = {
     "running": False,
     "status": "idle",
@@ -72,7 +90,7 @@ def set_sent_filter_config(enabled: bool, include_cli_table: bool = True) -> Dic
 
 
 def build_inbox_contact_whitelist(include_cli_table: bool = True) -> Set[str]:
-    """构建白名单邮箱集合：当前收件箱全部发件人 +（可选）客户表与联系人表邮箱。"""
+    """构建白名单邮箱集合：当前收件箱全部发件人 +（可选）正式客户表与客户联系人表邮箱。"""
     wl: Set[str] = set()
     with get_db_connection() as conn:
         # 1. 当前收件箱全部有效发件人
@@ -83,7 +101,7 @@ def build_inbox_contact_whitelist(include_cli_table: bool = True) -> Set[str]:
             for em in _EMAIL_RE.findall(str(r[0] or "")):
                 wl.add(em.lower())
 
-        # 2. 可选：仅并入正式客户表 uni_cli（不包含营销线索/联系人表 uni_contact，避免把上万条开发信线索混入白名单）
+        # 2. 可选：并入正式客户表 uni_cli 及有效客户联系人表 uni_cli_contact（严格不包含营销线索表 uni_contact）
         if include_cli_table:
             try:
                 c_rows = conn.execute(
@@ -95,9 +113,19 @@ def build_inbox_contact_whitelist(include_cli_table: bool = True) -> Set[str]:
                             wl.add(em.lower())
             except Exception:
                 pass
+            try:
+                cc_rows = conn.execute(
+                    "SELECT DISTINCT email FROM uni_cli_contact WHERE COALESCE(status, 'active') = 'active' AND email IS NOT NULL AND TRIM(email) != ''"
+                ).fetchall()
+                for r in cc_rows:
+                    for em in _EMAIL_RE.findall(str(r[0] or "")):
+                        wl.add(em.lower())
+            except Exception:
+                pass
 
-    # 排除公司自身发件箱地址，避免群发开发信因 BCC/自发误命中
-    wl = {e for e in wl if not e.endswith("@unicornsemi.com")}
+    # 排除公司自身域名及系统已配置的全部自身发件账户，避免群发开发信因 BCC/自发误命中
+    own_emails = _get_own_account_emails()
+    wl = {e for e in wl if not e.endswith("@unicornsemi.com") and e not in own_emails}
     return wl
 
 
@@ -117,6 +145,146 @@ def _get_own_account_emails() -> Set[str]:
     return own
 
 
+def _select_imap_folder_readonly(imap_client, folder: str):
+    """兼容 IMAPClient.client 句柄选择发件箱文件夹；失败时显式抛错，绝不静默跳过过滤。"""
+    raw_imap = getattr(imap_client, "client", None) or getattr(imap_client, "conn", None)
+    if raw_imap is None:
+        raise RuntimeError("IMAP 连接未建立（imap_client.client 为空）")
+
+    last_err = None
+    candidates = [folder]
+    if not (folder.startswith('"') and folder.endswith('"')):
+        candidates.append(f'"{folder}"')
+
+    for cand in candidates:
+        for ro in (True, False):
+            try:
+                status, data = raw_imap.select(cand, readonly=ro)
+                if status == "OK":
+                    return raw_imap
+                last_err = f"select({cand}, readonly={ro}) -> {status}: {data}"
+            except Exception as e:
+                last_err = str(e)
+    raise RuntimeError(f"无法选中发件箱文件夹 {folder}：{last_err}")
+
+
+def _sleep_cancellable(seconds: float, cancel_event: Optional[threading.Event] = None) -> bool:
+    """可响应取消事件的休眠；若期间收到取消信号则返回 True。"""
+    if seconds <= 0:
+        return bool(cancel_event is not None and cancel_event.is_set())
+    if cancel_event is not None:
+        return cancel_event.wait(timeout=seconds)
+    time.sleep(seconds)
+    return False
+
+
+def _reconnect_and_select(
+    imap_client,
+    folder: str,
+    cancel_event: Optional[threading.Event] = None,
+    wait_sec: float = 0.8,
+):
+    """断开已失效的 IMAP 套接字并重新连接、重新选中发件箱文件夹。"""
+    try:
+        disconnect_fn = getattr(imap_client, "disconnect", None)
+        if callable(disconnect_fn):
+            disconnect_fn()
+    except Exception:
+        pass
+
+    if _sleep_cancellable(wait_sec, cancel_event):
+        return None
+
+    connect_fn = getattr(imap_client, "connect", None)
+    if not callable(connect_fn):
+        raise RuntimeError("IMAP 客户端不支持自动重连（缺少 connect 方法）")
+
+    if not connect_fn():
+        raise RuntimeError("IMAP 自动重连失败")
+
+    return _select_imap_folder_readonly(imap_client, folder)
+
+
+def _fetch_header_chunk_with_reconnect(
+    raw_imap,
+    imap_client,
+    folder: str,
+    chunk: List[int],
+    cancel_event: Optional[threading.Event] = None,
+    status_cb: Optional[Callable[[str], None]] = None,
+    max_attempts: int = 4,
+) -> Tuple[Any, List[Any]]:
+    """拉取单个批次的 TO 邮件头；遇到腾讯企业邮等服务器长连接断开 (socket error: EOF / abort) 时
+    自动断开重连并续传，绝不丢弃当前批次，也绝不静默跳过过滤。
+    """
+    uid_str = ",".join(str(u) for u in chunk)
+    last_exc: Optional[Exception] = None
+
+    for attempt in range(max_attempts):
+        if cancel_event is not None and cancel_event.is_set():
+            return raw_imap, []
+        try:
+            status, data = raw_imap.uid(
+                "FETCH",
+                uid_str,
+                "(UID BODY.PEEK[HEADER.FIELDS (TO)])",
+            )
+            if status == "OK" and data is not None:
+                return raw_imap, list(data)
+            last_exc = RuntimeError(f"UID FETCH 返回异常状态: {status}")
+        except Exception as e:
+            last_exc = e
+
+        if attempt < max_attempts - 1:
+            wait_sec = 0.8 * (attempt + 1)
+            if status_cb:
+                status_cb(
+                    f"IMAP 连接被服务器断开（{last_exc}），第 {attempt + 1}/{max_attempts - 1} 次自动重连并续扫..."
+                )
+            try:
+                new_raw = _reconnect_and_select(
+                    imap_client,
+                    folder,
+                    cancel_event=cancel_event,
+                    wait_sec=wait_sec,
+                )
+                if cancel_event is not None and cancel_event.is_set():
+                    return raw_imap, []
+                if new_raw is not None:
+                    raw_imap = new_raw
+            except Exception as re_err:
+                last_exc = re_err
+
+    # 若单批 200 封在多次重连后仍失败，降级拆分为 50 封子批逐段拉取（避免服务器单次响应体超限）
+    if len(chunk) > 50:
+        merged_data: List[Any] = []
+        if status_cb:
+            status_cb(f"单批 {len(chunk)} 封拉头失败，自动拆分为 50 封小批重试...")
+        raw_imap = _reconnect_and_select(
+            imap_client,
+            folder,
+            cancel_event=cancel_event,
+            wait_sec=1.0,
+        ) or raw_imap
+        for sub_start in range(0, len(chunk), 50):
+            if cancel_event is not None and cancel_event.is_set():
+                return raw_imap, merged_data
+            sub_chunk = chunk[sub_start:sub_start + 50]
+            raw_imap, sub_data = _fetch_header_chunk_with_reconnect(
+                raw_imap=raw_imap,
+                imap_client=imap_client,
+                folder=folder,
+                chunk=sub_chunk,
+                cancel_event=cancel_event,
+                status_cb=status_cb,
+                max_attempts=3,
+            )
+            merged_data.extend(sub_data)
+        return raw_imap, merged_data
+
+    raise RuntimeError(str(last_exc))
+
+
 def filter_sent_uids_by_whitelist(
     imap_client,
     folder: str,
@@ -124,11 +292,16 @@ def filter_sent_uids_by_whitelist(
     whitelist: Set[str],
     batch_size: int = 200,
     progress_cb: Optional[Callable[[int, int, int, int], None]] = None,
+    cancel_event: Optional[threading.Event] = None,
+    status_cb: Optional[Callable[[str], None]] = None,
 ) -> Tuple[List[int], List[int]]:
-    """IMAP 第一阶段：仅批量拉取 TO/CC/BCC 邮件头，把 UID 分为 (matched_uids, skipped_uids)。
+    """IMAP 第一阶段：仅批量拉取 TO 邮件头（不拉 CC/BCC，彻底杜绝开发信因抄送/密送个人监控邮箱如 jinzheng519@163.com 导致全量误命中），
+    把 UID 分为 (matched_uids, skipped_uids)。
     规则：
-    - To 字段包含自身邮箱（自己发给自己的邮件）直接放行；
-    - To/Cc/Bcc 命中白名单放行（Bcc 中的公司邮箱不在白名单内，继续屏蔽群发开发信）。
+    - 仅以 To 中的外部收件人（排除自身邮箱）比对白名单，命中才放行；
+    - 纯自发邮件（To 仅含自身邮箱且无其他外部收件人）放行；
+    - 长连接超过 100 批遇到服务器主动断开（socket error: EOF）时自动重连并续传；
+    - 若多次重连及拆分小批后仍失败，显式抛错中止，绝不静默全量放行！
     """
     own_emails = _get_own_account_emails()
     if not uids or (not whitelist and not own_emails):
@@ -137,45 +310,48 @@ def filter_sent_uids_by_whitelist(
     matched: List[int] = []
     skipped: List[int] = []
 
-    try:
-        imap_client._select_folder(folder, readonly=True)
-    except Exception:
-        try:
-            imap_client.conn.select(f'"{folder}"', readonly=True)
-        except Exception:
-            return (list(uids), [])
+    raw_imap = _select_imap_folder_readonly(imap_client, folder)
 
     total = len(uids)
     scanned = 0
 
     for start in range(0, total, batch_size):
+        if cancel_event is not None and cancel_event.is_set():
+            break
         chunk = uids[start:start + batch_size]
-        uid_str = ",".join(str(u) for u in chunk)
         chunk_headers: Dict[int, str] = {}
         try:
-            status, data = imap_client.conn.uid(
-                "FETCH",
-                uid_str,
-                "(UID BODY.PEEK[HEADER.FIELDS (TO CC BCC)])",
+            raw_imap, data = _fetch_header_chunk_with_reconnect(
+                raw_imap=raw_imap,
+                imap_client=imap_client,
+                folder=folder,
+                chunk=chunk,
+                cancel_event=cancel_event,
+                status_cb=status_cb,
+                max_attempts=4,
             )
-            if status == "OK" and data:
-                for item in data:
-                    if not isinstance(item, tuple) or len(item) < 2:
-                        continue
-                    meta_bytes = item[0] if isinstance(item[0], (bytes, bytearray)) else str(item[0]).encode("utf-8", errors="ignore")
-                    hdr_bytes = item[1] if isinstance(item[1], (bytes, bytearray)) else str(item[1]).encode("utf-8", errors="ignore")
-                    m_uid = re.search(rb"UID\s+(\d+)", meta_bytes)
-                    if m_uid:
-                        u_val = int(m_uid.group(1))
-                        chunk_headers[u_val] = hdr_bytes.decode("utf-8", errors="ignore")
         except Exception as e:
-            print(f"[SentFilter] 批量拉取邮件头失败({folder}): {e}")
-            # 异常时保守保留当前批，避免误丢邮件
-            matched.extend(chunk)
-            scanned += len(chunk)
-            if progress_cb:
-                progress_cb(scanned, total, len(matched), len(skipped))
-            continue
+            raise RuntimeError(
+                f"批量拉取发件箱邮件头失败({folder}, batch {start + 1}-{start + len(chunk)}): {e}"
+            )
+
+        if cancel_event is not None and cancel_event.is_set():
+            break
+
+        if data:
+            for item in data:
+                if not isinstance(item, tuple) or len(item) < 2:
+                    continue
+                meta_bytes = item[0] if isinstance(item[0], (bytes, bytearray)) else str(item[0]).encode("utf-8", errors="ignore")
+                hdr_bytes = item[1] if isinstance(item[1], (bytes, bytearray)) else str(item[1]).encode("utf-8", errors="ignore")
+                hdr_decoded = hdr_bytes.decode("utf-8", errors="ignore")
+                m_uid = re.search(rb"UID\s+(\d+)", meta_bytes)
+                if m_uid:
+                    chunk_headers[int(m_uid.group(1))] = hdr_decoded
+                # 兼容 get_uid_list 返回消息序号（而非真实 UID）的场景
+                m_seq = re.match(rb"^\s*(\d+)\s+\(", meta_bytes)
+                if m_seq:
+                    chunk_headers[int(m_seq.group(1))] = hdr_decoded
 
         for u in chunk:
             hdr_txt = chunk_headers.get(u, "")
@@ -183,12 +359,14 @@ def filter_sent_uids_by_whitelist(
             try:
                 msg_hdr = _email_pkg.message_from_string(hdr_txt)
                 for to_val in msg_hdr.get_all("To") or []:
-                    for em in _EMAIL_RE.findall(str(to_val)):
-                        to_addrs.add(em.lower())
+                    to_addrs.update(_extract_emails_from_text(str(to_val)))
             except Exception:
                 pass
-            addrs = {em.lower() for em in _EMAIL_RE.findall(hdr_txt)}
-            if (own_emails and (to_addrs & own_emails)) or (addrs & whitelist):
+            if not to_addrs:
+                to_addrs = _extract_emails_from_text(hdr_txt)
+            external_to = to_addrs - own_emails
+            is_pure_self = bool(own_emails and (to_addrs & own_emails) and not external_to)
+            if is_pure_self or bool(external_to & whitelist):
                 matched.append(u)
             else:
                 skipped.append(u)
@@ -205,11 +383,27 @@ def get_sent_restore_status() -> Dict[str, Any]:
         return dict(_RESTORE_STATE)
 
 
+def stop_restore_inbox_contacts_sent_mails() -> Dict[str, Any]:
+    """即时停止正在运行的发件箱精准恢复任务。"""
+    _RESTORE_CANCEL_EVENT.set()
+    with _RESTORE_LOCK:
+        if _RESTORE_STATE.get("running"):
+            _RESTORE_STATE["running"] = False
+            _RESTORE_STATE["status"] = "stopped"
+            _RESTORE_STATE["message"] = (
+                f"已手动停止恢复（已扫描头 {_RESTORE_STATE.get('scanned_headers', 0)}/{_RESTORE_STATE.get('total_uids', 0)}，"
+                f"已入库 {_RESTORE_STATE.get('saved_count', 0)} 封）"
+            )
+            _RESTORE_STATE["finished_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        return {"success": True, "message": "已发送停止指令", "state": dict(_RESTORE_STATE)}
+
+
 def start_restore_inbox_contacts_sent_mails(days: int = 180, include_cli_table: bool = True) -> Dict[str, Any]:
     """启动后台任务：仅恢复当前收件箱联系人（及可选客户表）的历史已发邮件。"""
     with _RESTORE_LOCK:
         if _RESTORE_STATE.get("running"):
             return {"success": False, "message": "已有发件箱恢复任务正在运行，请稍候", "state": dict(_RESTORE_STATE)}
+        _RESTORE_CANCEL_EVENT.clear()
         _RESTORE_STATE.update({
             "running": True,
             "status": "running",
@@ -297,6 +491,10 @@ def start_restore_inbox_contacts_sent_mails(days: int = 180, include_cli_table: 
                     _RESTORE_STATE["skipped_count"] = skipped_n
                     _RESTORE_STATE["message"] = f"正在过滤邮件头：{scanned}/{total}（命中 {matched_n} 封联系人邮件，跳过 {skipped_n} 封开发信）"
 
+            def _on_hdr_status(msg: str):
+                with _RESTORE_LOCK:
+                    _RESTORE_STATE["message"] = msg
+
             matched_uids, skipped_uids = filter_sent_uids_by_whitelist(
                 imap_client=imap_client,
                 folder=sent_folder,
@@ -304,7 +502,11 @@ def start_restore_inbox_contacts_sent_mails(days: int = 180, include_cli_table: 
                 whitelist=whitelist,
                 batch_size=200,
                 progress_cb=_on_hdr_progress,
+                cancel_event=_RESTORE_CANCEL_EVENT,
+                status_cb=_on_hdr_status,
             )
+            if _RESTORE_CANCEL_EVENT.is_set():
+                return
 
             with _RESTORE_LOCK:
                 _RESTORE_STATE["matched_count"] = len(matched_uids)
@@ -324,10 +526,41 @@ def start_restore_inbox_contacts_sent_mails(days: int = 180, include_cli_table: 
             total_revived = 0
             fetch_batch = 50
             for idx in range(0, len(matched_uids), fetch_batch):
+                if _RESTORE_CANCEL_EVENT.is_set():
+                    return
                 batch_uids = matched_uids[idx:idx + fetch_batch]
                 with _RESTORE_LOCK:
                     _RESTORE_STATE["message"] = f"正在下载命中邮件正文：{idx + 1}-{min(idx + fetch_batch, len(matched_uids))}/{len(matched_uids)}（已跳过 {len(skipped_uids)} 封开发信）"
-                emails = imap_client.fetch_emails_by_uid(sent_folder, batch_uids)
+                emails = None
+                body_err = None
+                for body_attempt in range(4):
+                    if _RESTORE_CANCEL_EVENT.is_set():
+                        return
+                    try:
+                        emails = imap_client.fetch_emails_by_uid(sent_folder, batch_uids)
+                        body_err = None
+                        break
+                    except Exception as e:
+                        body_err = e
+                        if body_attempt < 3:
+                            with _RESTORE_LOCK:
+                                _RESTORE_STATE["message"] = (
+                                    f"下载正文时 IMAP 连接断开（{e}），第 {body_attempt + 1}/3 次自动重连并续传..."
+                                )
+                            try:
+                                imap_client.disconnect()
+                            except Exception:
+                                pass
+                            if _sleep_cancellable(1.0 * (body_attempt + 1), _RESTORE_CANCEL_EVENT):
+                                return
+                            try:
+                                imap_client.connect()
+                            except Exception as re_e:
+                                body_err = re_e
+                if body_err is not None:
+                    raise RuntimeError(
+                        f"下载命中邮件正文失败({idx + 1}-{min(idx + fetch_batch, len(matched_uids))}): {body_err}"
+                    )
                 to_insert = []
                 if emails:
                     with get_db_connection() as conn:
