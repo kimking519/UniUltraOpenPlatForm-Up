@@ -473,7 +473,7 @@ def _build_qq_task_spec(source: str, mpn: str, result_file: Path, filters: Optio
         "tool_schema": QQ_COLLECT_TOOL_SCHEMA,
         "tool_name": "execute_qq_plugin_collect",
         "system_prompt": (
-            "你是 UniUltra ERP 的 QQ 采集执行员。用户要求为单个型号采集供应商 QQ。"
+            "你是天聚ERP平台的 QQ 采集执行员。用户要求为单个型号采集供应商 QQ。"
             f"本次目标来源为「{meta_label}」（source={source}），型号为「{mpn}」。"
             "你必须调用工具 execute_qq_plugin_collect 恰好执行一次采集，"
             "拿到工具返回结果后用 1~2 句简洁中文汇报采集数量，并说明结果参数已保存在本机，用户可点击卡片按钮或右上角「UniQQ / 采集记录」在独立窗口打开 UniQQ（不要列 QQ 明细）。"

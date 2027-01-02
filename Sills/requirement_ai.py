@@ -24,7 +24,7 @@ from Sills.vendor_ocr import prepare_image_data_url
 VISION_PROVIDERS = {"kimi", "kimi_code", "gemini_api", "gemini"}
 
 REQUIREMENT_SYSTEM_PROMPT = (
-    "你是 UniUltra 电子元器件外贸 ERP 系统的 AI 需求分析助手。"
+    "你是 天聚ERP平台的 AI 需求分析助手。"
     "我们面向韩国、欧美、日本等客户做电子元器件贸易，内部岗位编制为："
     "901 AI CEO / 902 需求与风控 / 903 寻源核价采购 / 904 商务报价与单证 / 905 财务核销 / 906 履约物流与售后 / 907 销售营销。"
     "客户可能通过微信、KakaoTalk、WhatsApp、邮件、Excel 表格或聊天截图发来询价/BOM/需求。"
