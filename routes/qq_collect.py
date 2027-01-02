@@ -1,4 +1,4 @@
-"""报价订单右键「AI询价」相关本机路由（QQ 插件采集 + 三平台现货预览确认）。"""
+"""询价记录右键「AI询价」相关本机路由（QQ 插件采集 + 三平台现货预览确认）。"""
 
 import asyncio
 
@@ -19,6 +19,11 @@ from Sills.qq_collect_service import (
 from Sills.wpa_precheck import precheck_qqs
 from Sills.win_topmost import set_uniqq_topmost
 from Sills.qq_focus import focus_qq_main_window
+from Sills.qq_quote_extract import (
+    apply_qq_quote_to_offer,
+    extract_qq_quote_with_ai,
+    save_qq_quote_record,
+)
 
 _CORS_PRECHECK = {
     "Access-Control-Allow-Origin": "*",
@@ -119,6 +124,61 @@ def create_qq_collect_router(login_required):
         if not _is_local_request(request):
             return JSONResponse(status_code=403, content={"success": False, "message": "仅允许本机调用"}, headers=_CORS_PRECHECK)
         res = await asyncio.to_thread(focus_qq_main_window)
+        return JSONResponse(content=res, headers=_CORS_PRECHECK)
+
+    @router.post("/api/uniqq/extract-quote")
+    async def api_uniqq_extract_quote(request: Request, current_user: dict = Depends(login_required)):
+        """从 QQ 聊天记录中由 AI 提取供应商报价，并匹配候选 ERP 报价行与供应商。"""
+        if not _is_local_request(request):
+            return JSONResponse(status_code=403, content={"success": False, "message": "仅允许本机调用"}, headers=_CORS_PRECHECK)
+        try:
+            data = await request.json()
+        except Exception:
+            data = {}
+        res = await asyncio.to_thread(
+            extract_qq_quote_with_ai,
+            data.get("raw_text") or "",
+            data.get("peer_name") or "",
+            data.get("model") or "",
+            data.get("offer_id") or "",
+            data.get("account_id") or "",
+            data.get("profile") if isinstance(data.get("profile"), dict) else None,
+        )
+        return JSONResponse(content=res, headers=_CORS_PRECHECK)
+
+    @router.post("/api/uniqq/apply-quote")
+    async def api_uniqq_apply_quote(request: Request, current_user: dict = Depends(login_required)):
+        """人工确认后将 QQ 供应商报价回填到 ERP 询价记录。"""
+        if not _is_local_request(request):
+            return JSONResponse(status_code=403, content={"success": False, "message": "仅允许本机调用"}, headers=_CORS_PRECHECK)
+        if str(current_user.get("rule") or "") not in ("3", "0", "2"):
+            return JSONResponse(status_code=403, content={"success": False, "message": "无修改权限"}, headers=_CORS_PRECHECK)
+        try:
+            data = await request.json()
+        except Exception:
+            data = {}
+        res = await asyncio.to_thread(apply_qq_quote_to_offer, data if isinstance(data, dict) else {})
+        return JSONResponse(content=res, headers=_CORS_PRECHECK)
+
+    @router.options("/api/uniqq/save-quote-record")
+    async def api_uniqq_save_quote_record_options():
+        return Response(status_code=200, headers=_CORS_PRECHECK)
+
+    @router.post("/api/uniqq/save-quote-record")
+    async def api_uniqq_save_quote_record(request: Request, current_user: dict = Depends(login_required)):
+        """将 QQ 抓取的供应商报价写入「报价记录列表」(uni_supplier_quote)，可选是否立即选定回填到询价记录。"""
+        if not _is_local_request(request):
+            return JSONResponse(status_code=403, content={"success": False, "message": "仅允许本机调用"}, headers=_CORS_PRECHECK)
+        if str(current_user.get("rule") or "") not in ("3", "0", "2"):
+            return JSONResponse(status_code=403, content={"success": False, "message": "无修改权限"}, headers=_CORS_PRECHECK)
+        try:
+            data = await request.json()
+        except Exception:
+            data = {}
+        payload = data if isinstance(data, dict) else {}
+        also_select = bool(payload.get("also_select", False))
+        created_by = str(current_user.get("emp_name") or current_user.get("emp_id") or "")
+        res = await asyncio.to_thread(save_qq_quote_record, payload, also_select, created_by)
         return JSONResponse(content=res, headers=_CORS_PRECHECK)
 
     @router.get("/uniqq/qq-session-tool.html")

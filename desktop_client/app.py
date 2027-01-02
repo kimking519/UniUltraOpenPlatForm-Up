@@ -10,6 +10,7 @@ import ctypes
 import json
 import os
 import sys
+import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -171,6 +172,8 @@ class DesktopApi:
         self._default_width = default_width
         self._default_height = default_height
         self._min_size = min_size
+        self._compact_mode = False
+        self._normal_bounds = None
 
     def bind_window(self, win):
         self._win = win
@@ -230,19 +233,21 @@ class DesktopApi:
                 min_size=self._min_size,
             )
 
+            is_uniqq = "uniqq" in str(target_url or "").lower()
             child_kwargs = {
                 "title": win_title,
                 "url": full_url,
                 "js_api": child_api,
                 "width": self._default_width,
                 "height": self._default_height,
-                "min_size": self._min_size,
+                "min_size": (240, 260) if is_uniqq else self._min_size,
+                "resizable": True,
                 "zoomable": True,
                 "text_select": True,
                 "background_color": "#0F172A",
             }
             # UniQQ 等工具窗口默认系统级置顶，可在窗口内按钮关闭
-            if on_top or "uniqq" in str(target_url or "").lower():
+            if on_top or is_uniqq:
                 child_kwargs["on_top"] = True
             # 相对当前窗口轻微错开，方便一眼看到新弹出的独立窗口
             if self._win is not None:
@@ -271,18 +276,266 @@ class DesktopApi:
                     pass
 
             child_win.events.loaded += lambda: _on_child_loaded()
+            if is_uniqq:
+                def _save_compact_if_active(*_a):
+                    try:
+                        if child_api._compact_mode:
+                            child_api._persist_current_compact_bounds()
+                    except Exception:
+                        pass
+
+                try:
+                    child_win.events.resized += _save_compact_if_active
+                    child_win.events.moved += _save_compact_if_active
+                    child_win.events.closing += _save_compact_if_active
+                except Exception:
+                    pass
             return True
         except Exception:
             return False
 
     def set_window_on_top(self, on_top: bool = True) -> bool:
-        """设置当前调用窗口（UniQQ 子窗口自身）是否置顶到系统最外层；返回 True 表示调用成功。"""
+        """在 WinForms UI 线程安全设置当前调用窗口（UniQQ 子窗口自身）是否置顶；避免跨线程崩溃。"""
         try:
             win = self._win
             if win is None:
                 return False
-            win.on_top = bool(on_top)
+            flag = bool(on_top)
+            native = getattr(win, "native", None)
+            if native is not None and os.name == "nt":
+                def _apply_topmost():
+                    try:
+                        native.TopMost = flag
+                    except Exception:
+                        pass
+
+                try:
+                    if getattr(native, "InvokeRequired", False):
+                        from System import Action
+                        native.BeginInvoke(Action(_apply_topmost))
+                    else:
+                        _apply_topmost()
+                    return True
+                except Exception:
+                    pass
+            win.on_top = flag
             return True
+        except Exception:
+            return False
+
+    def open_external_url(self, url: str = "") -> bool:
+        """通过系统 ShellExecute 异步唤起 tencent:// 或外部网页，避免在 WebView2 进程内弹出子窗口或阻塞协议确认框导致崩溃。"""
+        try:
+            raw = str(url or "").strip()
+            if not raw:
+                return False
+            low = raw.lower()
+            if not (low.startswith("tencent://") or low.startswith("http://") or low.startswith("https://")):
+                return False
+
+            def _launch():
+                try:
+                    if os.name == "nt":
+                        os.startfile(raw)
+                    else:
+                        import webbrowser
+                        webbrowser.open(raw)
+                except Exception:
+                    pass
+
+            threading.Thread(target=_launch, daemon=True).start()
+            return True
+        except Exception:
+            return False
+
+    def open_qq_and_fill(
+        self,
+        url: str = "",
+        text: str = "",
+        model: str = "",
+        check_duplicate: bool = True,
+        auto_send: bool = False,
+        force_fill: bool = False,
+    ):
+        """唤起 QQ 并通过 UIA 完成异常检测、防重复询价、精准填入输入框与可选自动发送。"""
+        try:
+            try:
+                from qq_uia_helper import open_qq_and_fill_sync
+            except ImportError:
+                from desktop_client.qq_uia_helper import open_qq_and_fill_sync
+            return open_qq_and_fill_sync(
+                url=url,
+                text=text,
+                model=model,
+                check_duplicate=bool(check_duplicate),
+                auto_send=bool(auto_send),
+                force_fill=bool(force_fill),
+            )
+        except Exception as e:
+            self.open_external_url(url)
+            return {"success": False, "status": "fallback", "message": str(e)}
+
+    def read_qq_chat(self):
+        """读取当前 QQ 聊天窗口的对方名称与最近聊天记录，用于 AI 提取报价。"""
+        try:
+            try:
+                from qq_uia_helper import read_current_qq_chat
+            except ImportError:
+                from desktop_client.qq_uia_helper import read_current_qq_chat
+            return read_current_qq_chat()
+        except Exception as e:
+            return {"success": False, "message": str(e)}
+
+    def _compact_state_path(self) -> Path:
+        return get_user_data_dir() / "uniqq_compact_state.json"
+
+    def _load_compact_bounds(self, default_w: int = 300, default_h: int = 620) -> dict:
+        res = {"x": None, "y": None, "width": max(240, int(default_w)), "height": max(260, int(default_h))}
+        p = self._compact_state_path()
+        if p.exists():
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    w = int(data.get("width", res["width"]))
+                    h = int(data.get("height", res["height"]))
+                    if 240 <= w <= 1600 and 260 <= h <= 1600:
+                        res["width"] = w
+                        res["height"] = h
+                    if data.get("x") is not None and data.get("y") is not None:
+                        x, y = int(data["x"]), int(data["y"])
+                        if _is_valid_window_pos(x, y, res["width"], res["height"]):
+                            res["x"] = x
+                            res["y"] = y
+            except Exception:
+                pass
+        return res
+
+    def _persist_current_compact_bounds(self) -> None:
+        win = self._win
+        if win is None:
+            return
+        native = getattr(win, "native", None)
+        x = y = w = h = None
+        if native is not None:
+            try:
+                ws = str(getattr(native, "WindowState", "Normal"))
+                if ws == "Normal":
+                    x, y = int(native.Left), int(native.Top)
+                    w, h = int(native.Width), int(native.Height)
+            except Exception:
+                pass
+        if w is None or h is None:
+            try:
+                x, y = int(win.x), int(win.y)
+                w, h = int(win.width), int(win.height)
+            except Exception:
+                return
+        if w < 240 or h < 260 or not _is_valid_window_pos(x, y, w, h):
+            return
+        p = self._compact_state_path()
+        tmp = p.with_suffix(".tmp")
+        try:
+            tmp.write_text(json.dumps({"x": x, "y": y, "width": w, "height": h}, ensure_ascii=False, indent=2), encoding="utf-8")
+            os.replace(tmp, p)
+        except Exception:
+            try:
+                if tmp.exists():
+                    tmp.unlink()
+            except Exception:
+                pass
+
+    def set_window_compact_mode(self, compact: bool = True, width: int = 300, height: int = 620) -> bool:
+        """切换 UniQQ 精简小窗模式：支持手动调整大小并持久化记忆，还原时恢复原窗口尺寸与位置。"""
+        try:
+            win = self._win
+            if win is None:
+                return False
+            want = bool(compact)
+            native = getattr(win, "native", None)
+
+            if want:
+                # 切入精简模式前记录当前常规窗口几何状态
+                if not self._compact_mode:
+                    self._normal_bounds = _read_native_window_state(
+                        win,
+                        {"x": None, "y": None, "width": self._default_width, "height": self._default_height, "maximized": False},
+                        240,
+                        260,
+                    )
+                target = self._load_compact_bounds(width, height)
+                self._compact_mode = True
+
+                if native is not None and os.name == "nt":
+                    def _shrink():
+                        try:
+                            import System.Drawing as Drawing
+                            import System.Windows.Forms as WinForms
+
+                            native.MinimumSize = Drawing.Size(240, 260)
+                            if native.WindowState != WinForms.FormWindowState.Normal:
+                                native.WindowState = WinForms.FormWindowState.Normal
+                            native.Width = int(target["width"])
+                            native.Height = int(target["height"])
+                            if target["x"] is not None and target["y"] is not None:
+                                native.Left = int(target["x"])
+                                native.Top = int(target["y"])
+                            native.TopMost = True
+                        except Exception:
+                            pass
+
+                    if getattr(native, "InvokeRequired", False):
+                        from System import Action
+                        native.BeginInvoke(Action(_shrink))
+                    else:
+                        _shrink()
+                    return True
+
+                try:
+                    win.resize(int(target["width"]), int(target["height"]))
+                    win.on_top = True
+                except Exception:
+                    pass
+                return True
+            else:
+                # 退出精简模式前保存用户手动调整后的小窗大小与位置
+                if self._compact_mode:
+                    self._persist_current_compact_bounds()
+                self._compact_mode = False
+                restore = self._normal_bounds or {
+                    "x": None,
+                    "y": None,
+                    "width": self._default_width,
+                    "height": self._default_height,
+                    "maximized": False,
+                }
+
+                if native is not None and os.name == "nt":
+                    def _restore():
+                        try:
+                            import System.Windows.Forms as WinForms
+
+                            native.Width = int(restore.get("width", self._default_width))
+                            native.Height = int(restore.get("height", self._default_height))
+                            if restore.get("x") is not None and restore.get("y") is not None:
+                                native.Left = int(restore["x"])
+                                native.Top = int(restore["y"])
+                            if restore.get("maximized"):
+                                native.WindowState = WinForms.FormWindowState.Maximized
+                        except Exception:
+                            pass
+
+                    if getattr(native, "InvokeRequired", False):
+                        from System import Action
+                        native.BeginInvoke(Action(_restore))
+                    else:
+                        _restore()
+                    return True
+
+                try:
+                    win.resize(int(restore.get("width", self._default_width)), int(restore.get("height", self._default_height)))
+                except Exception:
+                    pass
+                return True
         except Exception:
             return False
 
@@ -994,12 +1247,28 @@ def main():
                 def _on_show_click(s, e):
                     _restore_window()
 
+                def _on_uniqq_click(s, e):
+                    threading.Thread(
+                        target=lambda: api.open_new_window(
+                            "/uniqq/qq-session-tool.html",
+                            "UniQQ 群发助手",
+                            "uniqq:__BLANK__",
+                            "",
+                            True,
+                        ),
+                        daemon=True,
+                    ).start()
+
                 def _on_exit_click(s, e):
                     _exit_app()
 
                 show_item = WinForms.ToolStripMenuItem("显示主窗口")
                 show_item.Click += _on_show_click
                 menu.Items.Add(show_item)
+
+                uniqq_item = WinForms.ToolStripMenuItem("打开 UniQQ 群发助手")
+                uniqq_item.Click += _on_uniqq_click
+                menu.Items.Add(uniqq_item)
 
                 menu.Items.Add(WinForms.ToolStripSeparator())
 
@@ -1031,7 +1300,7 @@ def main():
                 tray_state["menu"] = menu
                 tray_state["icon"] = notify_icon
                 tray_state["handlers"] = [
-                    show_item, exit_item, _on_show_click, _on_exit_click, _on_mouse_click, _on_double_click
+                    show_item, uniqq_item, exit_item, _on_show_click, _on_uniqq_click, _on_exit_click, _on_mouse_click, _on_double_click
                 ]
                 tray_state["ready"] = True
             except Exception:

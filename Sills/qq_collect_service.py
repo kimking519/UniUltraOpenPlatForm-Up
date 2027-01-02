@@ -1,4 +1,4 @@
-"""报价订单右键「AI询价」QQ 采集服务。
+"""询价记录右键「AI询价」QQ 采集服务。
 
 流程：选择 Agent 账号后，由所选 Agent（AGY CLI 或 Kimi/DeepSeek 等 API 工具调用）触发确定性采集：
 在 ego lite（Profile 1，已登录且安装插件的浏览器）中注入 IC网/华强网插件自身的
@@ -46,7 +46,7 @@ CHROME_EXE = os.environ.get(
 )
 UNIADD_HTML = os.environ.get(
     "QQ_COLLECT_UNIADD_HTML",
-    r"E:\WorkPlace\7_AI_APP\UniAddQQ\qq-session-tool.html",
+    str(PROJECT_ROOT / "static" / "uniqq" / "qq-session-tool.html"),
 )
 EGO_PROFILE_ID = os.environ.get("QQ_COLLECT_EGO_PROFILE", "Profile 1")
 

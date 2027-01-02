@@ -8,9 +8,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
-JOB_DIR = Path(os.environ.get("QQ_COLLECT_JOB_DIR") or (Path(__file__).resolve().parent.parent / "data" / "qq_collect_jobs"))
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+JOB_DIR = Path(os.environ.get("QQ_COLLECT_JOB_DIR") or (_PROJECT_ROOT / "data" / "qq_collect_jobs"))
+_BUILTIN_UNIADD_HTML = _PROJECT_ROOT / "static" / "uniqq" / "qq-session-tool.html"
 UNIADD_HTML_PATH = Path(
-    os.environ.get("QQ_COLLECT_UNIADD_HTML", r"E:\WorkPlace\7_AI_APP\UniAddQQ\qq-session-tool.html")
+    os.environ.get("QQ_COLLECT_UNIADD_HTML") or str(_BUILTIN_UNIADD_HTML)
 )
 JOB_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
