@@ -1,0 +1,1678 @@
+{% extends "layout.html" %}
+{% block title %}报价记录 - 供应商比价与选定回填{% endblock %}
+
+{% block content %}
+<style>
+  /* ===== 报价记录 · 精工深蓝 × 香槟金 (Refined Navy & Brass) ===== */
+  .sq-page {
+    padding: 0.45rem 0.75rem 1.4rem;
+    max-width: 100%;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 顶部单行命令栏 */
+  .sq-cmd-bar {
+    position: relative;
+    display: flex; align-items: center; justify-content: space-between; gap: 0.55rem;
+    min-height: 50px; padding: 0.42rem 0.8rem; margin-bottom: 0.65rem;
+    background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    flex-wrap: nowrap; overflow: visible;
+  }
+  .sq-cmd-bar::before {
+    content: ""; position: absolute; left: 12px; right: 12px; top: 0; height: 2px; border-radius: 2px;
+    background: linear-gradient(90deg, #102454 0%, #c9a24b 50%, #102454 100%);
+    opacity: 0.85; pointer-events: none;
+  }
+  [data-theme="dark"] .sq-cmd-bar {
+    background: linear-gradient(180deg, #17233b 0%, #111b30 100%);
+    border-color: rgba(201, 162, 75, 0.24);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  }
+  .sq-cmd-left {
+    display: flex; align-items: center; gap: 0.48rem; flex: 1 1 auto; min-width: 0; flex-wrap: nowrap;
+  }
+  .sq-cmd-right {
+    display: flex; align-items: center; gap: 0.45rem; flex-shrink: 0;
+  }
+  .sq-title-cluster {
+    display: inline-flex; align-items: center; gap: 0.45rem; flex-shrink: 0;
+    padding-right: 0.55rem; margin-right: 0.1rem;
+    border-right: 1px solid var(--border);
+  }
+  .sq-title-icon {
+    width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #102454, #1e3a8a);
+    color: #f6e0a4; border: 1px solid rgba(201, 162, 75, 0.55);
+    box-shadow: 0 2px 6px rgba(16, 36, 84, 0.22);
+  }
+  .sq-title-text {
+    font-size: 1.25rem; font-weight: 800; letter-spacing: 0.02em;
+    color: #0f1d3d; white-space: nowrap;
+  }
+  [data-theme="dark"] .sq-title-text { color: #f6e0a4; }
+  .sq-kpi-strip {
+    display: inline-flex; align-items: center; gap: 0.32rem; flex-shrink: 0;
+  }
+  .sq-kpi-pill {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;
+    background: rgba(16, 36, 84, 0.07); color: #334155; white-space: nowrap;
+  }
+  .sq-kpi-pill.is-gold { background: rgba(201, 162, 75, 0.16); color: #92400e; }
+  .sq-kpi-pill.is-ok { background: rgba(16, 185, 129, 0.14); color: #047857; }
+  [data-theme="dark"] .sq-kpi-pill { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; }
+  [data-theme="dark"] .sq-kpi-pill.is-gold { background: rgba(201, 162, 75, 0.20); color: #f6e0a4; }
+  [data-theme="dark"] .sq-kpi-pill.is-ok { background: rgba(16, 185, 129, 0.20); color: #6ee7b7; }
+  @media (max-width: 1240px) {
+    .sq-kpi-strip { display: none; }
+  }
+  @media (max-width: 1060px) {
+    .sq-cmd-bar, .sq-cmd-left { flex-wrap: wrap; }
+  }
+
+  /* 分段日期选择器 */
+  .sq-seg {
+    display: inline-flex; align-items: center; flex-shrink: 0;
+    background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 2px; gap: 2px;
+  }
+  [data-theme="dark"] .sq-seg { background: #0b1324; border-color: #334155; }
+  .sq-seg-btn {
+    border: none; background: transparent; color: #64748b; font-size: 0.82rem; font-weight: 700;
+    padding: 0.3rem 0.65rem; border-radius: 6px; cursor: pointer; white-space: nowrap;
+    transition: all .16s ease;
+  }
+  .sq-seg-btn:hover { color: #0f1d3d; }
+  [data-theme="dark"] .sq-seg-btn { color: #94a3b8; }
+  [data-theme="dark"] .sq-seg-btn:hover { color: #f1f5f9; }
+  .sq-seg-btn.active {
+    background: linear-gradient(135deg, #102454, #1e3a8a); color: #f6e0a4;
+    box-shadow: 0 2px 6px rgba(16, 36, 84, 0.28);
+  }
+  [data-theme="dark"] .sq-seg-btn.active {
+    background: linear-gradient(135deg, #c9a24b, #e5c97a); color: #0a1430;
+  }
+
+  /* 统一控件样式 */
+  .sq-cmd-bar .sq-input,
+  .sq-cmd-bar .sq-select,
+  .sq-adv-drawer .sq-input,
+  .sq-adv-drawer .sq-select {
+    width: auto !important; flex: 0 0 auto;
+    height: 34px; padding: 0 0.65rem; font-size: 0.84rem; border-radius: 8px;
+    border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a;
+    outline: none; box-sizing: border-box; margin: 0 !important;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .sq-cmd-bar #sqSearch { width: 205px !important; flex: 0 1 235px; min-width: 145px; }
+  .sq-adv-drawer #sqOfferIdFilter { width: 195px !important; }
+  .sq-adv-drawer input[type="date"].sq-input { width: 140px !important; }
+  [data-theme="dark"] .sq-cmd-bar .sq-input,
+  [data-theme="dark"] .sq-cmd-bar .sq-select,
+  [data-theme="dark"] .sq-adv-drawer .sq-input,
+  [data-theme="dark"] .sq-adv-drawer .sq-select {
+    background: #0b1324; border-color: #334155; color: #f1f5f9;
+  }
+  .sq-cmd-bar .sq-input:focus, .sq-cmd-bar .sq-select:focus,
+  .sq-adv-drawer .sq-input:focus, .sq-adv-drawer .sq-select:focus {
+    border-color: #c9a24b; box-shadow: 0 0 0 3px rgba(201, 162, 75, 0.16);
+  }
+
+  /* 按钮体系 */
+  .sq-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.36rem;
+    height: 34px; padding: 0 0.82rem; font-size: 0.84rem; font-weight: 700; border-radius: 8px;
+    border: 1px solid #cbd5e1; background: #ffffff; color: #1e293b;
+    cursor: pointer; white-space: nowrap; transition: all .16s ease;
+  }
+  [data-theme="dark"] .sq-btn { background: #17233b; border-color: #334155; color: #e2e8f0; }
+  .sq-btn:hover { border-color: #c9a24b; color: #102454; transform: translateY(-0.5px); }
+  [data-theme="dark"] .sq-btn:hover { color: #f6e0a4; background: #1e2d4a; }
+  .sq-btn-gold {
+    background: linear-gradient(135deg, #102454, #1e3a8a); color: #f6e0a4;
+    border-color: rgba(201, 162, 75, 0.7);
+    box-shadow: 0 2px 8px rgba(16, 36, 84, 0.22);
+  }
+  .sq-btn-gold:hover { filter: brightness(1.08); color: #fff4d2; box-shadow: 0 4px 12px rgba(16, 36, 84, 0.3); }
+  [data-theme="dark"] .sq-btn-gold {
+    background: linear-gradient(135deg, #c9a24b, #e5c97a); color: #0a1430; border-color: #f3dfa6;
+    box-shadow: 0 2px 10px rgba(201, 162, 75, 0.25);
+  }
+  .sq-btn-success {
+    background: linear-gradient(135deg, #059669, #10b981); color: #fff; border-color: #059669;
+  }
+  .sq-btn-success:hover { filter: brightness(1.06); color: #fff; }
+  .sq-btn-danger { color: #ef4444; border-color: rgba(239, 68, 68, 0.38); }
+  .sq-btn-danger:hover { background: rgba(239, 68, 68, 0.1); color: #dc2626; border-color: #ef4444; }
+  .sq-btn-xs { height: 28px; padding: 0 0.56rem; font-size: 0.78rem; border-radius: 6px; }
+
+  /* 高级筛选抽屉 */
+  .sq-adv-drawer {
+    display: none; align-items: center; gap: 0.55rem; flex-wrap: wrap;
+    padding: 0.58rem 0.85rem; margin-bottom: 0.65rem; border-radius: 10px;
+    background: linear-gradient(180deg, rgba(201,162,75,0.06), rgba(201,162,75,0.02));
+    border: 1px dashed rgba(201, 162, 75, 0.65);
+  }
+  .sq-adv-drawer.open { display: flex; animation: sqSlideDown .16s ease-out; }
+  @keyframes sqSlideDown {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* 当前单号聚焦条 */
+  .sq-focus-bar {
+    display: none; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap;
+    padding: 0.52rem 0.85rem; margin-bottom: 0.65rem; border-radius: 10px;
+    background: linear-gradient(90deg, rgba(16,36,84,0.08), rgba(201,162,75,0.14));
+    border: 1px solid rgba(201, 162, 75, 0.55);
+    font-size: 0.82rem;
+  }
+  [data-theme="dark"] .sq-focus-bar {
+    background: linear-gradient(90deg, rgba(30,58,138,0.28), rgba(201,162,75,0.15));
+  }
+  .sq-focus-bar.show { display: flex; }
+
+  /* 表格卡片 */
+  .sq-table-card {
+    background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
+    overflow: hidden; box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+  }
+  [data-theme="dark"] .sq-table-card {
+    background: #111b30; border-color: rgba(148, 163, 184, 0.16);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+  .sq-table-wrap { overflow-x: auto; max-height: calc(100vh - 196px); }
+  table.sq-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  table.sq-table thead th {
+    position: sticky; top: 0; z-index: 5; text-align: left; white-space: nowrap;
+    padding: 0.72rem 0.68rem; font-weight: 700; font-size: 0.82rem; letter-spacing: 0.02em;
+    background: #f4f7fb; color: #334155; border-bottom: 1.5px solid #dbe3ef;
+  }
+  [data-theme="dark"] table.sq-table thead th {
+    background: #192642; color: #cbd5e1; border-bottom-color: rgba(201, 162, 75, 0.25);
+  }
+  table.sq-table tbody td {
+    padding: 0.7rem 0.68rem; border-bottom: 1px solid var(--border); vertical-align: middle;
+  }
+  table.sq-table tbody tr { transition: background .14s ease; }
+  table.sq-table tbody tr:nth-child(even) { background: rgba(15, 23, 42, 0.014); }
+  [data-theme="dark"] table.sq-table tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.015); }
+  table.sq-table tbody tr:hover { background: rgba(201, 162, 75, 0.08) !important; }
+  table.sq-table tbody tr.row-selected-quote {
+    background: rgba(16, 185, 129, 0.07);
+    box-shadow: inset 3px 0 0 #10b981;
+  }
+  table.sq-table tbody tr.row-checked {
+    background: rgba(201, 162, 75, 0.16) !important;
+    box-shadow: inset 3px 0 0 #c9a24b;
+  }
+
+  /* 精致徽章体系 */
+  .sq-badge {
+    display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px;
+    font-size: 0.74rem; font-weight: 700; white-space: nowrap; line-height: 1.45;
+  }
+  .sq-badge-old {
+    background: linear-gradient(135deg, rgba(16,36,84,0.12), rgba(30,58,138,0.16));
+    color: #102454; border: 1px solid rgba(30, 58, 138, 0.3);
+  }
+  [data-theme="dark"] .sq-badge-old {
+    background: rgba(96, 165, 250, 0.18); color: #bfdbfe; border-color: rgba(96, 165, 250, 0.38);
+  }
+  .sq-badge-new {
+    background: rgba(245, 158, 11, 0.14); color: #b45309;
+    border: 1px dashed rgba(245, 158, 11, 0.55);
+  }
+  [data-theme="dark"] .sq-badge-new {
+    background: rgba(251, 191, 36, 0.16); color: #fcd34d; border-color: rgba(251, 191, 36, 0.45);
+  }
+  .sq-badge-sel {
+    background: rgba(16, 185, 129, 0.15); color: #047857; border: 1px solid rgba(16, 185, 129, 0.42);
+  }
+  [data-theme="dark"] .sq-badge-sel {
+    background: rgba(52, 211, 153, 0.18); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.42);
+  }
+  .sq-badge-cand {
+    background: rgba(100, 116, 139, 0.1); color: #64748b; border: 1px solid rgba(100, 116, 139, 0.26);
+  }
+  .sq-badge-low {
+    background: linear-gradient(135deg, #059669, #10b981); color: #fff;
+    font-size: 0.65rem; padding: 1px 6px; box-shadow: 0 1px 4px rgba(16,185,129,0.3);
+  }
+  .sq-badge-src {
+    background: rgba(79, 70, 229, 0.1); color: #4338ca; border: 1px solid rgba(79, 70, 229, 0.24);
+  }
+  [data-theme="dark"] .sq-badge-src { background: rgba(129, 140, 248, 0.16); color: #c7d2fe; border-color: rgba(129,140,248,0.3); }
+
+  .sq-offer-link {
+    display: inline-block; padding: 1px 7px; border-radius: 5px;
+    background: rgba(30, 58, 138, 0.08); color: #1e3a8a;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800; font-size: 0.85rem;
+    cursor: pointer; text-decoration: none; transition: all .14s;
+  }
+  .sq-offer-link:hover { background: #1e3a8a; color: #f6e0a4; }
+  [data-theme="dark"] .sq-offer-link { background: rgba(147, 197, 253, 0.14); color: #93c5fd; }
+  [data-theme="dark"] .sq-offer-link:hover { background: #c9a24b; color: #0a1430; }
+
+  .sq-cli-pill {
+    display: inline-flex; align-items: center; padding: 0 5px; border-radius: 4px; font-size: 0.66rem;
+    font-weight: 700; background: rgba(30,58,138,0.10); color: #1e3a8a; margin-left: 3px;
+  }
+  [data-theme="dark"] .sq-cli-pill { background: rgba(147,197,253,0.16); color: #93c5fd; }
+  .sq-shot-btn {
+    display: inline-flex; align-items: center; gap: 3px; margin-top: 4px; padding: 2px 7px;
+    border-radius: 5px; border: 1px solid rgba(201,162,75,0.5); background: rgba(201,162,75,0.12);
+    color: #92400e; font-size: 0.68rem; font-weight: 700; cursor: pointer; transition: all .14s;
+  }
+  .sq-shot-btn:hover { background: #c9a24b; color: #0a1430; }
+  [data-theme="dark"] .sq-shot-btn { color: #f6e0a4; }
+
+  .sq-sub { font-size: 0.76rem; color: var(--text-muted); margin-top: 3px; line-height: 1.42; }
+  .sq-price {
+    font-weight: 800; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #0f766e; font-size: 0.96rem; letter-spacing: -0.01em;
+  }
+  [data-theme="dark"] .sq-price { color: #5eead4; }
+
+  /* 优雅空状态 */
+  .sq-empty-box {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 3.2rem 1.5rem; gap: 0.65rem; text-align: center;
+  }
+  .sq-empty-icon {
+    width: 54px; height: 54px; border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, rgba(16,36,84,0.09), rgba(201,162,75,0.18));
+    border: 1px solid rgba(201, 162, 75, 0.45); color: #1e3a8a;
+  }
+  [data-theme="dark"] .sq-empty-icon { color: #f6e0a4; background: rgba(201,162,75,0.14); }
+  .sq-empty-title { font-size: 0.95rem; font-weight: 800; color: var(--text-main); }
+  .sq-empty-desc { font-size: 0.78rem; color: var(--text-muted); max-width: 440px; line-height: 1.55; }
+
+  .sq-pager {
+    display: flex; align-items: center; justify-content: space-between; padding: 0.56rem 0.85rem;
+    border-top: 1px solid var(--border); font-size: 0.78rem; color: var(--text-muted);
+    background: rgba(15, 23, 42, 0.015);
+  }
+  [data-theme="dark"] .sq-pager { background: rgba(255, 255, 255, 0.02); }
+
+  /* 截图识别拖放区 */
+  .sq-ocr-drop {
+    display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap;
+    padding: 0.72rem 0.95rem; border-radius: 10px;
+    border: 1.5px dashed #c9a24b;
+    background: linear-gradient(135deg, rgba(201,162,75,0.09), rgba(16,36,84,0.04));
+    cursor: pointer; transition: all .18s ease;
+  }
+  .sq-ocr-drop:hover, .sq-ocr-drop.dragover {
+    background: rgba(201,162,75,0.18); border-color: #1e3a8a;
+    box-shadow: 0 4px 14px rgba(201, 162, 75, 0.16);
+  }
+  [data-theme="dark"] .sq-ocr-drop { background: rgba(201,162,75,0.10); }
+  .sq-ocr-thumb {
+    width: 72px; height: 54px; object-fit: cover; border-radius: 7px;
+    border: 1.5px solid #c9a24b; display: none; box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  }
+
+  /* 实体不透明弹窗 + 顺滑弹入动效 */
+  .sq-modal-mask {
+    display: none; position: fixed; inset: 0; z-index: 1200;
+    background: rgba(10, 20, 48, 0.62); align-items: center; justify-content: center; padding: 1rem;
+  }
+  .sq-modal-mask.show { display: flex; }
+  .sq-modal {
+    width: 100%; max-width: 800px; max-height: 90vh; display: flex; flex-direction: column;
+    background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 14px;
+    box-shadow: 0 24px 60px rgba(10, 20, 48, 0.42); overflow: hidden;
+    animation: sqModalPop .18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes sqModalPop {
+    from { opacity: 0; transform: scale(0.97) translateY(6px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  [data-theme="dark"] .sq-modal {
+    background: #18233a; color: #f1f5f9; border-color: rgba(201, 162, 75, 0.35);
+  }
+  .sq-modal-hd {
+    display: flex; align-items: center; justify-content: space-between; padding: 0.88rem 1.2rem;
+    background: linear-gradient(135deg, #0b1736, #1e3a8a); color: #f6e0a4;
+    border-bottom: 1px solid rgba(201, 162, 75, 0.35);
+  }
+  .sq-modal-hd h3 { margin: 0; font-size: 1.12rem; font-weight: 800; letter-spacing: 0.02em; }
+  .sq-modal-close {
+    border: none; background: rgba(255,255,255,0.1); color: #f6e0a4; width: 28px; height: 28px;
+    border-radius: 7px; font-size: 1.15rem; cursor: pointer; line-height: 1; transition: background .15s;
+  }
+  .sq-modal-close:hover { background: rgba(255,255,255,0.2); }
+  .sq-modal-bd { padding: 1.05rem 1.2rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.85rem; }
+  .sq-modal-bd > div:not(.sq-lock-banner) {
+    padding: 0.72rem 0.85rem; border-radius: 10px;
+    background: #f8fafc; border: 1px solid #e2e8f0;
+  }
+  [data-theme="dark"] .sq-modal-bd > div:not(.sq-lock-banner) {
+    background: #111b30; border-color: #273654;
+  }
+  .sq-modal-ft {
+    display: flex; align-items: center; justify-content: flex-end; gap: 0.65rem;
+    padding: 0.85rem 1.2rem; border-top: 1px solid var(--border); background: #f8fafc;
+  }
+  .sq-modal-ft .sq-btn { height: 38px; padding: 0 1.05rem; font-size: 0.9rem; }
+  .sq-modal .sq-sub { font-size: 0.84rem; line-height: 1.5; }
+  [data-theme="dark"] .sq-modal-ft { background: #0f172a; border-top-color: #273654; }
+  .sq-sec-title {
+    font-size: 0.92rem; font-weight: 800; color: #102454; border-left: 3px solid #c9a24b;
+    padding-left: 0.55rem; margin-bottom: 0.65rem; letter-spacing: 0.01em;
+  }
+  [data-theme="dark"] .sq-sec-title { color: #f6e0a4; }
+  .sq-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem; }
+  .sq-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+  .sq-field { display: flex; flex-direction: column; gap: 0.3rem; }
+  .sq-field label { font-size: 0.86rem; font-weight: 700; color: var(--text-muted); }
+  .sq-field input, .sq-field select, .sq-field textarea {
+    width: 100%; padding: 0.52rem 0.72rem; font-size: 0.92rem; border-radius: 8px;
+    border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; box-sizing: border-box;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .sq-field input:focus, .sq-field select:focus, .sq-field textarea:focus {
+    outline: none; border-color: #c9a24b; box-shadow: 0 0 0 3px rgba(201, 162, 75, 0.16);
+  }
+  [data-theme="dark"] .sq-field input, [data-theme="dark"] .sq-field select, [data-theme="dark"] .sq-field textarea {
+    background: #0b1324; border-color: #334155; color: #f1f5f9;
+  }
+  .sq-field input:disabled, .sq-field textarea:disabled {
+    background: #f1f5f9; color: #64748b; cursor: not-allowed; border-style: dashed;
+  }
+  [data-theme="dark"] .sq-field input:disabled, [data-theme="dark"] .sq-field textarea:disabled {
+    background: #172033; color: #94a3b8; border-color: #334155;
+  }
+  .sq-lock-banner {
+    display: none; padding: 0.58rem 0.82rem; border-radius: 8px; font-size: 0.86rem; margin-bottom: 0.6rem;
+    background: rgba(30, 58, 138, 0.09); border: 1px solid rgba(30, 58, 138, 0.28); color: #1e3a8a;
+  }
+  [data-theme="dark"] .sq-lock-banner { background: rgba(96,165,250,0.14); border-color: rgba(96,165,250,0.35); color: #bfdbfe; }
+  .sq-lock-banner.show { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+
+  .sq-search-dd { position: relative; }
+  .sq-dd-list {
+    display: none; position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; z-index: 40;
+    max-height: 220px; overflow-y: auto; background: #ffffff; border: 1px solid #cbd5e1;
+    border-radius: 9px; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.2);
+  }
+  [data-theme="dark"] .sq-dd-list { background: #0f172a; border-color: #475569; }
+  .sq-dd-list.show { display: block; }
+  .sq-dd-opt {
+    padding: 0.56rem 0.78rem; cursor: pointer; font-size: 0.88rem; border-bottom: 1px solid var(--border);
+    transition: background .12s;
+  }
+  .sq-dd-opt:hover { background: rgba(201, 162, 75, 0.16); }
+
+  /* 右键菜单 */
+  #sqCtxMenu {
+    display: none; position: fixed; z-index: 1500; min-width: 190px; padding: 0.4rem;
+    background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.24);
+  }
+  [data-theme="dark"] #sqCtxMenu { background: #18233a; border-color: rgba(201, 162, 75, 0.35); }
+  .sq-ctx-item {
+    display: flex; align-items: center; gap: 0.5rem; width: 100%; border: none; background: transparent;
+    color: var(--text-main); padding: 0.46rem 0.68rem; border-radius: 7px; font-size: 0.8rem; font-weight: 600;
+    cursor: pointer; text-align: left; transition: background .12s;
+  }
+  .sq-ctx-item:hover { background: rgba(201, 162, 75, 0.18); }
+  .sq-ctx-item.danger { color: #ef4444; }
+  .sq-ctx-item.danger:hover { background: rgba(239, 68, 68, 0.12); }
+</style>
+
+<div class="sq-page">
+  <!-- 单行命令栏 -->
+  <div class="sq-cmd-bar">
+    <div class="sq-cmd-left">
+      <div class="sq-title-cluster">
+        <span class="sq-title-icon" aria-hidden="true">
+          <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>
+        </span>
+        <span class="sq-title-text">报价记录</span>
+        <span class="sq-kpi-strip" id="sqKpiStrip">
+          <span class="sq-kpi-pill" id="sqKpiTotal">共 0</span>
+          <span class="sq-kpi-pill is-ok" id="sqKpiSelected">已选 0</span>
+        </span>
+      </div>
+      <div class="sq-seg" id="sqDateSeg">
+        <button type="button" class="sq-seg-btn active" data-range="all" onclick="setSqDateRange('all')">全部</button>
+        <button type="button" class="sq-seg-btn" data-range="today" onclick="setSqDateRange('today')">今天</button>
+        <button type="button" class="sq-seg-btn" data-range="week" onclick="setSqDateRange('week')">本周</button>
+      </div>
+      <input type="text" id="sqSearch" class="sq-input" value="{{ initial_offer_id }}" placeholder="报价编号 / 型号 / 供应商 / QQ" onkeydown="if(event.key==='Enter'){syncSqSearchAndLoad();}" oninput="if(!this.value.trim() && currentFocusOfferId){clearFocusOffer();}">
+      <select id="sqVendorKind" class="sq-select" onchange="loadSqList(1)">
+        <option value="">全部供应商</option>
+        <option value="old">老供应商</option>
+        <option value="new">新供应商</option>
+      </select>
+      <select id="sqSelectedFilter" class="sq-select" onchange="loadSqList(1)">
+        <option value="">全部状态</option>
+        <option value="1">已选定</option>
+        <option value="0">候选</option>
+      </select>
+      <select id="sqPageSize" class="sq-select" onchange="loadSqList(1)">
+        <option value="20" selected>20条/页</option>
+        <option value="50">50条/页</option>
+        <option value="100">100条/页</option>
+      </select>
+      <button type="button" class="sq-btn" id="sqAdvBtn" onclick="toggleSqAdv()">
+        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+        <span>高级筛选</span>
+        <span id="sqAdvBadge" class="adv-count-badge">0</span>
+        <span id="sqAdvArrow" style="font-size:0.7rem;line-height:1;">▾</span>
+      </button>
+    </div>
+    <div class="sq-cmd-right">
+      <button type="button" class="sq-btn sq-btn-danger" id="sqBatchDelBtn" style="display:none;" onclick="batchDeleteSq()">删除所选 (<span id="sqCheckedCnt">0</span>)</button>
+      <button type="button" class="sq-btn sq-btn-gold" onclick="openSqModal()">
+        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M12 4v16m8-8H4"/></svg>
+        <span>手动新增</span>
+      </button>
+      <button type="button" class="sq-btn" onclick="exportSqExcel()">
+        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+        <span>导出 Excel</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 高级筛选抽屉 -->
+  <div class="sq-adv-drawer" id="sqAdvDrawer">
+    <input type="text" id="sqOfferIdFilter" class="sq-input" style="width:190px;" placeholder="精确报价编号 (O...)" value="{{ initial_offer_id }}" onkeydown="if(event.key==='Enter')loadSqList(1)">
+    <select id="sqSourceFilter" class="sq-select" onchange="loadSqList(1)">
+      <option value="">全部来源</option>
+      <option value="QQ抓取">QQ抓取</option>
+      <option value="手动录入">手动录入</option>
+      <option value="平台查价">平台查价</option>
+      <option value="邮件">邮件</option>
+      <option value="微信">微信</option>
+    </select>
+    <input type="date" id="sqStartDate" class="sq-input" onchange="loadSqList(1)">
+    <span style="color:var(--text-muted);font-size:0.78rem;">至</span>
+    <input type="date" id="sqEndDate" class="sq-input" onchange="loadSqList(1)">
+    <button type="button" class="sq-btn sq-btn-gold" onclick="loadSqList(1)">查询</button>
+    <button type="button" class="sq-btn" onclick="resetSqFilters()">重置</button>
+  </div>
+
+  <!-- 聚焦单个报价编号提示条 -->
+  <div class="sq-focus-bar" id="sqFocusBar">
+    <div>
+      <span>🎯 当前聚焦报价编号：</span>
+      <strong id="sqFocusOfferId" style="font-family:ui-monospace,monospace;"></strong>
+      <span id="sqFocusMeta" style="margin-left:0.6rem;color:var(--text-muted);"></span>
+    </div>
+    <div style="display:flex;gap:0.45rem;">
+      <button type="button" class="sq-btn sq-btn-gold sq-btn-xs" onclick="openSqModal(null, currentFocusOfferId)">+ 给该单新增报价</button>
+      <a href="/offer" class="sq-btn sq-btn-xs" style="text-decoration:none;">返回询价记录</a>
+      <button type="button" class="sq-btn sq-btn-xs" onclick="clearFocusOffer()">查看全部</button>
+    </div>
+  </div>
+
+  <!-- 数据表格 -->
+  <div class="sq-table-card">
+    <div class="sq-table-wrap">
+      <table class="sq-table">
+        <thead>
+          <tr>
+            <th style="width:34px;"><input type="checkbox" id="sqCheckAll" onchange="toggleCheckAllSq(this.checked)"></th>
+            <th>报价编号 / 客户信息</th>
+            <th>型号 / 品牌</th>
+            <th>成本单价 (RMB)</th>
+            <th>可供量 / MOQ</th>
+            <th>批号(DC) / 交期(LT)</th>
+            <th>供应商与 QQ 信息</th>
+            <th>来源</th>
+            <th>状态</th>
+            <th>备注 / 录入</th>
+            <th style="width:160px;">操作</th>
+          </tr>
+        </thead>
+        <tbody id="sqTbody">
+          <tr><td colspan="11" style="text-align:center;padding:2rem;color:var(--text-muted);">加载中...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="sq-pager">
+      <span id="sqPagerInfo">共 0 条</span>
+      <div style="display:flex;gap:0.4rem;">
+        <button type="button" class="sq-btn sq-btn-xs" id="sqPrevBtn" onclick="loadSqList(sqPage - 1)">上一页</button>
+        <span id="sqPageNum" style="line-height:25px;padding:0 0.4rem;">1 / 1</span>
+        <button type="button" class="sq-btn sq-btn-xs" id="sqNextBtn" onclick="loadSqList(sqPage + 1)">下一页</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 新增 / 编辑报价记录弹窗（实体不透明） -->
+<div class="sq-modal-mask" id="sqModalMask" onclick="if(event.target===this)closeSqModal()">
+  <div class="sq-modal">
+    <div class="sq-modal-hd">
+      <h3 id="sqModalTitle">新增报价记录</h3>
+      <button type="button" class="sq-modal-close" onclick="closeSqModal()">&times;</button>
+    </div>
+    <div class="sq-modal-bd">
+      <input type="hidden" id="sqEditId">
+      <input type="hidden" id="sqEditIsOld" value="0">
+      <input type="hidden" id="sqFormScreenshotPath" value="">
+
+      <!-- 截图 AI 识别区（手动新增时支持上传 / 拖拽 / Ctrl+V 粘贴，截图自动保留3天） -->
+      <div id="sqOcrSection">
+        <div class="sq-sec-title">0. 截图 AI 识别自动填表（支持点击上传 / 拖拽 / Ctrl+V 粘贴，截图保留 3 天）</div>
+        <div class="sq-ocr-drop" id="sqOcrDrop" onclick="document.getElementById('sqOcrFileInput').click()"
+             ondragover="event.preventDefault();this.classList.add('dragover')"
+             ondragleave="this.classList.remove('dragover')"
+             ondrop="handleSqOcrDrop(event)">
+          <img id="sqOcrThumb" class="sq-ocr-thumb" alt="截图预览">
+          <div style="flex:1;min-width:200px;">
+            <div style="font-size:0.94rem;font-weight:700;" id="sqOcrTitle">📷 点击上传报价截图，或直接按 Ctrl+V 粘贴截图</div>
+            <div class="sq-sub" id="sqOcrStatus">将自动使用「询价记录」中选定的统一 AI Agent 识别供应商、单价、数量、批号、交期并自动填表</div>
+          </div>
+          <input type="file" id="sqOcrFileInput" accept="image/*" style="display:none;" onchange="handleSqOcrFile(this.files && this.files[0])">
+          <button type="button" class="sq-btn sq-btn-gold sq-btn-xs" onclick="event.stopPropagation();document.getElementById('sqOcrFileInput').click()">选择截图</button>
+        </div>
+      </div>
+
+      <!-- 关联报价编号 -->
+      <div>
+        <div class="sq-sec-title">1. 关联报价编号（与询价记录一一对应）</div>
+        <div class="sq-grid-2">
+          <div class="sq-field sq-search-dd">
+            <label>报价编号 (offer_id) *</label>
+            <input type="text" id="sqFormOfferId" placeholder="输入报价编号 / 型号 / 客户搜索选择" autocomplete="off" oninput="searchOfferDropdown(this.value)" onfocus="searchOfferDropdown(this.value)">
+            <div class="sq-dd-list" id="sqOfferDd"></div>
+          </div>
+          <div class="sq-field">
+            <label>关联客户与询价信息</label>
+            <input type="text" id="sqFormOfferSummary" disabled placeholder="选择报价编号后自动带出客户/地区/对接人/型号">
+          </div>
+        </div>
+      </div>
+
+      <!-- 报价核心字段（uni_supplier_quote 专属字段，随时可编辑） -->
+      <div>
+        <div class="sq-sec-title">2. 报价信息（报价记录专属字段，均可编辑）</div>
+        <div class="sq-grid-3">
+          <div class="sq-field"><label>型号 (MPN)</label><input type="text" id="sqFormMpn" placeholder="自动带出，可改替代料"></div>
+          <div class="sq-field"><label>品牌 (Brand)</label><input type="text" id="sqFormBrand" placeholder="如 MURATA / TI"></div>
+          <div class="sq-field"><label>成本单价 (RMB)</label><input type="number" step="0.0001" id="sqFormCost" placeholder="如 1.25"></div>
+          <div class="sq-field">
+            <label>含税类型</label>
+            <select id="sqFormTax">
+              <option value="未税">未税</option>
+              <option value="含税13%">含税13%</option>
+              <option value="含税普票">含税普票</option>
+              <option value="含税专票">含税专票</option>
+            </select>
+          </div>
+          <div class="sq-field">
+            <label>币种</label>
+            <select id="sqFormCurrency">
+              <option value="RMB">RMB</option>
+              <option value="USD">USD</option>
+              <option value="HKD">HKD</option>
+              <option value="KRW">KRW</option>
+              <option value="JPY">JPY</option>
+            </select>
+          </div>
+          <div class="sq-field"><label>原币单价（非RMB选填）</label><input type="number" step="0.0001" id="sqFormOrigPrice" placeholder="可选"></div>
+          <div class="sq-field"><label>可供数量 (pcs)</label><input type="number" id="sqFormQty" placeholder="现货库存数"></div>
+          <div class="sq-field"><label>MOQ</label><input type="text" id="sqFormMoq" placeholder="如 100 / 整盘"></div>
+          <div class="sq-field"><label>批号 (DC)</label><input type="text" id="sqFormDc" placeholder="如 25+ / 3年内"></div>
+          <div class="sq-field"><label>交期 (LT)</label><input type="text" id="sqFormLt" placeholder="如 现货 / 1~3days"></div>
+          <div class="sq-field"><label>封装 / 包装</label><input type="text" id="sqFormPkg" placeholder="如 编带 / 盘装"></div>
+          <div class="sq-field">
+            <label>来源</label>
+            <select id="sqFormSource">
+              <option value="手动录入">手动录入</option>
+              <option value="QQ抓取">QQ抓取</option>
+              <option value="平台查价">平台查价</option>
+              <option value="邮件">邮件</option>
+              <option value="微信">微信</option>
+            </select>
+          </div>
+        </div>
+        <div class="sq-field" style="margin-top:0.55rem;">
+          <label>报价备注</label>
+          <input type="text" id="sqFormRemark" placeholder="如 原装现货 / 需订货 / 付款条件等">
+        </div>
+      </div>
+
+      <!-- 供应商与 QQ 资料卡信息（关联老供应商后锁定不可改） -->
+      <div>
+        <div class="sq-sec-title">3. 供应商与 QQ 资料卡信息</div>
+        <div class="sq-lock-banner" id="sqVendorLockBanner">
+          <span id="sqVendorLockText">🔒 已关联老供应商，供应商基础信息已锁定（不可在此修改，如需修改请前往供应商表）</span>
+        </div>
+        <div class="sq-field sq-search-dd" id="sqVendorPickerWrap" style="margin-bottom:0.55rem;">
+          <label>从现有老供应商选择（选填；不选则记为「新供应商」）</label>
+          <div style="display:flex;gap:0.45rem;align-items:center;">
+            <input type="text" id="sqVendorSearchInput" style="flex:1;min-width:0;" placeholder="输入供应商名 / 编号 / QQ / 电话搜索已有供应商" autocomplete="off" oninput="searchVendorDropdown(this.value)" onfocus="searchVendorDropdown(this.value)">
+            <button type="button" class="sq-btn sq-btn-xs" style="height:34px;flex-shrink:0;" onclick="clearPickedVendor()">清空关联</button>
+          </div>
+          <input type="hidden" id="sqFormVendorId">
+          <div class="sq-dd-list" id="sqVendorDd"></div>
+        </div>
+        <div class="sq-grid-3">
+          <div class="sq-field"><label>供应商名称 / 企业简称</label><input type="text" id="sqFormVendorName" class="sq-vendor-field" placeholder="QQ资料卡企业简称或手填"></div>
+          <div class="sq-field"><label>对接人</label><input type="text" id="sqFormContact" class="sq-vendor-field" placeholder="如 杨小姐"></div>
+          <div class="sq-field"><label>QQ 号</label><input type="text" id="sqFormQq" class="sq-vendor-field" placeholder="QQ号码"></div>
+          <div class="sq-field"><label>QQ 昵称</label><input type="text" id="sqFormQqNick" class="sq-vendor-field" placeholder="可选"></div>
+          <div class="sq-field"><label>联系电话</label><input type="text" id="sqFormPhone" class="sq-vendor-field" placeholder="座机或手机"></div>
+          <div class="sq-field"><label>企业地址</label><input type="text" id="sqFormAddr" class="sq-vendor-field" placeholder="企业地址"></div>
+        </div>
+        <div class="sq-field" style="margin-top:0.55rem;">
+          <label>QQ 简介 / 签名</label>
+          <input type="text" id="sqFormSig" class="sq-vendor-field" placeholder="QQ 资料卡自动简介">
+        </div>
+      </div>
+    </div>
+    <div class="sq-modal-ft">
+      <button type="button" class="sq-btn" onclick="closeSqModal()">取消</button>
+      <button type="button" class="sq-btn sq-btn-gold" onclick="saveSqForm(false)">保存报价记录</button>
+      <button type="button" class="sq-btn sq-btn-success" id="sqSaveAndSelectBtn" onclick="saveSqForm(true)">保存并选定回填</button>
+    </div>
+  </div>
+</div>
+
+<!-- 选定并回填确认弹框（实体不透明） -->
+<div class="sq-modal-mask" id="sqSelectMask" onclick="if(event.target===this)closeSqSelectModal()">
+  <div class="sq-modal" style="max-width:480px;">
+    <div class="sq-modal-hd">
+      <h3>✅ 选定此报价并回填到询价记录</h3>
+      <button type="button" class="sq-modal-close" onclick="closeSqSelectModal()">&times;</button>
+    </div>
+    <div class="sq-modal-bd">
+      <input type="hidden" id="sqSelectId">
+      <div id="sqSelectInfo" style="font-size:0.84rem;line-height:1.7;"></div>
+      <label id="sqAutoCreateVendorWrap" style="display:none;align-items:center;gap:0.45rem;padding:0.55rem 0.7rem;border-radius:8px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);font-size:0.8rem;cursor:pointer;">
+        <input type="checkbox" id="sqAutoCreateVendorChk">
+        <span>该记录为「新供应商」，选定时同时自动新建入库到供应商表并绑定（默认不开启）</span>
+      </label>
+    </div>
+    <div class="sq-modal-ft">
+      <button type="button" class="sq-btn" onclick="closeSqSelectModal()">取消</button>
+      <button type="button" class="sq-btn sq-btn-success" onclick="confirmSqSelect()">确认选定并回填</button>
+    </div>
+  </div>
+</div>
+
+<!-- 截图原图预览弹框（3天有效期内） -->
+<div class="sq-modal-mask" id="sqShotMask" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="sq-modal" style="max-width:860px;">
+    <div class="sq-modal-hd">
+      <h3>🖼 报价截图预览（保留 3 天后自动清理）</h3>
+      <button type="button" class="sq-modal-close" onclick="document.getElementById('sqShotMask').classList.remove('show')">&times;</button>
+    </div>
+    <div class="sq-modal-bd" style="align-items:center;">
+      <img id="sqShotImg" src="" alt="报价截图" style="max-width:100%;max-height:72vh;border-radius:8px;border:1px solid var(--border);">
+    </div>
+  </div>
+</div>
+
+<!-- 火眼甄芯核查结果确认弹框（实体不透明） -->
+<div class="sq-modal-mask" id="sqHuoyanMask" onclick="if(event.target===this)closeSqHuoyanModal()">
+  <div class="sq-modal" style="max-width:780px;">
+    <div class="sq-modal-hd">
+      <h3>🔥 一键火眼 · 火眼甄芯核查结果</h3>
+      <button type="button" class="sq-modal-close" onclick="closeSqHuoyanModal()">&times;</button>
+    </div>
+    <div class="sq-modal-bd">
+      <input type="hidden" id="sqHySqId">
+      <input type="hidden" id="sqHyIsOld" value="0">
+
+      <!-- 搜索关键词与重查 -->
+      <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">
+        <input type="text" id="sqHyKeyword" class="sq-input" style="flex:1;min-width:220px;height:32px;padding:0 0.6rem;border:1px solid #cbd5e1;border-radius:7px;" placeholder="输入公司简称/全称/QQ重新搜索">
+        <button type="button" class="sq-btn sq-btn-gold" onclick="runHuoyanCheck(document.getElementById('sqHySqId').value, document.getElementById('sqHyKeyword').value, '')">🔍 重新火眼查询</button>
+        <a id="sqHyDetailLink" href="#" target="_blank" rel="noopener" class="sq-btn" style="display:none;text-decoration:none;">🔗 打开火眼原页</a>
+      </div>
+
+      <!-- 状态提示条 -->
+      <div id="sqHyStatus" style="padding:0.55rem 0.75rem;border-radius:8px;background:rgba(201,162,75,0.12);border:1px solid rgba(201,162,75,0.4);font-size:0.82rem;">
+        ⏳ 正在通过 ego-lite 打开火眼甄芯查询公司信息...
+      </div>
+
+      <!-- 多候选公司切换 -->
+      <div id="sqHyCandWrap" style="display:none;">
+        <div class="sq-sub" style="margin-bottom:4px;">搜到多家候选公司，点击可切换核查：</div>
+        <div id="sqHyCandList" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+      </div>
+
+      <!-- 核查结果正文 -->
+      <div id="sqHyResultWrap" style="display:none;flex-direction:column;gap:0.75rem;">
+        <div id="sqHyRiskBadges" style="display:flex;gap:0.45rem;flex-wrap:wrap;"></div>
+        <div class="sq-lock-banner" id="sqHyOldNotice">
+          <span>🔒 该报价记录已关联老供应商，默认仅将火眼评论与风险要点写入报价备注（不改动老供应商锁定字段）</span>
+        </div>
+        <div class="sq-grid-3">
+          <div class="sq-field"><label>工商公司全称</label><input type="text" id="sqHyCompName"></div>
+          <div class="sq-field"><label>统一社会信用代码</label><input type="text" id="sqHyCreditCode"></div>
+          <div class="sq-field"><label>企业 QQ</label><input type="text" id="sqHyQq"></div>
+          <div class="sq-field"><label>联系电话</label><input type="text" id="sqHyPhone"></div>
+          <div class="sq-field"><label>主营品牌</label><input type="text" id="sqHyBrands"></div>
+          <div class="sq-field"><label>办公/注册地址</label><input type="text" id="sqHyAddr"></div>
+        </div>
+        <div class="sq-field">
+          <label>将追加写入报价备注的「评论与风险可疑点」（可手动微调）</label>
+          <textarea id="sqHyRiskRemark" rows="3" style="resize:vertical;"></textarea>
+        </div>
+        <div class="sq-field" id="sqHyRawWrap" style="display:none;">
+          <label>火眼点评与用户评论原文摘录（供人工核对）</label>
+          <textarea id="sqHyRawReviews" rows="4" readonly style="font-size:0.76rem;opacity:0.9;"></textarea>
+        </div>
+        <label id="sqHyCreateNewWrap" style="display:none;align-items:center;gap:0.45rem;font-size:0.8rem;cursor:pointer;">
+          <input type="checkbox" id="sqHyCreateNewChk">
+          <span>同时将此「新供应商」按火眼准确公司信息新建入库到供应商表（默认不开启）</span>
+        </label>
+        <label id="sqHySyncOldWrap" style="display:none;align-items:center;gap:0.45rem;font-size:0.8rem;cursor:pointer;">
+          <input type="checkbox" id="sqHySyncOldChk">
+          <span>同时补全老供应商档案中缺失的信用代码/地址/主营品牌（默认不开启）</span>
+        </label>
+      </div>
+    </div>
+    <div class="sq-modal-ft">
+      <button type="button" class="sq-btn" onclick="closeSqHuoyanModal()">取消</button>
+      <button type="button" class="sq-btn sq-btn-success" id="sqHyApplyBtn" disabled onclick="applySqHuoyan()">✅ 确认写入公司信息与风险备注</button>
+    </div>
+  </div>
+</div>
+
+<!-- 右键菜单 -->
+<div id="sqCtxMenu">
+  <button type="button" class="sq-ctx-item" id="sqCtxSelect">✅ 选定并回填</button>
+  <button type="button" class="sq-ctx-item" id="sqCtxHuoyan">🔥 一键火眼（查公司与风险）</button>
+  <button type="button" class="sq-ctx-item" id="sqCtxEdit">✏️ 编辑报价记录</button>
+  <button type="button" class="sq-ctx-item" id="sqCtxCreateVendor">🏢 新供应商入库</button>
+  <button type="button" class="sq-ctx-item" id="sqCtxFocusOffer">🎯 只看同报价编号</button>
+  <button type="button" class="sq-ctx-item danger" id="sqCtxDelete">🗑 删除</button>
+</div>
+
+<script>
+let sqPage = 1;
+let sqItemsMap = {};
+let sqCheckedSet = new Set();
+let currentFocusOfferId = "{{ initial_offer_id }}".trim();
+let sqCtxRow = null;
+
+function escHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function showSqToast(msg, isErr) {
+  if (typeof showToast === 'function') { showToast(msg, isErr ? 'error' : 'success'); return; }
+  alert(msg);
+}
+
+const SQ_AGENT_KEY = 'offerPageUnifiedAgentId';
+let sqSelectedAgentId = localStorage.getItem(SQ_AGENT_KEY) || localStorage.getItem('sq_ai_agent_v1') || '';
+
+async function loadSqAiAgents() {
+  const sel = document.getElementById('sqAgentSelect');
+  if (!sel) return;
+  try {
+    const resp = await fetch('/api/supplier-quote/ai-agents');
+    const data = await resp.json();
+    const list = (data && Array.isArray(data.agents)) ? data.agents : [];
+    if (!list.length) {
+      sel.innerHTML = '<option value="">未配置 AI Agent</option>';
+      return;
+    }
+    sel.innerHTML = list.map(a => `<option value="${escHtml(a.id)}">${escHtml(a.name || a.label || a.provider)}</option>`).join('');
+    if (sqSelectedAgentId && list.some(a => String(a.id) === String(sqSelectedAgentId))) {
+      sel.value = sqSelectedAgentId;
+    } else {
+      sqSelectedAgentId = String(list[0].id || '');
+      sel.value = sqSelectedAgentId;
+      localStorage.setItem(SQ_AGENT_KEY, sqSelectedAgentId);
+    }
+  } catch (e) {
+    sel.innerHTML = '<option value="">Agent 加载失败</option>';
+  }
+}
+
+function onSqAgentChange(val) {
+  sqSelectedAgentId = String(val || '');
+  localStorage.setItem(SQ_AGENT_KEY, sqSelectedAgentId);
+}
+window.addEventListener('storage', (e) => {
+  if (e.key === SQ_AGENT_KEY && e.newValue) {
+    sqSelectedAgentId = e.newValue;
+    const sel = document.getElementById('sqAgentSelect');
+    if (sel && Array.from(sel.options).some(o => o.value === e.newValue)) sel.value = e.newValue;
+  }
+});
+
+function openSqShotPreview(filename) {
+  if (!filename) return;
+  document.getElementById('sqShotImg').src = '/api/supplier-quote/screenshot/' + encodeURIComponent(filename);
+  document.getElementById('sqShotMask').classList.add('show');
+}
+
+function formatOfferClientSummary(it) {
+  if (!it) return '';
+  const name = it.offer_cli_name || it.cli_name || '未填客户';
+  const region = it.offer_cli_region || it.cli_region || '';
+  const credit = it.offer_cli_credit || it.cli_credit || '';
+  const contact = it.offer_cli_contact || it.cli_contact || '';
+  const email = it.offer_cli_email || it.cli_email || '';
+  const mpn = it.offer_quoted_mpn || it.offer_inquiry_mpn || it.quoted_mpn || it.inquiry_mpn || it.mpn || '';
+  const qty = it.offer_inquiry_qty || it.inquiry_qty || '';
+  return [
+    name + (region ? `(${region})` : '') + (credit ? `[${credit}]` : ''),
+    contact ? `对接:${contact}` : '',
+    email ? email : '',
+    mpn,
+    qty ? `需${qty}pcs` : '',
+  ].filter(Boolean).join(' · ');
+}
+
+function updateFocusBar(firstItem) {
+  const bar = document.getElementById('sqFocusBar');
+  const oid = document.getElementById('sqOfferIdFilter').value.trim();
+  currentFocusOfferId = oid;
+  if (!oid) { bar.classList.remove('show'); return; }
+  bar.classList.add('show');
+  document.getElementById('sqFocusOfferId').textContent = oid;
+  document.getElementById('sqFocusMeta').textContent = formatOfferClientSummary(firstItem);
+}
+
+function clearFocusOffer() {
+  document.getElementById('sqOfferIdFilter').value = '';
+  document.getElementById('sqSearch').value = '';
+  updateFocusBar(null);
+  const url = new URL(window.location.href);
+  url.searchParams.delete('offer_id');
+  window.history.replaceState({}, '', url.toString());
+  loadSqList(1);
+}
+
+function focusOfferId(oid) {
+  document.getElementById('sqOfferIdFilter').value = oid || '';
+  document.getElementById('sqSearch').value = oid || '';
+  const url = new URL(window.location.href);
+  if (oid) url.searchParams.set('offer_id', oid); else url.searchParams.delete('offer_id');
+  window.history.replaceState({}, '', url.toString());
+  loadSqList(1);
+}
+
+function syncSqSearchAndLoad() {
+  const s = (document.getElementById('sqSearch').value || '').trim();
+  const oidEl = document.getElementById('sqOfferIdFilter');
+  if (oidEl && oidEl.value.trim() && s !== oidEl.value.trim()) {
+    oidEl.value = '';
+    const url = new URL(window.location.href);
+    url.searchParams.delete('offer_id');
+    window.history.replaceState({}, '', url.toString());
+  }
+  loadSqList(1);
+}
+
+function toggleSqAdv() {
+  const open = document.getElementById('sqAdvDrawer').classList.toggle('open');
+  const arrow = document.getElementById('sqAdvArrow');
+  if (arrow) arrow.textContent = open ? '▴' : '▾';
+}
+
+function updateSqAdvBadge() {
+  let cnt = 0;
+  if ((document.getElementById('sqOfferIdFilter')?.value || '').trim()) cnt += 1;
+  if ((document.getElementById('sqSourceFilter')?.value || '').trim()) cnt += 1;
+  const sd = (document.getElementById('sqStartDate')?.value || '').trim();
+  const ed = (document.getElementById('sqEndDate')?.value || '').trim();
+  const activeRange = document.querySelector('#sqDateSeg .sq-seg-btn.active')?.dataset?.range || 'all';
+  if (activeRange === 'all' && (sd || ed)) cnt += 1;
+  const badge = document.getElementById('sqAdvBadge');
+  const btn = document.getElementById('sqAdvBtn');
+  if (badge) { badge.textContent = String(cnt); badge.classList.toggle('visible', cnt > 0); }
+  if (btn) btn.style.borderColor = cnt > 0 ? '#c9a24b' : '';
+}
+
+function setSqDateRange(range) {
+  document.querySelectorAll('#sqDateSeg .sq-seg-btn').forEach(b => b.classList.toggle('active', b.dataset.range === range));
+  const now = new Date();
+  const fmt = d => d.toISOString().slice(0, 10);
+  if (range === 'today') {
+    document.getElementById('sqStartDate').value = fmt(now);
+    document.getElementById('sqEndDate').value = fmt(now);
+  } else if (range === 'week') {
+    const start = new Date(now);
+    start.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+    document.getElementById('sqStartDate').value = fmt(start);
+    document.getElementById('sqEndDate').value = fmt(now);
+  } else {
+    document.getElementById('sqStartDate').value = '';
+    document.getElementById('sqEndDate').value = '';
+  }
+  loadSqList(1);
+}
+
+function resetSqFilters() {
+  document.getElementById('sqSearch').value = '';
+  document.getElementById('sqVendorKind').value = '';
+  document.getElementById('sqSelectedFilter').value = '';
+  document.getElementById('sqOfferIdFilter').value = '';
+  document.getElementById('sqSourceFilter').value = '';
+  document.getElementById('sqStartDate').value = '';
+  document.getElementById('sqEndDate').value = '';
+  document.querySelectorAll('#sqDateSeg .sq-seg-btn').forEach(b => b.classList.toggle('active', b.dataset.range === 'all'));
+  updateFocusBar(null);
+  loadSqList(1);
+}
+
+function buildSqParams(page) {
+  const p = new URLSearchParams();
+  p.set('page', page || 1);
+  p.set('page_size', document.getElementById('sqPageSize').value || '20');
+  const map = {
+    search: 'sqSearch',
+    offer_id: 'sqOfferIdFilter',
+    source: 'sqSourceFilter',
+    is_selected: 'sqSelectedFilter',
+    vendor_kind: 'sqVendorKind',
+    start_date: 'sqStartDate',
+    end_date: 'sqEndDate',
+  };
+  Object.entries(map).forEach(([k, id]) => {
+    const v = (document.getElementById(id).value || '').trim();
+    if (v) p.set(k, v);
+  });
+  return p;
+}
+
+async function loadSqList(page) {
+  updateSqAdvBadge();
+  sqPage = Math.max(1, page || 1);
+  const tbody = document.getElementById('sqTbody');
+  try {
+    const resp = await fetch('/api/supplier-quote/list?' + buildSqParams(sqPage).toString());
+    const data = await resp.json();
+    if (!data.success) { showSqToast(data.message || '加载失败', true); return; }
+    const items = data.items || [];
+    sqItemsMap = {};
+    items.forEach(it => { sqItemsMap[it.sq_id] = it; });
+    updateFocusBar(items[0] || null);
+    renderSqTable(items);
+    document.getElementById('sqPagerInfo').textContent = `共 ${data.total} 条报价记录`;
+    const selCnt = items.filter(x => x.is_selected).length;
+    const kpiTot = document.getElementById('sqKpiTotal');
+    const kpiSel = document.getElementById('sqKpiSelected');
+    if (kpiTot) kpiTot.textContent = `共 ${data.total}`;
+    if (kpiSel) kpiSel.textContent = `已选 ${selCnt}`;
+    document.getElementById('sqPageNum').textContent = `${data.page} / ${data.total_pages}`;
+    document.getElementById('sqPrevBtn').disabled = data.page <= 1;
+    document.getElementById('sqNextBtn').disabled = data.page >= data.total_pages;
+    syncCheckedUI();
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="11" style="text-align:center;color:#ef4444;padding:1.5rem;">加载异常：${escHtml(e.message)}</td></tr>`;
+  }
+}
+
+function renderSqTable(items) {
+  const tbody = document.getElementById('sqTbody');
+  if (!items.length) {
+    tbody.innerHTML = `<tr><td colspan="11">
+      <div class="sq-empty-box">
+        <div class="sq-empty-icon">
+          <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>
+        </div>
+        <div class="sq-empty-title">暂无供应商报价记录</div>
+        <div class="sq-empty-desc">支持点击下方按钮手动录入或直接粘贴报价截图 AI 识别，也可在 UniQQ 聊天窗口点击「💰 抓报价」自动同步至此处集中比价与一键火眼核查。</div>
+        <button type="button" class="sq-btn sq-btn-gold" style="margin-top:4px;" onclick="openSqModal()">+ 手动新增 / 传截图 AI 识别</button>
+      </div>
+    </td></tr>`;
+    return;
+  }
+  tbody.innerHTML = items.map(it => {
+    const checked = sqCheckedSet.has(it.sq_id);
+    const vBadge = it.is_old_vendor
+      ? `<span class="sq-badge sq-badge-old" title="已关联老供应商 ${escHtml(it.vendor_id)}（供应商信息锁定）">老供应商 ${escHtml(it.vendor_id)}</span>`
+      : `<span class="sq-badge sq-badge-new" title="尚未关联供应商表">新供应商</span>`;
+    const priceHtml = it.cost_price_rmb !== ''
+      ? `<span class="sq-price">¥${escHtml(it.cost_price_rmb)}</span>${it.is_lowest_price ? ' <span class="sq-badge sq-badge-low">最低</span>' : ''}`
+      : `<span style="color:var(--text-muted);">-</span>`;
+    const origSub = (it.currency && it.currency !== 'RMB' && it.orig_price !== '')
+      ? `${escHtml(it.currency)} ${escHtml(it.orig_price)} · ` : '';
+    const selBadge = it.is_selected
+      ? `<span class="sq-badge sq-badge-sel">✓ 已选定</span><div class="sq-sub">${escHtml((it.selected_at || '').slice(5, 16))}</div>`
+      : `<span class="sq-badge sq-badge-cand">候选</span>`;
+    const extraTip = [
+      it.display_address ? `地址：${it.display_address}` : '',
+      it.qq_signature ? `QQ简介：${it.qq_signature}` : '',
+      it.raw_chat_snippet ? `聊天摘录：${it.raw_chat_snippet}` : '',
+    ].filter(Boolean).join('\n');
+
+    return `<tr data-sq-id="${escHtml(it.sq_id)}" class="${it.is_selected ? 'row-selected-quote' : ''} ${checked ? 'row-checked' : ''}" onclick="onSqRowClick(event, '${escHtml(it.sq_id)}')" oncontextmenu="openSqCtx(event, '${escHtml(it.sq_id)}')">
+      <td><input type="checkbox" ${checked ? 'checked' : ''} onclick="event.stopPropagation();toggleSqCheck('${escHtml(it.sq_id)}', this.checked)"></td>
+      <td>
+        <a class="sq-offer-link" onclick="event.stopPropagation();focusOfferId('${escHtml(it.offer_id)}')" title="点击仅看此报价编号的全部供应商比价">${escHtml(it.offer_id)}</a>
+        <div class="sq-sub" style="font-weight:600;color:var(--text-main);">
+          ${escHtml(it.offer_cli_name || '未填客户')}${it.offer_cli_region ? `<span class="sq-cli-pill">${escHtml(it.offer_cli_region)}</span>` : ''}${it.offer_cli_credit ? `<span class="sq-cli-pill">${escHtml(it.offer_cli_credit)}</span>` : ''}
+        </div>
+        <div class="sq-sub" title="${escHtml(it.offer_cli_email || '')}">
+          ${it.offer_cli_contact ? escHtml(it.offer_cli_contact) + ' · ' : ''}${it.offer_inquiry_qty ? '需 ' + escHtml(it.offer_inquiry_qty) + ' pcs' : ''}${it.offer_cli_email ? ' · ' + escHtml(it.offer_cli_email.slice(0, 22)) : ''}
+        </div>
+      </td>
+      <td>
+        <div style="font-weight:700;">${escHtml(it.mpn || '-')}</div>
+        <div class="sq-sub">${escHtml(it.brand || '-')}${it.packaging ? ' · ' + escHtml(it.packaging) : ''}</div>
+      </td>
+      <td>
+        <div>${priceHtml}</div>
+        <div class="sq-sub">${origSub}${escHtml(it.tax_type || '未税')}</div>
+      </td>
+      <td>
+        <div>${it.quoted_qty !== '' ? escHtml(it.quoted_qty) + ' pcs' : '-'}</div>
+        <div class="sq-sub">${it.moq ? 'MOQ: ' + escHtml(it.moq) : ''}</div>
+      </td>
+      <td>
+        <div>DC: ${escHtml(it.date_code || '-')}</div>
+        <div class="sq-sub">LT: ${escHtml(it.delivery_date || '-')}</div>
+      </td>
+      <td title="${escHtml(extraTip)}">
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+          ${vBadge}
+          <strong>${escHtml(it.display_vendor_name || it.qq_nickname || '未填名称')}</strong>
+        </div>
+        <div class="sq-sub">
+          ${it.display_contact_name ? escHtml(it.display_contact_name) + ' · ' : ''}
+          ${it.display_qq_no ? 'QQ ' + escHtml(it.display_qq_no) : ''}
+          ${it.display_phone ? ' · ' + escHtml(it.display_phone) : ''}
+        </div>
+        ${it.qq_signature ? `<div class="sq-sub" style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📝 ${escHtml(it.qq_signature)}</div>` : ''}
+      </td>
+      <td>
+        <div><span class="sq-badge sq-badge-src">${escHtml(it.source || '手动录入')}</span></div>
+        ${it.has_screenshot ? `<button type="button" class="sq-shot-btn" onclick="event.stopPropagation();openSqShotPreview('${escHtml(it.screenshot_path)}')" title="查看 3 天有效期内的原始报价截图">🖼 截图</button>` : ''}
+      </td>
+      <td>${selBadge}</td>
+      <td>
+        <div style="max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(it.remark || '')}">${escHtml(it.remark || '-')}</div>
+        <div class="sq-sub">${escHtml(it.created_by || '')} ${escHtml((it.created_at || '').slice(5, 16))}</div>
+      </td>
+      <td onclick="event.stopPropagation()">
+        <div style="display:flex;gap:4px;flex-wrap:nowrap;">
+          <button type="button" class="sq-btn sq-btn-xs ${it.is_selected ? 'sq-btn-gold' : 'sq-btn-success'}" onclick="openSqSelectModal('${escHtml(it.sq_id)}')">${it.is_selected ? '重填' : '选定回填'}</button>
+          <button type="button" class="sq-btn sq-btn-xs" onclick="openSqModal('${escHtml(it.sq_id)}')">编辑</button>
+          <button type="button" class="sq-btn sq-btn-xs sq-btn-danger" onclick="deleteOneSq('${escHtml(it.sq_id)}')">删</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function onSqRowClick(e, sqId) {
+  if (e.ctrlKey || e.metaKey) {
+    if (sqCheckedSet.has(sqId)) sqCheckedSet.delete(sqId); else sqCheckedSet.add(sqId);
+    syncCheckedUI();
+  }
+}
+
+function toggleSqCheck(sqId, checked) {
+  if (checked) sqCheckedSet.add(sqId); else sqCheckedSet.delete(sqId);
+  syncCheckedUI();
+}
+
+function toggleCheckAllSq(checked) {
+  Object.keys(sqItemsMap).forEach(id => { if (checked) sqCheckedSet.add(id); else sqCheckedSet.delete(id); });
+  syncCheckedUI();
+}
+
+function syncCheckedUI() {
+  const cnt = sqCheckedSet.size;
+  document.getElementById('sqCheckedCnt').textContent = cnt;
+  document.getElementById('sqBatchDelBtn').style.display = cnt > 0 ? 'inline-flex' : 'none';
+  document.querySelectorAll('#sqTbody tr[data-sq-id]').forEach(tr => {
+    const id = tr.dataset.sqId;
+    const on = sqCheckedSet.has(id);
+    tr.classList.toggle('row-checked', on);
+    const cb = tr.querySelector('input[type="checkbox"]');
+    if (cb) cb.checked = on;
+  });
+}
+
+/* ===== 新增 / 编辑弹窗 ===== */
+function setVendorFieldsLocked(locked, labelText) {
+  document.getElementById('sqEditIsOld').value = locked ? '1' : '0';
+  document.querySelectorAll('.sq-vendor-field').forEach(el => { el.disabled = !!locked; });
+  const banner = document.getElementById('sqVendorLockBanner');
+  banner.classList.toggle('show', !!locked);
+  if (labelText) document.getElementById('sqVendorLockText').textContent = labelText;
+}
+
+function openSqModal(sqId, presetOfferId) {
+  const isEdit = !!sqId;
+  const it = isEdit ? sqItemsMap[sqId] : null;
+  document.getElementById('sqModalTitle').textContent = isEdit ? `编辑报价记录 · ${sqId}` : '手动新增报价记录';
+  document.getElementById('sqEditId').value = sqId || '';
+  document.getElementById('sqFormScreenshotPath').value = isEdit ? (it.screenshot_path || '') : '';
+  document.getElementById('sqSaveAndSelectBtn').style.display = isEdit ? 'none' : 'inline-flex';
+  const ocrSec = document.getElementById('sqOcrSection');
+  if (ocrSec) ocrSec.style.display = isEdit ? 'none' : 'block';
+  const ocrThumb = document.getElementById('sqOcrThumb');
+  if (ocrThumb) { ocrThumb.style.display = 'none'; ocrThumb.src = ''; }
+  const ocrTitle = document.getElementById('sqOcrTitle');
+  if (ocrTitle) ocrTitle.textContent = '📷 点击上传报价截图，或直接按 Ctrl+V 粘贴截图';
+  const ocrStatus = document.getElementById('sqOcrStatus');
+  if (ocrStatus) ocrStatus.textContent = '将自动使用「询价记录」中选定的统一 AI Agent 识别供应商、单价、数量、批号、交期并自动填表';
+
+  const offerInput = document.getElementById('sqFormOfferId');
+  offerInput.value = isEdit ? (it.offer_id || '') : (presetOfferId || currentFocusOfferId || '');
+  offerInput.disabled = isEdit;
+  document.getElementById('sqFormOfferSummary').value = isEdit ? formatOfferClientSummary(it) : '';
+
+  document.getElementById('sqFormMpn').value = isEdit ? (it.mpn || '') : '';
+  document.getElementById('sqFormBrand').value = isEdit ? (it.brand || '') : '';
+  document.getElementById('sqFormCost').value = isEdit ? (it.cost_price_rmb ?? '') : '';
+  document.getElementById('sqFormTax').value = isEdit ? (it.tax_type || '未税') : '未税';
+  document.getElementById('sqFormCurrency').value = isEdit ? (it.currency || 'RMB') : 'RMB';
+  document.getElementById('sqFormOrigPrice').value = isEdit ? (it.orig_price ?? '') : '';
+  document.getElementById('sqFormQty').value = isEdit ? (it.quoted_qty ?? '') : '';
+  document.getElementById('sqFormMoq').value = isEdit ? (it.moq || '') : '';
+  document.getElementById('sqFormDc').value = isEdit ? (it.date_code || '') : '';
+  document.getElementById('sqFormLt').value = isEdit ? (it.delivery_date || '') : '';
+  document.getElementById('sqFormPkg').value = isEdit ? (it.packaging || '') : '';
+  document.getElementById('sqFormSource').value = isEdit ? (it.source || '手动录入') : '手动录入';
+  document.getElementById('sqFormRemark').value = isEdit ? (it.remark || '') : '';
+
+  document.getElementById('sqFormVendorId').value = isEdit ? (it.vendor_id || '') : '';
+  document.getElementById('sqVendorSearchInput').value = isEdit && it.is_old_vendor ? `${it.vendor_id} · ${it.display_vendor_name}` : '';
+  document.getElementById('sqFormVendorName').value = isEdit ? (it.display_vendor_name || '') : '';
+  document.getElementById('sqFormContact').value = isEdit ? (it.display_contact_name || '') : '';
+  document.getElementById('sqFormQq').value = isEdit ? (it.display_qq_no || '') : '';
+  document.getElementById('sqFormQqNick').value = isEdit ? (it.qq_nickname || '') : '';
+  document.getElementById('sqFormPhone').value = isEdit ? (it.display_phone || '') : '';
+  document.getElementById('sqFormAddr').value = isEdit ? (it.display_address || '') : '';
+  document.getElementById('sqFormSig').value = isEdit ? (it.qq_signature || '') : '';
+
+  if (isEdit && it.is_old_vendor) {
+    document.getElementById('sqVendorPickerWrap').style.display = 'none';
+    setVendorFieldsLocked(true, `🔒 已关联老供应商（${it.vendor_id} · ${it.display_vendor_name}），供应商基础信息锁定只读，仅可修改报价字段`);
+  } else {
+    document.getElementById('sqVendorPickerWrap').style.display = 'flex';
+    setVendorFieldsLocked(false);
+  }
+
+  document.getElementById('sqModalMask').classList.add('show');
+  if (!isEdit && offerInput.value) {
+    searchOfferDropdown(offerInput.value, true);
+  }
+}
+
+function closeSqModal() {
+  document.getElementById('sqModalMask').classList.remove('show');
+  document.getElementById('sqOfferDd').classList.remove('show');
+  document.getElementById('sqVendorDd').classList.remove('show');
+}
+
+let _offerTimer = null;
+function searchOfferDropdown(kw, autoPickExact) {
+  clearTimeout(_offerTimer);
+  _offerTimer = setTimeout(async () => {
+    const dd = document.getElementById('sqOfferDd');
+    const resp = await fetch('/api/supplier-quote/offer-search?kw=' + encodeURIComponent(kw || ''));
+    const data = await resp.json();
+    const list = data.items || [];
+    if (autoPickExact && list.length) {
+      const exact = list.find(x => x.offer_id === (kw || '').trim());
+      if (exact) { pickOfferForForm(exact); return; }
+    }
+    if (!list.length) { dd.innerHTML = '<div class="sq-dd-opt" style="color:var(--text-muted);">未找到匹配的报价编号</div>'; dd.classList.add('show'); return; }
+    dd.innerHTML = list.map(o => `
+      <div class="sq-dd-opt" onclick='pickOfferForForm(${JSON.stringify(o).replace(/'/g, "&#39;")})'>
+        <strong>${escHtml(o.offer_id)}</strong> · ${escHtml(o.quoted_mpn || o.inquiry_mpn || '-')}
+        <div class="sq-sub">${escHtml(formatOfferClientSummary(o))} · ${escHtml(o.offer_date || '')}</div>
+      </div>`).join('');
+    dd.classList.add('show');
+  }, 160);
+}
+
+function pickOfferForForm(o) {
+  document.getElementById('sqFormOfferId').value = o.offer_id || '';
+  document.getElementById('sqFormOfferSummary').value = formatOfferClientSummary(o);
+  if (!document.getElementById('sqFormMpn').value) document.getElementById('sqFormMpn').value = o.quoted_mpn || o.inquiry_mpn || '';
+  if (!document.getElementById('sqFormBrand').value) document.getElementById('sqFormBrand').value = o.quoted_brand || o.inquiry_brand || '';
+  document.getElementById('sqOfferDd').classList.remove('show');
+}
+
+function handleSqOcrDrop(e) {
+  e.preventDefault();
+  document.getElementById('sqOcrDrop').classList.remove('dragover');
+  const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (file) handleSqOcrFile(file);
+}
+
+async function handleSqOcrFile(file) {
+  if (!file || !file.type.startsWith('image/')) {
+    showSqToast('请上传图片文件（PNG / JPG / WEBP）', true);
+    return;
+  }
+  const thumb = document.getElementById('sqOcrThumb');
+  const titleEl = document.getElementById('sqOcrTitle');
+  const statusEl = document.getElementById('sqOcrStatus');
+  if (thumb) { thumb.src = URL.createObjectURL(file); thumb.style.display = 'block'; }
+  const agentId = (localStorage.getItem(SQ_AGENT_KEY) || '').trim();
+  const agentName = agentId ? '已选统一 AI Agent' : '默认 AI Agent';
+  if (titleEl) titleEl.textContent = `🤖 正在使用 [${agentName}] 识别截图...`;
+  if (statusEl) statusEl.textContent = '请稍候，AI 正在提取供应商资料、成本单价、数量、批号与交期...';
+
+  const fd = new FormData();
+  fd.append('image', file, file.name || 'paste.png');
+  fd.append('account_id', agentId || '');
+  fd.append('hint_mpn', document.getElementById('sqFormMpn').value.trim());
+
+  try {
+    const resp = await fetch('/api/supplier-quote/ocr-parse', { method: 'POST', body: fd });
+    const d = await resp.json();
+    if (!d || !d.success) {
+      if (titleEl) titleEl.textContent = '⚠ 截图识别失败（可重新上传或在「询价记录」切换 AI Agent）';
+      if (statusEl) statusEl.textContent = (d && d.message) || '识别失败';
+      if (d && d.screenshot_path) document.getElementById('sqFormScreenshotPath').value = d.screenshot_path;
+      return;
+    }
+    const ex = d.extracted || {};
+    document.getElementById('sqFormScreenshotPath').value = d.screenshot_path || '';
+    if (ex.mpn && !document.getElementById('sqFormMpn').value) document.getElementById('sqFormMpn').value = ex.mpn;
+    if (ex.brand && !document.getElementById('sqFormBrand').value) document.getElementById('sqFormBrand').value = ex.brand;
+    if (ex.cost_price_rmb != null) document.getElementById('sqFormCost').value = ex.cost_price_rmb;
+    if (ex.currency) document.getElementById('sqFormCurrency').value = ex.currency;
+    if (ex.orig_price != null) document.getElementById('sqFormOrigPrice').value = ex.orig_price;
+    if (ex.tax_type) document.getElementById('sqFormTax').value = ex.tax_type;
+    if (ex.quoted_qty != null) document.getElementById('sqFormQty').value = ex.quoted_qty;
+    if (ex.moq) document.getElementById('sqFormMoq').value = ex.moq;
+    if (ex.date_code) document.getElementById('sqFormDc').value = ex.date_code;
+    if (ex.delivery_date) document.getElementById('sqFormLt').value = ex.delivery_date;
+    if (ex.packaging) document.getElementById('sqFormPkg').value = ex.packaging;
+    if (ex.remark) document.getElementById('sqFormRemark').value = ex.remark;
+
+    const matched = Array.isArray(d.vendors) && d.vendors.length ? d.vendors[0] : null;
+    if (matched && matched.vendor_id) {
+      // 自动拉取老供应商权威信息并锁定字段
+      const vr = await fetch('/api/supplier-quote/vendor-search?kw=' + encodeURIComponent(matched.vendor_id));
+      const vd = await vr.json();
+      const vObj = (vd.items || []).find(x => x.vendor_id === matched.vendor_id);
+      if (vObj) pickVendorForForm(vObj);
+    } else {
+      clearPickedVendor();
+      if (ex.vendor_name) document.getElementById('sqFormVendorName').value = ex.vendor_name;
+      if (ex.contact_name) document.getElementById('sqFormContact').value = ex.contact_name;
+      if (ex.qq_no) document.getElementById('sqFormQq').value = ex.qq_no;
+      if (ex.qq_nickname) document.getElementById('sqFormQqNick').value = ex.qq_nickname;
+      if (ex.phone) document.getElementById('sqFormPhone').value = ex.phone;
+      if (ex.address) document.getElementById('sqFormAddr').value = ex.address;
+      if (ex.qq_signature) document.getElementById('sqFormSig').value = ex.qq_signature;
+    }
+
+    if (titleEl) titleEl.textContent = `✅ AI 识别完成（${d.model_used || agentName} · 截图保留 3 天）`;
+    if (statusEl) statusEl.textContent = ex.summary || '已自动回填识别字段，请核对后保存';
+    showSqToast('截图 AI 识别完成，已自动填充表单');
+  } catch (e) {
+    if (titleEl) titleEl.textContent = '⚠ 截图识别请求异常';
+    if (statusEl) statusEl.textContent = e.message || '网络异常';
+  }
+}
+
+document.addEventListener('paste', (e) => {
+  const mask = document.getElementById('sqModalMask');
+  const isEdit = !!document.getElementById('sqEditId').value.trim();
+  if (!mask || !mask.classList.contains('show') || isEdit) return;
+  const items = e.clipboardData && e.clipboardData.items ? Array.from(e.clipboardData.items) : [];
+  const imgItem = items.find(it => it.type && it.type.startsWith('image/'));
+  if (imgItem) {
+    const f = imgItem.getAsFile();
+    if (f) { e.preventDefault(); handleSqOcrFile(f); }
+  }
+});
+
+let _vendorTimer = null;
+function searchVendorDropdown(kw) {
+  clearTimeout(_vendorTimer);
+  _vendorTimer = setTimeout(async () => {
+    const dd = document.getElementById('sqVendorDd');
+    const resp = await fetch('/api/supplier-quote/vendor-search?kw=' + encodeURIComponent(kw || ''));
+    const data = await resp.json();
+    const list = data.items || [];
+    if (!list.length) { dd.innerHTML = '<div class="sq-dd-opt" style="color:var(--text-muted);">未匹配到老供应商（将按「新供应商」保存）</div>'; dd.classList.add('show'); return; }
+    dd.innerHTML = list.map(v => `
+      <div class="sq-dd-opt" onclick='pickVendorForForm(${JSON.stringify(v).replace(/'/g, "&#39;")})'>
+        <span class="sq-badge sq-badge-old">${escHtml(v.vendor_id)}</span>
+        <strong>${escHtml(v.vendor_name)}</strong>
+        ${v.vendor_level ? `<span class="sq-badge sq-badge-src">${escHtml(v.vendor_level)}级</span>` : ''}
+        <div class="sq-sub">${escHtml(v.contact_name || '')} ${v.qq ? '· QQ ' + escHtml(v.qq) : ''} ${v.phone ? '· ' + escHtml(v.phone) : ''}</div>
+      </div>`).join('');
+    dd.classList.add('show');
+  }, 160);
+}
+
+function pickVendorForForm(v) {
+  document.getElementById('sqFormVendorId').value = v.vendor_id || '';
+  document.getElementById('sqVendorSearchInput').value = `${v.vendor_id} · ${v.vendor_name}`;
+  document.getElementById('sqFormVendorName').value = v.vendor_name || '';
+  document.getElementById('sqFormContact').value = v.contact_name || '';
+  document.getElementById('sqFormQq').value = v.qq || '';
+  document.getElementById('sqFormPhone').value = v.phone || '';
+  document.getElementById('sqFormAddr').value = v.address || '';
+  document.getElementById('sqVendorDd').classList.remove('show');
+  setVendorFieldsLocked(true, `🔒 已选择老供应商（${v.vendor_id} · ${v.vendor_name}），供应商基础信息锁定只读`);
+}
+
+function clearPickedVendor() {
+  document.getElementById('sqFormVendorId').value = '';
+  document.getElementById('sqVendorSearchInput').value = '';
+  setVendorFieldsLocked(false);
+}
+
+async function saveSqForm(alsoSelect) {
+  const editId = document.getElementById('sqEditId').value.trim();
+  const isOld = document.getElementById('sqEditIsOld').value === '1';
+  const payload = {
+    offer_id: document.getElementById('sqFormOfferId').value.trim(),
+    mpn: document.getElementById('sqFormMpn').value.trim(),
+    brand: document.getElementById('sqFormBrand').value.trim(),
+    cost_price_rmb: document.getElementById('sqFormCost').value,
+    tax_type: document.getElementById('sqFormTax').value,
+    currency: document.getElementById('sqFormCurrency').value,
+    orig_price: document.getElementById('sqFormOrigPrice').value,
+    quoted_qty: document.getElementById('sqFormQty').value,
+    moq: document.getElementById('sqFormMoq').value.trim(),
+    date_code: document.getElementById('sqFormDc').value.trim(),
+    delivery_date: document.getElementById('sqFormLt').value.trim(),
+    packaging: document.getElementById('sqFormPkg').value.trim(),
+    source: document.getElementById('sqFormSource').value,
+    remark: document.getElementById('sqFormRemark').value.trim(),
+    screenshot_path: document.getElementById('sqFormScreenshotPath').value.trim(),
+  };
+  if (!isOld) {
+    payload.vendor_id = document.getElementById('sqFormVendorId').value.trim();
+    payload.vendor_name = document.getElementById('sqFormVendorName').value.trim();
+    payload.contact_name = document.getElementById('sqFormContact').value.trim();
+    payload.qq_no = document.getElementById('sqFormQq').value.trim();
+    payload.qq_nickname = document.getElementById('sqFormQqNick').value.trim();
+    payload.phone = document.getElementById('sqFormPhone').value.trim();
+    payload.address = document.getElementById('sqFormAddr').value.trim();
+    payload.qq_signature = document.getElementById('sqFormSig').value.trim();
+  } else if (!editId) {
+    payload.vendor_id = document.getElementById('sqFormVendorId').value.trim();
+  }
+
+  if (editId) {
+    payload.sq_id = editId;
+  } else {
+    if (!payload.offer_id) { showSqToast('请选择关联的报价编号', true); return; }
+    if (alsoSelect) { payload.also_select = true; payload.auto_create_vendor = false; }
+  }
+
+  const url = editId ? '/api/supplier-quote/update' : '/api/supplier-quote/add';
+  const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  const data = await resp.json();
+  if (!data.success) { showSqToast(data.message || '保存失败', true); return; }
+  showSqToast(data.message || '保存成功');
+  closeSqModal();
+  loadSqList(sqPage);
+}
+
+/* ===== 选定并回填弹窗 ===== */
+function openSqSelectModal(sqId) {
+  const it = sqItemsMap[sqId];
+  if (!it) return;
+  document.getElementById('sqSelectId').value = sqId;
+  document.getElementById('sqSelectInfo').innerHTML = `
+    <div><strong>关联报价编号：</strong><code>${escHtml(it.offer_id)}</code>（${escHtml(it.offer_cli_name || '未填客户')}）</div>
+    <div><strong>型号 / 品牌：</strong>${escHtml(it.mpn || '-')} / ${escHtml(it.brand || '-')}</div>
+    <div><strong>成本单价：</strong><span class="sq-price">¥${escHtml(it.cost_price_rmb !== '' ? it.cost_price_rmb : '-')}</span>（${escHtml(it.tax_type || '未税')}）</div>
+    <div><strong>批号 / 交期：</strong>${escHtml(it.date_code || '-')} / ${escHtml(it.delivery_date || '-')}</div>
+    <div><strong>供应商：</strong>${it.is_old_vendor ? `<span class="sq-badge sq-badge-old">老供应商 ${escHtml(it.vendor_id)}</span>` : '<span class="sq-badge sq-badge-new">新供应商</span>'} ${escHtml(it.display_vendor_name || it.qq_nickname || '未填')}</div>
+    <div class="sq-sub" style="margin-top:6px;">确认后将把该记录设为 <strong>${escHtml(it.offer_id)}</strong> 的唯一选定报价，并同步更新询价记录的成本价、供应商、批号、交期及重算对外报价。</div>
+  `;
+  const wrap = document.getElementById('sqAutoCreateVendorWrap');
+  const chk = document.getElementById('sqAutoCreateVendorChk');
+  chk.checked = false; // 默认不开启
+  wrap.style.display = it.is_old_vendor ? 'none' : 'flex';
+  document.getElementById('sqSelectMask').classList.add('show');
+}
+
+function closeSqSelectModal() {
+  document.getElementById('sqSelectMask').classList.remove('show');
+}
+
+async function confirmSqSelect() {
+  const sqId = document.getElementById('sqSelectId').value;
+  const autoCreate = document.getElementById('sqAutoCreateVendorChk').checked;
+  const resp = await fetch('/api/supplier-quote/select', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sq_id: sqId, auto_create_vendor: autoCreate }),
+  });
+  const data = await resp.json();
+  if (!data.success) { showSqToast(data.message || '选定回填失败', true); return; }
+  showSqToast(data.message || '已选定并回填');
+  closeSqSelectModal();
+  loadSqList(sqPage);
+}
+
+async function promoteVendorFromSq(sqId) {
+  const resp = await fetch('/api/supplier-quote/create-vendor', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sq_id: sqId }),
+  });
+  const data = await resp.json();
+  showSqToast(data.message || (data.success ? '已入库' : '入库失败'), !data.success);
+  if (data.success) loadSqList(sqPage);
+}
+
+async function deleteOneSq(sqId) {
+  if (!confirm('确认删除这条报价记录吗？')) return;
+  const resp = await fetch('/api/supplier-quote/delete', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sq_id: sqId }),
+  });
+  const data = await resp.json();
+  showSqToast(data.message || (data.success ? '已删除' : '删除失败'), !data.success);
+  if (data.success) { sqCheckedSet.delete(sqId); loadSqList(sqPage); }
+}
+
+async function batchDeleteSq() {
+  const ids = Array.from(sqCheckedSet);
+  if (!ids.length || !confirm(`确认删除选中的 ${ids.length} 条报价记录吗？`)) return;
+  const resp = await fetch('/api/supplier-quote/batch-delete', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sq_ids: ids }),
+  });
+  const data = await resp.json();
+  showSqToast(data.message || '删除完成', !data.success);
+  if (data.success) { sqCheckedSet.clear(); loadSqList(sqPage); }
+}
+
+function exportSqExcel() {
+  window.location.href = '/api/supplier-quote/export?' + buildSqParams(1).toString();
+}
+
+/* ===== 右键菜单 ===== */
+function openSqCtx(e, sqId) {
+  e.preventDefault();
+  const it = sqItemsMap[sqId];
+  if (!it) return;
+  sqCtxRow = it;
+  const menu = document.getElementById('sqCtxMenu');
+  document.getElementById('sqCtxCreateVendor').style.display = it.is_old_vendor ? 'none' : 'flex';
+  menu.style.left = Math.min(e.clientX, window.innerWidth - 190) + 'px';
+  menu.style.top = Math.min(e.clientY, window.innerHeight - 190) + 'px';
+  menu.style.display = 'block';
+}
+document.addEventListener('click', () => {
+  document.getElementById('sqCtxMenu').style.display = 'none';
+  if (!event.target.closest('.sq-search-dd')) {
+    document.getElementById('sqOfferDd').classList.remove('show');
+    document.getElementById('sqVendorDd').classList.remove('show');
+  }
+});
+document.getElementById('sqCtxSelect').onclick = () => sqCtxRow && openSqSelectModal(sqCtxRow.sq_id);
+document.getElementById('sqCtxHuoyan').onclick = () => sqCtxRow && openSqHuoyanModal(sqCtxRow.sq_id);
+document.getElementById('sqCtxEdit').onclick = () => sqCtxRow && openSqModal(sqCtxRow.sq_id);
+
+/* ===== 一键火眼（iczhenxin.com） ===== */
+function openSqHuoyanModal(sqId) {
+  const it = sqItemsMap[sqId];
+  if (!it) return;
+  document.getElementById('sqHySqId').value = sqId;
+  document.getElementById('sqHyIsOld').value = it.is_old_vendor ? '1' : '0';
+  const defaultKw = (it.display_vendor_name || it.display_qq_no || it.qq_nickname || '').trim();
+  document.getElementById('sqHyKeyword').value = defaultKw;
+  document.getElementById('sqHuoyanMask').classList.add('show');
+  runHuoyanCheck(sqId, defaultKw, '');
+}
+
+function closeSqHuoyanModal() {
+  document.getElementById('sqHuoyanMask').classList.remove('show');
+}
+
+async function runHuoyanCheck(sqId, keyword, directUrl) {
+  const statusEl = document.getElementById('sqHyStatus');
+  const resWrap = document.getElementById('sqHyResultWrap');
+  const applyBtn = document.getElementById('sqHyApplyBtn');
+  const linkEl = document.getElementById('sqHyDetailLink');
+  const candWrap = document.getElementById('sqHyCandWrap');
+  statusEl.textContent = '⏳ 正在通过 ego-lite 打开火眼甄芯 (iczhenxin.com) 查询公司工商、评论与风险信息，请稍候...';
+  resWrap.style.display = 'none';
+  applyBtn.disabled = true;
+  linkEl.style.display = 'none';
+
+  const accountId = (localStorage.getItem(SQ_AGENT_KEY) || '').trim();
+
+  try {
+    const resp = await fetch('/api/supplier-quote/huoyan-check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sq_id: sqId, keyword: keyword || '', direct_url: directUrl || '', account_id: accountId })
+    });
+    const d = await resp.json();
+    if (!d || !d.success) {
+      statusEl.textContent = '⚠ ' + ((d && d.message) || '火眼查询失败');
+      if (d && d.search_url) {
+        linkEl.href = d.search_url;
+        linkEl.textContent = '🔗 手动打开火眼搜索';
+        linkEl.style.display = 'inline-flex';
+      }
+      return;
+    }
+
+    const c = d.company || {};
+    statusEl.textContent = `✅ 火眼核查完成：${c.company_name || keyword}（请核对下方公司信息与风险备注后点击确认写入）`;
+    if (d.detail_url) {
+      linkEl.href = d.detail_url;
+      linkEl.textContent = '🔗 打开火眼原页';
+      linkEl.style.display = 'inline-flex';
+    }
+
+    const cands = Array.isArray(d.candidates) ? d.candidates : [];
+    if (cands.length > 1) {
+      candWrap.style.display = 'block';
+      document.getElementById('sqHyCandList').innerHTML = cands.map(cd => `
+        <button type="button" class="sq-btn sq-btn-xs ${cd.href === d.detail_url ? 'sq-btn-gold' : ''}"
+          onclick="runHuoyanCheck('${escHtml(sqId)}', '${escHtml(keyword)}', '${escHtml(cd.href)}')">
+          ${cd.qqMatched ? '★ ' : ''}${escHtml(cd.title)}
+        </button>`).join('');
+    } else if (!directUrl) {
+      candWrap.style.display = 'none';
+    }
+
+    const riskScore = (d.risk_score != null) ? Number(d.risk_score) : 0;
+    const riskLevel = d.risk_level || (riskScore >= 7 ? '高风险' : (riskScore >= 4 ? '中风险' : '低风险'));
+    const scoreStyle = riskScore >= 7
+      ? 'background:rgba(239,68,68,0.16);color:#dc2626;border:1px solid rgba(239,68,68,0.45);'
+      : (riskScore >= 4
+        ? 'background:rgba(245,158,11,0.18);color:#b45309;border:1px solid rgba(245,158,11,0.45);'
+        : 'background:rgba(16,185,129,0.16);color:#047857;border:1px solid rgba(16,185,129,0.45);');
+    document.getElementById('sqHyRiskBadges').innerHTML = `
+      <span class="sq-badge" style="${scoreStyle}font-size:0.78rem;padding:2px 9px;">🔥 风险等级: ${riskScore}/10（${escHtml(riskLevel)}）</span>
+      <span class="sq-badge ${c.self_risk > 0 ? 'sq-badge-new' : 'sq-badge-sel'}">自身风险: ${c.self_risk || 0}</span>
+      <span class="sq-badge ${c.related_risk > 0 ? 'sq-badge-new' : 'sq-badge-sel'}">关联风险: ${c.related_risk || 0}</span>
+      <span class="sq-badge sq-badge-old">好评 ${c.good_cnt || 0} / 中评 ${c.mid_cnt || 0} / 差评 ${c.bad_cnt || 0}</span>
+      ${c.risk_tags ? `<span class="sq-badge sq-badge-new">⚠ ${escHtml(c.risk_tags)}</span>` : ''}
+    `;
+
+    const isOld = !!d.is_old_vendor;
+    document.getElementById('sqHyIsOld').value = isOld ? '1' : '0';
+    document.getElementById('sqHyOldNotice').classList.toggle('show', isOld);
+    document.getElementById('sqHyCompName').value = c.company_name || '';
+    document.getElementById('sqHyCreditCode').value = c.credit_code || '';
+    document.getElementById('sqHyQq').value = c.qq_no || '';
+    document.getElementById('sqHyPhone').value = c.phone || '';
+    document.getElementById('sqHyBrands').value = c.brand_line || '';
+    document.getElementById('sqHyAddr').value = c.address || '';
+    ['sqHyCompName', 'sqHyQq', 'sqHyPhone', 'sqHyAddr'].forEach(id => {
+      document.getElementById(id).disabled = isOld;
+    });
+    document.getElementById('sqHyRiskRemark').value = d.risk_remark || '';
+
+    const rawText = [c.huoyan_comment ? ('【火眼点评】\n' + c.huoyan_comment) : '', c.user_reviews_block ? ('【用户评价】\n' + c.user_reviews_block) : ''].filter(Boolean).join('\n\n');
+    document.getElementById('sqHyRawWrap').style.display = rawText ? 'flex' : 'none';
+    document.getElementById('sqHyRawReviews').value = rawText;
+
+    document.getElementById('sqHyCreateNewChk').checked = false;
+    document.getElementById('sqHySyncOldChk').checked = false;
+    document.getElementById('sqHyCreateNewWrap').style.display = isOld ? 'none' : 'flex';
+    document.getElementById('sqHySyncOldWrap').style.display = isOld ? 'flex' : 'none';
+
+    resWrap.style.display = 'flex';
+    applyBtn.disabled = false;
+  } catch (e) {
+    statusEl.textContent = '⚠ 请求火眼核查接口异常：' + (e.message || e);
+  }
+}
+
+async function applySqHuoyan() {
+  const btn = document.getElementById('sqHyApplyBtn');
+  btn.disabled = true;
+  try {
+    const resp = await fetch('/api/supplier-quote/huoyan-apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sq_id: document.getElementById('sqHySqId').value,
+        vendor_name: document.getElementById('sqHyCompName').value.trim(),
+        credit_code: document.getElementById('sqHyCreditCode').value.trim(),
+        qq_no: document.getElementById('sqHyQq').value.trim(),
+        phone: document.getElementById('sqHyPhone').value.trim(),
+        brand_line: document.getElementById('sqHyBrands').value.trim(),
+        address: document.getElementById('sqHyAddr').value.trim(),
+        risk_remark: document.getElementById('sqHyRiskRemark').value.trim(),
+        create_new_vendor: document.getElementById('sqHyCreateNewChk').checked,
+        sync_old_vendor: document.getElementById('sqHySyncOldChk').checked,
+      })
+    });
+    const d = await resp.json();
+    showSqToast(d.message || (d.success ? '写入成功' : '写入失败'), !d.success);
+    if (d.success) { closeSqHuoyanModal(); loadSqList(sqPage); }
+  } catch (e) {
+    showSqToast('写入请求异常：' + e.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+document.getElementById('sqCtxCreateVendor').onclick = () => sqCtxRow && promoteVendorFromSq(sqCtxRow.sq_id);
+document.getElementById('sqCtxFocusOffer').onclick = () => sqCtxRow && focusOfferId(sqCtxRow.offer_id);
+document.getElementById('sqCtxDelete').onclick = () => {
+  if (sqCheckedSet.size > 1) batchDeleteSq();
+  else if (sqCtxRow) deleteOneSq(sqCtxRow.sq_id);
+};
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const ctx = document.getElementById('sqCtxMenu');
+  if (ctx && ctx.style.display === 'block') { ctx.style.display = 'none'; e.preventDefault(); return; }
+  const shot = document.getElementById('sqShotMask');
+  if (shot && shot.classList.contains('show')) { shot.classList.remove('show'); e.preventDefault(); return; }
+  const hy = document.getElementById('sqHuoyanMask');
+  if (hy && hy.classList.contains('show')) { closeSqHuoyanModal(); e.preventDefault(); return; }
+  const sel = document.getElementById('sqSelectMask');
+  if (sel && sel.classList.contains('show')) { closeSqSelectModal(); e.preventDefault(); return; }
+  const addM = document.getElementById('sqModalMask');
+  if (addM && addM.classList.contains('show')) { closeSqModal(); e.preventDefault(); return; }
+});
+
+document.addEventListener('DOMContentLoaded', () => { loadSqList(1); });
+</script>
+{% endblock %}
