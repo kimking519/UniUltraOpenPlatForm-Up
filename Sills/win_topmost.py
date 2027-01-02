@@ -40,7 +40,7 @@ def set_uniqq_topmost(topmost: bool, model: str = "") -> dict[str, Any]:
         is_uniqq_title = ("uniqq" in t_low) or ("临时会话" in title) or ("群发助手" in title) or ("qq" in t_low and "商通" not in title and "企点" not in title)
         if not is_uniqq_title:
             continue
-        # 排除 ERP 主页面本身（标题含「报价订单」「UniUltra」且无临时会话/UniQQ标识时不算）
+        # 排除 ERP 主页面本身（非 UniQQ/临时会话/群发助手标识的普通页面标题不算）
         if "uniqq" not in t_low and "临时会话" not in title and "群发助手" not in title:
             continue
         if m_clean and m_clean not in t_up:

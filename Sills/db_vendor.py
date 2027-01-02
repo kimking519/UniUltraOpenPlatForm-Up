@@ -512,7 +512,7 @@ def build_vendor_template_xlsx() -> bytes:
         cell.font = font
         cell.alignment = Alignment(horizontal="center", vertical="center")
         req, ex, desc, opts = FIELD_GUIDE[key]
-        cell.comment = Comment(f"【{req}】{desc}\n示例：{ex}", "UniUltra")
+        cell.comment = Comment(f"【{req}】{desc}\n示例：{ex}", "天聚ERP平台")
         ws.column_dimensions[openpyxl.utils.get_column_letter(idx)].width = max(14, min(26, len(label) * 2 + 6))
     ws.row_dimensions[1].height = 28
     ws.freeze_panes = "A2"
