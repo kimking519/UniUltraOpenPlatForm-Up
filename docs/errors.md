@@ -177,10 +177,10 @@
 
 ---
 
-## 2026-12-25: 报价订单双击客户名称无法编辑（makeEditableSelect 未定义）
+## 2026-12-25: 询价记录双击客户名称无法编辑（makeEditableSelect 未定义）
 
 ### 问题描述
-/offer 报价订单列表双击「客户名称」单元格无任何反应，无法修改客户。
+/offer 询价记录列表双击「客户名称」单元格无任何反应，无法修改客户。
 
 ### 根因分析
 1. 客户列与供应商列的 `<td ondblclick="makeEditableSelect(...)">` 调用了 `makeEditableSelect`，但全模板与静态 JS 中该函数从未定义（此前将行内下拉改为 `createFloatingEditor` 文本悬浮框时遗漏了下拉型编辑器实现），双击直接抛 `ReferenceError: makeEditableSelect is not defined`。
@@ -586,7 +586,7 @@ function applyFilters() {
 ### Bug 1: 报价单生成 Excel 报错 - `no such column: o.offer_no`
 
 #### 问题描述
-在报价订单中生成 Excel 报价时报错：`生成失败: 生成异常: no such column: o.offer_no`
+在询价记录中生成 Excel 报价时报错：`生成失败: 生成异常: no such column: o.offer_no`
 
 #### 根本原因
 `document_generator.py` 中的 SQL 查询引用了不存在的列 `offer_no`：
@@ -970,7 +970,7 @@ return f"PK{timestamp}{rand_suffix}"
 ## 2026-07-09: 报价客户过滤只显示4月前数据(展示/过滤不一致)
 
 ### 问题描述
-报价订单页面用客户过滤，只显示今年4月份之前的数据，4月后的报价查不到。
+询价记录页面用客户过滤，只显示今年4月份之前的数据，4月后的报价查不到。
 
 ### 根本原因
 **展示逻辑与过滤逻辑取的客户字段不一致**：
@@ -1095,10 +1095,10 @@ Playwright 在 2000px 宽视口对真实 8001 草稿箱（20 封含 5 个群发�
 - 直接运行 `_sample_once(force_rescan=True)` 与线上 `/api/datacenter/perf/snapshot`：在 Chrome 15584 仍开着的情况下，进程树仅剩 8 个进程（UniUltra.exe + msedgewebview2.exe），`chrome.exe` 数量为 0，客户端内存由 2674.8 MB 降至约 726–955 MB（随 WebView2 实时私有分配波动）。
 - 已确认这是统计口径问题而非 EXE 内存泄漏；外部 Chrome 关闭后亦可手动释放约 1.5GB 物理内存。
 
-## OFFER-DARK-ROW-FOUC-01 夜间模式报价订单首屏先白行/半白半透明行再渐变变深蓝
+## OFFER-DARK-ROW-FOUC-01 夜间模式询价记录首屏先白行/半白半透明行再渐变变深蓝
 
 ### 现象
-夜间模式点击顶部「报价订单」加载瞬间，表头已是深蓝金线，但部分行或部分列呈白色/白底半透明，过约 200ms 后才全部变深蓝。用户截图确认。
+夜间模式点击顶部「询价记录」加载瞬间，表头已是深蓝金线，但部分行或部分列呈白色/白底半透明，过约 200ms 后才全部变深蓝。用户截图确认。
 
 ### 根因
 1. 服务端 `<tr>` 未输出 `offer-batch-even/odd/start` 与 `offer-row-today` 类，靠 `DOMContentLoaded` 的 `applyOfferBatchGrouping()` 与 `highlightTodayOfferRows()` 后补。
@@ -1116,7 +1116,7 @@ Playwright 在 2000px 宽视口对真实 8001 草稿箱（20 封含 5 个群发�
 
 ### 现象
 1. 客户订单管理顶部从搜索到筛选按钮出现 1000px 级超宽下拉、横向滚动条细条和按钮折行裁切。
-2. 报价订单顶部在 1920px 甚至更窄窗口下「关联」后的筛选控件被裁掉，只显示半截下拉。
+2. 询价记录顶部在 1920px 甚至更窄窗口下「关联」后的筛选控件被裁掉，只显示半截下拉。
 
 ### 根因
 1. `static/style.css` 全局表单规则含 `select { width: 100% }`；`order_manager.html` 与 `order.html` 的 `.header-filters select` 只设 `min-width: 80px` 未设宽度，下拉基准宽度变成父容器宽度。此前靠 `flex-shrink:1` 硬挤，方案A为防止筛选压缩加了全局 `.header-filters > select { flex-shrink: 0 !important }` 后，下拉按 ~1148px 原宽展开撑爆筛选栏。
@@ -1133,7 +1133,7 @@ Playwright 在 2000px 宽视口对真实 8001 草稿箱（20 封含 5 个群发�
 ## SEARCH-WRAP-OVERLAP-01 报价顶部搜索框与开始日期重叠 34px
 
 ### 现象
-用户反馈报价订单顶部搜索框与开始日期重叠。
+用户反馈询价记录顶部搜索框与开始日期重叠。
 
 ### 根因
 全局搜索包装器（.global-search-wrap）被设为 122px，而内部 #search 继承了报价原 CSS `.header-filters input[type="text"] { flex: 1 1 160px }` 及 `flex-shrink:0`，flex-basis 锁死 160px，使输入框超出外层包装器 38px、压到右侧开始日期 34px（探针实测包装器右缘 365.9、输入框右缘 403.9、日期左缘 369.9）。

@@ -213,7 +213,7 @@ class TestDashboard:
 
         shortcuts = page.locator(".dashboard-shortcut")
         expect(shortcuts).to_have_count(4)
-        expect(shortcuts).to_have_text(["报价订单", "客户表", "邮件中心", "开发信任务管理"])
+        expect(shortcuts).to_have_text(["询价记录", "客户表", "邮件中心", "开发信任务管理"])
 
         wide_boxes = [shortcuts.nth(index).bounding_box() for index in range(4)]
         assert len({round(box["y"]) for box in wide_boxes}) == 1
@@ -228,7 +228,7 @@ class TestDashboard:
         assert len({round(box["y"]) for box in narrow_boxes}) == 4
 
         destinations = [
-            ("报价订单", "/offer"),
+            ("询价记录", "/offer"),
             ("客户表", "/cli"),
             ("邮件中心", "/mail"),
             ("开发信任务管理", "/email_task"),

@@ -141,6 +141,17 @@ Skills 目录 openclaw_skills/ 存放自动化脚本：
 - 维护表结构文件
 - 维护单元测试表（用于回归测试）
 
+### 浏览器测试与调试
+- 项目所有 Web 页面测试、样式验证、截屏检查与外部站点（如 IC交易网、火眼甄芯等）交互调试，统一使用本机 **ego lite 浏览器**（`ego-browser` CLI / `Profile 1`），不使用 Playwright、无头浏览器或内置浏览器子代理。
+- 每次使用 `ego-browser` 完成测试后，必须在新一轮调用 `task.finish({ keep: [] })` 关闭临时任务空间。
+
+### 前端 UI/UX 规范
+- 所有弹窗必须为**实体不透明**样式，且必须支持按 `Esc` 键逐层取消关闭。
+- 所有含「高级筛选」按钮的页面，只要抽屉内有选项被选中，必须在按钮上显示金色已选数量角标。
+
+### 桌面客户端打包规范
+- 打包桌面端统一执行 `desktop_client/build_exe.bat`：自动结束正在运行的 `UniUltra.exe`，直接输出至 `desktop_client/dist/UniUltra.exe`（不再使用 `dist_new` 目录），拷贝 `config.json` 后自动拉起新程序。
+
 ## 文档输出路径
 
 生成的文档 (CI, PI, 报价单) 保存到：
