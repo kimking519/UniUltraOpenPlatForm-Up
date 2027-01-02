@@ -18,7 +18,7 @@ import webview
 
 
 DEFAULT_CONFIG = {
-    "app_title": "UniUltra 开放平台",
+    "app_title": "天聚ERP平台",
     "server_url": "http://127.0.0.1:8001",
     "width": 1440,
     "height": 900,
@@ -142,7 +142,7 @@ def build_offline_html(server_url: str) -> str:
 </head>
 <body>
   <div class="card">
-    <h2>无法连接到 UniUltra 内网服务</h2>
+    <h2>无法连接到 天聚ERP平台 服务</h2>
     <p>当前无法访问以下服务器地址：</p>
     <div class="url">{safe_url}</div>
     <p>请确认已连接公司内网，或确认服务器程序已启动。<br>如需修改服务器地址，请编辑同目录的 <b>config.json</b>。</p>
@@ -159,7 +159,7 @@ class DesktopApi:
         self,
         default_zoom: float = 1.0,
         server_url: str = "",
-        app_title: str = "UniUltra 开放平台",
+        app_title: str = "天聚ERP平台",
         default_width: int = 1440,
         default_height: int = 900,
         min_size: tuple = (1024, 680),
@@ -1003,7 +1003,7 @@ def main():
 
                 menu.Items.Add(WinForms.ToolStripSeparator())
 
-                exit_item = WinForms.ToolStripMenuItem("退出 UniUltra")
+                exit_item = WinForms.ToolStripMenuItem("退出天聚ERP平台")
                 exit_item.Click += _on_exit_click
                 menu.Items.Add(exit_item)
 
