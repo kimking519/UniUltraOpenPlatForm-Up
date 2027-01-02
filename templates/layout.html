@@ -6,19 +6,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/png" href="{{ url_for('static', path='/images/uni_logo.png') }}?v=20270101a">
     <!-- Prevent flash on theme load - must be before CSS -->
+    <meta name="theme-color" id="metaThemeColor" content="#ffffff">
     <script>
         (function() {
             // Apply saved theme immediately before CSS loads
             // 'system' 按本机系统时间的昼夜自动切换：06:00-18:59 白天浅色，19:00-05:59 夜晚深色
+            try { if (typeof document.startViewTransition === 'function') document.startViewTransition = undefined; } catch (e) {}
             var savedTheme = localStorage.getItem('theme') || 'system';
             var hour = new Date().getHours();
             var isNightNow = (hour < 6 || hour >= 19);
             if (savedTheme === 'dark' || (savedTheme === 'system' && isNightNow)) {
                 document.documentElement.setAttribute('data-theme', 'dark');
+                document.documentElement.style.backgroundColor = '#0f172a';
+                document.documentElement.style.colorScheme = 'dark';
+                document.getElementById('metaThemeColor').setAttribute('content', '#0f172a');
+            } else {
+                document.documentElement.style.colorScheme = 'light';
             }
         })();
     </script>
-    <title>UniUltra 开放平台</title>
+    <title>{% block title %}天聚ERP平台{% endblock %}</title>
     <style>
         html[data-theme="dark"],
         html[data-theme="dark"] body {
@@ -27,6 +34,18 @@
         }
     </style>
     <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}?v=2.0">
+    <style>
+        /* 禁用跨文档/同页视图过渡叠影，切换模块时直接呈现目标页，避免旧页快照与新页交叉淡化 */
+        @view-transition {
+            navigation: none;
+        }
+        ::view-transition-group(*),
+        ::view-transition-old(*),
+        ::view-transition-new(*) {
+            animation: none !important;
+            transition: none !important;
+        }
+    </style>
     <style>
         /* ==================== 56px 舒适顶部导航栏 (随亮/暗主题切换) ==================== */
         body {
@@ -660,7 +679,7 @@
             }
         }
 
-        @media (max-width: 1260px) {
+        @media (max-width: 1443px) {
             .topbar-nav {
                 display: none;
             }
@@ -671,6 +690,13 @@
                 border-right: none;
                 padding-right: 0;
             }
+        }
+
+        /* 筛选栏下拉/搜索包装器不被 flex 压缩，防止解析过程中宽度抖动 */
+        .header-filters > .global-search-wrap,
+        .header-filters > select,
+        .header-filters > button {
+            flex-shrink: 0 !important;
         }
 
         /* Navbar Enhancements */
@@ -1002,8 +1028,13 @@
             box-sizing: border-box;
         }
 
+        .main-content .global-search-wrap > input[type="text"],
+        .modal .global-search-wrap > input[type="text"],
         .global-search-wrap > input {
+            flex: 1 1 0 !important;
             width: 100% !important;
+            min-width: 0 !important;
+            max-width: none !important;
             box-sizing: border-box !important;
         }
 
@@ -1212,7 +1243,29 @@
         .topbar-mobile-drawer { background: #ffffff !important; }
         [data-theme="dark"] .topbar-mobile-drawer { background: #0c1526 !important; }
         .topbar-mobile-drawer a.active { background: #0f2447 !important; color: #ffffff !important; }
-    </style>
+        /* 顶部菜单间距放大3倍（4px->12px），字号统一 14.5px：窄窗只隐藏图标或汇率辅助信息腾位 */
+        .topbar-brand { flex-shrink: 0 !important; padding-right: 0.5rem !important; }
+        .topbar-right { flex-shrink: 0 !important; }
+        .topbar-nav { flex: 1 1 0 !important; min-width: 0 !important; gap: 12px !important; }
+        .topbar-logo-text { font-size: 1.04rem !important; letter-spacing: 0 !important; }
+        .topbar-link, .topbar-group-btn { font-size: 14.5px !important; padding-left: 0.5rem !important; padding-right: 0.5rem !important; gap: 0.3rem !important; }
+        .topbar-icon { width: 16px !important; height: 16px !important; }
+        .topbar-fx-bar { flex: 0 0 auto !important; min-width: 0 !important; margin-right: 4px !important; }
+        .topbar-fx-bar .topbar-fx-chips { flex-shrink: 0 !important; }
+        .topbar-fx-chip { padding: 0 5px !important; font-size: 0.74rem !important; }
+        @media (max-width: 1867px) {
+            .topbar-fx-bar .topbar-fx-label { display: none !important; }
+        }
+        @media (max-width: 1802px) {
+            .topbar-link .topbar-icon, .topbar-group-btn .topbar-icon { display: none !important; }
+            .topbar-link, .topbar-group-btn { padding-left: 0.42rem !important; padding-right: 0.42rem !important; }
+        }
+        @media (max-width: 1591px) {
+            .topbar-fx-bar #globalTopRateTime { display: none !important; }
+            .topbar-fx-chip { font-size: 0.68rem !important; padding: 0 4px !important; }
+            .topbar-link, .topbar-group-btn { padding-left: 0.26rem !important; padding-right: 0.26rem !important; }
+        }
+        </style>
     {% block extra_css %}{% endblock %}
 </head>
 
@@ -1228,7 +1281,7 @@
             <div class="topbar-logo-icon">
                 <img src="{{ url_for('static', path='/images/uni_logo.png') }}?v=20270101a" alt="Unicorn Logo">
             </div>
-            <span class="topbar-logo-text">UniUltra</span>
+            <span class="topbar-logo-text">天聚ERP平台</span>
         </a>
 
         <nav class="topbar-nav" aria-label="主导航">
@@ -1357,21 +1410,71 @@
                 </div>
             </div>
 
-            <div class="topbar-fx-bar" id="globalTopFxBar">
-                <span class="topbar-fx-label"><span class="topbar-fx-dot"></span>实时汇率</span>
-                <div class="topbar-fx-chips" id="globalTopRateChips">
-                    <span class="topbar-fx-chip">加载中...</span>
-                </div>
-                <span class="topbar-fx-time" id="globalTopRateTime" title="最后刷新时间" style="display: none;"></span>
-                <button type="button" class="topbar-fx-refresh" id="globalRateRefreshBtn" onclick="refreshGlobalTopRates()" title="刷新实时汇率">
-                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                    </svg>
-                </button>
-            </div>
-        </nav>
+            <script>
+        window.applyGlobalTopFxData = function(data) {
+            const el = document.getElementById('globalTopRateChips');
+            if (!el || !data) return;
+            const er = data.exchange_rates || data.effective_rates || {};
+            const or = data.original_rates || {};
+            const upd = data.last_refresh_time || data.update_time || '';
+            const metas = [
+                { code: 'KRW', label: '1 RMB → 韩元 (KRW)', rec: er.krw, orig: or.krw, sec: false },
+                { code: 'USD', label: '1 USD → 人民币 (RMB)', rec: er.usd_to_rmb, orig: or.usd_to_rmb, sec: false },
+                { code: 'JPY', label: '1 RMB → 日元 (JPY)', rec: er.jpy, orig: or.jpy, sec: true },
+                { code: 'EUR', label: '1 EUR → 人民币 (RMB)', rec: er.eur_to_rmb, orig: or.eur_to_rmb, sec: true },
+            ];
+            const html = metas.filter(m => m.rec != null).map(m => {
+                const tip = `${m.label}${m.orig != null ? '｜原始: ' + m.orig : ''}${upd ? '｜更新: ' + upd : ''}`;
+                const cls = m.sec ? 'topbar-fx-chip fx-secondary' : 'topbar-fx-chip';
+                return `<span class="${cls}" title="${tip}">${m.code} <strong>${m.rec}</strong></span>`;
+            }).join('');
+            const finalHtml = html || '<span class="topbar-fx-chip">暂无汇率</span>';
+            if (el.dataset.fxHtml !== finalHtml) {
+                el.innerHTML = finalHtml;
+                el.dataset.fxHtml = finalHtml;
+            }
+            const timeEl = document.getElementById('globalTopRateTime');
+            if (timeEl) {
+                if (upd) {
+                    const m = String(upd).trim().match(/^\d{4}-(\d{2}-\d{2})[ T](\d{2}:\d{2})/);
+                    const nextText = m ? `${m[1]} ${m[2]}` : String(upd).trim();
+                    if (timeEl.textContent !== nextText) timeEl.textContent = nextText;
+                    timeEl.title = `最后刷新时间：${upd}`;
+                    if (timeEl.style.display !== 'inline-block') timeEl.style.display = 'inline-block';
+                } else {
+                    if (timeEl.textContent !== '') timeEl.textContent = '';
+                    if (timeEl.style.display !== 'none') timeEl.style.display = 'none';
+                }
+            }
+            try {
+                if (er && (er.krw || er.usd_to_rmb)) localStorage.setItem('uni_top_fx_cache_v1', JSON.stringify(data));
+            } catch (e) {}
+        };
+    </script>
+</nav>
 
         <!-- 右侧紧凑工具区 -->
+        <div class="topbar-fx-bar" id="globalTopFxBar">
+        <span class="topbar-fx-label"><span class="topbar-fx-dot"></span>实时汇率</span>
+        <div class="topbar-fx-chips" id="globalTopRateChips">
+        <span class="topbar-fx-chip">加载中...</span>
+        </div>
+        <span class="topbar-fx-time" id="globalTopRateTime" title="最后刷新时间" style="display: none;"></span>
+        <button type="button" class="topbar-fx-refresh" id="globalRateRefreshBtn" onclick="refreshGlobalTopRates()" title="刷新实时汇率">
+        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        </svg>
+        </button>
+        </div>
+        <script>
+        (function () {
+        try {
+        const raw = localStorage.getItem('uni_top_fx_cache_v1');
+        if (raw && window.applyGlobalTopFxData) window.applyGlobalTopFxData(JSON.parse(raw));
+        } catch (e) {}
+        })();
+        </script>
+
         <div class="topbar-right">
             <div class="topbar-user" id="topbarThemeWrap">
                 <button type="button" class="topbar-icon-btn" id="topbarThemeBtn" onclick="toggleTopbarDropdown(this, event)" title="外观主题：白天 / 夜晚 / 跟随系统">
@@ -1553,6 +1656,11 @@
             } else {
                 document.documentElement.removeAttribute('data-theme');
             }
+            // 同步内联根背景色与 color-scheme，避免切页首帧默认白画布闪烁或浅色时残留深色内联底
+            document.documentElement.style.backgroundColor = useDark ? '#0f172a' : '';
+            document.documentElement.style.colorScheme = useDark ? 'dark' : 'light';
+            const mtc = document.getElementById('metaThemeColor');
+            if (mtc) mtc.setAttribute('content', useDark ? '#0f172a' : '#ffffff');
             updateThemeIcons(mode);
         }
 
@@ -1626,36 +1734,8 @@
                 if (icon) icon.style.transform = '';
             }
 
-            window.renderGlobalTopRates = function(data) {
-                const el = document.getElementById('globalTopRateChips');
-                if (!el || !data) return;
-                const er = data.exchange_rates || data.effective_rates || {};
-                const or = data.original_rates || {};
-                const upd = data.last_refresh_time || data.update_time || '';
-                const metas = [
-                    { code: 'KRW', label: '1 RMB → 韩元 (KRW)', rec: er.krw, orig: or.krw, sec: false },
-                    { code: 'USD', label: '1 USD → 人民币 (RMB)', rec: er.usd_to_rmb, orig: or.usd_to_rmb, sec: false },
-                    { code: 'JPY', label: '1 RMB → 日元 (JPY)', rec: er.jpy, orig: or.jpy, sec: true },
-                    { code: 'EUR', label: '1 EUR → 人民币 (RMB)', rec: er.eur_to_rmb, orig: or.eur_to_rmb, sec: true },
-                ];
-                const html = metas.filter(m => m.rec != null).map(m => {
-                    const tip = `${m.label}${m.orig != null ? '｜原始: ' + m.orig : ''}${upd ? '｜更新: ' + upd : ''}`;
-                    const cls = m.sec ? 'topbar-fx-chip fx-secondary' : 'topbar-fx-chip';
-                    return `<span class="${cls}" title="${tip}">${m.code} <strong>${m.rec}</strong></span>`;
-                }).join('');
-                el.innerHTML = html || '<span class="topbar-fx-chip">暂无汇率</span>';
-                const timeEl = document.getElementById('globalTopRateTime');
-                if (timeEl) {
-                    if (upd) {
-                        const m = String(upd).trim().match(/^\d{4}-(\d{2}-\d{2})[ T](\d{2}:\d{2})/);
-                        timeEl.textContent = m ? `${m[1]} ${m[2]}` : String(upd).trim();
-                        timeEl.title = `最后刷新时间：${upd}`;
-                        timeEl.style.display = 'inline-block';
-                    } else {
-                        timeEl.textContent = '';
-                        timeEl.style.display = 'none';
-                    }
-                }
+window.renderGlobalTopRates = function(data) {
+                window.applyGlobalTopFxData(data);
             };
 
             window.loadGlobalTopRates = async function() {
@@ -2431,11 +2511,9 @@ body {
                 });
             }
 
-            document.addEventListener('DOMContentLoaded', () => {
-                scanAll();
-                setTimeout(scanAll, 150);
-                setTimeout(scanAll, 600);
-            });
+            // 脚本位于页面内容之后，立即扫描使包装器在首帧渲染前完成，避免首屏后改宽跳动
+            scanAll();
+            document.addEventListener('DOMContentLoaded', () => { scanAll(); });
             document.addEventListener('focusin', (e) => {
                 if (e.target && e.target.matches && e.target.matches(SEARCH_SELECTOR)) {
                     enhanceSearchInput(e.target);
@@ -2642,6 +2720,42 @@ body {
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'hidden') flushJanks();
             });
+        })();
+    </script>
+    <script id="topNavPrefetchScript">
+        (function () {
+            const prefetched = new Set();
+            const MAX_PREFETCH = 24;
+            function allowPrefetch() {
+                const c = navigator.connection;
+                if (c && (c.saveData || (c.effectiveType && c.effectiveType.indexOf('2g') >= 0))) return false;
+                return true;
+            }
+            function prefetch(href) {
+                if (!href || !href.startsWith('/') || prefetched.has(href) || prefetched.size >= MAX_PREFETCH) return;
+                if (!allowPrefetch()) return;
+                prefetched.add(href);
+                // 配合页面响应 30s 私有缓存，悬停时提前拉取并消费完响应体写入 HTTP 缓存，点击时直接命中缓存
+                fetch(href, { credentials: 'same-origin', cache: 'default' })
+                    .then(r => r.ok ? r.text() : null)
+                    .catch(() => {});
+            }
+            function findNavLink(e) {
+                if (!e.target || !e.target.closest) return null;
+                const link = e.target.closest('a[data-nav-link]');
+                if (!link || !link.closest('.topbar, .topbar-mobile-drawer')) return null;
+                return link;
+            }
+            document.addEventListener('mouseover', (e) => {
+                const link = findNavLink(e);
+                if (!link) return;
+                if (e.relatedTarget && link.contains(e.relatedTarget)) return;
+                prefetch(link.getAttribute('href'));
+            }, { passive: true });
+            document.addEventListener('pointerdown', (e) => {
+                const link = findNavLink(e);
+                if (link) prefetch(link.getAttribute('href'));
+            }, { passive: true });
         })();
     </script>
 </body>
