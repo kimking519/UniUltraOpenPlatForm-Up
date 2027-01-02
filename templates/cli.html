@@ -631,57 +631,214 @@
     #batchProfBar { background: linear-gradient(90deg, #1d3c73, #d49a2a) !important; }
     [data-theme="dark"] .data-table input[type="checkbox"] { color-scheme: dark; }
 
-    /* 与银行流水管理统一的筛选与按钮尺寸（筛选控件与搜索/重置 32px/12.8px/8px，右侧操作按钮 40px/13.6px/8px） */
-    .page-header { align-items: center !important; row-gap: 0.5rem !important; column-gap: 0.6rem !important; }
-    .page-header .header-search { overflow: visible !important; scrollbar-width: none !important; align-items: center !important; gap: 0.4rem !important; }
-    .page-header .header-search input,
-    .page-header .header-search select {
-        height: 32px !important; min-height: 32px !important;
-        font-size: 0.8rem !important; line-height: normal !important;
-        border-radius: 8px !important; box-sizing: border-box !important;
+    /* ===== 客户表单行指挥台（与询价记录/客户订单/银行流水统一） ===== */
+    .page-header {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        row-gap: 0.45rem !important;
+        column-gap: 0.5rem !important;
+        padding: 0.48rem 0.72rem !important;
+        margin-bottom: 0.65rem !important;
     }
-    .page-header .header-search input[type="text"] { padding: 0.4rem 28px 0.4rem 0.6rem !important; }
-    .page-header .header-search .global-search-wrap { height: 32px !important; }
-    .page-header .header-search select { padding: 0.4rem 1.5rem 0.4rem 0.5rem !important; width: auto !important; }
-    .page-header .header-search select[name="region"] { width: 126px !important; }
-    .page-header .header-search select[name="credit_level"] { width: 96px !important; }
-    .page-header .header-search select[name="profile_status"] { width: 100px !important; }
-    .page-header .header-search select[name="sort_by"] { width: 112px !important; }
-    .page-header .header-search select[name="page_size"] { width: 98px !important; }
-    /* 搜索 / 重置 属于筛选动作按钮，对齐银行 btn-action（32px / 12.8px / 8px） */
-    .page-header .header-search .btn,
-    .page-header .header-search a.btn {
+    .page-header h1 {
+        order: 1 !important;
+        flex-shrink: 0 !important;
+        font-size: 1.18rem !important;
+        margin: 0 0.15rem 0 0 !important;
+    }
+    .page-header h1 svg { width: 22px !important; height: 22px !important; }
+    /* 常驻高频筛选紧跟标题左侧同排 */
+    .page-header .header-search {
+        order: 2 !important;
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 0.36rem !important;
+        overflow: visible !important;
+        scrollbar-width: none !important;
+        padding-top: 0 !important;
+        margin-top: 0 !important;
+        border-top: none !important;
+    }
+    /* 右侧精简操作组 */
+    .page-header .page-actions {
+        order: 3 !important;
+        flex: 0 0 auto !important;
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        gap: 6px !important;
+        margin-left: auto !important;
+    }
+    .page-header .page-actions .btn-group {
+        display: inline-flex !important;
+        align-items: center !important;
+        flex-wrap: nowrap !important;
+        gap: 6px !important;
+    }
+    .page-header .page-actions .btn,
+    .page-header .page-actions .cli-io-trigger {
         height: 32px !important; min-height: 32px !important; box-sizing: border-box !important;
         display: inline-flex !important; align-items: center !important; justify-content: center !important;
-        font-size: 0.8rem !important; line-height: normal !important;
-        padding: 0 10.4px !important; border-radius: 8px !important; white-space: nowrap !important;
+        gap: 4px !important;
+        font-size: 0.8rem !important; font-weight: 600 !important; line-height: normal !important;
+        padding: 0 11px !important; border-radius: 7px !important; white-space: nowrap !important;
     }
-    /* 右侧全局操作按钮对齐银行右侧按钮（40px / 13.6px / 8px），颜色语义保留 */
-    .page-header .page-actions { margin-left: auto !important; display: flex !important; align-items: center !important; flex-wrap: nowrap !important; gap: 8px !important; }
-    .page-header .page-actions .btn-group { display: inline-flex !important; align-items: center !important; flex-wrap: nowrap !important; gap: 8px !important; }
-    .page-header .page-actions .btn {
-        height: 40px !important; min-height: 40px !important; box-sizing: border-box !important;
-        display: inline-flex !important; align-items: center !important; justify-content: center !important;
-        font-size: 0.85rem !important; line-height: normal !important;
-        padding: 0 14px !important; border-radius: 8px !important; white-space: nowrap !important;
-    }
-    .page-header .page-actions .btn svg { width: 14px !important; height: 14px !important; }
+    .page-header .page-actions .btn svg,
+    .page-header .page-actions .cli-io-trigger svg { width: 13px !important; height: 13px !important; flex-shrink: 0; }
 
-    @media (min-width: 1720px) {
-        .page-header { flex-wrap: nowrap !important; }
-        .page-header .header-search { flex: 0 0 auto !important; flex-wrap: nowrap !important; }
-        .page-header .header-search .global-search-wrap { width: 210px !important; min-width: 210px !important; max-width: 210px !important; }
+    /* 导入/导出 纯色不透明下拉菜单 */
+    .cli-io-wrap { position: relative; display: inline-flex; }
+    .cli-io-trigger {
+        border: 1px solid rgba(180, 123, 25, 0.38) !important;
+        background: #ffffff !important;
+        color: #0f2447 !important;
+        cursor: pointer;
+        transition: border-color .14s ease, background-color .14s ease, color .14s ease;
     }
-    @media (max-width: 1719px) {
-        .page-header { flex-wrap: wrap !important; }
-        .page-header h1 { order: 1; flex-shrink: 0 !important; }
-        .page-actions { order: 2; flex: 0 0 auto !important; }
-        .page-header .header-search { order: 3; flex: 1 1 100% !important; flex-wrap: wrap !important; row-gap: 0.4rem !important; }
-        .page-header .header-search > * { flex-shrink: 0 !important; }
-        .page-header .header-search .global-search-wrap { width: 230px !important; min-width: 230px !important; max-width: 230px !important; }
+    .cli-io-trigger:hover {
+        border-color: #b47b19 !important;
+        background: rgba(212, 154, 42, 0.10) !important;
+        color: #0f2447 !important;
+    }
+    [data-theme="dark"] .cli-io-trigger {
+        background: #17243e !important;
+        border-color: rgba(212, 154, 42, 0.32) !important;
+        color: #e2e8f0 !important;
+    }
+    [data-theme="dark"] .cli-io-trigger:hover {
+        background: rgba(212, 154, 42, 0.16) !important;
+        border-color: #d49a2a !important;
+        color: #f4d38c !important;
+    }
+    .cli-io-menu {
+        display: none;
+        position: absolute; top: calc(100% + 5px); right: 0; z-index: 1200;
+        min-width: 142px; padding: 5px;
+        background: #ffffff !important;
+        border: 1px solid rgba(180, 123, 25, 0.40);
+        border-top: 2px solid #d49a2a;
+        border-radius: 10px;
+        box-shadow: 0 12px 28px -6px rgba(15, 36, 71, 0.22);
+    }
+    [data-theme="dark"] .cli-io-menu {
+        background: #111a2c !important;
+        border-color: rgba(212, 154, 42, 0.38);
+        border-top: 2px solid #d49a2a;
+        box-shadow: 0 14px 32px -6px rgba(0, 0, 0, 0.65);
+    }
+    .cli-io-menu.open { display: flex; flex-direction: column; gap: 2px; }
+    .cli-io-item {
+        display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box;
+        padding: 7px 10px; border: none; border-radius: 7px;
+        background: transparent; color: #0f2447;
+        font-size: 0.82rem; font-weight: 500; text-align: left; text-decoration: none;
+        cursor: pointer; white-space: nowrap; transition: background-color .12s ease, color .12s ease;
+    }
+    [data-theme="dark"] .cli-io-item { color: #e2e8f0; }
+    .cli-io-item:hover { background: rgba(212, 154, 42, 0.12); color: #0f2447; }
+    [data-theme="dark"] .cli-io-item:hover { background: rgba(212, 154, 42, 0.16); color: #f4d38c; }
+
+    /* 筛选组与高级筛选抽屉统一控件尺寸 */
+    .page-header .header-search input,
+    .page-header .header-search select,
+    .cli-adv-drawer select {
+        height: 32px !important; min-height: 32px !important;
+        font-size: 0.79rem !important; line-height: normal !important;
+        border-radius: 7px !important; box-sizing: border-box !important;
+        background-color: #ffffff !important;
+        color: #0f2447 !important;
+        border: 1px solid rgba(180, 123, 25, 0.30) !important;
+    }
+    [data-theme="dark"] .page-header .header-search input,
+    [data-theme="dark"] .page-header .header-search select,
+    [data-theme="dark"] .cli-adv-drawer select {
+        background-color: #131e34 !important;
+        color: #f1f5f9 !important;
+        border-color: rgba(212, 154, 42, 0.28) !important;
+    }
+    .page-header .header-search input[type="text"] { padding: 0.35rem 26px 0.35rem 0.55rem !important; width: 100% !important; }
+    .page-header .header-search .global-search-wrap {
+        height: 32px !important;
+        width: 215px !important; min-width: 165px !important; max-width: 250px !important;
+        flex: 0 1 220px !important;
+    }
+    .page-header .header-search select,
+    .cli-adv-drawer select { padding: 0.32rem 1.45rem 0.32rem 0.5rem !important; }
+    .page-header .header-search select[name="region"] { width: 128px !important; min-width: 118px !important; }
+    .page-header .header-search select[name="page_size"] { width: 94px !important; min-width: 88px !important; }
+
+    /* 高级筛选切换按钮（无数字角标，有生效条件或展开时亮金色） */
+    .cli-adv-btn {
+        height: 32px !important; min-height: 32px !important;
+        padding: 0 11px !important; border-radius: 7px !important;
+        border: 1px solid rgba(180, 123, 25, 0.30) !important;
+        background: #ffffff !important;
+        color: #0f2447 !important;
+        font-size: 0.8rem !important; font-weight: 600 !important;
+        display: inline-flex !important; align-items: center !important; gap: 5px !important;
+        cursor: pointer; white-space: nowrap; flex-shrink: 0 !important;
+        transition: all .14s ease;
+    }
+    .cli-adv-btn:hover { border-color: #b47b19 !important; background: rgba(212, 154, 42, 0.08) !important; }
+    [data-theme="dark"] .cli-adv-btn {
+        background: #131e34 !important;
+        border-color: rgba(212, 154, 42, 0.28) !important;
+        color: #e2e8f0 !important;
+    }
+    .cli-adv-btn.has-active,
+    .cli-adv-btn.open {
+        border-color: #d49a2a !important;
+        background: rgba(212, 154, 42, 0.14) !important;
+        color: #9a6510 !important;
+    }
+    [data-theme="dark"] .cli-adv-btn.has-active,
+    [data-theme="dark"] .cli-adv-btn.open {
+        border-color: #d49a2a !important;
+        background: rgba(212, 154, 42, 0.18) !important;
+        color: #f4d38c !important;
     }
 
-    /* 隐藏筛选栏横向滚动细条与供应商标签左对齐 */
+    /* 高级筛选展开抽屉（位于首行下方，纯色不透明） */
+    .cli-adv-drawer {
+        order: 4 !important;
+        flex: 1 1 100% !important;
+        display: none;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.52rem 0.65rem;
+        border-radius: 9px;
+        background: #f8fafd;
+        border: 1px solid rgba(180, 123, 25, 0.28);
+    }
+    [data-theme="dark"] .cli-adv-drawer {
+        background: #0f1829;
+        border-color: rgba(212, 154, 42, 0.28);
+    }
+    .cli-adv-drawer.open { display: flex; }
+    .cli-adv-drawer select[name="credit_level"] { width: 102px !important; }
+    .cli-adv-drawer select[name="profile_status"] { width: 106px !important; }
+    .cli-adv-drawer select[name="sort_by"] { width: 114px !important; }
+    .cli-adv-reset-btn {
+        height: 32px; padding: 0 11px; border-radius: 7px;
+        border: 1px solid rgba(180, 123, 25, 0.35);
+        background: #ffffff; color: #64748b;
+        font-size: 0.78rem; font-weight: 600; text-decoration: none;
+        display: inline-flex; align-items: center; justify-content: center;
+        white-space: nowrap; transition: all .14s ease;
+    }
+    [data-theme="dark"] .cli-adv-reset-btn {
+        background: #17243e;
+        border-color: rgba(212, 154, 42, 0.30);
+        color: #cbd5e1;
+    }
+    .cli-adv-reset-btn:hover { border-color: #ef4444; color: #dc2626; background: rgba(239, 68, 68, 0.08); }
+
+    /* 隐藏筛选栏横向滚动细条 */
     .page-header .header-filters::-webkit-scrollbar, .page-header form.header-search::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
 </style>
 
@@ -693,31 +850,14 @@
         </svg>
         客户表
     </h1>
-    <!-- 筛选区（含国家筛选与每页数量） -->
+    <!-- 常驻高频筛选（紧跟标题左侧同排） + 高级筛选抽屉入口 -->
     <form action="/cli" method="get" class="header-search" id="cliFilterForm">
-        <input type="text" name="search" value="{{ search }}" placeholder="搜索编号/客户名/公司全名/邮箱...">
+        <input type="text" name="search" value="{{ search }}" placeholder="搜索编号/客户名/公司全名/邮箱..." title="回车搜索">
         <select name="region" onchange="this.form.submit()" title="按国家/地区筛选">
             <option value="">全部国家</option>
             {% for r in regions %}
             <option value="{{ r.name }}" {% if region == r.name %}selected{% endif %}>{{ r.name }} ({{ r.count }})</option>
             {% endfor %}
-        </select>
-        <select name="credit_level" onchange="this.form.submit()" title="按信用等级筛选">
-            <option value="">全部等级</option>
-            <option value="A" {% if credit_level == 'A' %}selected{% endif %}>A</option>
-            <option value="B" {% if credit_level == 'B' %}selected{% endif %}>B</option>
-            <option value="C" {% if credit_level == 'C' %}selected{% endif %}>C</option>
-            <option value="D" {% if credit_level == 'D' %}selected{% endif %}>D</option>
-        </select>
-        <select name="profile_status" onchange="this.form.submit()" title="按档案状态筛选">
-            <option value="">全部档案</option>
-            <option value="has" {% if profile_status == 'has' %}selected{% endif %}>有档案</option>
-            <option value="none" {% if profile_status == 'none' %}selected{% endif %}>无档案</option>
-        </select>
-        <select name="sort_by" onchange="this.form.submit()" title="排序方式（星标置顶客户始终最前）">
-            <option value="hot" {% if sort_by == 'hot' or not sort_by %}selected{% endif %}>置顶+热度</option>
-            <option value="credit" {% if sort_by == 'credit' %}selected{% endif %}>置顶+等级</option>
-            <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>置顶+最新</option>
         </select>
         <select name="page_size" onchange="this.form.submit()" title="每页显示条数">
             <option value="20" {% if page_size == 20 %}selected{% endif %}>20条/页</option>
@@ -726,46 +866,76 @@
             <option value="500" {% if page_size == 500 %}selected{% endif %}>500条/页</option>
             <option value="1000" {% if page_size == 1000 %}selected{% endif %}>1000条/页</option>
         </select>
-        <button type="submit" class="btn btn-primary btn-sm">搜索</button>
-        {% if search or credit_level or region or profile_status or (sort_by and sort_by != 'hot') %}
-        <a href="/cli?page_size={{ page_size }}" class="btn btn-ghost btn-sm" style="text-decoration: none;">重置</a>
-        {% endif %}
+        {% set cli_adv_cnt = (1 if credit_level else 0) + (1 if profile_status else 0) + (1 if (sort_by and sort_by != 'hot') else 0) %}
+        <button type="button" class="cli-adv-btn {% if cli_adv_cnt > 0 %}has-active{% endif %}" id="cliAdvFilterToggleBtn" onclick="toggleCliAdvDrawer()" aria-expanded="false" title="展开/收起信用等级、档案状态、排序方式与重置">
+            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+            <span>高级筛选</span>
+            <span id="cliAdvBadge" class="adv-count-badge {% if cli_adv_cnt > 0 %}visible{% endif %}">{{ cli_adv_cnt }}</span>
+            <span id="cliAdvArrow" style="font-size:0.7rem;line-height:1;">▾</span>
+        </button>
     </form>
+    <!-- 右侧精简操作组 -->
     <div class="page-actions">
         {% if current_user.rule == '3' or current_user.rule == '0' %}
         <div class="btn-group">
-            <button class="btn btn-ghost btn-sm" onclick="toggleModal('importModal')">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+            <button class="btn btn-primary btn-sm" onclick="toggleModal('addModal')" title="新增客户">
+                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/>
                 </svg>
-                批量导入
+                新增
             </button>
-            <button class="btn btn-ghost btn-sm" onclick="exportCli()">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            <button type="button" class="btn btn-sm" onclick="openBatchCliProfileModal()" style="border: 1px solid #4f46e5; color: #4f46e5; background: rgba(79, 70, 229, 0.08); font-weight: 600;" title="自动扫描本地报价资料目录并由 AI 批量生成客户 Markdown 档案">
+                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
                 </svg>
-                导出
+                AI档案
             </button>
-            <button class="btn btn-danger btn-sm" onclick="batchDelete()">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div class="cli-io-wrap" id="cliIoWrap">
+                <button type="button" class="cli-io-trigger" id="cliIoBtn" onclick="toggleCliIoMenu(event)" aria-expanded="false" title="批量导入或导出客户数据">
+                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+                    <span>导入/导出</span>
+                    <span style="font-size:0.7rem;line-height:1;">▾</span>
+                </button>
+                <div class="cli-io-menu" id="cliIoMenu">
+                    <button type="button" class="cli-io-item" onclick="closeCliIoMenu(); toggleModal('importModal')">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                        批量导入
+                    </button>
+                    <button type="button" class="cli-io-item" onclick="closeCliIoMenu(); exportCli()">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                        全量导出
+                    </button>
+                </div>
+            </div>
+            <button class="btn btn-danger btn-sm" onclick="batchDelete()" title="批量删除勾选的客户">
+                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                 </svg>
                 批量删除
             </button>
-            <button type="button" class="btn btn-sm" onclick="openBatchCliProfileModal()" style="border: 1px solid #4f46e5; color: #4f46e5; background: rgba(79, 70, 229, 0.08); font-weight: 600;" title="自动扫描本地报价资料目录并由 AI 批量生成客户 Markdown 档案">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                </svg>
-                AI 自动生成档案
-            </button>
-            <button class="btn btn-primary btn-sm" onclick="toggleModal('addModal')">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                </svg>
-                新增客户
-            </button>
         </div>
         {% endif %}
+    </div>
+    <!-- 高级筛选抽屉（默认收起，通过 form="cliFilterForm" 随主表单提交） -->
+    <div class="cli-adv-drawer" id="cliAdvFilterDrawer">
+        <select name="credit_level" form="cliFilterForm" onchange="document.getElementById('cliFilterForm').submit()" title="按信用等级筛选">
+            <option value="">全部等级</option>
+            <option value="A" {% if credit_level == 'A' %}selected{% endif %}>A</option>
+            <option value="B" {% if credit_level == 'B' %}selected{% endif %}>B</option>
+            <option value="C" {% if credit_level == 'C' %}selected{% endif %}>C</option>
+            <option value="D" {% if credit_level == 'D' %}selected{% endif %}>D</option>
+        </select>
+        <select name="profile_status" form="cliFilterForm" onchange="document.getElementById('cliFilterForm').submit()" title="按档案状态筛选">
+            <option value="">全部档案</option>
+            <option value="has" {% if profile_status == 'has' %}selected{% endif %}>有档案</option>
+            <option value="none" {% if profile_status == 'none' %}selected{% endif %}>无档案</option>
+        </select>
+        <select name="sort_by" form="cliFilterForm" onchange="document.getElementById('cliFilterForm').submit()" title="排序方式（星标置顶客户始终最前）">
+            <option value="hot" {% if sort_by == 'hot' or not sort_by %}selected{% endif %}>置顶+热度</option>
+            <option value="credit" {% if sort_by == 'credit' %}selected{% endif %}>置顶+等级</option>
+            <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>置顶+最新</option>
+        </select>
+        <a href="/cli?page_size={{ page_size }}" class="cli-adv-reset-btn">重置</a>
     </div>
 </div>
 
@@ -1608,6 +1778,38 @@
 </script>
 <script src="/static/column-drag.js"></script>
 <script>
+    // 顶部「导入/导出」纯色下拉菜单 & 高级筛选抽屉
+    function toggleCliIoMenu(e) {
+        if (e) e.stopPropagation();
+        const menu = document.getElementById('cliIoMenu');
+        const btn = document.getElementById('cliIoBtn');
+        if (!menu) return;
+        const isOpen = menu.classList.toggle('open');
+        if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+    function closeCliIoMenu() {
+        const menu = document.getElementById('cliIoMenu');
+        const btn = document.getElementById('cliIoBtn');
+        if (menu) menu.classList.remove('open');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+    document.addEventListener('click', function(e) {
+        const wrap = document.getElementById('cliIoWrap');
+        if (wrap && !wrap.contains(e.target)) closeCliIoMenu();
+    });
+    function toggleCliAdvDrawer() {
+        const drawer = document.getElementById('cliAdvFilterDrawer');
+        const btn = document.getElementById('cliAdvFilterToggleBtn');
+        const arrow = document.getElementById('cliAdvArrow');
+        if (!drawer) return;
+        const isOpen = drawer.classList.toggle('open');
+        if (btn) {
+            btn.classList.toggle('open', isOpen);
+            btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        }
+        if (arrow) arrow.textContent = isOpen ? '▴' : '▾';
+    }
+
     initColumnDragger('cliTable', 'cli_column_order');
 </script>
 {% endblock %}

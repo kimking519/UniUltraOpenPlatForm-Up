@@ -910,7 +910,7 @@ function hydrateFromPayload(p) {
     // 客户表公司全名（与英文名不同时展示在第二行，方便韩/日/中本地全称与英文名同时呈现）
     const fullName = (b.cli_full_name || "").trim();
     setText("qt-buyer-full-name", fullName && fullName !== (b.company || "").trim() ? fullName : "");
-    // 报价单 담당자 仅取所选报价订单中绑定的客户专属简称，没有则留空
+    // 报价单 담당자 仅取所选询价记录中绑定的客户专属简称，没有则留空
     setText("qt-buyer-contact", (p.qt_contact_short || "").trim());
 
     setText("coc-customer", b.company);

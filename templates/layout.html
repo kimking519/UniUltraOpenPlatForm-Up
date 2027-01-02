@@ -66,16 +66,16 @@
         }
 
         .topbar {
-            height: 56px;
-            flex: 0 0 56px;
+            height: 68px;
+            flex: 0 0 68px;
             width: 100%;
             background: #ffffff;
             border-bottom: 1px solid #e2e8f0;
             box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
             display: flex;
             align-items: center;
-            padding: 0 1.1rem;
-            gap: 0.7rem;
+            padding: 8px 1.15rem;
+            gap: 0.75rem;
             position: relative;
             z-index: 1200;
             box-sizing: border-box;
@@ -1127,6 +1127,26 @@
             background: rgba(129, 140, 248, 0.22);
             color: #c7d2fe;
         }
+
+        /* 全站通用：高级筛选已选条件数量角标 */
+        .adv-count-badge {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            min-width: 17px;
+            height: 17px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: #c9a24b;
+            color: #0a1430;
+            font-size: 0.68rem;
+            font-weight: 800;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+        .adv-count-badge.visible {
+            display: inline-flex;
+        }
     </style>
     <!-- ==================== 顶部导航蓝黄（藏青蓝 + 黄铜金）主题 ==================== -->
     <style id="topbarNavyGoldTheme">
@@ -1163,8 +1183,10 @@
             background: #f8fafc !important;
             border-color: #e2e8f0 !important;
             color: #334155 !important;
-            height: 36px !important;
-            border-radius: 8px !important;
+            height: 42px !important;
+            padding-top: 6px !important;
+            padding-bottom: 6px !important;
+            border-radius: 9px !important;
             transition: background-color .14s ease, border-color .14s ease, color .14s ease, box-shadow .14s ease !important;
         }
         [data-theme="dark"] .topbar-link, [data-theme="dark"] .topbar-group-btn {
@@ -1248,7 +1270,7 @@
         .topbar-right { flex-shrink: 0 !important; }
         .topbar-nav { flex: 1 1 0 !important; min-width: 0 !important; gap: 12px !important; }
         .topbar-logo-text { font-size: 1.04rem !important; letter-spacing: 0 !important; }
-        .topbar-link, .topbar-group-btn { font-size: 14.5px !important; padding-left: 0.5rem !important; padding-right: 0.5rem !important; gap: 0.3rem !important; }
+        .topbar-link, .topbar-group-btn { font-size: 14.5px !important; padding-left: 0.68rem !important; padding-right: 0.68rem !important; gap: 0.35rem !important; }
         .topbar-icon { width: 16px !important; height: 16px !important; }
         .topbar-fx-bar { flex: 0 0 auto !important; min-width: 0 !important; margin-right: 4px !important; }
         .topbar-fx-bar .topbar-fx-chips { flex-shrink: 0 !important; }
@@ -1304,7 +1326,14 @@
                 <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
                 </svg>
-                <span>报价订单</span>
+                <span>询价记录</span>
+            </a>
+
+            <a href="/supplier-quotes" data-nav-link class="topbar-link {% if active_page == 'supplier_quotes' %}active{% endif %}">
+                <svg class="topbar-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/>
+                </svg>
+                <span>报价记录</span>
             </a>
 
             <a href="/order_manager" data-nav-link class="topbar-link {% if active_page == 'order_manager' %}active{% endif %}">
@@ -1543,7 +1572,7 @@
         <div class="topbar-mobile-grid">
             <a href="/" data-nav-link class="topbar-dd-item {% if active_page == 'dashboard' %}active{% endif %}"><span>总控制台</span></a>
             <a href="/case-center" data-nav-link class="topbar-dd-item {% if active_page == 'case_center' or active_page == 'agents' %}active{% endif %}"><span>全生命周期跟单</span></a>
-            <a href="/offer" data-nav-link class="topbar-dd-item {% if active_page == 'offer' %}active{% endif %}"><span>报价订单</span></a>
+            <a href="/offer" data-nav-link class="topbar-dd-item {% if active_page == 'offer' %}active{% endif %}"><span>询价记录</span></a>
             <a href="/order_manager" data-nav-link class="topbar-dd-item {% if active_page == 'order_manager' %}active{% endif %}"><span>客户订单</span></a>
             <a href="/buy" data-nav-link class="topbar-dd-item {% if active_page == 'buy' %}active{% endif %}"><span>采购管理</span></a>
             <a href="/mail" data-nav-link class="topbar-dd-item {% if active_page == 'mail' %}active{% endif %}"><span>邮件中心</span><span id="mobileMailUnreadBadge" class="topbar-mail-badge" style="display:none;"></span></a>
@@ -2756,6 +2785,29 @@ body {
                 const link = findNavLink(e);
                 if (link) prefetch(link.getAttribute('href'));
             }, { passive: true });
+        })();
+    </script>
+    <script id="globalEscModalCloseScript">
+        (function () {
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape' || e.defaultPrevented) return;
+                const selectors = '.modal-overlay, .modal-mask, .sq-modal-mask, .cc-modal-mask, .dialog-overlay, [role="dialog"]';
+                const visible = Array.from(document.querySelectorAll(selectors)).filter((el) => {
+                    const st = getComputedStyle(el);
+                    return st.display !== 'none' && st.visibility !== 'hidden' && st.opacity !== '0';
+                });
+                if (!visible.length) return;
+                const top = visible.sort((a, b) => (parseInt(getComputedStyle(a).zIndex, 10) || 0) - (parseInt(getComputedStyle(b).zIndex, 10) || 0)).pop();
+                if (!top) return;
+                e.preventDefault();
+                const closeBtn = top.querySelector('.sq-modal-close, .modal-close, .close-btn, [data-dismiss="modal"], button[aria-label="Close"]');
+                if (closeBtn) {
+                    closeBtn.click();
+                } else {
+                    top.classList.remove('show', 'open', 'active');
+                    top.style.display = 'none';
+                }
+            });
         })();
     </script>
 </body>

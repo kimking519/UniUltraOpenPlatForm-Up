@@ -62,7 +62,7 @@
     #has_customer_order { width: 102px; }
     #status { width: 88px; }
     #price_filter { width: 96px; }
-    #quickDateRange { width: 92px; font-weight: 500; }
+    #quickDateRange { width: 116px; font-weight: 500; }
     #quickDateRange.active {
         border-color: #f59e0b;
         background-color: rgba(245, 158, 11, 0.12);
@@ -1305,68 +1305,194 @@
     }
 
 
-    /* 与银行流水管理统一的筛选与按钮尺寸（下拉 32px/12.8px/8px，操作按钮 40px/13.6px/8px），取消内部隐藏横向裁切 */
-    .page-header { align-items: center !important; row-gap: 0.5rem !important; column-gap: 0.6rem !important; }
-    .page-header .header-filters { overflow: visible !important; scrollbar-width: none !important; align-items: center !important; gap: 0.38rem !important; }
-    .page-header .header-filters input,
-    .page-header .header-filters select {
-        height: 32px !important; min-height: 32px !important;
-        font-size: 0.8rem !important; line-height: normal !important;
-        border-radius: 8px !important; box-sizing: border-box !important;
-        padding-top: 0.4rem !important; padding-bottom: 0.4rem !important;
+    /* ===== 询价记录单行指挥台（标题 + 筛选组靠左紧随 + 右侧精简操作组；窄屏自然折行；高级筛选抽屉展开在下方） ===== */
+    .page-header {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        row-gap: 0.45rem !important;
+        column-gap: 0.5rem !important;
+        padding: 0.48rem 0.72rem !important;
     }
-    .page-header .header-filters select { padding-left: 0.5rem !important; padding-right: 1.5rem !important; }
-    .page-header .header-filters .global-search-wrap { height: 32px !important; }
-    .page-header .header-filters input#search { padding-left: 0.6rem !important; padding-right: 28px !important; height: 32px !important; }
-    .page-actions-group { flex-wrap: nowrap !important; flex-shrink: 0 !important; gap: 8px !important; margin-left: auto; align-items: center !important; }
+    .page-header h1 {
+        order: 1 !important;
+        flex-shrink: 0 !important;
+        font-size: 1.18rem !important;
+        margin-right: 0.15rem !important;
+    }
+    /* 筛选组（全部日期 ~ 高级筛选）紧跟标题左侧同排 */
+    .page-header .header-filters {
+        order: 2 !important;
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 0.36rem !important;
+        overflow: visible !important;
+        scrollbar-width: none !important;
+        padding-top: 0 !important;
+        margin-top: 0 !important;
+        border-top: none !important;
+    }
+    .page-actions-group {
+        order: 3 !important;
+        flex: 0 0 auto !important;
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        gap: 5px !important;
+        margin-left: auto !important;
+    }
     .page-actions-group > .btn,
     .page-actions-group > .fx-drawer-toggle-btn,
+    .page-actions-group .offer-io-trigger,
     #fxDrawerToggleBtn,
     .page-actions-group .uniqq-history-top-btn {
-        height: 40px !important; min-height: 40px !important; box-sizing: border-box !important;
+        height: 32px !important; min-height: 32px !important; box-sizing: border-box !important;
         display: inline-flex !important; align-items: center !important; justify-content: center !important;
-        font-size: 0.85rem !important; line-height: normal !important;
-        padding: 0 14px !important; border-radius: 8px !important; white-space: nowrap !important;
+        gap: 4px !important;
+        font-size: 0.8rem !important; font-weight: 600 !important; line-height: normal !important;
+        padding: 0 10px !important; border-radius: 7px !important; white-space: nowrap !important;
     }
-    .page-actions-group > .btn svg, #fxDrawerToggleBtn svg { width: 14px !important; height: 14px !important; }
-    .offer-ai-unified { height: 40px !important; min-height: 40px !important; border-radius: 8px !important; box-sizing: border-box !important; padding: 0 8px !important; gap: 6px !important; }
-    #offerUnifiedAgentSelect { font-size: 0.85rem !important; height: 34px !important; box-sizing: border-box !important; }
-
-    @media (min-width: 2120px) {
-        .page-header { flex-wrap: nowrap !important; }
-        .page-header .header-filters { flex: 0 0 auto !important; flex-wrap: nowrap !important; }
-        .page-header .header-filters #quickDateRange { width: 88px !important; min-width: 88px !important; }
-        .page-header .header-filters .global-search-wrap { width: 190px !important; min-width: 190px !important; max-width: 190px !important; }
-        .page-header .header-filters input[type="date"] { width: 124px !important; min-width: 124px !important; }
-        .page-header .header-filters #cli_id { width: 118px !important; min-width: 118px !important; }
-        .page-header .header-filters #page_size { width: 90px !important; min-width: 90px !important; }
-        .page-header .header-filters #is_transferred { width: 76px !important; min-width: 76px !important; }
-        .page-header .header-filters #has_customer_order { width: 104px !important; min-width: 104px !important; }
-        .page-header .header-filters #status { width: 92px !important; min-width: 92px !important; }
-        .page-header .header-filters #price_filter { width: 94px !important; min-width: 94px !important; }
-        .page-header .offer-ai-unified { width: 214px !important; min-width: 214px !important; flex: 0 0 214px !important; }
-        #offerUnifiedAgentSelect { width: 164px !important; max-width: 164px !important; }
+    .page-actions-group > .btn svg,
+    .page-actions-group .offer-io-trigger svg,
+    #fxDrawerToggleBtn svg { width: 13px !important; height: 13px !important; flex-shrink: 0; }
+    .offer-ai-unified {
+        height: 32px !important; min-height: 32px !important;
+        width: 154px !important; min-width: 140px !important; flex: 0 0 auto !important;
+        border-radius: 7px !important; box-sizing: border-box !important;
+        padding: 0 6px !important; gap: 4px !important;
     }
-    @media (max-width: 2119px) {
-        .page-header { flex-wrap: wrap !important; }
-        .page-header h1 { order: 1; flex-shrink: 0 !important; font-size: 1.3rem !important; }
-        .page-actions-group { order: 2; flex: 0 0 auto !important; }
-        .page-header .header-filters { order: 3; flex: 1 1 100% !important; flex-wrap: wrap !important; row-gap: 0.4rem !important; }
-        .page-header .header-filters > * { flex-shrink: 0 !important; }
-        .page-header .header-filters #quickDateRange { width: 92px !important; min-width: 92px !important; }
-        .page-header .header-filters .global-search-wrap { width: 220px !important; min-width: 220px !important; max-width: 220px !important; }
-        .page-header .header-filters input[type="date"] { width: 130px !important; min-width: 130px !important; }
-        .page-header .header-filters #cli_id { width: 132px !important; min-width: 132px !important; }
-        .page-header .header-filters #page_size { width: 94px !important; min-width: 94px !important; }
-        .page-header .header-filters #is_transferred { width: 80px !important; min-width: 80px !important; }
-        .page-header .header-filters #has_customer_order { width: 106px !important; min-width: 106px !important; }
-        .page-header .header-filters #status { width: 96px !important; min-width: 96px !important; }
-        .page-header .header-filters #price_filter { width: 98px !important; min-width: 98px !important; }
-        .page-header .offer-ai-unified { width: 226px !important; min-width: 226px !important; flex: 0 0 226px !important; }
-        #offerUnifiedAgentSelect { width: 176px !important; max-width: 176px !important; }
+    #offerUnifiedAgentSelect {
+        font-size: 0.78rem !important; height: 28px !important;
+        width: 112px !important; max-width: 112px !important;
+        box-sizing: border-box !important;
     }
 
-    /* 隐藏筛选栏横向滚动细条与供应商标签左对齐 */
+    /* 导入/导出 纯色下拉菜单 */
+    .offer-io-wrap { position: relative; display: inline-flex; }
+    .offer-io-trigger {
+        border: 1px solid var(--ng-border) !important;
+        background: var(--ng-surface) !important;
+        color: var(--text-main) !important;
+        cursor: pointer;
+        transition: border-color .14s ease, background-color .14s ease;
+    }
+    .offer-io-trigger:hover { border-color: var(--ng-border-strong) !important; background: var(--ng-surface-2) !important; }
+    .offer-io-menu {
+        display: none;
+        position: absolute; top: calc(100% + 5px); right: 0; z-index: 1200;
+        min-width: 138px; padding: 5px;
+        background: #ffffff !important;
+        border: 1px solid var(--ng-border-strong);
+        border-radius: 10px;
+        box-shadow: 0 12px 28px -6px rgba(15, 36, 71, 0.22);
+    }
+    [data-theme="dark"] .offer-io-menu {
+        background: #111a2c !important;
+        border-color: #334666;
+        box-shadow: 0 14px 32px -6px rgba(0, 0, 0, 0.65);
+    }
+    .offer-io-menu.open { display: flex; flex-direction: column; gap: 2px; }
+    .offer-io-item {
+        display: flex; align-items: center; gap: 8px; width: 100%;
+        padding: 7px 10px; border: none; border-radius: 7px;
+        background: transparent; color: var(--text-main);
+        font-size: 0.82rem; font-weight: 500; text-align: left; cursor: pointer;
+        white-space: nowrap; transition: background-color .12s ease;
+    }
+    .offer-io-item:hover { background: var(--ng-row-hover); color: var(--ng-ink); }
+    [data-theme="dark"] .offer-io-item:hover { color: #f8fafc; }
+
+    /* 筛选组与高级筛选抽屉输入框尺寸 */
+    .page-header .header-filters input,
+    .page-header .header-filters select,
+    .offer-adv-drawer input,
+    .offer-adv-drawer select {
+        height: 32px !important; min-height: 32px !important;
+        font-size: 0.79rem !important; line-height: normal !important;
+        border-radius: 7px !important; box-sizing: border-box !important;
+        padding-top: 0.32rem !important; padding-bottom: 0.32rem !important;
+        background-color: var(--ng-surface-2);
+        border: 1px solid var(--ng-border);
+        color: var(--text-main);
+    }
+    .page-header .header-filters select,
+    .offer-adv-drawer select { padding-left: 0.48rem !important; padding-right: 1.45rem !important; }
+    .page-header .header-filters .global-search-wrap {
+        height: 32px !important;
+        width: 185px !important; min-width: 150px !important; max-width: 230px !important;
+        flex: 0 1 195px !important;
+    }
+    .page-header .header-filters input#search { padding-left: 0.55rem !important; padding-right: 26px !important; height: 32px !important; width: 100% !important; }
+    .page-header .header-filters #quickDateRange { width: 116px !important; min-width: 116px !important; }
+    .page-header .header-filters #cli_id { width: 132px !important; min-width: 120px !important; }
+    .page-header .header-filters #page_size { width: 90px !important; min-width: 90px !important; }
+
+    /* 高级筛选切换按钮 + 金色角标 */
+    .offer-adv-btn {
+        height: 32px !important; min-height: 32px !important;
+        padding: 0 11px !important; border-radius: 8px !important;
+        border: 1px solid var(--ng-border) !important;
+        background: var(--ng-surface-2) !important;
+        color: var(--text-main) !important;
+        font-size: 0.8rem !important; font-weight: 600 !important;
+        display: inline-flex !important; align-items: center !important; gap: 5px !important;
+        cursor: pointer; white-space: nowrap; flex-shrink: 0 !important;
+        transition: all .14s ease;
+    }
+    .offer-adv-btn:hover { border-color: var(--ng-border-strong) !important; background: var(--ng-surface) !important; }
+    .offer-adv-btn.has-active,
+    .offer-adv-btn.open {
+        border-color: var(--ng-brass-bd) !important;
+        background: var(--ng-brass-bg) !important;
+        color: var(--ng-brass) !important;
+    }
+    .offer-adv-badge {
+        display: none;
+        align-items: center; justify-content: center;
+        min-width: 17px; height: 17px; padding: 0 5px;
+        border-radius: 999px;
+        background: var(--ng-brass-bright); color: #ffffff;
+        font-size: 0.7rem; font-weight: 800; line-height: 1;
+    }
+    .offer-adv-badge.visible { display: inline-flex; }
+
+    /* 高级筛选展开抽屉（位于第 2 行下方，纯色不透明） */
+    .offer-adv-drawer {
+        order: 4 !important;
+        flex: 1 1 100% !important;
+        display: none;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.52rem 0.65rem;
+        border-radius: 9px;
+        background: var(--ng-surface-2);
+        border: 1px solid var(--ng-border);
+    }
+    .offer-adv-drawer.open { display: flex; }
+    .offer-adv-date-group {
+        display: inline-flex; align-items: center; gap: 5px;
+    }
+    .offer-adv-date-sep { font-size: 0.78rem; color: var(--ng-text-muted); font-weight: 600; }
+    .offer-adv-drawer input[type="date"] { width: 132px !important; min-width: 126px !important; padding: 0 7px !important; }
+    .offer-adv-drawer #is_transferred { width: 106px !important; min-width: 104px !important; }
+    .offer-adv-drawer #has_customer_order { width: 128px !important; min-width: 124px !important; }
+    .offer-adv-drawer #status { width: 106px !important; min-width: 102px !important; }
+    .offer-adv-drawer #price_filter { width: 138px !important; min-width: 124px !important; }
+    .offer-adv-reset-btn {
+        height: 32px; padding: 0 11px; border-radius: 8px;
+        border: 1px solid var(--ng-border-strong);
+        background: var(--ng-surface); color: var(--ng-text-muted);
+        font-size: 0.78rem; font-weight: 600; cursor: pointer;
+        margin-left: auto; white-space: nowrap;
+        transition: all .14s ease;
+    }
+    .offer-adv-reset-btn:hover { border-color: #ef4444; color: #dc2626; background: rgba(239, 68, 68, 0.08); }
+
+    /* 隐藏筛选栏横向滚动细条 */
     .page-header .header-filters::-webkit-scrollbar, .page-header form.header-search::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
 </style>
 
@@ -1376,18 +1502,59 @@
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
         </svg>
-        报价订单
+        询价记录
     </h1>
-    <!-- 筛选项放到标题右边 -->
+    <!-- 第 1 行右侧：精简操作组 -->
+    <div class="page-actions-group">
+    {% if current_user.rule == '3' or current_user.rule == '0' %}
+        <input type="hidden" id="priceIncreaseRatio" value="15">
+        <button class="btn btn-primary" onclick="toggleModal('addModal')" title="新增一条报价记录">
+            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/></svg>
+            新增
+        </button>
+        <div class="offer-io-wrap" id="offerIoWrap">
+            <button type="button" class="offer-io-trigger" id="offerIoBtn" onclick="toggleOfferIoMenu(event)" aria-expanded="false" title="批量导入或全量导出报价">
+                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+                <span>导入/导出</span>
+                <span style="font-size:0.7rem;line-height:1;">▾</span>
+            </button>
+            <div class="offer-io-menu" id="offerIoMenu">
+                <button type="button" class="offer-io-item" onclick="closeOfferIoMenu(); toggleModal('importModal')">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    批量导入
+                </button>
+                <button type="button" class="offer-io-item" onclick="closeOfferIoMenu(); exportAllOffers()">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    全量导出
+                </button>
+            </div>
+        </div>
+    {% endif %}
+        <button type="button" class="fx-drawer-toggle-btn" id="fxDrawerToggleBtn" onclick="toggleOfferFxDrawer()" aria-expanded="false">
+            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+            </svg>
+            <span>汇率</span>
+            <span id="fxDrawerArrow" style="font-size: 0.7rem; line-height: 1;">▾</span>
+        </button>
+        <div class="offer-ai-unified" id="offerAiUnifiedBox" title="全局统一 AI 模型选择（询价记录 / 报价记录 / UniQQ 同步生效）">
+            <span class="offer-ai-badge">AI</span>
+            <select id="offerUnifiedAgentSelect" onchange="onOfferUnifiedAgentChange()" aria-label="本页统一使用的 AI 模型"></select>
+        </div>
+        <button type="button" class="fx-drawer-toggle-btn uniqq-history-top-btn" id="offerUniqqHistoryBtn" title="在独立窗口打开 UniQQ，随时按型号找回最新一次采集的 QQ 参数（同型号只开一个窗口）">
+            <span class="uniqq-top-badge">QQ</span>
+            <span>UniQQ</span>
+        </button>
+    </div>
+
+    <!-- 第 2 行：常驻高频筛选（4 项） + 高级筛选抽屉入口 -->
     <div class="header-filters">
         <select id="quickDateRange" title="快捷日期筛选（记住选择状态）">
             <option value="">全部日期</option>
             <option value="today">只看今天</option>
-            <option value="week">只看本周</option>
+            <option value="week">只看最近一周</option>
         </select>
         <input type="text" id="search" placeholder="搜索型号、报价编号...">
-        <input type="date" id="start_date" title="开始日期">
-        <input type="date" id="end_date" title="结束日期">
         <select id="cli_id">
             <option value="">全部客户</option>
             <option value="__EMPTY__" {% if cli_id == '__EMPTY__' %}selected{% endif %}>未填写客户（空）· 共 {{ empty_customer_count if empty_customer_count is defined else 0 }} 条</option>
@@ -1402,61 +1569,45 @@
             <option value="500" {% if page_size==500 %}selected{% endif %}>500条/页</option>
             <option value="1000" {% if page_size==1000 %}selected{% endif %}>1000条/页</option>
         </select>
+        <button type="button" class="offer-adv-btn" id="offerAdvFilterToggleBtn" onclick="toggleOfferAdvDrawer()" aria-expanded="false" title="展开/收起日期区间、已转、关联订单、状态、价格筛选">
+            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+            <span>高级筛选</span>
+            <span id="offerAdvFilterBadge" class="adv-count-badge">0</span>
+            <span id="offerAdvFilterArrow" style="font-size:0.7rem;line-height:1;">▾</span>
+        </button>
+    </div>
+
+    <!-- 高级筛选折叠抽屉：开始~结束日期、未转/已转、关联订单、报价状态、价格筛选、重置 -->
+    <div class="offer-adv-drawer" id="offerAdvFilterDrawer">
+        <div class="offer-adv-date-group">
+            <input type="date" id="start_date" title="开始日期">
+            <span class="offer-adv-date-sep">~</span>
+            <input type="date" id="end_date" title="结束日期">
+        </div>
         <select id="is_transferred" title="按是否已转客户订单筛选">
-            <option value="" {% if is_transferred=='' %}selected{% endif %}>全部</option>
+            <option value="" {% if is_transferred=='' %}selected{% endif %}>转单：全部</option>
             <option value="未转" {% if is_transferred=='未转' %}selected{% endif %}>未转</option>
             <option value="已转" {% if is_transferred=='已转' %}selected{% endif %}>已转</option>
         </select>
         <select id="has_customer_order" title="按是否已关联客户订单筛选（对应报价编号下方的关联客户单号）">
-            <option value="" {% if has_customer_order=='' %}selected{% endif %}>关联：全部</option>
+            <option value="" {% if has_customer_order=='' %}selected{% endif %}>关联订单：全部</option>
             <option value="1" {% if has_customer_order=='1' %}selected{% endif %}>已关联</option>
             <option value="0" {% if has_customer_order=='0' %}selected{% endif %}>未关联</option>
         </select>
-        <select id="status">
-            <option value="" {% if status=='' %}selected{% endif %}>全部状态</option>
+        <select id="status" title="按报价状态筛选">
+            <option value="" {% if status=='' %}selected{% endif %}>状态：全部</option>
             <option value="询价中" {% if status=='询价中' %}selected{% endif %}>询价中</option>
             <option value="已报价" {% if status=='已报价' %}selected{% endif %}>已报价</option>
             <option value="缺货" {% if status=='缺货' %}selected{% endif %}>缺货</option>
         </select>
         <select id="price_filter" title="按价格筛选">
-            <option value="" {% if price_filter=='' %}selected{% endif %}>全部价格</option>
+            <option value="" {% if price_filter=='' %}selected{% endif %}>价格：全部</option>
             <option value="zero" {% if price_filter=='zero' %}selected{% endif %}>报价(RMB)为0</option>
             <option value="positive" {% if price_filter=='positive' %}selected{% endif %}>报价(RMB)大于0</option>
             <option value="cost_zero" {% if price_filter=='cost_zero' %}selected{% endif %}>成本价为0</option>
             <option value="cost_gt_offer" {% if price_filter=='cost_gt_offer' %}selected{% endif %}>成本价大于报价(RMB)</option>
         </select>
-    </div>
-    <div class="page-actions-group" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-    {% if current_user.rule == '3' or current_user.rule == '0' %}
-        <input type="hidden" id="priceIncreaseRatio" value="15">
-        <button class="btn btn-primary" onclick="toggleModal('addModal')" style="padding: 0.42rem 0.78rem; font-size: 0.82rem;">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-            新增报价
-        </button>
-        <button class="btn" onclick="toggleModal('importModal')" style="padding: 0.42rem 0.72rem; font-size: 0.82rem; border: 1px solid var(--border); background: var(--card-bg, #fff); color: var(--text-main);">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-            批量导入
-        </button>
-        <button class="btn" onclick="exportAllOffers()" style="padding: 0.42rem 0.72rem; font-size: 0.82rem; border: 1px solid var(--border); background: var(--card-bg, #fff); color: var(--text-main);" title="导出全部报价订单为 Excel">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-            全量导出
-        </button>
-    {% endif %}
-        <button type="button" class="fx-drawer-toggle-btn" id="fxDrawerToggleBtn" onclick="toggleOfferFxDrawer()" aria-expanded="false">
-            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
-            </svg>
-            <span>汇率换算</span>
-            <span id="fxDrawerArrow" style="font-size: 0.7rem; line-height: 1;">▾</span>
-        </button>
-        <div class="offer-ai-unified" id="offerAiUnifiedBox" title="本页所有 AI 功能统一使用此处选中的 AI（记住选择状态）">
-            <span class="offer-ai-badge">AI</span>
-            <select id="offerUnifiedAgentSelect" onchange="onOfferUnifiedAgentChange()" aria-label="本页统一使用的 AI 模型"></select>
-        </div>
-        <button type="button" class="fx-drawer-toggle-btn uniqq-history-top-btn" id="offerUniqqHistoryBtn" title="在独立窗口打开 UniQQ，随时按型号找回最新一次采集的 QQ 参数（同型号只开一个窗口）">
-            <span class="uniqq-top-badge">QQ</span>
-            <span>UniQQ / 采集记录</span>
-        </button>
+        <button type="button" class="offer-adv-reset-btn" onclick="resetOfferAdvFilters()" title="清空所有高级筛选条件">重置</button>
     </div>
 </div>
 
@@ -1555,7 +1706,7 @@
             </thead>
             <tbody>
                 {% for row in items %}
-                <tr class="{{ offer_row_cls_map.get(row.offer_id, '') if offer_row_cls_map is defined else '' }}" data-offer-id="{{ row.offer_id }}" data-offer-date="{{ row.offer_date }}" data-cli-id="{{ row.cli_id }}" data-cli-name="{{ row.cli_name or '' }}" data-combined-info="{{ row.combined_info or '' }}" data-created-at="{{ row.created_at }}" data-transferred="{{ '1' if (row.is_transferred == '已转' or row.customer_order_no) else '0' }}">
+                <tr class="{{ offer_row_cls_map.get(row.offer_id, '') if offer_row_cls_map is defined else '' }}" data-offer-id="{{ row.offer_id }}" data-offer-date="{{ row.offer_date }}" data-cli-id="{{ row.cli_id }}" data-cli-name="{{ row.cli_name or '' }}" data-contact-name="{{ row.cli_contact_name or '' }}" data-combined-info="{{ row.combined_info or '' }}" data-created-at="{{ row.created_at }}" data-transferred="{{ '1' if (row.is_transferred == '已转' or row.customer_order_no) else '0' }}">
                     {% if current_user.rule == '3' %}
                     <td style="text-align: center;"><input type="checkbox" class="row-checkbox"
                             value="{{ row.offer_id }}"></td>
@@ -1579,6 +1730,13 @@
                         {% else %}
                         <div class="offer-mgr-none">未关联</div>
                         {% endif %}
+                        <div style="margin-top:3px;">
+                            <a href="/supplier-quotes?offer_id={{ row.offer_id }}" onclick="event.stopPropagation();"
+                               style="display:inline-flex;align-items:center;gap:3px;font-size:0.7rem;font-weight:700;padding:1px 6px;border-radius:999px;text-decoration:none;{% if row.sq_has_selected %}background:rgba(16,185,129,0.15);color:#047857;border:1px solid rgba(16,185,129,0.4);{% elif row.sq_count and row.sq_count > 0 %}background:rgba(201,162,75,0.16);color:#92400e;border:1px solid rgba(201,162,75,0.45);{% else %}background:rgba(100,116,139,0.1);color:#64748b;border:1px solid rgba(100,116,139,0.25);{% endif %}"
+                               title="点击查看/录入该报价编号的全部供应商报价记录{% if row.sq_min_cost_rmb %}（最低 ¥{{ row.sq_min_cost_rmb }}）{% endif %}">
+                                {% if row.sq_has_selected %}✓ 已选({{ row.sq_count }}条报价){% elif row.sq_count and row.sq_count > 0 %}💰 {{ row.sq_count }}条报价{% else %}+ 报价记录{% endif %}
+                            </a>
+                        </div>
                     </td>
                     {% if current_user.rule == '3' or current_user.rule == '0' %}
                     <td data-field="cli_id" data-current-val="{{ row.cli_id }}" ondblclick="makeEditableSelect(this, '{{ row.offer_id }}', 'cli_id', '{{ row.cli_id }}', cliOptions)" title="双击修改客户">
@@ -1682,53 +1840,462 @@
     </div>
 </div>
 
-<!-- Add Modal -->
+<!-- Add Modal (蓝金色主题 Navy × Gold) -->
+<style>
+    #addModal.modal-overlay {
+        background: rgba(9, 18, 36, 0.56) !important;
+        backdrop-filter: blur(2px);
+    }
+    #addModal .ng-add-card {
+        width: 740px;
+        max-width: calc(100vw - 2rem);
+        max-height: 90vh;
+        display: flex;
+        flex-direction: column;
+        padding: 0 !important;
+        overflow: hidden;
+        background: #ffffff !important;
+        border: 1px solid rgba(212, 154, 42, 0.42) !important;
+        border-radius: 14px !important;
+        box-shadow: 0 22px 54px rgba(10, 24, 52, 0.34), 0 0 0 1px rgba(15, 36, 71, 0.08) !important;
+    }
+    [data-theme="dark"] #addModal .ng-add-card {
+        background: #111b2e !important;
+        border-color: rgba(212, 154, 42, 0.45) !important;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65) !important;
+    }
+    #addModal .ng-add-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.85rem 1.25rem;
+        background: linear-gradient(135deg, #0f2447 0%, #1a3768 62%, #1d3c73 100%);
+        border-bottom: 2px solid #d49a2a;
+        flex-shrink: 0;
+    }
+    #addModal .ng-add-title {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        color: #ffffff;
+        font-size: 1.05rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+    }
+    #addModal .ng-add-title-icon {
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(212, 154, 42, 0.18);
+        border: 1px solid rgba(244, 211, 140, 0.45);
+        color: #f4d38c;
+        flex-shrink: 0;
+    }
+    #addModal .ng-add-subtitle {
+        font-size: 0.74rem;
+        font-weight: 500;
+        color: rgba(244, 211, 140, 0.86);
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(244, 211, 140, 0.25);
+        border-radius: 999px;
+        padding: 2px 9px;
+    }
+    #addModal .ng-add-close {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.08);
+        color: #e2e8f0;
+        font-size: 1.15rem;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.14s ease;
+    }
+    #addModal .ng-add-close:hover {
+        background: rgba(212, 154, 42, 0.24);
+        border-color: rgba(244, 211, 140, 0.6);
+        color: #ffffff;
+    }
+    #addModal .ng-add-body {
+        padding: 1.1rem 1.25rem 1.2rem;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 0.9rem;
+    }
+    #addModal .ng-smart-panel {
+        padding: 0.85rem 0.95rem;
+        border-radius: 10px;
+        background: linear-gradient(180deg, #f6f9ff 0%, #f1f6fd 100%);
+        border: 1px solid rgba(29, 60, 115, 0.16);
+        border-left: 3px solid #d49a2a;
+    }
+    [data-theme="dark"] #addModal .ng-smart-panel {
+        background: linear-gradient(180deg, #162238 0%, #131e32 100%);
+        border-color: rgba(148, 163, 184, 0.2);
+        border-left-color: #d49a2a;
+    }
+    #addModal .ng-smart-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.6rem;
+        margin-bottom: 0.55rem;
+        flex-wrap: wrap;
+    }
+    #addModal .ng-smart-label {
+        margin: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-weight: 700;
+        font-size: 0.88rem;
+        color: #0f2447;
+    }
+    [data-theme="dark"] #addModal .ng-smart-label {
+        color: #f1f5f9;
+    }
+    #addModal .ng-smart-tag {
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 1px 7px;
+        border-radius: 999px;
+        color: #9a6712;
+        background: rgba(212, 154, 42, 0.14);
+        border: 1px solid rgba(212, 154, 42, 0.36);
+    }
+    [data-theme="dark"] #addModal .ng-smart-tag {
+        color: #f4d38c;
+        background: rgba(212, 154, 42, 0.18);
+    }
+    #addModal .ng-ai-btn {
+        padding: 4px 11px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        border-radius: 7px;
+        border: 1px solid rgba(212, 154, 42, 0.55);
+        color: #f4d38c;
+        background: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%);
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        cursor: pointer;
+        box-shadow: 0 2px 6px rgba(15, 36, 71, 0.18);
+        transition: all 0.15s ease;
+    }
+    #addModal .ng-ai-btn:hover {
+        filter: brightness(1.09);
+        border-color: #f4d38c;
+        transform: translateY(-1px);
+    }
+    #addModal .ng-todo-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 9px;
+        border-radius: 7px;
+        font-size: 0.8rem;
+        font-weight: 500;
+        color: #1e293b;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        cursor: pointer;
+        user-select: none;
+        transition: border-color 0.14s ease;
+    }
+    #addModal .ng-todo-pill:hover {
+        border-color: #d49a2a;
+    }
+    [data-theme="dark"] #addModal .ng-todo-pill {
+        color: #e2e8f0;
+        background: #0f172a;
+        border-color: #334155;
+    }
+    #addModal .ng-todo-pill input {
+        width: 14px;
+        height: 14px;
+        accent-color: #0f2447;
+        cursor: pointer;
+    }
+    [data-theme="dark"] #addModal .ng-todo-pill input {
+        accent-color: #d49a2a;
+    }
+    #addModal .ng-input,
+    #addModal .ng-select,
+    #addModal .ng-textarea {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.52rem 0.68rem;
+        font-size: 0.86rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #0f172a;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    #addModal .ng-textarea {
+        font-family: 'JetBrains Mono', Consolas, 'SFMono-Regular', monospace;
+        font-size: 0.83rem;
+        line-height: 1.5;
+        resize: vertical;
+    }
+    #addModal .ng-input:focus,
+    #addModal .ng-select:focus,
+    #addModal .ng-textarea:focus {
+        outline: none;
+        border-color: #1d3c73;
+        box-shadow: 0 0 0 3px rgba(212, 154, 42, 0.2);
+    }
+    [data-theme="dark"] #addModal .ng-input,
+    [data-theme="dark"] #addModal .ng-select,
+    [data-theme="dark"] #addModal .ng-textarea {
+        background: #0b1322;
+        border-color: #334155;
+        color: #f1f5f9;
+    }
+    [data-theme="dark"] #addModal .ng-input:focus,
+    [data-theme="dark"] #addModal .ng-select:focus,
+    [data-theme="dark"] #addModal .ng-textarea:focus {
+        border-color: #d49a2a;
+        box-shadow: 0 0 0 3px rgba(212, 154, 42, 0.18);
+    }
+    #addModal .ng-submit-btn {
+        width: 100%;
+        padding: 0.68rem 1rem;
+        font-size: 0.96rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        border-radius: 9px;
+        border: 1px solid rgba(212, 154, 42, 0.55);
+        background: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%);
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        cursor: pointer;
+        box-shadow: 0 4px 14px rgba(15, 36, 71, 0.24);
+        transition: all 0.15s ease;
+    }
+    #addModal .ng-submit-btn:hover {
+        filter: brightness(1.08);
+        border-color: #f4d38c;
+        box-shadow: 0 6px 18px rgba(15, 36, 71, 0.32);
+        transform: translateY(-1px);
+    }
+    #addModal .ng-field-label {
+        display: block;
+        margin-bottom: 0.38rem;
+        font-weight: 600;
+        font-size: 0.83rem;
+        color: #1e293b;
+    }
+    [data-theme="dark"] #addModal .ng-field-label {
+        color: #cbd5e1;
+    }
+    #addModal .ng-field-label .req-star {
+        color: #d97706;
+        margin-left: 2px;
+    }
+    #addModal .ng-recent-wrap {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.36rem;
+        margin-top: 0.48rem;
+        font-size: 0.78rem;
+    }
+    #addModal .ng-recent-label {
+        color: #64748b;
+        font-weight: 600;
+        min-width: 60px;
+        flex-shrink: 0;
+    }
+    [data-theme="dark"] #addModal .ng-recent-label {
+        color: #94a3b8;
+    }
+    #addModal .ng-frequent-label {
+        color: #9a6712;
+        font-weight: 600;
+        min-width: 60px;
+        flex-shrink: 0;
+    }
+    [data-theme="dark"] #addModal .ng-frequent-label {
+        color: #f4d38c;
+    }
+    #addModal .recent-client-btn {
+        padding: 0.2rem 0.58rem !important;
+        font-size: 0.76rem !important;
+        font-weight: 500;
+        border-radius: 999px !important;
+        border: 1px solid rgba(29, 60, 115, 0.22) !important;
+        background: #f8fafc !important;
+        color: #1e3a5f !important;
+        transition: all 0.14s ease;
+    }
+    #addModal .recent-client-btn.frequent-client-btn {
+        border-color: rgba(212, 154, 42, 0.42) !important;
+        background: rgba(212, 154, 42, 0.08) !important;
+        color: #7c520d !important;
+    }
+    #addModal .recent-client-btn:hover {
+        border-color: #d49a2a !important;
+        background: rgba(212, 154, 42, 0.16) !important;
+        color: #0f2447 !important;
+    }
+    #addModal .recent-client-btn.active-client {
+        background: linear-gradient(135deg, #0f2447 0%, #1d3c73 100%) !important;
+        border-color: #d49a2a !important;
+        color: #f4d38c !important;
+        font-weight: 600;
+    }
+    [data-theme="dark"] #addModal .recent-client-btn {
+        background: #17243c !important;
+        border-color: #334155 !important;
+        color: #cbd5e1 !important;
+    }
+    [data-theme="dark"] #addModal .recent-client-btn.frequent-client-btn {
+        background: rgba(212, 154, 42, 0.12) !important;
+        border-color: rgba(212, 154, 42, 0.38) !important;
+        color: #f4d38c !important;
+    }
+    [data-theme="dark"] #addModal .recent-client-btn:hover {
+        border-color: #d49a2a !important;
+        color: #f4d38c !important;
+    }
+    #addModal .ng-manual-toggle {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.52rem 0.85rem;
+        border: 1px dashed rgba(29, 60, 115, 0.3);
+        border-radius: 9px;
+        background: rgba(15, 36, 71, 0.03);
+        color: #1e3a5f;
+        font-size: 0.83rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.14s ease;
+    }
+    #addModal .ng-manual-toggle:hover {
+        border-color: #d49a2a;
+        background: rgba(212, 154, 42, 0.08);
+    }
+    [data-theme="dark"] #addModal .ng-manual-toggle {
+        border-color: rgba(212, 154, 42, 0.35);
+        background: rgba(255, 255, 255, 0.03);
+        color: #cbd5e1;
+    }
+    [data-theme="dark"] #addModal .ng-manual-toggle:hover {
+        border-color: #d49a2a;
+        color: #f4d38c;
+    }
+    #addModal #toggleManualFieldsArrow {
+        font-size: 0.78rem;
+        color: #b47b19;
+        font-weight: 700;
+    }
+    [data-theme="dark"] #addModal #toggleManualFieldsArrow {
+        color: #f4d38c;
+    }
+    #addModal .ng-manual-panel {
+        padding: 0.9rem 0.95rem;
+        border-radius: 10px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+    }
+    [data-theme="dark"] #addModal .ng-manual-panel {
+        background: #0f172a;
+        border-color: #24344d;
+    }
+    #addModal .ng-manual-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem 0.9rem;
+    }
+    #addModal .ng-manual-full {
+        grid-column: 1 / -1;
+    }
+    @media (max-width: 600px) {
+        #addModal .ng-manual-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
 <div id="addModal" class="modal-overlay" style="display: none;">
-    <div class="card" style="width: 750px; max-width: calc(100vw - 2rem); max-height: 90vh; overflow-y: auto;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
-            <h3 style="margin: 0;">新增报价</h3>
-            <button class="btn" onclick="toggleModal('addModal')" style="padding: 0.2rem 0.5rem;">&times;</button>
+    <div class="card ng-add-card">
+        <div class="ng-add-header">
+            <h3 class="ng-add-title">
+                <span class="ng-add-title-icon">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/></svg>
+                </span>
+                <span>新增询价记录</span>
+                <span class="ng-add-subtitle">支持批量 / AI 解析</span>
+            </h3>
+            <button type="button" class="ng-add-close" onclick="toggleModal('addModal')" title="关闭">&times;</button>
         </div>
 
-        <form id="addOfferForm" novalidate onsubmit="submitAddOffer(event)" style="display: flex; flex-direction: column; gap: 1rem;">
+        <form id="addOfferForm" class="ng-add-body" novalidate onsubmit="submitAddOffer(event)">
             <!-- 智能带入区块 -->
-            <div style="margin-bottom: 0; padding: 0.75rem; background: var(--light); border-radius: 4px; border: 1px solid var(--border);">
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.5rem; flex-wrap: wrap;">
-                    <p style="margin: 0; font-weight: 500; font-size: 0.9rem;">智能带入 (选填)</p>
-                    <div style="display: inline-flex; align-items: center; gap: 0.75rem;">
-                        <button type="button" class="btn btn-sm" onclick="openAiReqModal()" style="padding: 3px 10px; font-size: 0.78rem; border: 1px solid #2563eb; color: #2563eb; background: rgba(37, 99, 235, 0.08); font-weight: 600; display: inline-flex; align-items: center; gap: 4px;" title="粘贴任意文本或聊天截图，由 AI 自动提取型号/品牌/数量并带入智能输入框">
+            <div class="ng-smart-panel">
+                <div class="ng-smart-head">
+                    <p class="ng-smart-label">
+                        <span>智能带入</span>
+                        <span class="ng-smart-tag">选填 · 批量解析</span>
+                    </p>
+                    <div style="display: inline-flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
+                        <button type="button" class="ng-ai-btn" onclick="openAiReqModal()" title="粘贴任意文本或聊天截图，由 AI 自动提取型号/品牌/数量并带入智能输入框">
                             <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                             AI 需求分析
                         </button>
-                        <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.82rem; color: var(--text-main); cursor: pointer; user-select: none;">
-                            <input type="checkbox" id="offerAutoTodoCb" style="width: 14px; height: 14px; cursor: pointer;">
+                        <label class="ng-todo-pill">
+                            <input type="checkbox" id="offerAutoTodoCb">
                             <span>自动转到任务</span>
                         </label>
                     </div>
                 </div>
-                <textarea id="smartInput" rows="5" placeholder="输入：型号 品牌 数量 客户（支持多行，分号/Tab/竖线/空格分隔，逗号不分隔）&#10;示例：&#10;STM32F103; ST; 100; Samsung&#10;LM358 TI 50&#10;NE555|TI|200"
-                    style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px; font-family: monospace; resize: vertical;"></textarea>
+                <textarea id="smartInput" class="ng-textarea" rows="5" placeholder="输入：型号 品牌 数量 客户（支持多行，分号/Tab/竖线/空格分隔，逗号不分隔）&#10;示例：&#10;STM32F103; ST; 100; Samsung&#10;LM358 TI 50&#10;NE555|TI|200"></textarea>
                 <p id="smartMsg" style="font-size: 0.8rem; color: var(--secondary); margin-top: 0.4rem; margin-bottom: 0;"></p>
             </div>
 
-            <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.7rem 1rem; font-size: 1rem; font-weight: 600; justify-content: center;">提交</button>
+            <button type="submit" class="ng-submit-btn">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7"/></svg>
+                提交录入
+            </button>
 
             <div>
-                <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">客户（选填）</label>
-                <select name="cli_id" id="formCliId"
-                    style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px;">
+                <label class="ng-field-label" for="formCliId">客户（选填）</label>
+                <select name="cli_id" id="formCliId" class="ng-select" onchange="document.querySelectorAll('#addModal .recent-client-btn').forEach(b=>b.classList.toggle('active-client', b.dataset.cliId===this.value))">
                     <option value="">-- 请选择客户 --</option>
                     {% for c in cli_list %}
                     <option value="{{ c.cli_id }}">{{ c.cli_name }}</option>
                     {% endfor %}
                 </select>
                 {% if recent_client_list %}
-                <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; font-size: 0.8rem;">
-                    <span style="color: var(--secondary);">最近使用：</span>
+                <div class="ng-recent-wrap">
+                    <span class="ng-recent-label">最近使用：</span>
                     {% for c in recent_client_list %}
                     <button type="button" class="btn recent-client-btn" data-cli-id="{{ c.cli_id }}"
-                        onclick="document.getElementById('formCliId').value = '{{ c.cli_id }}'"
-                        style="padding: 0.25rem 0.6rem; font-size: 0.8rem;">{{ c.cli_name }}</button>
+                        onclick="const s=document.getElementById('formCliId'); s.value='{{ c.cli_id }}'; s.dispatchEvent(new Event('change'));">{{ c.cli_name }}</button>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                {% if frequent_client_list %}
+                <div class="ng-recent-wrap">
+                    <span class="ng-frequent-label">经常交易：</span>
+                    {% for c in frequent_client_list %}
+                    <button type="button" class="btn recent-client-btn frequent-client-btn" data-cli-id="{{ c.cli_id }}"
+                        title="历史交易 {{ c.order_cnt }} 单"
+                        onclick="const s=document.getElementById('formCliId'); s.value='{{ c.cli_id }}'; s.dispatchEvent(new Event('change'));">{{ c.cli_name }}</button>
                     {% endfor %}
                 </div>
                 {% endif %}
@@ -1736,54 +2303,49 @@
 
             <!-- 折叠开关：默认隐藏客户下方的手动填写明细 -->
             <div>
-                <button type="button" id="toggleManualFieldsBtn" onclick="toggleManualOfferFields()"
-                    style="width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0.48rem 0.75rem; border: 1px dashed var(--border); border-radius: 6px; background: transparent; color: var(--secondary); font-size: 0.85rem; cursor: pointer;">
+                <button type="button" id="toggleManualFieldsBtn" class="ng-manual-toggle" onclick="toggleManualOfferFields()">
                     <span>手动填写明细（型号 / 品牌 / 数量 / 批号 / 交期）</span>
                     <span id="toggleManualFieldsArrow">▶ 展开</span>
                 </button>
             </div>
 
-            <div id="manualOfferFields" style="display: none; flex-direction: column; gap: 1rem;">
-                <!-- 型号（必填） -->
-                <div>
-                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">型号 *</label>
-                    <input type="text" name="mpn" id="formMpn" required placeholder="输入型号"
-                        style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px;">
-                </div>
+            <div id="manualOfferFields" class="ng-manual-panel" style="display: none; flex-direction: column; gap: 0.75rem;">
+                <div class="ng-manual-grid">
+                    <!-- 型号（必填） -->
+                    <div>
+                        <label class="ng-field-label" for="formMpn">型号<span class="req-star">*</span></label>
+                        <input type="text" name="mpn" id="formMpn" class="ng-input" required placeholder="输入型号">
+                    </div>
 
-                <!-- 品牌（必填） -->
-                <div>
-                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">品牌 *</label>
-                    <input type="text" name="brand" id="formBrand" required placeholder="输入品牌"
-                        style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px;">
-                </div>
+                    <!-- 品牌（必填） -->
+                    <div>
+                        <label class="ng-field-label" for="formBrand">品牌<span class="req-star">*</span></label>
+                        <input type="text" name="brand" id="formBrand" class="ng-input" required placeholder="输入品牌">
+                    </div>
 
-                <!-- 数量（必填） -->
-                <div>
-                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">数量 *</label>
-                    <input type="number" name="qty" id="formQty" required placeholder="输入数量" min="1"
-                        style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px;">
-                </div>
+                    <!-- 数量（必填） -->
+                    <div>
+                        <label class="ng-field-label" for="formQty">数量<span class="req-star">*</span></label>
+                        <input type="number" name="qty" id="formQty" class="ng-input" required placeholder="输入数量" min="1">
+                    </div>
 
-                <!-- 批号（选填，有默认值） -->
-                <div>
-                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">批号 (DC)</label>
-                    <input type="text" name="date_code" id="formDateCode" value="3년내" placeholder="批号"
-                        style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px;">
-                </div>
+                    <!-- 批号（选填，有默认值） -->
+                    <div>
+                        <label class="ng-field-label" for="formDateCode">批号 (DC)</label>
+                        <input type="text" name="date_code" id="formDateCode" class="ng-input" value="3년내" placeholder="批号">
+                    </div>
 
-                <!-- 交期（选填，有默认值） -->
-                <div>
-                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">交期 (LT)</label>
-                    <input type="text" name="delivery_date" id="formDeliveryDate" value="1~3days" placeholder="交期"
-                        style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px;">
-                </div>
+                    <!-- 交期（选填，有默认值） -->
+                    <div class="ng-manual-full">
+                        <label class="ng-field-label" for="formDeliveryDate">交期 (LT)</label>
+                        <input type="text" name="delivery_date" id="formDeliveryDate" class="ng-input" value="1~3days" placeholder="交期">
+                    </div>
 
-                <!-- 备注（选填） -->
-                <div>
-                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">备注（选填）</label>
-                    <textarea name="remark" id="formRemark" rows="2" placeholder="输入该条报价的备注说明（可换行）"
-                        style="width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px; resize: vertical; box-sizing: border-box;"></textarea>
+                    <!-- 备注（选填） -->
+                    <div class="ng-manual-full">
+                        <label class="ng-field-label" for="formRemark">备注（选填）</label>
+                        <textarea name="remark" id="formRemark" class="ng-input" rows="2" placeholder="输入该条询价的备注说明（可换行）" style="resize: vertical;"></textarea>
+                    </div>
                 </div>
             </div>
         </form>
@@ -3429,7 +3991,7 @@
         return search;
     }
 
-    // 报价订单：从当前行所属客户的联系人表(uni_cli_contact)筛选联系人名称与邮件，重要联系人置顶，允许留空
+    // 询价记录：从当前行所属客户的联系人表(uni_cli_contact)筛选联系人名称与邮件，重要联系人置顶，允许留空
     function makeEditableCliContact(td, offerId, mode) {
         if (!guardOfferRowUnlocked(td || offerId, '修改', mode || 'cli_contact_id')) return null;
         if (td.dataset.editing === '1') return null;
@@ -4904,7 +5466,7 @@
         if (status) document.getElementById('status').value = status;
         if (page_size) document.getElementById('page_size').value = page_size;
 
-        // 恢复快捷日期筛选持久化记忆状态（全部日期 / 只看今天 / 只看本周）
+        // 恢复快捷日期筛选持久化记忆状态（全部日期 / 只看今天 / 只看最近一周）
         const QUICK_DATE_KEY = 'offer_quick_date_range_v1';
         const LEGACY_ONLY_TODAY_KEY = 'offer_only_today_v1';
         const formatLocalDate = (dt) => {
@@ -4920,10 +5482,8 @@
                 return [t, t];
             }
             if (mode === 'week') {
-                const dayOffset = (now.getDay() + 6) % 7; // 周一=0 .. 周日=6
-                const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOffset);
-                const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
-                return [formatLocalDate(mon), formatLocalDate(sun)];
+                const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+                return [formatLocalDate(start), formatLocalDate(now)];
             }
             return ['', ''];
         };
@@ -5533,6 +6093,83 @@
 
         window.location.href = url;
     }
+
+    // 导入/导出下拉菜单开关
+    function toggleOfferIoMenu(e) {
+        if (e) e.stopPropagation();
+        const menu = document.getElementById('offerIoMenu');
+        const btn = document.getElementById('offerIoBtn');
+        if (!menu) return;
+        const next = !menu.classList.contains('open');
+        menu.classList.toggle('open', next);
+        if (btn) btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+    }
+    function closeOfferIoMenu() {
+        const menu = document.getElementById('offerIoMenu');
+        const btn = document.getElementById('offerIoBtn');
+        if (menu) menu.classList.remove('open');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('#offerIoWrap')) closeOfferIoMenu();
+    });
+
+    // 高级筛选抽屉开关、金色角标统计与一键重置
+    function toggleOfferAdvDrawer() {
+        const drawer = document.getElementById('offerAdvFilterDrawer');
+        const btn = document.getElementById('offerAdvFilterToggleBtn');
+        const arrow = document.getElementById('offerAdvFilterArrow');
+        if (!drawer) return;
+        const next = !drawer.classList.contains('open');
+        drawer.classList.toggle('open', next);
+        if (btn) {
+            btn.classList.toggle('open', next);
+            btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+        }
+        if (arrow) arrow.textContent = next ? '▴' : '▾';
+    }
+    function updateOfferAdvFilterBadge() {
+        const qdr = (document.getElementById('quickDateRange')?.value || '').trim();
+        const sd = (document.getElementById('start_date')?.value || '').trim();
+        const ed = (document.getElementById('end_date')?.value || '').trim();
+        const tr = (document.getElementById('is_transferred')?.value || '').trim();
+        const hco = (document.getElementById('has_customer_order')?.value || '').trim();
+        const st = (document.getElementById('status')?.value || '').trim();
+        const pf = (document.getElementById('price_filter')?.value || '').trim();
+        let cnt = 0;
+        if (!qdr && (sd || ed)) cnt += 1;
+        if (tr) cnt += 1;
+        if (hco) cnt += 1;
+        if (st) cnt += 1;
+        if (pf) cnt += 1;
+        const badge = document.getElementById('offerAdvFilterBadge');
+        const btn = document.getElementById('offerAdvFilterToggleBtn');
+        if (badge) {
+            badge.textContent = String(cnt);
+            badge.classList.toggle('visible', cnt > 0);
+        }
+        if (btn) btn.classList.toggle('has-active', cnt > 0);
+    }
+    function resetOfferAdvFilters() {
+        ['start_date', 'end_date', 'is_transferred', 'has_customer_order', 'status', 'price_filter'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        const qdr = document.getElementById('quickDateRange');
+        if (qdr && qdr.value) {
+            qdr.value = '';
+            try { localStorage.removeItem('offer_quick_date_range'); } catch (_) {}
+        }
+        updateOfferAdvFilterBadge();
+        applyFilters(1);
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+        setTimeout(updateOfferAdvFilterBadge, 60);
+        ['quickDateRange', 'start_date', 'end_date', 'is_transferred', 'has_customer_order', 'status', 'price_filter'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('change', updateOfferAdvFilterBadge);
+        });
+    });
 </script>
 <script src="/static/column-drag.js"></script>
 <script>
@@ -6265,14 +6902,61 @@
             [data-theme="dark"] #offerUnifiedAgentSelect option, [data-theme="dark"] #offerUnifiedAgentSelect optgroup { color: #f1f5f9; background: #1e293b; }
             .uniqq-history-top-btn { display: inline-flex !important; align-items: center; gap: 6px; white-space: nowrap; height: 32px; padding: 0 10px !important; font-size: 0.8rem !important; font-weight: 700; }
             .uniqq-top-badge { font-size: 10px; font-weight: 800; color: #f4d38c; padding: 1px 5px; border-radius: 5px; background: linear-gradient(145deg, #0f2447 0%, #1d3c73 100%); border: 1px solid rgba(212, 154, 42, 0.35); line-height: 1.35; }
-            .uniqq-picker-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-            .uniqq-picker-table th { text-align: left; padding: 7px 8px; font-weight: 700; color: #0f2447; background: rgba(180, 123, 25, 0.09); border-bottom: 1px solid rgba(180, 123, 25, 0.28); position: sticky; top: 0; }
-            .uniqq-picker-table td { padding: 7px 8px; border-bottom: 1px solid rgba(148, 163, 184, 0.2); vertical-align: middle; }
-            [data-theme="dark"] .uniqq-picker-table th { color: #eab308; background: #16223a; }
-            .uniqq-btn-primary { padding: 5px 11px; border-radius: 7px; border: 1px solid #d49a2a; background: linear-gradient(135deg, #0f2447, #1d3c73); color: #f4d38c; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+            .uniqq-picker-head { display: flex; justify-content: space-between; align-items: center; font-size: 16.5px; font-weight: 700; color: #0f2447; }
+            [data-theme="dark"] .uniqq-picker-head { color: #f4d38c; }
+            .uniqq-picker-kw { flex: 1; min-width: 200px; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(180, 123, 25, 0.42); font-size: 13.5px; background: #ffffff; color: #0f2447; box-sizing: border-box; }
+            [data-theme="dark"] .uniqq-picker-kw { background: #0f172a; color: #f1f5f9; border-color: rgba(212, 154, 42, 0.42); }
+            .uniqq-picker-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+            .uniqq-picker-table th {
+                text-align: left; padding: 11px 14px; font-size: 13px; font-weight: 700; letter-spacing: 0.02em;
+                color: #0f2447; background: #f3f6fb;
+                border-bottom: 2px solid rgba(180, 123, 25, 0.42);
+                position: sticky; top: 0; z-index: 2; white-space: nowrap;
+            }
+            .uniqq-picker-table td {
+                padding: 12px 14px; line-height: 1.45;
+                border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+                vertical-align: middle;
+            }
+            .uniqq-picker-table tbody tr:nth-child(even) td { background: rgba(15, 36, 71, 0.02); }
+            .uniqq-picker-table tbody tr:hover td { background: rgba(212, 154, 42, 0.09); }
+            [data-theme="dark"] .uniqq-picker-table th { color: #f4d38c; background: #16233b; border-bottom-color: rgba(212, 154, 42, 0.45); }
+            [data-theme="dark"] .uniqq-picker-table td { border-bottom-color: rgba(51, 70, 102, 0.55); }
+            [data-theme="dark"] .uniqq-picker-table tbody tr:nth-child(even) td { background: rgba(255, 255, 255, 0.02); }
+            [data-theme="dark"] .uniqq-picker-table tbody tr:hover td { background: rgba(212, 154, 42, 0.14); }
+            .uniqq-mpn-cell { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; font-weight: 700; color: #0f2447; }
+            [data-theme="dark"] .uniqq-mpn-cell { color: #f8fafc; }
+            .uniqq-source-pill {
+                display: inline-flex; align-items: center; gap: 3px;
+                padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+                color: #9a6510; background: rgba(212, 154, 42, 0.12);
+                border: 1px solid rgba(180, 123, 25, 0.35); text-decoration: none; white-space: nowrap;
+                transition: all .14s ease;
+            }
+            .uniqq-source-pill:hover { background: rgba(212, 154, 42, 0.22); border-color: #b47b19; }
+            [data-theme="dark"] .uniqq-source-pill { color: #f4d38c; background: rgba(212, 154, 42, 0.16); border-color: rgba(212, 154, 42, 0.40); }
+            .uniqq-count-pill {
+                display: inline-flex; align-items: center; justify-content: center; min-width: 44px;
+                padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+                font-variant-numeric: tabular-nums;
+                background: rgba(16, 185, 129, 0.12); color: #047857; border: 1px solid rgba(16, 185, 129, 0.30);
+            }
+            [data-theme="dark"] .uniqq-count-pill { background: rgba(16, 185, 129, 0.16); color: #34d399; border-color: rgba(16, 185, 129, 0.35); }
+            .uniqq-btn-primary {
+                height: 32px; padding: 0 13px; border-radius: 7px;
+                border: 1px solid #d49a2a; background: linear-gradient(135deg, #0f2447, #1d3c73);
+                color: #f4d38c; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+                display: inline-flex; align-items: center; justify-content: center;
+            }
             .uniqq-btn-primary:hover { filter: brightness(1.12); }
-            .uniqq-btn-ghost { padding: 5px 10px; border-radius: 7px; border: 1px solid rgba(180, 123, 25, 0.5); background: transparent; color: #b47b19; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-            [data-theme="dark"] .uniqq-btn-ghost { color: #eab308; }
+            .uniqq-btn-ghost {
+                height: 32px; padding: 0 12px; border-radius: 7px;
+                border: 1px solid rgba(180, 123, 25, 0.48); background: transparent;
+                color: #9a6510; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+                display: inline-flex; align-items: center; justify-content: center;
+            }
+            .uniqq-btn-ghost:hover { background: rgba(212, 154, 42, 0.12); border-color: #b47b19; }
+            [data-theme="dark"] .uniqq-btn-ghost { color: #f4d38c; border-color: rgba(212, 154, 42, 0.42); }
             .qq-modal-box {
                 background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 14px;
                 width: 560px; max-width: 95vw; max-height: 92vh; overflow-y: auto; padding: 16px 20px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
@@ -6430,6 +7114,7 @@
                     <button type="button" class="offer-ctx-item" data-act="copy-comb"><span>复制组合</span></button>
                 </div>
             </div>
+            <button type="button" class="offer-ctx-item" data-act="supplier-quotes"><span>💰 查看/录入报价记录</span></button>
             <button type="button" class="offer-ctx-item" data-act="export-sel"><span>导出记录</span></button>
             <button type="button" class="offer-ctx-item danger" data-act="delete"><span>删除</span></button>
         `;
@@ -6752,15 +7437,55 @@
             return 'uniqq_' + modelKey.replace(/[^A-Z0-9_-]/g, ch => '_' + ch.charCodeAt(0).toString(16));
         }
 
-        function _uniqqHashAndPayload(mpn, rec, inquiryOverride) {
+        function _extractOfferRowMeta(tr) {
+            if (!tr || !tr.dataset) return null;
+            let contactName = String(tr.dataset.contactName || '').trim();
+            const contactTd = tr.querySelector('td[data-field="cli_contact_id"]');
+            if (contactTd) {
+                const liveText = String(contactTd.textContent || '').replace(/★/g, '').trim();
+                if (liveText) contactName = liveText;
+            }
+            return {
+                offerId: String(tr.dataset.offerId || '').trim(),
+                cliName: String(tr.dataset.cliName || '').trim(),
+                contactName: contactName,
+                combinedInfo: String(tr.dataset.combinedInfo || '').trim(),
+            };
+        }
+
+        function _resolveOfferMetaForMpn(mpn, explicitMeta) {
+            if (explicitMeta && (explicitMeta.offerId || explicitMeta.cliName || explicitMeta.contactName || explicitMeta.combinedInfo)) {
+                return explicitMeta;
+            }
+            const target = String(mpn || '').trim().toUpperCase();
+            if (!target) return { offerId: '', cliName: '', contactName: '', combinedInfo: '' };
+            const rows = document.querySelectorAll('tbody tr[data-offer-id]');
+            for (const tr of rows) {
+                const mpnEls = tr.querySelectorAll('[data-mpn]');
+                let matched = false;
+                for (const el of mpnEls) {
+                    if (String(el.dataset.mpn || '').trim().toUpperCase() === target) { matched = true; break; }
+                }
+                if (!matched && String(tr.dataset.combinedInfo || '').toUpperCase().includes(target)) matched = true;
+                if (matched) return _extractOfferRowMeta(tr);
+            }
+            return { offerId: '', cliName: '', contactName: '', combinedInfo: '' };
+        }
+
+        function _uniqqHashAndPayload(mpn, rec, inquiryOverride, metaOverride) {
             const model = mpn || (rec && rec.mpn) || '';
             const fallbackInq = model ? `你好，${model}，这个料有吗？` : '';
+            const meta = _resolveOfferMetaForMpn(model, metaOverride);
             const payload = {
                 name: (rec && rec.name) || (model ? `${model} | QQ采集` : 'QQ采集'),
                 model: model,
                 source: (rec && rec.source) || '',
                 qqs: (rec && rec.qqs) || [],
-                inquiry: String(inquiryOverride || (rec && rec.inquiry) || fallbackInq || '').slice(0, 500)
+                inquiry: String(inquiryOverride || (rec && rec.inquiry) || fallbackInq || '').slice(0, 500),
+                offerId: meta.offerId || '',
+                cliName: meta.cliName || '',
+                contactName: meta.contactName || '',
+                combinedInfo: meta.combinedInfo || ''
             };
             return { payload, hash: '#icImport=' + encodeURIComponent(JSON.stringify(payload)) };
         }
@@ -6769,9 +7494,9 @@
             return !!(window.pywebview && window.pywebview.api && typeof window.pywebview.api.open_new_window === 'function');
         }
 
-        function _injectPayloadIntoBrowserWin(w, mpn, rec, inquiryOverride) {
+        function _injectPayloadIntoBrowserWin(w, mpn, rec, inquiryOverride, metaOverride) {
             if (!w || w.closed) return;
-            const { payload, hash } = _uniqqHashAndPayload(mpn, rec, inquiryOverride);
+            const { payload, hash } = _uniqqHashAndPayload(mpn, rec, inquiryOverride, metaOverride);
             try {
                 if (w.location.origin === window.location.origin && typeof w.applyExternalImport === 'function') {
                     if (w.applyExternalImport(payload)) return;
@@ -6781,7 +7506,7 @@
         }
 
         // 需在用户点击手势同步阶段调用，避免被浏览器弹窗拦截器拦截
-        function _browserOpenUniqqSync(mpn, rec, inquiryOverride) {
+        function _browserOpenUniqqSync(mpn, rec, inquiryOverride, metaOverride) {
             const modelKey = _uniqqModelKey(mpn);
             const winName = _uniqqWinName(modelKey);
             const features = 'popup=yes,width=1180,height=820,menubar=no,toolbar=no,location=no,status=no';
@@ -6789,25 +7514,25 @@
             let justOpened = false;
             if (!w || w.closed) w = null;
             if (!w) {
-                const url = rec ? (UNIQQ_BASE_URL + _uniqqHashAndPayload(mpn, rec, inquiryOverride).hash) : UNIQQ_BASE_URL;
+                const url = rec ? (UNIQQ_BASE_URL + _uniqqHashAndPayload(mpn, rec, inquiryOverride, metaOverride).hash) : UNIQQ_BASE_URL;
                 w = window.open(url, winName, features);
                 justOpened = true;
                 if (w) uniqqWinRefs[modelKey] = w;
             }
             if (w && rec && !justOpened) {
-                _injectPayloadIntoBrowserWin(w, mpn, rec, inquiryOverride);
+                _injectPayloadIntoBrowserWin(w, mpn, rec, inquiryOverride, metaOverride);
             }
             if (w) { try { w.focus(); } catch (_) {} }
             return w;
         }
 
-        function _openUniqqPywebview(mpn, rec, inquiryOverride) {
+        function _openUniqqPywebview(mpn, rec, inquiryOverride, metaOverride) {
             const modelKey = _uniqqModelKey(mpn);
             const hasRec = !!(rec && rec.qqs && rec.qqs.length);
-            const { payload, hash } = hasRec ? _uniqqHashAndPayload(mpn, rec, inquiryOverride) : { payload: null, hash: '' };
+            const { payload, hash } = hasRec ? _uniqqHashAndPayload(mpn, rec, inquiryOverride, metaOverride) : { payload: null, hash: '' };
             const url = UNIQQ_BASE_URL + hash;
             const title = mpn ? ('UniQQ - ' + mpn) : 'UniQQ';
-            const fallbackBrowser = () => _browserOpenUniqqSync(mpn, hasRec ? rec : null, inquiryOverride);
+            const fallbackBrowser = () => _browserOpenUniqqSync(mpn, hasRec ? rec : null, inquiryOverride, metaOverride);
             try {
                 const p = window.pywebview.api.open_new_window(url, title, 'uniqq:' + modelKey, payload ? JSON.stringify(payload) : '', true);
                 Promise.resolve(p).then(ok => { if (ok === false) fallbackBrowser(); }).catch(fallbackBrowser);
@@ -6821,21 +7546,21 @@
             else _browserOpenUniqqSync('', null);
         }
 
-        function openUniqqHostWindow(mpn, rec, inquiryOverride) {
-            if (_isPywebviewHost()) _openUniqqPywebview(mpn, rec, inquiryOverride);
-            else _browserOpenUniqqSync(mpn, rec, inquiryOverride);
+        function openUniqqHostWindow(mpn, rec, inquiryOverride, metaOverride) {
+            if (_isPywebviewHost()) _openUniqqPywebview(mpn, rec, inquiryOverride, metaOverride);
+            else _browserOpenUniqqSync(mpn, rec, inquiryOverride, metaOverride);
             if (rec && Array.isArray(rec.qqs)) {
                 showToast(`已在「${mpn || rec.mpn}」独立窗口打开 UniQQ（${rec.qqs.length} 个 QQ 及询价语句，同型号不重复开窗口）`, 'success', true);
             }
         }
 
-        function openUniqqHostWindowByJob(jobId, mpn, inquiryOverride) {
+        function openUniqqHostWindowByJob(jobId, mpn, inquiryOverride, metaOverride) {
             if (_isPywebviewHost()) {
                 fetch('/api/offer/qq-collect-record?job_id=' + encodeURIComponent(jobId))
                     .then(r => r.json())
                     .then(d => {
                         if (d.success && d.record && d.record.qqs && d.record.qqs.length) {
-                            _openUniqqPywebview(mpn || d.record.mpn, d.record, inquiryOverride);
+                            _openUniqqPywebview(mpn || d.record.mpn, d.record, inquiryOverride, metaOverride);
                             showToast(`已在「${mpn || d.record.mpn}」独立窗口打开 UniQQ（${d.record.qqs.length} 个 QQ 及询价语句）`, 'success', true);
                         } else {
                             _openUniqqPywebview(mpn, null);
@@ -6850,7 +7575,7 @@
                 .then(r => r.json())
                 .then(d => {
                     if (d.success && d.record && d.record.qqs && d.record.qqs.length) {
-                        _injectPayloadIntoBrowserWin(w, mpn, d.record, inquiryOverride);
+                        _injectPayloadIntoBrowserWin(w, mpn, d.record, inquiryOverride, metaOverride);
                         if (w) { try { w.focus(); } catch (_) {} }
                         showToast(`已在「${mpn}」独立窗口导入 ${d.record.qqs.length} 个 QQ 及询价语句（同型号不重复开窗口）`, 'success', true);
                     } else {
@@ -7058,19 +7783,27 @@
             const tbody = document.createElement('tbody');
             filtered.forEach(it => {
                 const tr = document.createElement('tr');
-                const tdM = document.createElement('td'); tdM.style.fontWeight = '700'; tdM.textContent = it.mpn;
+                const tdM = document.createElement('td');
+                tdM.className = 'uniqq-mpn-cell';
+                tdM.textContent = it.mpn;
                 const tdS = document.createElement('td');
                 const platA = document.createElement('a');
+                platA.className = 'uniqq-source-pill';
                 platA.href = getSourceSearchUrl(it.source, it.mpn);
                 platA.target = '_blank';
                 platA.rel = 'noopener noreferrer';
                 platA.textContent = (it.source === 'hqew' ? '华强网' : 'IC网') + ' ↗';
                 platA.title = '点击直接打开该平台原搜索结果页（型号：' + it.mpn + '）';
-                platA.style.cssText = 'color:#b47b19;font-weight:700;text-decoration:none;cursor:pointer;border-bottom:1px dashed rgba(180,123,25,0.5);';
                 platA.onclick = (ev) => { ev.stopPropagation(); };
                 tdS.appendChild(platA);
-                const tdC = document.createElement('td'); tdC.textContent = String(it.count);
-                const tdT = document.createElement('td'); tdT.style.fontSize = '11.5px'; tdT.style.opacity = '.8'; tdT.textContent = it.saved_at || '';
+                const tdC = document.createElement('td');
+                const cntSpan = document.createElement('span');
+                cntSpan.className = 'uniqq-count-pill';
+                cntSpan.textContent = String(it.count) + ' 个';
+                tdC.appendChild(cntSpan);
+                const tdT = document.createElement('td');
+                tdT.style.cssText = 'font-size:12.5px;opacity:.78;white-space:nowrap;font-variant-numeric:tabular-nums;';
+                tdT.textContent = it.saved_at || '';
                 const tdA = document.createElement('td'); tdA.style.cssText = 'text-align:right;white-space:nowrap;';
                 const openBtn = document.createElement('button');
                 openBtn.type = 'button'; openBtn.className = 'uniqq-btn-primary'; openBtn.textContent = '打开独立窗口';
@@ -7080,7 +7813,7 @@
                 };
                 const copyBtn = document.createElement('button');
                 copyBtn.type = 'button'; copyBtn.className = 'uniqq-btn-ghost'; copyBtn.textContent = '复制QQ';
-                copyBtn.style.marginLeft = '6px';
+                copyBtn.style.marginLeft = '8px';
                 copyBtn.onclick = () => copyUniqqQqsByJob(it.job_id);
                 tdA.append(openBtn, copyBtn);
                 tr.append(tdM, tdS, tdC, tdT, tdA);
@@ -7097,39 +7830,39 @@
 
             const box = document.createElement('div');
             box.className = 'qq-modal-box';
-            box.style.width = '820px';
-            box.style.maxWidth = '95vw';
+            box.style.width = '940px';
+            box.style.maxWidth = '96vw';
+            box.style.padding = '20px 24px';
+            box.style.borderTop = '3px solid #d49a2a';
 
-            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
             const head = document.createElement('div');
-            head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;font-size:15.5px;font-weight:700;color:' + (isDark ? '#eab308' : '#0f2447') + ';';
+            head.className = 'uniqq-picker-head';
             const title = document.createElement('span');
             title.textContent = 'UniQQ 独立窗口与最新采集记录';
             const closeBtn = document.createElement('button');
             closeBtn.type = 'button'; closeBtn.textContent = '✕';
-            closeBtn.style.cssText = 'border:none;background:transparent;color:inherit;font-size:16px;cursor:pointer;padding:2px 6px;';
+            closeBtn.style.cssText = 'border:none;background:transparent;color:inherit;font-size:17px;cursor:pointer;padding:4px 8px;border-radius:6px;';
             closeBtn.onclick = () => { uniqqPickerMask.style.display = 'none'; };
             head.append(title, closeBtn);
 
             const tip = document.createElement('div');
-            tip.style.cssText = 'margin-top:5px;font-size:12px;opacity:.72;line-height:1.5;';
+            tip.style.cssText = 'margin-top:6px;font-size:12.5px;opacity:.75;line-height:1.55;';
             tip.textContent = '同一平台+同一型号只保留最新一次结果；按型号独立窗口去重打开并自动带入询价语句（双击询价语句即可复制）。同型号窗口已打开则切换过去并更新参数，不重复开新窗口。';
 
             const bar = document.createElement('div');
-            bar.style.cssText = 'margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;';
+            bar.style.cssText = 'margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;';
             const kwInp = document.createElement('input');
-            kwInp.type = 'text'; kwInp.id = 'uniqqPickerKw'; kwInp.placeholder = '按型号筛选最新记录…';
-            kwInp.style.cssText = 'flex:1;min-width:180px;padding:6px 10px;border-radius:8px;border:1px solid rgba(180,123,25,0.4);font-size:12.5px;background:var(--card-bg,#fff);color:inherit;';
+            kwInp.type = 'text'; kwInp.id = 'uniqqPickerKw'; kwInp.className = 'uniqq-picker-kw'; kwInp.placeholder = '按型号筛选最新记录…';
             const blankBtn = document.createElement('button');
-            blankBtn.type = 'button'; blankBtn.className = 'uniqq-btn-ghost'; blankBtn.textContent = '打开空白 UniQQ 窗口';
+            blankBtn.type = 'button'; blankBtn.className = 'uniqq-btn-ghost'; blankBtn.style.height = '36px'; blankBtn.textContent = '打开空白 UniQQ 窗口';
             blankBtn.onclick = () => { uniqqPickerMask.style.display = 'none'; openUniqqBlankWindow(); };
             const refreshBtn = document.createElement('button');
-            refreshBtn.type = 'button'; refreshBtn.className = 'uniqq-btn-ghost'; refreshBtn.textContent = '刷新记录';
+            refreshBtn.type = 'button'; refreshBtn.className = 'uniqq-btn-ghost'; refreshBtn.style.height = '36px'; refreshBtn.textContent = '刷新记录';
             bar.append(kwInp, refreshBtn, blankBtn);
 
             const listEl = document.createElement('div');
             listEl.id = 'uniqqPickerList';
-            listEl.style.cssText = 'margin-top:10px;max-height:56vh;overflow-y:auto;border:1px solid rgba(180,123,25,0.2);border-radius:10px;';
+            listEl.style.cssText = 'margin-top:14px;max-height:64vh;overflow-y:auto;border:1px solid rgba(180,123,25,0.25);border-radius:10px;';
             listEl.textContent = '加载中...';
 
             const loadData = () => {
@@ -7282,14 +8015,15 @@
 
         window.getOfferUnifiedAgentId = function () {
             const sel = document.getElementById('offerUnifiedAgentSelect');
-            return sel ? (sel.value || '') : '';
+            if (sel && sel.value) return sel.value;
+            try { return localStorage.getItem(OFFER_UNIFIED_AI_KEY) || ''; } catch (_) { return ''; }
         };
 
         function getOfferUnifiedAgentLabel() {
-            const sel = document.getElementById('offerUnifiedAgentSelect');
-            if (!sel || !sel.options.length) return '（右上角选择 AI）';
-            const opt = sel.options[sel.selectedIndex];
-            return opt ? opt.textContent : sel.value;
+            const id = window.getOfferUnifiedAgentId();
+            const found = offerUnifiedAgents.find(a => a.id === id);
+            if (found) return found.name || found.id;
+            return id ? id : '默认 AI（可在「报价记录」右上角切换）';
         }
 
         window.onOfferUnifiedAgentChange = function () {
@@ -7301,6 +8035,12 @@
                 showToast(`本页已统一使用 AI：${found ? found.name : getOfferUnifiedAgentLabel()}`, 'success', true);
             }
         };
+        window.addEventListener('storage', (e) => {
+            if (e.key === OFFER_UNIFIED_AI_KEY && e.newValue) {
+                const sel = document.getElementById('offerUnifiedAgentSelect');
+                if (sel && Array.from(sel.options).some(o => o.value === e.newValue)) sel.value = e.newValue;
+            }
+        });
 
         function initOfferUnifiedAgentSelector() {
             const sel = document.getElementById('offerUnifiedAgentSelect');
@@ -8015,7 +8755,7 @@
                         openOldBtn.textContent = '↗ 用最新结果打开 UniQQ';
                         openOldBtn.title = '不重新采集，直接用 3 天内最近一次已保存的参数在独立窗口打开 UniQQ';
                         openOldBtn.onclick = () => {
-                            openUniqqHostWindowByJob(it.job_id, it.mpn || mpn, getRowInquiryText(selectedTr, mpn));
+                            openUniqqHostWindowByJob(it.job_id, it.mpn || mpn, getRowInquiryText(selectedTr, mpn), _extractOfferRowMeta(selectedTr));
                         };
                         row.append(infoLeft, openOldBtn);
                         latestWrap.appendChild(row);
@@ -8403,6 +9143,10 @@
                     generateCIUS();
                 } else if (act === 'coc') {
                     generateCOC();
+                } else if (act === 'supplier-quotes') {
+                    const firstCb = document.querySelector('.row-checkbox:checked');
+                    const oid = firstCb ? (firstCb.value || '').trim() : '';
+                    window.location.href = oid ? ('/supplier-quotes?offer_id=' + encodeURIComponent(oid)) : '/supplier-quotes';
                 } else if (act === 'export-sel') {
                     exportSelectedOffers();
                 } else if (act === 'copy-krw') {

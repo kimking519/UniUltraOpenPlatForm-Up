@@ -1,5 +1,5 @@
 /**
- * 报价订单 - 独立 AI 需求分析弹窗（支持任意粘贴文本 + 多张聊天截图视觉识别）
+ * 询价记录 - 独立 AI 需求分析弹窗（支持任意粘贴文本 + 多张聊天截图视觉识别）
  * 复用后端 /api/ai/requirement-models、/api/ai/analyze-requirement、/api/ai/requirement-spot-prices
  * 分析结果一键带入 #smartInput 并可直通 batchInsertSmart() 预览插入 uni_offer。
  */

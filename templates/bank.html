@@ -393,12 +393,202 @@
 </style>
 
 <style id="bankBlueGoldTheme">
-    .page-header h1 { color: #0f2447; }
+    /* ===== 银行流水管理单行指挥台（与询价记录/客户订单统一） ===== */
+    .page-header {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        row-gap: 0.45rem !important;
+        column-gap: 0.5rem !important;
+        padding: 0.48rem 0.72rem !important;
+        margin-bottom: 0.85rem !important;
+    }
+    .page-header h1 {
+        order: 1 !important;
+        flex-shrink: 0 !important;
+        font-size: 1.18rem !important;
+        margin: 0 0.15rem 0 0 !important;
+        color: #0f2447;
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+    }
     [data-theme="dark"] .page-header h1 { color: #f4d38c; }
-    .page-header h1 svg { color: #b47b19; }
+    .page-header h1 svg { width: 22px; height: 22px; color: #b47b19; flex-shrink: 0; }
     [data-theme="dark"] .page-header h1 svg { color: #eab308; }
-    .selection-info { color: #b47b19 !important; font-weight: 600; }
+    .selection-info { color: #b47b19 !important; font-weight: 600; font-size: 0.8rem; white-space: nowrap; margin-left: 0; }
     [data-theme="dark"] .selection-info { color: #eab308 !important; }
+
+    /* 常驻高频筛选组紧跟标题左侧同排 */
+    .page-header .header-filters {
+        order: 2 !important;
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 0.36rem !important;
+        overflow: visible !important;
+        padding-top: 0 !important;
+        margin-top: 0 !important;
+        border-top: none !important;
+    }
+    /* 右侧精简操作组 */
+    .page-header .header-actions {
+        order: 3 !important;
+        flex: 0 0 auto !important;
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        gap: 6px !important;
+        margin-left: auto !important;
+    }
+    .page-header .header-actions > button,
+    .page-header .header-actions .bank-io-trigger {
+        height: 32px !important; min-height: 32px !important; box-sizing: border-box !important;
+        display: inline-flex !important; align-items: center !important; justify-content: center !important;
+        gap: 4px !important;
+        font-size: 0.8rem !important; font-weight: 600 !important; line-height: normal !important;
+        padding: 0 11px !important; border-radius: 7px !important; white-space: nowrap !important;
+    }
+    .page-header .header-actions > button svg,
+    .page-header .header-actions .bank-io-trigger svg { width: 13px !important; height: 13px !important; flex-shrink: 0; }
+
+    /* 导入/导出 纯色不透明下拉菜单 */
+    .bank-io-wrap { position: relative; display: inline-flex; }
+    .bank-io-trigger {
+        background: linear-gradient(135deg, #0f2447, #1d3c73) !important;
+        color: #f4d38c !important;
+        border: 1px solid #d49a2a !important;
+        box-shadow: 0 3px 10px rgba(15, 36, 71, 0.16);
+        cursor: pointer;
+        transition: all .14s ease;
+    }
+    .bank-io-trigger:hover {
+        background: linear-gradient(135deg, #173564, #285096) !important;
+        box-shadow: 0 5px 14px rgba(15, 36, 71, 0.24), 0 0 0 1px rgba(212, 154, 42, 0.35);
+    }
+    .bank-io-menu {
+        display: none;
+        position: absolute; top: calc(100% + 5px); right: 0; z-index: 1200;
+        min-width: 142px; padding: 5px;
+        background: #ffffff !important;
+        border: 1px solid rgba(180, 123, 25, 0.40);
+        border-top: 2px solid #d49a2a;
+        border-radius: 10px;
+        box-shadow: 0 12px 28px -6px rgba(15, 36, 71, 0.22);
+    }
+    [data-theme="dark"] .bank-io-menu {
+        background: #111a2c !important;
+        border-color: rgba(212, 154, 42, 0.38);
+        border-top: 2px solid #d49a2a;
+        box-shadow: 0 14px 32px -6px rgba(0, 0, 0, 0.65);
+    }
+    .bank-io-menu.open { display: flex; flex-direction: column; gap: 2px; }
+    .bank-io-item {
+        display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box;
+        padding: 7px 10px; border: none; border-radius: 7px;
+        background: transparent; color: #0f2447;
+        font-size: 0.82rem; font-weight: 500; text-align: left; text-decoration: none;
+        cursor: pointer; white-space: nowrap; transition: background-color .12s ease, color .12s ease;
+    }
+    [data-theme="dark"] .bank-io-item { color: #e2e8f0; }
+    .bank-io-item:hover { background: rgba(212, 154, 42, 0.12); color: #0f2447; }
+    [data-theme="dark"] .bank-io-item:hover { background: rgba(212, 154, 42, 0.16); color: #f4d38c; }
+
+    /* 筛选组与高级筛选抽屉统一控件尺寸 */
+    .page-header .header-filters input,
+    .page-header .header-filters select,
+    .bank-adv-drawer input,
+    .bank-adv-drawer select {
+        height: 32px !important; min-height: 32px !important;
+        font-size: 0.79rem !important; line-height: normal !important;
+        border-radius: 7px !important; box-sizing: border-box !important;
+        padding: 0 0.55rem !important;
+        background: #ffffff !important;
+        color: #0f2447 !important;
+        border: 1px solid rgba(180, 123, 25, 0.30) !important;
+    }
+    [data-theme="dark"] .page-header .header-filters input,
+    [data-theme="dark"] .page-header .header-filters select,
+    [data-theme="dark"] .bank-adv-drawer input,
+    [data-theme="dark"] .bank-adv-drawer select {
+        background: #131e34 !important;
+        color: #f1f5f9 !important;
+        border-color: rgba(212, 154, 42, 0.28) !important;
+    }
+    .page-header .header-filters input:focus,
+    .page-header .header-filters select:focus,
+    .bank-adv-drawer input:focus,
+    .bank-adv-drawer select:focus {
+        border-color: #d49a2a !important;
+        box-shadow: 0 0 0 3px rgba(212, 154, 42, 0.16) !important;
+        outline: none !important;
+    }
+    .page-header .header-filters #filterKeyword { width: 225px !important; min-width: 170px !important; }
+    .page-header .header-filters #filterMatched { width: 102px !important; min-width: 96px !important; }
+    .page-header .header-filters #filterPageSize { width: 96px !important; min-width: 90px !important; }
+
+    /* 高级筛选切换按钮（无数字角标，有生效条件或展开时亮金色） */
+    .bank-adv-btn {
+        height: 32px !important; min-height: 32px !important;
+        padding: 0 11px !important; border-radius: 7px !important;
+        border: 1px solid rgba(180, 123, 25, 0.30) !important;
+        background: #ffffff !important;
+        color: #0f2447 !important;
+        font-size: 0.8rem !important; font-weight: 600 !important;
+        display: inline-flex !important; align-items: center !important; gap: 5px !important;
+        cursor: pointer; white-space: nowrap; flex-shrink: 0 !important;
+        transition: all .14s ease;
+    }
+    .bank-adv-btn:hover { border-color: #b47b19 !important; background: rgba(212, 154, 42, 0.08) !important; }
+    [data-theme="dark"] .bank-adv-btn {
+        background: #131e34 !important;
+        border-color: rgba(212, 154, 42, 0.28) !important;
+        color: #e2e8f0 !important;
+    }
+    .bank-adv-btn.has-active,
+    .bank-adv-btn.open {
+        border-color: #d49a2a !important;
+        background: rgba(212, 154, 42, 0.14) !important;
+        color: #9a6510 !important;
+    }
+    [data-theme="dark"] .bank-adv-btn.has-active,
+    [data-theme="dark"] .bank-adv-btn.open {
+        border-color: #d49a2a !important;
+        background: rgba(212, 154, 42, 0.18) !important;
+        color: #f4d38c !important;
+    }
+
+    /* 高级筛选展开抽屉（位于首行下方，纯色不透明） */
+    .bank-adv-drawer {
+        order: 4 !important;
+        flex: 1 1 100% !important;
+        display: none;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.52rem 0.65rem;
+        border-radius: 9px;
+        background: #f8fafd;
+        border: 1px solid rgba(180, 123, 25, 0.28);
+    }
+    [data-theme="dark"] .bank-adv-drawer {
+        background: #0f1829;
+        border-color: rgba(212, 154, 42, 0.28);
+    }
+    .bank-adv-drawer.open { display: flex; }
+    .bank-adv-group { display: inline-flex; align-items: center; gap: 5px; }
+    .bank-adv-sep { font-size: 0.78rem; color: var(--text-muted); font-weight: 600; }
+    .bank-adv-drawer input[type="date"] { width: 132px !important; min-width: 126px !important; }
+    .bank-adv-drawer input[type="number"] { width: 92px !important; min-width: 84px !important; }
+    .bank-adv-drawer .btn-action {
+        height: 32px !important; min-height: 32px !important;
+        padding: 0 11px !important; border-radius: 7px !important;
+        font-size: 0.79rem !important; font-weight: 600 !important;
+        display: inline-flex !important; align-items: center !important; justify-content: center !important;
+        white-space: nowrap !important;
+    }
 
     .header-filters input, .header-filters select,
     #linkModal .order-search input, #linkModal .allocation-input {
@@ -638,10 +828,10 @@
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4a2 2 0 012-2h12a2 2 0 012 2v16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 0v16h12V4H6zm2 2h8v2H8V6zm8 4H8v2h8v-2zm-8 4h4v2H8v-2z"/></svg>
         银行流水管理
     </h1>
+    <!-- 常驻高频筛选（紧跟标题左侧同排） + 高级筛选抽屉入口 -->
     <div class="header-filters">
-        <input type="date" id="filterStartDate" placeholder="开始日期">
-        <input type="date" id="filterEndDate" placeholder="结束日期">
-        <select id="filterMatched" class="filter-matched">
+        <input type="text" id="filterKeyword" placeholder="交易编号 / 记账流水号 / 付款方" title="一个关键词同时模糊匹配：交易编号、记账流水号、付款方（回车搜索）" onkeydown="if(event.key==='Enter'){currentPage=1;loadTransactions();}">
+        <select id="filterMatched" class="filter-matched" onchange="currentPage=1; loadTransactions();">
             <option value="">匹配状态</option>
             <option value="0">未匹配</option>
             <option value="2">部分匹配</option>
@@ -653,27 +843,53 @@
             <option value="100">100条/页</option>
             <option value="1000">1000条/页</option>
         </select>
-        <input type="text" id="filterKeyword" placeholder="交易编号 / 记账流水号 / 付款方" style="width: 230px;" title="一个关键词同时模糊匹配：交易编号、记账流水号、付款方（任一命中即显示）" onkeydown="if(event.key==='Enter'){currentPage=1;loadTransactions();}">
-        <input type="number" id="filterMinAmount" placeholder="最小金额" style="width: 80px;">
-        <input type="number" id="filterMaxAmount" placeholder="最大金额" style="width: 80px;">
-        <button onclick="currentPage=1; loadTransactions();" class="btn-action primary">筛选</button>
-        <button onclick="resetFilters()" class="btn-action" title="清空全部筛选条件">重置</button>
-        <button onclick="resetBankColumnWidths()" class="btn-action" title="恢复所有列的默认宽度">列宽重置</button>
+        <button type="button" class="bank-adv-btn" id="bankAdvFilterToggleBtn" onclick="toggleBankAdvDrawer()" aria-expanded="false" title="展开/收起日期区间、金额区间及重置等高级筛选">
+            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+            <span>高级筛选</span>
+            <span id="bankAdvBadge" class="adv-count-badge">0</span>
+            <span id="bankAdvArrow" style="font-size:0.7rem;line-height:1;">▾</span>
+        </button>
     </div>
+    <!-- 右侧精简操作组 -->
     <div class="header-actions">
         <span class="selection-info" id="selectionInfo"></span>
-        <button class="btn-batch-delete" id="batchDeleteBtn" onclick="batchDelete()" title="批量删除勾选的未匹配流水">
+        <button class="btn-batch-delete" id="batchDeleteBtn" onclick="batchDelete()" title="批量删除勾选的流水">
             <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
             <span id="batchDeleteText">批量删除</span>
         </button>
-        <a href="/api/bank/export" class="btn-export" title="全量导出所有银行流水（与导入模板格式一致）">
-            <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
-            导出流水
-        </a>
-        <a href="/bank/import" class="btn-import">
-            <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
-            导入流水
-        </a>
+        <div class="bank-io-wrap" id="bankIoWrap">
+            <button type="button" class="bank-io-trigger" id="bankIoBtn" onclick="toggleBankIoMenu(event)" aria-expanded="false" title="导入或导出银行流水">
+                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+                <span>导入/导出</span>
+                <span style="font-size:0.7rem;line-height:1;">▾</span>
+            </button>
+            <div class="bank-io-menu" id="bankIoMenu">
+                <a href="/bank/import" class="bank-io-item" onclick="closeBankIoMenu()">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    导入流水
+                </a>
+                <a href="/api/bank/export" class="bank-io-item" onclick="closeBankIoMenu()" title="全量导出所有银行流水（与导入模板格式一致）">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    导出流水
+                </a>
+            </div>
+        </div>
+    </div>
+    <!-- 高级筛选抽屉（默认收起，点击「高级筛选」展开） -->
+    <div class="bank-adv-drawer" id="bankAdvFilterDrawer">
+        <div class="bank-adv-group">
+            <input type="date" id="filterStartDate" placeholder="开始日期" onchange="currentPage=1; loadTransactions(); updateBankAdvFilterState();" title="开始日期">
+            <span class="bank-adv-sep">~</span>
+            <input type="date" id="filterEndDate" placeholder="结束日期" onchange="currentPage=1; loadTransactions(); updateBankAdvFilterState();" title="结束日期">
+        </div>
+        <div class="bank-adv-group">
+            <input type="number" id="filterMinAmount" placeholder="最小金额" onchange="updateBankAdvFilterState()" onkeydown="if(event.key==='Enter'){currentPage=1;loadTransactions();updateBankAdvFilterState();}">
+            <span class="bank-adv-sep">~</span>
+            <input type="number" id="filterMaxAmount" placeholder="最大金额" onchange="updateBankAdvFilterState()" onkeydown="if(event.key==='Enter'){currentPage=1;loadTransactions();updateBankAdvFilterState();}">
+        </div>
+        <button onclick="currentPage=1; loadTransactions(); updateBankAdvFilterState();" class="btn-action primary">筛选</button>
+        <button onclick="resetFilters()" class="btn-action" title="清空全部筛选条件">重置</button>
+        <button onclick="resetBankColumnWidths()" class="btn-action" title="恢复所有列的默认宽度">列宽重置</button>
     </div>
 </div>
 
@@ -927,11 +1143,55 @@ function escapeHtml(text) {
     })[ch]);
 }
 
+// 顶部「导入/导出」下拉菜单
+function toggleBankIoMenu(e) {
+    if (e) e.stopPropagation();
+    const menu = document.getElementById('bankIoMenu');
+    const btn = document.getElementById('bankIoBtn');
+    if (!menu) return;
+    const isOpen = menu.classList.toggle('open');
+    if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+}
+function closeBankIoMenu() {
+    const menu = document.getElementById('bankIoMenu');
+    const btn = document.getElementById('bankIoBtn');
+    if (menu) menu.classList.remove('open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+document.addEventListener('click', function(e) {
+    const wrap = document.getElementById('bankIoWrap');
+    if (wrap && !wrap.contains(e.target)) closeBankIoMenu();
+});
+
+// 高级筛选抽屉开关 & 生效高亮（无数字角标）
+function toggleBankAdvDrawer() {
+    const drawer = document.getElementById('bankAdvFilterDrawer');
+    const btn = document.getElementById('bankAdvFilterToggleBtn');
+    const arrow = document.getElementById('bankAdvArrow');
+    if (!drawer) return;
+    const isOpen = drawer.classList.toggle('open');
+    if (btn) {
+        btn.classList.toggle('open', isOpen);
+        btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+    if (arrow) arrow.textContent = isOpen ? '▴' : '▾';
+}
+function updateBankAdvFilterState() {
+    let cnt = 0;
+    if ((document.getElementById('filterStartDate')?.value || '').trim() || (document.getElementById('filterEndDate')?.value || '').trim()) cnt += 1;
+    if ((document.getElementById('filterMinAmount')?.value || '').trim() || (document.getElementById('filterMaxAmount')?.value || '').trim()) cnt += 1;
+    const btn = document.getElementById('bankAdvFilterToggleBtn');
+    const badge = document.getElementById('bankAdvBadge');
+    if (badge) { badge.textContent = String(cnt); badge.classList.toggle('visible', cnt > 0); }
+    if (btn) btn.classList.toggle('has-active', cnt > 0);
+}
+
 function resetFilters() {
     ['filterStartDate', 'filterEndDate', 'filterKeyword', 'filterMinAmount', 'filterMaxAmount'].forEach(id => {
         document.getElementById(id).value = '';
     });
     document.getElementById('filterMatched').value = '';
+    updateBankAdvFilterState();
     currentPage = 1;
     loadTransactions();
 }

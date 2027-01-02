@@ -610,57 +610,213 @@
 </style>
 
 <style id="orderManagerNavyGoldTheme">
-    /* 与银行流水管理统一的筛选与按钮尺寸（控件 32px/12.8px/8px，右按钮 40px/13.6px/8px），窄屏两行完整平铺 */
-    .page-header { align-items: center !important; row-gap: 0.5rem !important; column-gap: 0.65rem !important; }
-    .page-header .header-filters { overflow: visible !important; scrollbar-width: none !important; align-items: center !important; gap: 0.4rem !important; }
-    .page-header .header-filters input,
-    .page-header .header-filters select {
-        height: 32px !important; min-height: 32px !important;
-        font-size: 0.8rem !important; line-height: normal !important;
-        border-radius: 8px !important; box-sizing: border-box !important;
-        padding-top: 0.4rem !important; padding-bottom: 0.4rem !important;
+    /* ===== 客户订单管理单行指挥台（与询价记录统一：标题 + 常驻高频筛选靠左 + 右侧精简操作组；高级筛选抽屉展开在下方） ===== */
+    .page-header {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        row-gap: 0.45rem !important;
+        column-gap: 0.5rem !important;
+        padding: 0.48rem 0.72rem !important;
     }
-    .page-header .header-filters select { padding-left: 0.5rem !important; padding-right: 1.5rem !important; }
-    .page-header .header-filters .global-search-wrap { height: 32px !important; }
-    .page-header .header-filters .global-search-wrap input#search_input { padding-left: 0.6rem !important; padding-right: 28px !important; height: 32px !important; }
-    .page-header > div[style*="margin-left:auto"] { display: flex !important; align-items: center !important; flex-wrap: nowrap !important; gap: 8px !important; margin-left: auto !important; }
-    .page-header > div[style*="margin-left:auto"] .btn,
-    .page-header > div[style*="margin-left:auto"] button {
-        height: 40px !important; min-height: 40px !important; box-sizing: border-box !important;
+    .page-header h1 {
+        order: 1 !important;
+        flex-shrink: 0 !important;
+        font-size: 1.18rem !important;
+        margin-right: 0.15rem !important;
+    }
+    /* 常驻高频筛选组紧跟标题左侧同排 */
+    .page-header .header-filters {
+        order: 2 !important;
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 0.36rem !important;
+        overflow: visible !important;
+        scrollbar-width: none !important;
+        padding-top: 0 !important;
+        margin-top: 0 !important;
+        border-top: none !important;
+    }
+    /* 右侧精简操作组 */
+    .om-actions-group {
+        order: 3 !important;
+        flex: 0 0 auto !important;
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        gap: 6px !important;
+        margin-left: auto !important;
+    }
+    .om-actions-group > .btn,
+    .om-actions-group .om-io-trigger {
+        height: 32px !important; min-height: 32px !important; box-sizing: border-box !important;
         display: inline-flex !important; align-items: center !important; justify-content: center !important;
-        font-size: 0.85rem !important; line-height: normal !important;
-        padding: 0 14px !important; border-radius: 8px !important; white-space: nowrap !important;
+        gap: 4px !important;
+        font-size: 0.8rem !important; font-weight: 600 !important; line-height: normal !important;
+        padding: 0 11px !important; border-radius: 7px !important; white-space: nowrap !important;
+    }
+    .om-actions-group > .btn svg,
+    .om-actions-group .om-io-trigger svg { width: 13px !important; height: 13px !important; flex-shrink: 0; }
+
+    /* 导入/导出 纯色不透明下拉菜单 */
+    .om-io-wrap { position: relative; display: inline-flex; }
+    .om-io-trigger {
+        border: 1px solid rgba(180, 123, 25, 0.38) !important;
+        background: var(--card-bg-solid, #ffffff) !important;
+        color: #0f2447 !important;
+        cursor: pointer;
+        transition: border-color .14s ease, background-color .14s ease, color .14s ease;
+    }
+    .om-io-trigger:hover {
+        border-color: #b47b19 !important;
+        background: rgba(180, 123, 25, 0.08) !important;
+        color: #1d3c73 !important;
+    }
+    [data-theme="dark"] .om-io-trigger {
+        background: #17243e !important;
+        border-color: rgba(212, 154, 42, 0.32) !important;
+        color: #e2e8f0 !important;
+    }
+    [data-theme="dark"] .om-io-trigger:hover {
+        background: rgba(212, 154, 42, 0.14) !important;
+        border-color: #d49a2a !important;
+        color: #f4d38c !important;
+    }
+    .om-io-menu {
+        display: none;
+        position: absolute; top: calc(100% + 5px); right: 0; z-index: 1200;
+        min-width: 148px; padding: 5px;
+        background: #ffffff !important;
+        border: 1px solid rgba(180, 123, 25, 0.40);
+        border-top: 2px solid #d49a2a;
+        border-radius: 10px;
+        box-shadow: 0 12px 28px -6px rgba(15, 36, 71, 0.22);
+    }
+    [data-theme="dark"] .om-io-menu {
+        background: #111a2c !important;
+        border-color: rgba(212, 154, 42, 0.38);
+        border-top: 2px solid #d49a2a;
+        box-shadow: 0 14px 32px -6px rgba(0, 0, 0, 0.65);
+    }
+    .om-io-menu.open { display: flex; flex-direction: column; gap: 2px; }
+    .om-io-item {
+        display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box;
+        padding: 7px 10px; border: none; border-radius: 7px;
+        background: transparent; color: var(--text-main);
+        font-size: 0.82rem; font-weight: 500; text-align: left; text-decoration: none;
+        cursor: pointer; white-space: nowrap; transition: background-color .12s ease, color .12s ease;
+    }
+    .om-io-item:hover { background: rgba(212, 154, 42, 0.12); color: #0f2447; }
+    [data-theme="dark"] .om-io-item:hover { background: rgba(212, 154, 42, 0.16); color: #f4d38c; }
+
+    /* 筛选组与高级筛选抽屉统一控件尺寸 */
+    .page-header .header-filters input,
+    .page-header .header-filters select,
+    .om-adv-drawer input,
+    .om-adv-drawer select {
+        height: 32px !important; min-height: 32px !important;
+        font-size: 0.79rem !important; line-height: normal !important;
+        border-radius: 7px !important; box-sizing: border-box !important;
+        padding-top: 0.32rem !important; padding-bottom: 0.32rem !important;
+        background-color: var(--card-bg-solid, #ffffff);
+        border: 1px solid rgba(180, 123, 25, 0.30);
+        color: var(--text-main);
+    }
+    [data-theme="dark"] .page-header .header-filters input,
+    [data-theme="dark"] .page-header .header-filters select,
+    [data-theme="dark"] .om-adv-drawer input,
+    [data-theme="dark"] .om-adv-drawer select {
+        background-color: #131e34;
+        border-color: rgba(212, 154, 42, 0.28);
+        color: #f1f5f9;
+    }
+    .page-header .header-filters select,
+    .om-adv-drawer select { padding-left: 0.48rem !important; padding-right: 1.45rem !important; }
+    .page-header .header-filters .global-search-wrap {
+        height: 32px !important;
+        width: 205px !important; min-width: 155px !important; max-width: 245px !important;
+        flex: 0 1 210px !important;
+    }
+    .page-header .header-filters input#search_input {
+        padding-left: 0.55rem !important; padding-right: 26px !important;
+        height: 32px !important; width: 100% !important;
+    }
+    .page-header .header-filters #filter_cli { width: 132px !important; min-width: 118px !important; }
+    .page-header .header-filters #pageSizeSelect { width: 82px !important; min-width: 82px !important; }
+
+    /* 高级筛选切换按钮（无数字角标，有生效条件或展开时亮金色） */
+    .om-adv-btn {
+        height: 32px !important; min-height: 32px !important;
+        padding: 0 11px !important; border-radius: 7px !important;
+        border: 1px solid rgba(180, 123, 25, 0.30) !important;
+        background: var(--card-bg-solid, #ffffff) !important;
+        color: var(--text-main) !important;
+        font-size: 0.8rem !important; font-weight: 600 !important;
+        display: inline-flex !important; align-items: center !important; gap: 5px !important;
+        cursor: pointer; white-space: nowrap; flex-shrink: 0 !important;
+        transition: all .14s ease;
+    }
+    .om-adv-btn:hover { border-color: #b47b19 !important; background: rgba(212, 154, 42, 0.08) !important; }
+    [data-theme="dark"] .om-adv-btn {
+        background: #131e34 !important;
+        border-color: rgba(212, 154, 42, 0.28) !important;
+        color: #e2e8f0 !important;
+    }
+    .om-adv-btn.has-active,
+    .om-adv-btn.open {
+        border-color: #d49a2a !important;
+        background: rgba(212, 154, 42, 0.14) !important;
+        color: #9a6510 !important;
+    }
+    [data-theme="dark"] .om-adv-btn.has-active,
+    [data-theme="dark"] .om-adv-btn.open {
+        border-color: #d49a2a !important;
+        background: rgba(212, 154, 42, 0.18) !important;
+        color: #f4d38c !important;
     }
 
-    @media (min-width: 2050px) {
-        .page-header { flex-wrap: nowrap !important; }
-        .page-header .header-filters { flex: 0 1 auto !important; flex-wrap: nowrap !important; }
-        .page-header .header-filters .global-search-wrap { width: 210px !important; min-width: 210px !important; }
-        .page-header .header-filters input[type="date"] { width: 126px !important; min-width: 126px !important; }
-        .page-header .header-filters #pageSizeSelect { width: 88px !important; min-width: 88px !important; }
-        .page-header .header-filters #filter_cli { width: 116px !important; min-width: 116px !important; }
-        .page-header .header-filters #filter_paid,
-        .page-header .header-filters #filter_finished,
-        .page-header .header-filters #filter_has_ledger { width: 100px !important; min-width: 100px !important; }
-        .page-header .header-filters #filter_ledger_gap { width: 140px !important; min-width: 140px !important; }
+    /* 高级筛选展开抽屉（位于首行下方，纯色不透明） */
+    .om-adv-drawer {
+        order: 4 !important;
+        flex: 1 1 100% !important;
+        display: none;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.52rem 0.65rem;
+        border-radius: 9px;
+        background: #f8fafd;
+        border: 1px solid rgba(180, 123, 25, 0.28);
     }
-    @media (max-width: 2049px) {
-        .page-header { flex-wrap: wrap !important; }
-        .page-header h1 { order: 1; flex-shrink: 0 !important; }
-        .page-header > div[style*="margin-left:auto"] { order: 2; flex: 0 0 auto !important; }
-        .page-header .header-filters { order: 3; flex: 1 1 100% !important; flex-wrap: wrap !important; row-gap: 0.4rem !important; }
-        .page-header .header-filters > * { flex-shrink: 0 !important; }
-        .page-header .header-filters .global-search-wrap { width: 220px !important; min-width: 220px !important; }
-        .page-header .header-filters input[type="date"] { width: 130px !important; min-width: 130px !important; }
-        .page-header .header-filters #pageSizeSelect { width: 92px !important; min-width: 92px !important; }
-        .page-header .header-filters #filter_cli { width: 124px !important; min-width: 124px !important; }
-        .page-header .header-filters #filter_paid,
-        .page-header .header-filters #filter_finished,
-        .page-header .header-filters #filter_has_ledger { width: 106px !important; min-width: 106px !important; }
-        .page-header .header-filters #filter_ledger_gap { width: 148px !important; min-width: 148px !important; }
+    [data-theme="dark"] .om-adv-drawer {
+        background: #0f1829;
+        border-color: rgba(212, 154, 42, 0.28);
     }
-    .page-header .header-filters input[type="date"] { flex-shrink: 0 !important; }
-    .page-header > div[style*="margin-left:auto"] { flex-shrink: 0 !important; flex-wrap: nowrap !important; }
+    .om-adv-drawer.open { display: flex; }
+    .om-adv-date-group { display: inline-flex; align-items: center; gap: 5px; }
+    .om-adv-date-sep { font-size: 0.78rem; color: var(--text-muted); font-weight: 600; }
+    .om-adv-drawer input[type="date"] { width: 132px !important; min-width: 126px !important; padding: 0 7px !important; flex-shrink: 0 !important; }
+    .om-adv-drawer #filter_paid,
+    .om-adv-drawer #filter_finished,
+    .om-adv-drawer #filter_has_ledger { width: 106px !important; min-width: 102px !important; }
+    .om-adv-drawer #filter_ledger_gap { width: 148px !important; min-width: 136px !important; }
+    .om-adv-reset-btn {
+        height: 32px; padding: 0 11px; border-radius: 7px;
+        border: 1px solid rgba(180, 123, 25, 0.35);
+        background: var(--card-bg-solid, #ffffff); color: var(--text-muted);
+        font-size: 0.78rem; font-weight: 600; cursor: pointer;
+        white-space: nowrap;
+        transition: all .14s ease;
+    }
+    [data-theme="dark"] .om-adv-reset-btn {
+        background: #17243e;
+        border-color: rgba(212, 154, 42, 0.30);
+        color: #cbd5e1;
+    }
+    .om-adv-reset-btn:hover { border-color: #ef4444; color: #dc2626; background: rgba(239, 68, 68, 0.08); }
 
     /* ==================== 客户订单管理：蓝金主题（藏青蓝 #0f2447 + 黄铜金 #d49a2a） ==================== */
     .page-header h1 { color: #0f2447; }
@@ -903,24 +1059,68 @@
         </svg>
         客户订单管理
     </h1>
-    <!-- 筛选项整体靠左按顺序排列：搜索、时间、每页条数、客户、付款状态、完结、水单、差额 -->
+    <!-- 常驻高频筛选（紧跟标题左侧同排） + 高级筛选抽屉入口 -->
     <div class="header-filters">
         <input type="text" id="search_input" value="{{ search }}" placeholder="订单号/客户名/型号..." title="支持客户订单号、客户名称、报价型号/需求型号/采购型号模糊查询，自动去除首尾空格">
-        <input type="date" id="start_date" value="{{ start_date }}" onchange="applyFilter()">
-        <input type="date" id="end_date" value="{{ end_date }}" onchange="applyFilter()">
-        <select id="pageSizeSelect" style="width: 80px;">
-            <option value="20" {% if page_size == 20 %}selected{% endif %}>20条</option>
-            <option value="50" {% if page_size == 50 %}selected{% endif %}>50条</option>
-            <option value="100" {% if page_size == 100 %}selected{% endif %}>100条</option>
-            <option value="200" {% if page_size == 200 %}selected{% endif %}>200条</option>
-            <option value="500" {% if page_size == 500 %}selected{% endif %}>500条</option>
-        </select>
         <select id="filter_cli" onchange="applyFilter()">
             <option value="">全部客户</option>
             {% for c in cli_list %}
             <option value="{{ c.cli_id }}" {% if cli_id==c.cli_id %}selected{% endif %}>{{ c.cli_name }}</option>
             {% endfor %}
         </select>
+        <select id="pageSizeSelect">
+            <option value="20" {% if page_size == 20 %}selected{% endif %}>20条</option>
+            <option value="50" {% if page_size == 50 %}selected{% endif %}>50条</option>
+            <option value="100" {% if page_size == 100 %}selected{% endif %}>100条</option>
+            <option value="200" {% if page_size == 200 %}selected{% endif %}>200条</option>
+            <option value="500" {% if page_size == 500 %}selected{% endif %}>500条</option>
+        </select>
+        <button type="button" class="om-adv-btn" id="omAdvFilterToggleBtn" onclick="toggleOmAdvDrawer()" aria-expanded="false" title="展开/收起日期区间、付款/完结/水单/差额等高级筛选条件">
+            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+            <span>高级筛选</span>
+            <span id="omAdvBadge" class="adv-count-badge">0</span>
+            <span id="omAdvArrow" style="font-size:0.7rem;line-height:1;">▾</span>
+        </button>
+    </div>
+    <!-- 右侧精简操作组（行级操作在表格右键菜单） -->
+    <div class="om-actions-group">
+        <button class="btn btn-primary" onclick="toggleModal('addModal')" title="新增客户订单">
+            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/></svg>
+            新增
+        </button>
+        <button class="btn" onclick="openPiBatchModal()" title="批量导入 PI 文件自动转为客户订单">
+            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            PI转订单
+        </button>
+        <div class="om-io-wrap" id="omIoWrap">
+            <button type="button" class="om-io-trigger" id="omIoBtn" onclick="toggleOmIoMenu(event)" aria-expanded="false" title="批量导入、导入历史订单或一键导出">
+                <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+                <span>导入/导出</span>
+                <span style="font-size:0.7rem;line-height:1;">▾</span>
+            </button>
+            <div class="om-io-menu" id="omIoMenu">
+                <button type="button" class="om-io-item" onclick="closeOmIoMenu(); toggleModal('importModal')">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    批量导入
+                </button>
+                <a class="om-io-item" href="/order_manager/import" onclick="closeOmIoMenu()">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    导入历史订单
+                </a>
+                <a class="om-io-item" href="/api/order_manager/export_all" onclick="closeOmIoMenu()">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    一键导出
+                </a>
+            </div>
+        </div>
+    </div>
+    <!-- 高级筛选抽屉（默认收起，点击「高级筛选」展开） -->
+    <div class="om-adv-drawer" id="omAdvFilterDrawer">
+        <div class="om-adv-date-group">
+            <input type="date" id="start_date" value="{{ start_date }}" onchange="applyFilter()" title="开始日期">
+            <span class="om-adv-date-sep">~</span>
+            <input type="date" id="end_date" value="{{ end_date }}" onchange="applyFilter()" title="结束日期">
+        </div>
         <select id="filter_paid" onchange="applyFilter()">
             <option value="">付款状态</option>
             <option value="0" {% if is_paid=='0' %}selected{% endif %}>未付款</option>
@@ -940,29 +1140,7 @@
             <option value="" {% if ledger_gap=='' %}selected{% endif %}>差额状态</option>
             <option value="1" {% if ledger_gap=='1' %}selected{% endif %}>⚠ 仅报价流水差额异常</option>
         </select>
-    </div>
-    <!-- 顶部右侧全局操作按钮（行级操作已移至表格右键菜单） -->
-    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-left:auto;">
-        <button class="btn btn-primary" onclick="toggleModal('addModal')" style="padding: 0.42rem 0.78rem; font-size: 0.82rem; display:inline-flex; align-items:center; gap:4px;">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-            新增客户订单
-        </button>
-        <button class="btn" onclick="openPiBatchModal()" style="padding: 0.42rem 0.72rem; font-size: 0.82rem; display:inline-flex; align-items:center; gap:4px; border:1px solid rgba(14,165,233,0.35); background:rgba(14,165,233,0.08); color:#0284C7; font-weight:600;">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            批量PI转订单
-        </button>
-        <button class="btn" onclick="toggleModal('importModal')" style="padding: 0.42rem 0.72rem; font-size: 0.82rem; display:inline-flex; align-items:center; gap:4px; border:1px solid var(--border); background:var(--card-bg, #fff); color:var(--text-main);">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-            批量导入
-        </button>
-        <a class="btn" href="/order_manager/import" style="padding: 0.42rem 0.72rem; font-size: 0.82rem; display:inline-flex; align-items:center; gap:4px; border:1px solid var(--border); background:var(--card-bg, #fff); color:#D97706; text-decoration:none;">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-            导入历史订单
-        </a>
-        <a class="btn" href="/api/order_manager/export_all" style="padding: 0.42rem 0.72rem; font-size: 0.82rem; display:inline-flex; align-items:center; gap:4px; border:1px solid var(--border); background:var(--card-bg, #fff); color:#0EA5E9; text-decoration:none;">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-            一键导出
-        </a>
+        <button type="button" class="om-adv-reset-btn" onclick="resetOmAdvFilters()">重置</button>
     </div>
 </div>
 
@@ -1312,6 +1490,62 @@ function applyFilter() {
     window.location.href = url;
 }
 
+// 顶部「导入/导出」下拉菜单
+function toggleOmIoMenu(e) {
+    if (e) e.stopPropagation();
+    const menu = document.getElementById('omIoMenu');
+    const btn = document.getElementById('omIoBtn');
+    if (!menu) return;
+    const isOpen = menu.classList.toggle('open');
+    if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+}
+function closeOmIoMenu() {
+    const menu = document.getElementById('omIoMenu');
+    const btn = document.getElementById('omIoBtn');
+    if (menu) menu.classList.remove('open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+document.addEventListener('click', function(e) {
+    const wrap = document.getElementById('omIoWrap');
+    if (wrap && !wrap.contains(e.target)) closeOmIoMenu();
+});
+
+// 高级筛选抽屉开关 & 生效高亮（无数字角标）
+function toggleOmAdvDrawer() {
+    const drawer = document.getElementById('omAdvFilterDrawer');
+    const btn = document.getElementById('omAdvFilterToggleBtn');
+    const arrow = document.getElementById('omAdvArrow');
+    if (!drawer) return;
+    const isOpen = drawer.classList.toggle('open');
+    if (btn) {
+        btn.classList.toggle('open', isOpen);
+        btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+    if (arrow) arrow.textContent = isOpen ? '▴' : '▾';
+}
+function updateOmAdvFilterState() {
+    let cnt = 0;
+    const sd = (document.getElementById('start_date')?.value || '').trim();
+    const ed = (document.getElementById('end_date')?.value || '').trim();
+    if (sd || ed) cnt += 1;
+    ['filter_paid', 'filter_finished', 'filter_has_ledger', 'filter_ledger_gap'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && String(el.value || '').trim() !== '') cnt += 1;
+    });
+    const btn = document.getElementById('omAdvFilterToggleBtn');
+    const badge = document.getElementById('omAdvBadge');
+    if (badge) { badge.textContent = String(cnt); badge.classList.toggle('visible', cnt > 0); }
+    if (btn) btn.classList.toggle('has-active', cnt > 0);
+}
+function resetOmAdvFilters() {
+    ['start_date', 'end_date', 'filter_paid', 'filter_finished', 'filter_has_ledger', 'filter_ledger_gap'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+    });
+    applyFilter();
+}
+updateOmAdvFilterState();
+
 // 回车触发搜索
 document.getElementById('search_input').addEventListener('keypress', function(e) {
     if (e.key === 'Enter') {
@@ -1339,7 +1573,7 @@ document.addEventListener('click', function() {
     document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
 });
 
-// 模态框（与报价订单 modal-overlay 一致，全屏居中显示）
+// 模态框（与询价记录 modal-overlay 一致，全屏居中显示）
 function toggleModal(id) {
     const modal = document.getElementById(id);
     if (!modal) return;

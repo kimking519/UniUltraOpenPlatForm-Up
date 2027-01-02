@@ -4952,7 +4952,7 @@
                 <button type="button" class="detail-find-nav-btn" onclick="stepDetailFind(1)" title="下一个 (Enter)">▼</button>
                 <button type="button" class="detail-find-nav-btn" onclick="closeDetailFindBar()" title="关闭查找 (Esc)">✕</button>
             </div>
-            <!-- 邮件详情顶部「录入询价」展开隐藏框（与报价订单新增报价一致，提交在输入框右侧） -->
+            <!-- 邮件详情顶部「录入询价」展开隐藏框（与询价记录新增报价一致，提交在输入框右侧） -->
             <div class="mail-inquiry-box" id="mailInquiryBox">
                 <!-- 智能带入 (选填) + 右侧提交按钮 -->
                 <div class="mail-inq-smart-card">
@@ -9082,7 +9082,7 @@
         closeMailInqPreviewModal();
 
         if (msgEl) {
-            msgEl.textContent = `正在写入 ${list.length} 条报价订单...`;
+            msgEl.textContent = `正在写入 ${list.length} 条询价记录...`;
             msgEl.style.color = 'var(--primary, #6366F1)';
         }
 
@@ -9090,7 +9090,7 @@
         let failCount = 0;
         let todoCount = 0;
         const insertedItems = [];
-        // 倒序逐条插入，保证报价订单页按 created_at DESC 展示时顺序与输入一致
+        // 倒序逐条插入，保证询价记录页按 created_at DESC 展示时顺序与输入一致
         for (const item of [...list].reverse()) {
             const fd = new FormData();
             Object.entries(item.formData).forEach(([k, v]) => {
@@ -10737,7 +10737,7 @@
         let inquiryLines = Array.isArray(a.inquiry_lines)
             ? a.inquiry_lines.map(x => String(x || '').trim()).filter(Boolean)
             : [];
-        // 兜底：若模型将型号/品牌/数量写在了 key_info（如售后补货邮件），自动组装成标准提取行，避免「一键插入报价订单」模块缺失
+        // 兜底：若模型将型号/品牌/数量写在了 key_info（如售后补货邮件），自动组装成标准提取行，避免「一键插入询价记录」模块缺失
         if (!inquiryLines.length && Array.isArray(a.key_info) && a.key_info.length) {
             let kMpn = '', kBrand = '', kQty = '';
             a.key_info.forEach(item => {
@@ -10762,11 +10762,11 @@
         const inquiryBoxHtml = inquiryLines.length ? `
             <div style="margin-top:0.6rem;padding:0.55rem 0.7rem;background:var(--card-bg,#ffffff);border:1px solid rgba(16,185,129,0.35);border-radius:8px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.35rem;flex-wrap:wrap;">
-                    <strong style="color:#059669;">📋 型号提取 & 一键插入报价订单（共 ${inquiryLines.length} 项）</strong>
+                    <strong style="color:#059669;">📋 型号提取 & 一键插入询价记录（共 ${inquiryLines.length} 项）</strong>
                     <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
                         <button type="button" class="mail-copy-btn" onclick="copyAiInquiryLines()" style="color:#2563eb;border-color:rgba(37,99,235,0.35);">一键复制</button>
                         <button type="button" class="mail-copy-btn" onclick="fillAiInquiryLinesToBox(false)" style="color:#059669;border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.08);font-weight:600;">填入录入询价</button>
-                        <button type="button" class="mail-copy-btn" onclick="fillAiInquiryLinesToBox(true)" style="color:#ffffff;border-color:#4f46e5;background:#4f46e5;font-weight:600;padding:2px 9px;">一键插入报价订单</button>
+                        <button type="button" class="mail-copy-btn" onclick="fillAiInquiryLinesToBox(true)" style="color:#ffffff;border-color:#4f46e5;background:#4f46e5;font-weight:600;padding:2px 9px;">一键插入询价记录</button>
                     </div>
                 </div>
                 <pre style="margin:0;padding:0.4rem 0.55rem;background:var(--bg-main,#f8fafc);border:1px solid var(--border);border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:0.7975rem;line-height:1.55;white-space:pre-wrap;user-select:all;color:var(--text-main);">${escapeHtml(window._lastAiInquiryLinesText)}</pre>
@@ -10780,8 +10780,8 @@
             </div>
         ` : `
             <div style="margin-top:0.6rem;padding:0.45rem 0.7rem;background:var(--card-bg,#ffffff);border:1px dashed var(--border);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
-                <span style="font-size:0.78rem;color:var(--text-muted);">未自动识别出标准询价型号行，可直接展开手动录入报价订单</span>
-                <button type="button" class="mail-copy-btn" onclick="fillAiInquiryLinesToBox(false)" style="color:#4f46e5;border-color:rgba(79,70,229,0.4);background:rgba(79,70,229,0.08);font-weight:600;">+ 展开录入报价订单</button>
+                <span style="font-size:0.78rem;color:var(--text-muted);">未自动识别出标准询价型号行，可直接展开手动录入询价记录</span>
+                <button type="button" class="mail-copy-btn" onclick="fillAiInquiryLinesToBox(false)" style="color:#4f46e5;border-color:rgba(79,70,229,0.4);background:rgba(79,70,229,0.08);font-weight:600;">+ 展开录入询价记录</button>
             </div>
         `;
         card.style.display = 'block';

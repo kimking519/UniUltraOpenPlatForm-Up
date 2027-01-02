@@ -1234,10 +1234,10 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
             </div>
         </div>
 
-        <!-- 报价订单明细 -->
+        <!-- 询价记录明细 -->
         <div class="om-card">
             <div class="om-card-header">
-                <h3 class="om-card-title">报价订单明细 <span class="om-card-badge">{{ orders|length }}</span> <span style="font-size:11px;color:#64748B;font-weight:400;margin-left:6px;">双击总价格可改 · 左右滑动看全列 ↔</span></h3>
+                <h3 class="om-card-title">询价记录明细 <span class="om-card-badge">{{ orders|length }}</span> <span style="font-size:11px;color:#64748B;font-weight:400;margin-left:6px;">双击总价格可改 · 左右滑动看全列 ↔</span></h3>
                 <div style="display:flex; gap:8px;">
                     <button class="om-btn om-btn-outline om-btn-sm" onclick="batchToPurchase()" {% if not orders %}disabled{% endif %}>
                         <svg width="16" height="16" class="om-btn-icon-sm" viewBox="0 0 20 20" fill="currentColor"><path d="M3 3a1 1 0 000 2h11a1 1 0 100-2H3zM3 7a1 1 0 000 2h7a1 1 0 100-2H3zM3 11a1 1 0 100 2h4a1 1 0 100-2H3zM15 8a1 1 0 10-2 0v1h-1a1 1 0 100 2h1v1a1 1 0 102 0v-1h1a1 1 0 100-2h-1V8z"/></svg>
@@ -1284,19 +1284,19 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
                                 <td>{{ order.offer_date or '' }}</td>
                                 <td class="om-font-mono">
                                     <a href="/offer?search={{ order.offer_id | urlencode }}&is_transferred=&start_date=&end_date=&has_customer_order=" target="_blank" rel="noopener"
-                                       title="新窗口打开报价订单并搜索报价编号 {{ order.offer_id }}"
+                                       title="新窗口打开询价记录并搜索报价编号 {{ order.offer_id }}"
                                        style="color:#2563eb;font-weight:600;text-decoration:none;border-bottom:1px dashed #60a5fa;">{{ order.offer_id }} ↗</a>
                                 </td>
                                 <td class="om-font-mono">
                                     {% if order.quote_id %}
                                     <a href="/offer?search={{ order.quote_id | urlencode }}&is_transferred=&start_date=&end_date=&has_customer_order=" target="_blank" rel="noopener"
-                                       title="新窗口打开报价订单并搜索需求编号 {{ order.quote_id }}"
+                                       title="新窗口打开询价记录并搜索需求编号 {{ order.quote_id }}"
                                        style="color:#2563eb;text-decoration:none;border-bottom:1px dashed #60a5fa;">{{ order.quote_id }} ↗</a>
                                     {% else %}-{% endif %}
                                 </td>
                                 <td>{{ order.cli_name or '-' }}</td>
-                                <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="自动从报价订单带入的专属简称">{% if order.cli_contact_is_key == 1 or order.cli_contact_is_key == '1' %}<span style="color:#d97706;font-weight:700;margin-right:3px;" title="重点联系人">★</span>{% endif %}{{ order.cli_contact_short or '-' }}</td>
-                                <td class="om-font-mono" style="max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;" title="{{ order.cli_contact_email or '自动从报价订单带入的客户邮件' }}">{{ order.cli_contact_email or '-' }}</td>
+                                <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="自动从询价记录带入的专属简称">{% if order.cli_contact_is_key == 1 or order.cli_contact_is_key == '1' %}<span style="color:#d97706;font-weight:700;margin-right:3px;" title="重点联系人">★</span>{% endif %}{{ order.cli_contact_short or '-' }}</td>
+                                <td class="om-font-mono" style="max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;" title="{{ order.cli_contact_email or '自动从询价记录带入的客户邮件' }}">{{ order.cli_contact_email or '-' }}</td>
                                 <td ondblclick="makeEditableSelect(this, '{{ order.offer_id }}', 'vendor_id', '{{ order.vendor_id or '' }}')">
                                     <span>{{ order.vendor_name or '-' }}</span>
                                 </td>
@@ -1346,8 +1346,8 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
                             {% if not orders %}
                             <tr>
                                 <td colspan="22" class="om-empty-state om-empty-state-sm">
-                                    <p>暂无关联的报价订单</p>
-                                    <button class="om-btn om-btn-primary om-btn-sm" onclick="showAddOrderModal()">添加报价订单</button>
+                                    <p>暂无关联的询价记录</p>
+                                    <button class="om-btn om-btn-primary om-btn-sm" onclick="showAddOrderModal()">添加询价记录</button>
                                 </td>
                             </tr>
                             {% endif %}
@@ -1372,11 +1372,11 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
 </div>
 </div>
 
-<!-- 添加报价订单模态框 -->
+<!-- 添加询价记录模态框 -->
 <div id="addOrderModal" class="om-modal" style="display: none;">
     <div class="om-modal-content om-modal-lg">
         <div class="om-modal-header">
-            <h2 class="om-modal-title">添加报价订单</h2>
+            <h2 class="om-modal-title">添加询价记录</h2>
             <button class="om-modal-close" onclick="closeAddOrderModal()">&times;</button>
         </div>
         <div class="om-modal-body">
@@ -1460,7 +1460,7 @@ html[data-theme="dark"] .om-ret-sub-title { color: #cbd5e1; }
                         {% endfor %}
                         {% if not unpurchased_orders %}
                         <tr>
-                            <td colspan="7" style="text-align: center; padding: 20px; color: var(--om-gray-500);">暂无可转采购的报价订单</td>
+                            <td colspan="7" style="text-align: center; padding: 20px; color: var(--om-gray-500);">暂无可转采购的询价记录</td>
                         </tr>
                         {% endif %}
                     </tbody>
@@ -1976,7 +1976,7 @@ function filterOrders() {
 
 async function addSelectedOrders() {
     const checkboxes = document.querySelectorAll('.order-checkbox:checked');
-    if (checkboxes.length === 0) { alert('请选择要添加的报价订单'); return; }
+    if (checkboxes.length === 0) { alert('请选择要添加的询价记录'); return; }
     for (const cb of checkboxes) {
         const formData = new FormData();
         formData.append('manager_id', managerId);
@@ -1989,7 +1989,7 @@ async function addSelectedOrders() {
 }
 
 async function removeOrder(offerId) {
-    if (!confirm('确定要从客户订单中移除此报价订单吗？')) return;
+    if (!confirm('确定要从客户订单中移除此询价记录吗？')) return;
     const formData = new FormData();
     formData.append('manager_id', managerId);
     formData.append('offer_id', offerId);
@@ -2048,7 +2048,7 @@ async function confirmBatchToPurchase() {
 
     const offerIds = Array.from(checkboxes).map(cb => cb.value);
 
-    if (!confirm(`确定要将选中的 ${offerIds.length} 条报价订单转采购吗？`)) return;
+    if (!confirm(`确定要将选中的 ${offerIds.length} 条询价记录转采购吗？`)) return;
 
     try {
         const response = await fetch('/api/order_manager/batch_to_purchase', {

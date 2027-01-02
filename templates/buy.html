@@ -718,55 +718,164 @@
     #buyTable th:nth-child(16), #buyTable td:nth-child(16) { width: 230px !important; min-width: 230px !important; }
     #buyTable .buy-vendor-select, #buyTable .vss-field-trigger { width: 100% !important; min-width: 0 !important; }
 
-    /* 与银行流水管理统一的筛选与按钮尺寸（控件 32px/12.8px/8px，右侧按钮 40px/13.6px/8px） */
-    .page-header { align-items: center !important; row-gap: 0.5rem !important; column-gap: 0.6rem !important; }
-    .page-header .header-filters { overflow: visible !important; scrollbar-width: none !important; align-items: center !important; gap: 0.4rem !important; }
+    /* ===== 采购管理单行指挥台（与询价记录/客户订单/银行流水统一） ===== */
+    .page-header {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        row-gap: 0.45rem !important;
+        column-gap: 0.5rem !important;
+        padding: 0.48rem 0.72rem !important;
+    }
+    .page-header h1 {
+        order: 1 !important;
+        flex-shrink: 0 !important;
+        font-size: 1.18rem !important;
+        margin: 0 0.15rem 0 0 !important;
+    }
+    .page-header h1 svg { width: 22px !important; height: 22px !important; }
+    /* 常驻高频筛选紧跟标题左侧同排 */
+    .page-header .header-filters {
+        order: 2 !important;
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 0.36rem !important;
+        overflow: visible !important;
+        scrollbar-width: none !important;
+        padding-top: 0 !important;
+        margin-top: 0 !important;
+        border-top: none !important;
+    }
+    /* 右侧精简操作组 */
+    .buy-actions-group {
+        order: 3 !important;
+        flex: 0 0 auto !important;
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        gap: 6px !important;
+        margin-left: auto !important;
+    }
+    .buy-actions-group .btn {
+        height: 32px !important; min-height: 32px !important; box-sizing: border-box !important;
+        display: inline-flex !important; align-items: center !important; justify-content: center !important;
+        gap: 4px !important;
+        font-size: 0.8rem !important; font-weight: 600 !important; line-height: normal !important;
+        padding: 0 11px !important; border-radius: 7px !important; white-space: nowrap !important;
+    }
+    .buy-actions-group .btn svg { width: 13px !important; height: 13px !important; flex-shrink: 0; }
+
+    /* 筛选组与高级筛选抽屉统一控件尺寸 */
     .page-header .header-filters input,
     .page-header .header-filters select,
-    .page-header .header-filters .vss-trigger {
+    .buy-adv-drawer input,
+    .buy-adv-drawer select,
+    .buy-adv-drawer .vss-trigger {
         height: 32px !important; min-height: 32px !important;
-        font-size: 0.8rem !important; line-height: normal !important;
-        border-radius: 8px !important; box-sizing: border-box !important;
+        font-size: 0.79rem !important; line-height: normal !important;
+        border-radius: 7px !important; box-sizing: border-box !important;
+        background-color: #ffffff !important;
+        color: #0f2447 !important;
+        border: 1px solid rgba(180, 123, 25, 0.30) !important;
     }
-    .page-header .header-filters input { padding: 0.4rem 0.6rem !important; }
-    .page-header .header-filters .global-search-wrap { height: 32px !important; }
-    .page-header .header-filters .global-search-wrap input#search_input { padding-left: 0.6rem !important; padding-right: 28px !important; height: 32px !important; }
-    .page-header .header-filters select { padding-left: 0.5rem !important; padding-right: 1.4rem !important; }
-    .page-header .header-filters .vss-trigger { padding: 4px 10px !important; display: flex !important; align-items: center !important; justify-content: space-between !important; }
-    .page-header .header-filters .vendor-search-select { width: 150px !important; min-width: 150px !important; flex-shrink: 0 !important; }
-    .page-header .header-filters .page-size-control { font-size: 0.8rem !important; height: 32px !important; display: inline-flex !important; align-items: center !important; gap: 4px !important; flex-shrink: 0 !important; }
-    .page-header > div[style*="margin-left:auto"] { display: flex !important; align-items: center !important; flex-wrap: nowrap !important; gap: 8px !important; margin-left: auto !important; }
-    .page-header > div[style*="margin-left:auto"] .btn {
-        height: 40px !important; min-height: 40px !important; box-sizing: border-box !important;
-        display: inline-flex !important; align-items: center !important; justify-content: center !important;
-        font-size: 0.85rem !important; line-height: normal !important;
-        padding: 0 14px !important; border-radius: 8px !important; white-space: nowrap !important;
+    [data-theme="dark"] .page-header .header-filters input,
+    [data-theme="dark"] .page-header .header-filters select,
+    [data-theme="dark"] .buy-adv-drawer input,
+    [data-theme="dark"] .buy-adv-drawer select,
+    [data-theme="dark"] .buy-adv-drawer .vss-trigger {
+        background-color: #131e34 !important;
+        color: #f1f5f9 !important;
+        border-color: rgba(212, 154, 42, 0.28) !important;
     }
-    @media (min-width: 1560px) {
-        .page-header { flex-wrap: nowrap !important; }
-        .page-header .header-filters { flex: 0 0 auto !important; flex-wrap: nowrap !important; }
-        .page-header .header-filters .global-search-wrap { width: 220px !important; min-width: 220px !important; max-width: 220px !important; }
-        .page-header .header-filters #filter_cli { width: 122px !important; min-width: 122px !important; }
-        .page-header .header-filters #filter_shipped { width: 106px !important; min-width: 106px !important; }
-        .page-header .header-filters input[type="date"] { width: 126px !important; min-width: 126px !important; }
-        .page-header .header-filters #page_size { width: 66px !important; min-width: 66px !important; }
+    .page-header .header-filters .global-search-wrap {
+        height: 32px !important;
+        width: 225px !important; min-width: 170px !important; max-width: 255px !important;
+        flex: 0 1 225px !important;
     }
-    @media (max-width: 1559px) {
-        .page-header { flex-wrap: wrap !important; }
-        .page-header h1 { order: 1; flex-shrink: 0 !important; }
-        .page-header > div[style*="margin-left:auto"] { order: 2; flex: 0 0 auto !important; }
-        .page-header .header-filters { order: 3; flex: 1 1 100% !important; flex-wrap: wrap !important; row-gap: 0.4rem !important; }
-        .page-header .header-filters > * { flex-shrink: 0 !important; }
-        .page-header .header-filters .global-search-wrap { width: 230px !important; min-width: 230px !important; max-width: 230px !important; }
-        .page-header .header-filters #filter_cli { width: 128px !important; min-width: 128px !important; }
-        .page-header .header-filters #filter_shipped { width: 110px !important; min-width: 110px !important; }
-        .page-header .header-filters input[type="date"] { width: 130px !important; min-width: 130px !important; }
-        .page-header .header-filters #page_size { width: 68px !important; min-width: 68px !important; }
+    .page-header .header-filters .global-search-wrap input#search_input {
+        padding-left: 0.55rem !important; padding-right: 26px !important;
+        height: 32px !important; width: 100% !important;
+    }
+    .page-header .header-filters select,
+    .buy-adv-drawer select { padding: 0.32rem 1.45rem 0.32rem 0.48rem !important; }
+    .page-header .header-filters #filter_cli { width: 132px !important; min-width: 118px !important; }
+    .page-header .header-filters #page_size { width: 92px !important; min-width: 88px !important; }
+
+    /* 高级筛选切换按钮（无数字角标，有生效条件或展开时亮金色） */
+    .buy-adv-btn {
+        height: 32px !important; min-height: 32px !important;
+        padding: 0 11px !important; border-radius: 7px !important;
+        border: 1px solid rgba(180, 123, 25, 0.30) !important;
+        background: #ffffff !important;
+        color: #0f2447 !important;
+        font-size: 0.8rem !important; font-weight: 600 !important;
+        display: inline-flex !important; align-items: center !important; gap: 5px !important;
+        cursor: pointer; white-space: nowrap; flex-shrink: 0 !important;
+        transition: all .14s ease;
+    }
+    .buy-adv-btn:hover { border-color: #b47b19 !important; background: rgba(212, 154, 42, 0.08) !important; }
+    [data-theme="dark"] .buy-adv-btn {
+        background: #131e34 !important;
+        border-color: rgba(212, 154, 42, 0.28) !important;
+        color: #e2e8f0 !important;
+    }
+    .buy-adv-btn.has-active,
+    .buy-adv-btn.open {
+        border-color: #d49a2a !important;
+        background: rgba(212, 154, 42, 0.14) !important;
+        color: #9a6510 !important;
+    }
+    [data-theme="dark"] .buy-adv-btn.has-active,
+    [data-theme="dark"] .buy-adv-btn.open {
+        border-color: #d49a2a !important;
+        background: rgba(212, 154, 42, 0.18) !important;
+        color: #f4d38c !important;
     }
 
-    /* 隐藏筛选栏横向滚动细条与供应商标签左对齐 */
+    /* 高级筛选展开抽屉（位于首行下方，纯色不透明） */
+    .buy-adv-drawer {
+        order: 4 !important;
+        flex: 1 1 100% !important;
+        display: none;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.52rem 0.65rem;
+        border-radius: 9px;
+        background: #f8fafd;
+        border: 1px solid rgba(180, 123, 25, 0.28);
+    }
+    [data-theme="dark"] .buy-adv-drawer {
+        background: #0f1829;
+        border-color: rgba(212, 154, 42, 0.28);
+    }
+    .buy-adv-drawer.open { display: flex; }
+    .buy-adv-drawer .vendor-search-select { width: 172px !important; min-width: 155px !important; flex-shrink: 0 !important; }
+    .buy-adv-drawer .vss-trigger { width: 100% !important; padding: 4px 10px !important; display: flex !important; align-items: center !important; justify-content: space-between !important; }
+    .buy-adv-drawer .vss-trigger .vss-label { display: block !important; text-align: left !important; padding-left: 0 !important; margin-left: 0 !important; flex: 1 1 auto !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
+    .buy-adv-drawer #filter_shipped { width: 108px !important; min-width: 102px !important; }
+    .buy-adv-date-group { display: inline-flex; align-items: center; gap: 5px; }
+    .buy-adv-date-sep { font-size: 0.78rem; color: var(--text-muted); font-weight: 600; }
+    .buy-adv-drawer input[type="date"] { width: 132px !important; min-width: 126px !important; padding: 0 7px !important; flex-shrink: 0 !important; }
+    .buy-adv-reset-btn {
+        height: 32px; padding: 0 11px; border-radius: 7px;
+        border: 1px solid rgba(180, 123, 25, 0.35);
+        background: #ffffff; color: #64748b;
+        font-size: 0.78rem; font-weight: 600; cursor: pointer;
+        white-space: nowrap; transition: all .14s ease;
+    }
+    [data-theme="dark"] .buy-adv-reset-btn {
+        background: #17243e;
+        border-color: rgba(212, 154, 42, 0.30);
+        color: #cbd5e1;
+    }
+    .buy-adv-reset-btn:hover { border-color: #ef4444; color: #dc2626; background: rgba(239, 68, 68, 0.08); }
+
+    /* 隐藏筛选栏横向滚动细条 */
     .page-header .header-filters::-webkit-scrollbar, .page-header form.header-search::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
-    .page-header .header-filters .vss-trigger .vss-label { display: block !important; text-align: left !important; padding-left: 0 !important; margin-left: 0 !important; flex: 1 1 auto !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
 </style>
 
 
@@ -777,16 +886,9 @@
         </svg>
         采购管理
     </h1>
-    <!-- 筛选项整体靠左显示（搜索 → 供应商 → 客户 → 状态 → 日期 → 每页条数） -->
+    <!-- 常驻高频筛选（紧跟标题左侧同排） + 高级筛选抽屉入口 -->
     <div class="header-filters">
         <input type="text" id="search_input" value="{{ search }}" placeholder="采购单/客户订单号/型号/供应商..." title="支持按采购编号、对应客户订单号、型号、供应商模糊搜索，回车执行" onkeydown="if(event.key==='Enter')applyFilter()">
-        <div class="vendor-search-select" id="vendorSearchSelect">
-            <div class="vss-trigger" id="vssTrigger" tabindex="0" title="点击搜索供应商（支持中文、拼音全拼、拼音首字母模糊匹配）">
-                <span class="vss-label" id="vssLabel">全部供应商</span>
-                <svg class="vss-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
-            </div>
-        </div>
-        <input type="hidden" id="filter_vendor" value="{{ filter_vendor_id or '' }}">
         <select id="filter_cli" onchange="applyFilter()">
             <option value="">全部客户</option>
             {% for c in cli_list %}
@@ -794,35 +896,51 @@
             {% endfor %}
         </select>
         <input type="hidden" id="filter_order" value="{{ order_id or '' }}">
+        <select id="page_size" onchange="changePageSize(this.value)" title="每页显示条数">
+            <option value="20" {% if page_size == 20 %}selected{% endif %}>20条/页</option>
+            <option value="50" {% if page_size == 50 %}selected{% endif %}>50条/页</option>
+            <option value="100" {% if page_size == 100 %}selected{% endif %}>100条/页</option>
+            <option value="500" {% if page_size == 500 %}selected{% endif %}>500条/页</option>
+            <option value="1000" {% if page_size == 1000 %}selected{% endif %}>1000条/页</option>
+        </select>
+        <button type="button" class="buy-adv-btn" id="buyAdvFilterToggleBtn" onclick="toggleBuyAdvDrawer()" aria-expanded="false" title="展开/收起供应商、发货状态、订单日期等高级筛选">
+            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+            <span>高级筛选</span>
+            <span id="buyAdvBadge" class="adv-count-badge">0</span>
+            <span id="buyAdvArrow" style="font-size:0.7rem;line-height:1;">▾</span>
+        </button>
+    </div>
+    <!-- 右侧精简操作组（行级操作在表格右键菜单） -->
+    <div class="buy-actions-group">
+        <button class="btn btn-primary" onclick="showAddModal()" title="新增采购记录">
+            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/></svg>
+            新增
+        </button>
+        <button class="btn" onclick="showImportModal()" title="批量导入采购记录">
+            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            批量导入
+        </button>
+    </div>
+    <!-- 高级筛选抽屉（默认收起，点击「高级筛选」展开） -->
+    <div class="buy-adv-drawer" id="buyAdvFilterDrawer">
+        <div class="vendor-search-select" id="vendorSearchSelect">
+            <div class="vss-trigger" id="vssTrigger" tabindex="0" title="点击搜索供应商（支持中文、拼音全拼、拼音首字母模糊匹配）">
+                <span class="vss-label" id="vssLabel">全部供应商</span>
+                <svg class="vss-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+            </div>
+        </div>
+        <input type="hidden" id="filter_vendor" value="{{ filter_vendor_id or '' }}">
         <select id="filter_shipped" onchange="applyFilter()">
             <option value="">全部状态</option>
             <option value="0" {% if is_shipped=='0' %}selected{% endif %}>未发货</option>
             <option value="1" {% if is_shipped=='1' %}selected{% endif %}>已发货</option>
         </select>
-        <input type="date" id="start_date" value="{{ start_date }}" title="按订单日期筛选（开始日期）">
-        <input type="date" id="end_date" value="{{ end_date }}" title="按订单日期筛选（结束日期）">
-        <div class="page-size-control" style="display: flex; flex-direction: row; align-items: center; gap: 0.25rem; flex-shrink: 0;">
-            <span style="white-space: nowrap;">每页</span>
-            <select id="page_size" onchange="changePageSize(this.value)" style="width: 60px;">
-                <option value="20" {% if page_size == 20 %}selected{% endif %}>20</option>
-                <option value="50" {% if page_size == 50 %}selected{% endif %}>50</option>
-                <option value="100" {% if page_size == 100 %}selected{% endif %}>100</option>
-                <option value="500" {% if page_size == 500 %}selected{% endif %}>500</option>
-                <option value="1000" {% if page_size == 1000 %}selected{% endif %}>1000</option>
-            </select>
-            <span style="white-space: nowrap;">条</span>
+        <div class="buy-adv-date-group">
+            <input type="date" id="start_date" value="{{ start_date }}" onchange="applyFilter()" title="按订单日期筛选（开始日期）">
+            <span class="buy-adv-date-sep">~</span>
+            <input type="date" id="end_date" value="{{ end_date }}" onchange="applyFilter()" title="按订单日期筛选（结束日期）">
         </div>
-    </div>
-    <!-- 顶部右侧全局操作按钮（行级操作已移至表格右键菜单） -->
-    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-left:auto;">
-        <button class="btn btn-primary" onclick="showAddModal()" style="padding: 0.42rem 0.78rem; font-size: 0.82rem; display:inline-flex; align-items:center; gap:4px;">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-            新增采购记录
-        </button>
-        <button class="btn" onclick="showImportModal()" style="padding: 0.42rem 0.72rem; font-size: 0.82rem; display:inline-flex; align-items:center; gap:4px; border:1px solid var(--border); background:var(--card-bg, #fff); color:var(--text-main);">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-            批量导入
-        </button>
+        <button type="button" class="buy-adv-reset-btn" onclick="resetBuyAdvFilters()">重置</button>
     </div>
 </div>
 
@@ -1492,6 +1610,37 @@
             });
         }
     })();
+
+    function toggleBuyAdvDrawer() {
+        const drawer = document.getElementById('buyAdvFilterDrawer');
+        const btn = document.getElementById('buyAdvFilterToggleBtn');
+        const arrow = document.getElementById('buyAdvArrow');
+        if (!drawer) return;
+        const isOpen = drawer.classList.toggle('open');
+        if (btn) {
+            btn.classList.toggle('open', isOpen);
+            btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        }
+        if (arrow) arrow.textContent = isOpen ? '▴' : '▾';
+    }
+    function updateBuyAdvFilterState() {
+        let cnt = 0;
+        if ((document.getElementById('filter_vendor')?.value || '').trim()) cnt += 1;
+        if ((document.getElementById('filter_shipped')?.value || '').trim()) cnt += 1;
+        if ((document.getElementById('start_date')?.value || '').trim() || (document.getElementById('end_date')?.value || '').trim()) cnt += 1;
+        const btn = document.getElementById('buyAdvFilterToggleBtn');
+        const badge = document.getElementById('buyAdvBadge');
+        if (badge) { badge.textContent = String(cnt); badge.classList.toggle('visible', cnt > 0); }
+        if (btn) btn.classList.toggle('has-active', cnt > 0);
+    }
+    function resetBuyAdvFilters() {
+        ['filter_vendor', 'filter_shipped', 'start_date', 'end_date'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        applyFilter();
+    }
+    updateBuyAdvFilterState();
 
     function applyFilter() {
         const cli = document.getElementById('filter_cli').value;

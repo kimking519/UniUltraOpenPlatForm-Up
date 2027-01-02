@@ -178,21 +178,23 @@
     [data-theme="dark"] .cc-kpi-card.kpi-navy .cc-kpi-icon { background: rgba(59, 130, 246, 0.14); border-color: rgba(59, 130, 246, 0.3); }
     .cc-kpi-card.kpi-jade .cc-kpi-icon { background: var(--cc-jade-bg); color: var(--cc-jade); border-color: var(--cc-jade-bd); }
 
-    /* ===== 第2行：筛选控件 + 操作按钮 合并单行 ===== */
+    /* ===== 第2行：单行筛选指挥台（常驻高频筛选靠左 + 右侧精简操作组；高级筛选抽屉展开在下方） ===== */
     .cc-filters {
-        display: flex; gap: 0.24rem; flex-wrap: nowrap; align-items: center;
-        overflow-x: auto; scrollbar-width: none;
-        padding: 0.38rem 0.5rem; margin-bottom: 0.55rem;
+        position: relative; z-index: 60;
+        display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center;
+        overflow: visible;
+        padding: 0.46rem 0.65rem; margin-bottom: 0.55rem;
         background: var(--cc-surface); border: 1px solid var(--cc-border);
         border-radius: 10px; box-shadow: var(--cc-shadow-sm);
-        animation: ccFadeUp 0.28s ease-out 0.06s both;
     }
-    .cc-filters::-webkit-scrollbar { display: none; }
+    .cc-filters-main {
+        display: flex; align-items: center; gap: 0.36rem; flex: 1 1 auto; min-width: 0; flex-wrap: wrap;
+    }
     .cc-search-wrap {
         position: relative; display: inline-flex; align-items: center; flex: 0 0 auto;
     }
     .cc-search-icon {
-        position: absolute; left: 7px; width: 13px; height: 13px; color: var(--text-muted); pointer-events: none;
+        position: absolute; left: 8px; width: 13px; height: 13px; color: var(--text-muted); pointer-events: none; z-index: 2;
     }
     .cc-search-clear {
         position: absolute; right: 4px; width: 16px; height: 16px; border-radius: 50%;
@@ -202,52 +204,157 @@
     .cc-search-clear:hover { background: var(--cc-border); color: var(--text-main); }
     .cc-search-wrap.has-val .cc-search-clear { display: inline-flex; }
 
-    .cc-filters input, .cc-filters select {
-        height: 30px; width: auto !important; flex: 0 0 auto;
-        padding: 0 0.36rem; font-size: 0.76rem; box-sizing: border-box;
-        border: 1px solid var(--cc-border); border-radius: 6px;
+    .cc-filters input, .cc-filters select,
+    .cc-adv-drawer select {
+        height: 32px; width: auto !important; flex: 0 0 auto;
+        padding: 0 0.5rem; font-size: 0.79rem; box-sizing: border-box;
+        border: 1px solid var(--cc-border); border-radius: 7px;
         background: var(--cc-surface-2); color: var(--text-main);
         transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
     }
-    .cc-filters input:focus, .cc-filters select:focus {
+    .cc-filters input:focus, .cc-filters select:focus,
+    .cc-adv-drawer select:focus {
         outline: none; border-color: var(--cc-ink);
         box-shadow: 0 0 0 2.5px rgba(15, 36, 71, 0.12);
         background: var(--cc-surface);
     }
-    [data-theme="dark"] .cc-filters input:focus, [data-theme="dark"] .cc-filters select:focus {
+    [data-theme="dark"] .cc-filters input:focus, [data-theme="dark"] .cc-filters select:focus,
+    [data-theme="dark"] .cc-adv-drawer select:focus {
         box-shadow: 0 0 0 2.5px rgba(59, 130, 246, 0.22);
     }
-    .cc-filters select.is-active, .cc-filters input.is-active {
+    .cc-filters select.is-active, .cc-filters input.is-active,
+    .cc-adv-drawer select.is-active {
         border-color: var(--cc-jade); background: var(--cc-jade-bg); color: var(--text-main); font-weight: 600;
     }
-    .cc-filters select { padding-right: 1.1rem; padding-left: 0.32rem; font-size: 0.76rem; }
-    .cc-filters input[type="text"] { width: 122px !important; padding-left: 22px; padding-right: 16px; font-size: 0.76rem; }
-    .cc-filters #fltCli { width: 82px !important; max-width: 96px; }
-    .cc-filters #fltRegion { width: 72px !important; max-width: 86px; }
-    .cc-filters #fltCredit { width: 68px !important; max-width: 80px; }
-    .cc-filters .cc-btn { flex: 0 0 auto; height: 30px; padding: 0 7px; font-size: 0.76rem; gap: 3px; }
-    .cc-filters .cc-btn svg { width: 13px; height: 13px; }
+    .cc-filters select, .cc-adv-drawer select { padding-right: 1.45rem; padding-left: 0.48rem; }
+    .cc-filters #fltCli { width: 152px !important; min-width: 132px; }
+    .cc-filters #fltPageSize { width: 86px !important; min-width: 82px; }
 
-    /* 修复全局清空按钮包装器与页面 122px 定宽冲突导致搜索框只显示一半的问题 */
-    .cc-filters .cc-search-wrap { width: 240px !important; flex: 0 0 240px !important; position: relative; }
+    /* 修复全局清空按钮包装器宽度 */
+    .cc-filters .cc-search-wrap { width: 225px !important; flex: 0 0 225px !important; position: relative; }
     .cc-filters .cc-search-wrap .global-search-wrap {
-        width: 240px !important; min-width: 240px !important; max-width: 240px !important;
-        display: flex !important; flex: 1 1 240px !important;
+        width: 225px !important; min-width: 180px !important; max-width: 245px !important;
+        display: flex !important; flex: 1 1 225px !important; height: 32px !important;
     }
     .cc-filters .cc-search-wrap input#fltSearch,
     .cc-filters .global-search-wrap > input#fltSearch {
-        width: 100% !important; min-width: 0 !important; max-width: none !important;
-        box-sizing: border-box !important; padding-left: 28px !important; padding-right: 30px !important;
+        width: 100% !important; min-width: 0 !important; max-width: none !important; height: 32px !important;
+        box-sizing: border-box !important; padding-left: 26px !important; padding-right: 26px !important;
     }
     .cc-filters .cc-search-wrap > .cc-search-clear { display: none !important; }
-    .cc-filters .cc-search-icon { left: 8px; z-index: 2; }
-    .cc-filters .cc-seg-group { padding: 1px; gap: 1px; }
-    .cc-filters .cc-seg-group .cc-btn { height: 26px; padding: 0 6px; font-size: 0.76rem; }
-    .cc-actions {
-        display: inline-flex; gap: 0.24rem; flex-wrap: nowrap; align-items: center;
-        margin-left: auto; flex: 0 0 auto; padding-left: 0.3rem;
-        border-left: 1px solid var(--cc-border);
+
+    /* 高级筛选按钮（无数字角标，有生效条件或展开时亮金色） */
+    .cc-adv-btn {
+        height: 32px; padding: 0 11px; border-radius: 7px;
+        border: 1px solid var(--cc-border); background: var(--cc-surface-2); color: var(--text-main);
+        font-size: 0.8rem; font-weight: 600;
+        display: inline-flex; align-items: center; gap: 5px;
+        cursor: pointer; white-space: nowrap; flex-shrink: 0;
+        transition: all .14s ease;
     }
+    .cc-adv-btn:hover { border-color: var(--cc-border-strong); background: var(--cc-surface); }
+    .cc-adv-btn.has-active, .cc-adv-btn.open {
+        border-color: var(--cc-brass-bd);
+        background: var(--cc-brass-bg);
+        color: var(--cc-brass);
+    }
+
+    /* 右侧精简操作组 */
+    .cc-actions {
+        display: inline-flex; gap: 6px; flex-wrap: nowrap; align-items: center;
+        margin-left: auto; flex: 0 0 auto; padding-left: 0; border-left: none;
+    }
+    .cc-actions .cc-btn,
+    .cc-actions .cc-io-trigger {
+        height: 32px; padding: 0 11px; border-radius: 7px; font-size: 0.8rem; font-weight: 600;
+        display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+        white-space: nowrap; box-sizing: border-box;
+    }
+    .cc-actions .cc-btn svg,
+    .cc-actions .cc-io-trigger svg { width: 13px; height: 13px; flex-shrink: 0; }
+    .cc-actions .cc-btn.primary {
+        background: linear-gradient(135deg, #0f2447, #1d3c73);
+        color: #f4d38c;
+        border: 1px solid #d49a2a;
+        box-shadow: 0 3px 10px rgba(15, 36, 71, 0.18);
+    }
+    .cc-actions .cc-btn.primary:hover {
+        background: linear-gradient(135deg, #173564, #285096);
+        color: #f4d38c;
+    }
+    .cc-actions .cc-btn.ai-trigger {
+        background: var(--cc-jade-bg); border: 1px solid var(--cc-jade-bd); color: var(--cc-jade);
+    }
+    .cc-actions .cc-btn.ai-trigger:hover { filter: brightness(0.95); }
+
+    /* 工具/导出 纯色不透明下拉菜单 */
+    .cc-io-wrap { position: relative; display: inline-flex; }
+    .cc-io-trigger {
+        border: 1px solid var(--cc-border);
+        background: var(--cc-surface);
+        color: var(--text-main);
+        cursor: pointer;
+        box-shadow: var(--cc-shadow-sm);
+        transition: border-color .14s ease, background-color .14s ease;
+    }
+    .cc-io-trigger:hover { border-color: var(--cc-border-strong); background: var(--cc-surface-2); }
+    .cc-io-menu {
+        display: none;
+        position: absolute; top: calc(100% + 5px); right: 0; z-index: 1200;
+        min-width: 146px; padding: 5px;
+        background: var(--cc-surface);
+        border: 1px solid rgba(180, 123, 25, 0.40);
+        border-top: 2px solid #d49a2a;
+        border-radius: 10px;
+        box-shadow: 0 12px 28px -6px rgba(15, 36, 71, 0.22);
+    }
+    [data-theme="dark"] .cc-io-menu {
+        background: #111a2c;
+        border-color: rgba(212, 154, 42, 0.38);
+        border-top: 2px solid #d49a2a;
+        box-shadow: 0 14px 32px -6px rgba(0, 0, 0, 0.65);
+    }
+    .cc-io-menu.open { display: flex; flex-direction: column; gap: 2px; }
+    .cc-io-item {
+        display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box;
+        padding: 7px 10px; border: none; border-radius: 7px;
+        background: transparent; color: var(--text-main);
+        font-size: 0.82rem; font-weight: 500; text-align: left; text-decoration: none;
+        cursor: pointer; white-space: nowrap; transition: background-color .12s ease, color .12s ease;
+    }
+    [data-theme="dark"] .cc-io-item { color: #e2e8f0; }
+    .cc-io-item:hover { background: rgba(212, 154, 42, 0.12); color: #0f2447; }
+    [data-theme="dark"] .cc-io-item:hover { background: rgba(212, 154, 42, 0.16); color: #f4d38c; }
+    .cc-io-item svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+    /* 高级筛选展开抽屉（位于首行下方，纯色不透明） */
+    .cc-adv-drawer {
+        flex: 1 1 100%;
+        display: none;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.42rem;
+        padding: 0.5rem 0.62rem;
+        border-radius: 9px;
+        background: var(--cc-surface-2);
+        border: 1px solid var(--cc-border);
+    }
+    .cc-adv-drawer.open { display: flex; }
+    .cc-adv-drawer #fltRegion { width: 112px !important; }
+    .cc-adv-drawer #fltCredit { width: 96px !important; }
+    .cc-adv-drawer #fltKey { width: 102px !important; }
+    .cc-adv-drawer #fltPi { width: 96px !important; }
+    .cc-adv-drawer #fltLang { width: 106px !important; }
+    .cc-adv-drawer #fltOptIn { width: 108px !important; }
+    .cc-adv-drawer #fltStatus { width: 96px !important; }
+    .cc-adv-reset-btn {
+        height: 32px; padding: 0 11px; border-radius: 7px;
+        border: 1px solid var(--cc-border-strong);
+        background: var(--cc-surface); color: var(--text-muted);
+        font-size: 0.78rem; font-weight: 600; cursor: pointer;
+        white-space: nowrap; transition: all .14s ease;
+    }
+    .cc-adv-reset-btn:hover { border-color: #ef4444; color: #dc2626; background: rgba(239, 68, 68, 0.08); }
 
     /* ===== 底部悬浮批量操作坞 ===== */
     .cc-batch-bar {
@@ -298,8 +405,10 @@
     .cc-table-wrap::-webkit-scrollbar-track { background: transparent; }
 
     .cc-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.9rem; }
+    /* 消除全局 .data-table thead { position:sticky; z-index:10 } 造成的层叠上下文陷阱，避免冻结列 tbody td 盖住表头 */
+    #cliContactsTable thead { position: static; z-index: auto; }
     .cc-table thead th {
-        position: sticky; top: 0; z-index: 6;
+        position: sticky; top: 0; z-index: 15;
         background: var(--cc-header-bg); color: var(--text-muted);
         font-size: 0.84rem; font-weight: 700; letter-spacing: 0.015em; text-align: left;
         padding: 0.6rem 0.7rem;
@@ -327,39 +436,39 @@
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.87rem; color: var(--text-main);
     }
 
-    /* 横向冻结：左勾选 + 记录ID + 客户公司，右操作列（强制实心背景与高层级，杜绝暗色模式透字） */
+    /* 横向冻结：左勾选 + 记录ID + 客户公司，右操作列（强制实心背景与正确层叠：body冻结列 8 < 表头 15 < 左上角交叉表头 25） */
     #cliContactsTable th.col-sticky-chk,
     #cliContactsTable td.col-sticky-chk {
-        position: sticky; left: 0; z-index: 12; width: 36px; min-width: 36px; max-width: 36px; text-align: center;
+        position: sticky; left: 0; z-index: 8; width: 36px; min-width: 36px; max-width: 36px; text-align: center;
         background-color: var(--cc-surface);
         isolation: isolate;
     }
-    #cliContactsTable thead th.col-sticky-chk { z-index: 18; background-color: var(--cc-header-bg); }
+    #cliContactsTable thead th.col-sticky-chk { top: 0; z-index: 25; background-color: var(--cc-header-bg); }
     #cliContactsTable th.col-sticky-id,
     #cliContactsTable td.col-sticky-id {
-        position: sticky; left: 36px; z-index: 12; width: 62px; min-width: 62px; max-width: 62px; text-align: center;
+        position: sticky; left: 36px; z-index: 8; width: 62px; min-width: 62px; max-width: 62px; text-align: center;
         background-color: var(--cc-surface);
         font-family: 'JetBrains Mono', Consolas, monospace; font-size: 0.82rem; font-weight: 700;
         color: var(--text-muted); font-variant-numeric: tabular-nums;
         isolation: isolate;
     }
-    #cliContactsTable thead th.col-sticky-id { z-index: 18; background-color: var(--cc-header-bg); }
+    #cliContactsTable thead th.col-sticky-id { top: 0; z-index: 25; background-color: var(--cc-header-bg); }
     #cliContactsTable th.col-sticky-cli,
     #cliContactsTable td.col-sticky-cli {
-        position: sticky; left: 98px; z-index: 12;
+        position: sticky; left: 98px; z-index: 8;
         background-color: var(--cc-surface);
         box-shadow: var(--cc-sticky-shadow-r);
         isolation: isolate;
     }
-    #cliContactsTable thead th.col-sticky-cli { z-index: 18; background-color: var(--cc-header-bg); }
+    #cliContactsTable thead th.col-sticky-cli { top: 0; z-index: 25; background-color: var(--cc-header-bg); }
     #cliContactsTable th.col-sticky-act,
     #cliContactsTable td.col-sticky-act {
-        position: sticky; right: 0; z-index: 14;
+        position: sticky; right: 0; z-index: 9;
         background-color: var(--cc-surface);
         box-shadow: var(--cc-sticky-shadow-l);
         isolation: isolate;
     }
-    #cliContactsTable thead th.col-sticky-act { z-index: 18; background-color: var(--cc-header-bg); }
+    #cliContactsTable thead th.col-sticky-act { top: 0; z-index: 25; background-color: var(--cc-header-bg); }
     #cliContactsTable tbody tr:hover td.col-sticky-chk,
     #cliContactsTable tbody tr:hover td.col-sticky-id,
     #cliContactsTable tbody tr:hover td.col-sticky-cli,
@@ -637,96 +746,113 @@
     </div>
 </div>
 
-<!-- 第2行：筛选控件 + 操作按钮 同在一行 -->
+<!-- 第2行：常驻高频筛选（左侧） + 精简操作组（右侧） + 高级筛选抽屉（下方） -->
 <div class="cc-filters">
-    <div class="cc-search-wrap" id="searchWrap">
-        <svg class="cc-search-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
-        <input type="text" id="fltSearch" placeholder="搜姓名/简称/英文/邮箱/客户" oninput="debouncedLoadContacts()" onkeydown="if(event.key==='Enter'){clearTimeout(searchTimer);ccPage=1;loadContacts();}">
-        <button type="button" class="cc-search-clear" onclick="document.getElementById('fltSearch').value='';ccPage=1;loadContacts();" title="清除关键词">&times;</button>
+    <div class="cc-filters-main">
+        <div class="cc-search-wrap" id="searchWrap">
+            <svg class="cc-search-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+            <input type="text" id="fltSearch" placeholder="搜姓名/简称/英文/邮箱/客户" oninput="debouncedLoadContacts()" onkeydown="if(event.key==='Enter'){clearTimeout(searchTimer);ccPage=1;loadContacts();}">
+            <button type="button" class="cc-search-clear" onclick="document.getElementById('fltSearch').value='';ccPage=1;loadContacts();" title="清除关键词">&times;</button>
+        </div>
+        <select id="fltCli" onchange="ccPage=1;loadContacts();" title="按客户公司筛选">
+            <option value="">全部客户</option>
+            {% for c in cli_list %}
+            <option value="{{ c.cli_id }}" {% if init_cli_id == c.cli_id %}selected{% endif %}>{{ c.cli_id }} · {{ c.cli_name }}</option>
+            {% endfor %}
+        </select>
+        <select id="fltPageSize" onchange="changePageSize(this.value)" title="每页显示条数">
+            <option value="20">20/页</option>
+            <option value="50" selected>50/页</option>
+            <option value="100">100/页</option>
+            <option value="200">200/页</option>
+        </select>
+        <button type="button" class="cc-adv-btn" id="ccAdvFilterToggleBtn" onclick="toggleCcAdvDrawer()" aria-expanded="false" title="展开/收起地区、信用、重点、PI、语种、发信、状态等高级筛选">
+            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+            <span>高级筛选</span>
+            <span id="ccAdvBadge" class="adv-count-badge">0</span>
+            <span id="ccAdvArrow" style="font-size:0.7rem;line-height:1;">▾</span>
+        </button>
     </div>
-    <select id="fltCli" onchange="ccPage=1;loadContacts();" title="按客户公司筛选">
-        <option value="">全部客户</option>
-        {% for c in cli_list %}
-        <option value="{{ c.cli_id }}" {% if init_cli_id == c.cli_id %}selected{% endif %}>{{ c.cli_id }} · {{ c.cli_name }}</option>
-        {% endfor %}
-    </select>
-    <select id="fltRegion" onchange="ccPage=1;loadContacts();" title="按客户所属地区筛选">
-        <option value="">地区(全)</option>
-        {% for r in region_options %}
-        <option value="{{ r }}">{{ r }}</option>
-        {% endfor %}
-    </select>
-    <select id="fltCredit" onchange="ccPage=1;loadContacts();" title="按公司信用等级筛选">
-        <option value="">信用(全)</option>
-        {% for cr in credit_options %}
-        <option value="{{ cr }}">{{ cr }}级</option>
-        {% endfor %}
-    </select>
-    <select id="fltKey" onchange="ccPage=1;loadContacts();" title="按重点状态筛选">
-        <option value="">重点(全)</option>
-        <option value="1">仅重点 ★</option>
-        <option value="0">仅普通</option>
-    </select>
-    <select id="fltPi" onchange="ccPage=1;loadContacts();" title="按 PI 收件人筛选">
-        <option value="">PI(全)</option>
-        <option value="1">仅 PI</option>
-        <option value="0">非 PI</option>
-    </select>
-    <select id="fltLang" onchange="ccPage=1;loadContacts();" title="按语种筛选">
-        <option value="">语种(全)</option>
-        <option value="KR">KR 韩语</option>
-        <option value="EN">EN 英语</option>
-        <option value="ZH">ZH 中文</option>
-        <option value="JP">JP 日语</option>
-    </select>
-    <select id="fltOptIn" onchange="ccPage=1;loadContacts();" title="按发信开关筛选">
-        <option value="">发信(全)</option>
-        <option value="1">允许发信</option>
-        <option value="0">已关闭</option>
-    </select>
-    <select id="fltStatus" onchange="ccPage=1;loadContacts();" title="按状态筛选">
-        <option value="">状态(全)</option>
-        <option value="active">有效</option>
-        <option value="inactive">停用</option>
-        <option value="bounced">退信</option>
-    </select>
-    <select id="fltPageSize" onchange="changePageSize(this.value)" title="每页显示条数">
-        <option value="20">20/页</option>
-        <option value="50" selected>50/页</option>
-        <option value="100">100/页</option>
-        <option value="200">200/页</option>
-    </select>
-    <button type="button" class="cc-btn" onclick="resetFilters()">重置</button>
 
     <div class="cc-actions">
-        <div class="cc-seg-group" role="group" aria-label="智能数据工具">
-            <button type="button" class="cc-btn ai-trigger" onclick="openAiEnrichModal()" title="使用 AI 提取或极速修复姓名、英文名、专属称呼、专属简称等字段">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
-                AI匹配
-            </button>
-            <span class="cc-seg-divider"></span>
-            <button type="button" class="cc-btn" onclick="openInboxScanModal()" title="扫描收件箱与已发送的收件人/发件人/CC，筛选客户公司邮箱">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
-                扫描
-            </button>
-            <span class="cc-seg-divider"></span>
-            <button type="button" class="cc-btn" onclick="syncFromCliTable()" title="把客户表 uni_cli 中现有的邮箱与发送邮箱同步到联系人表">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
-                同步
-            </button>
-        </div>
+        <button type="button" class="cc-btn primary" onclick="openContactModal()" title="新增客户联系人">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+            新增
+        </button>
+        <button type="button" class="cc-btn ai-trigger" onclick="openAiEnrichModal()" title="使用 AI 提取或极速修复姓名、英文名、专属称呼、专属简称等字段">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+            AI匹配
+        </button>
         <button type="button" class="cc-btn warn" onclick="openSendModal()" title="向已勾选的联系人按动态模板生成草稿或创建限速发送任务">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"/></svg>
             发信
         </button>
-        <a href="/api/cli-contacts/export" class="cc-btn" title="全量导出全部客户联系人的所有字段为 Excel">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
-            导出
-        </a>
-        <button type="button" class="cc-btn primary" onclick="openContactModal()">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-            新增
-        </button>
+        <div class="cc-io-wrap" id="ccIoWrap">
+            <button type="button" class="cc-io-trigger" id="ccIoBtn" onclick="toggleCcIoMenu(event)" aria-expanded="false" title="收件箱扫描、同步客户表或全量导出">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+                <span>工具/导出</span>
+                <span style="font-size:0.7rem;line-height:1;">▾</span>
+            </button>
+            <div class="cc-io-menu" id="ccIoMenu">
+                <button type="button" class="cc-io-item" onclick="closeCcIoMenu(); openInboxScanModal()">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+                    扫描收件箱
+                </button>
+                <button type="button" class="cc-io-item" onclick="closeCcIoMenu(); syncFromCliTable()">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+                    同步客户表
+                </button>
+                <a href="/api/cli-contacts/export" class="cc-io-item" onclick="closeCcIoMenu()" title="全量导出全部客户联系人的所有字段为 Excel">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                    导出全量
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- 高级筛选抽屉（默认收起） -->
+    <div class="cc-adv-drawer" id="ccAdvFilterDrawer">
+        <select id="fltRegion" onchange="ccPage=1;loadContacts();" title="按客户所属地区筛选">
+            <option value="">地区(全)</option>
+            {% for r in region_options %}
+            <option value="{{ r }}">{{ r }}</option>
+            {% endfor %}
+        </select>
+        <select id="fltCredit" onchange="ccPage=1;loadContacts();" title="按公司信用等级筛选">
+            <option value="">信用(全)</option>
+            {% for cr in credit_options %}
+            <option value="{{ cr }}">{{ cr }}级</option>
+            {% endfor %}
+        </select>
+        <select id="fltKey" onchange="ccPage=1;loadContacts();" title="按重点状态筛选">
+            <option value="">重点(全)</option>
+            <option value="1">仅重点 ★</option>
+            <option value="0">仅普通</option>
+        </select>
+        <select id="fltPi" onchange="ccPage=1;loadContacts();" title="按 PI 收件人筛选">
+            <option value="">PI(全)</option>
+            <option value="1">仅 PI</option>
+            <option value="0">非 PI</option>
+        </select>
+        <select id="fltLang" onchange="ccPage=1;loadContacts();" title="按语种筛选">
+            <option value="">语种(全)</option>
+            <option value="KR">KR 韩语</option>
+            <option value="EN">EN 英语</option>
+            <option value="ZH">ZH 中文</option>
+            <option value="JP">JP 日语</option>
+        </select>
+        <select id="fltOptIn" onchange="ccPage=1;loadContacts();" title="按发信开关筛选">
+            <option value="">发信(全)</option>
+            <option value="1">允许发信</option>
+            <option value="0">已关闭</option>
+        </select>
+        <select id="fltStatus" onchange="ccPage=1;loadContacts();" title="按状态筛选">
+            <option value="">状态(全)</option>
+            <option value="active">有效</option>
+            <option value="inactive">停用</option>
+            <option value="bounced">退信</option>
+        </select>
+        <button type="button" class="cc-adv-reset-btn" onclick="resetFilters()">重置</button>
     </div>
 </div>
 
@@ -1317,12 +1443,54 @@ function applyKpiFilter(mode) {
     loadContacts();
 }
 
+function toggleCcIoMenu(e) {
+    if (e) e.stopPropagation();
+    const menu = document.getElementById('ccIoMenu');
+    const btn = document.getElementById('ccIoBtn');
+    if (!menu) return;
+    const isOpen = menu.classList.toggle('open');
+    if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+}
+function closeCcIoMenu() {
+    const menu = document.getElementById('ccIoMenu');
+    const btn = document.getElementById('ccIoBtn');
+    if (menu) menu.classList.remove('open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+document.addEventListener('click', function(e) {
+    const wrap = document.getElementById('ccIoWrap');
+    if (wrap && !wrap.contains(e.target)) closeCcIoMenu();
+});
+function toggleCcAdvDrawer() {
+    const drawer = document.getElementById('ccAdvFilterDrawer');
+    const btn = document.getElementById('ccAdvFilterToggleBtn');
+    const arrow = document.getElementById('ccAdvArrow');
+    if (!drawer) return;
+    const isOpen = drawer.classList.toggle('open');
+    if (btn) {
+        btn.classList.toggle('open', isOpen);
+        btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+    if (arrow) arrow.textContent = isOpen ? '▴' : '▾';
+}
+
 function syncFilterHighlights() {
     const ids = ['fltCli','fltRegion','fltCredit','fltKey','fltPi','fltLang','fltOptIn','fltStatus'];
     ids.forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.toggle('is-active', Boolean(el.value));
     });
+    const advIds = ['fltRegion','fltCredit','fltKey','fltPi','fltLang','fltOptIn','fltStatus'];
+    let advCnt = 0;
+    advIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el && Boolean(el.value)) advCnt += 1;
+    });
+    const advBtn = document.getElementById('ccAdvFilterToggleBtn');
+    const advBadge = document.getElementById('ccAdvBadge');
+    if (advBadge) { advBadge.textContent = String(advCnt); advBadge.classList.toggle('visible', advCnt > 0); }
+    if (advBtn) advBtn.classList.toggle('has-active', advCnt > 0);
+
     const srch = document.getElementById('fltSearch');
     const srchWrap = document.getElementById('searchWrap');
     if (srch && srchWrap) {
@@ -1339,7 +1507,7 @@ function syncFilterHighlights() {
 }
 
 function toggleAllContacts(source) {
-    // 完全对齐报价订单逻辑：当前有任意勾选时点击全选框一律取消全选，无勾选时才全选
+    // 完全对齐询价记录逻辑：当前有任意勾选时点击全选框一律取消全选，无勾选时才全选
     const checkboxes = Array.from(document.querySelectorAll('#cliContactsTable .cc-row-chk'));
     const anyChecked = checkboxes.some(cb => cb.checked);
     const targetChecked = !anyChecked && checkboxes.length > 0;
@@ -2286,7 +2454,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const contactsTable = document.getElementById('cliContactsTable');
     if (contactsTable) {
-        // 1. Shift+点击区间连选（完全对齐报价订单 offer.html）
+        // 1. Shift+点击区间连选（完全对齐询价记录 offer.html）
         contactsTable.addEventListener('click', (event) => {
             const checkbox = event.target.closest('.cc-row-chk');
             if (!checkbox) return;
