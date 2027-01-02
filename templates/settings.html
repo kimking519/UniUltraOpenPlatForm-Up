@@ -357,6 +357,168 @@
     }
 </style>
 
+<style id="settingsBlueGoldTheme">
+    /* 蓝金主题 */
+    .settings-shell, #aiAgentModalCard {
+        --primary: #1d3c73;
+        --primary-gradient: linear-gradient(135deg, #0f2447, #1d3c73);
+    }
+    .settings-header h1 { color: #0f2447 !important; }
+    .settings-header h1 svg { color: #b47b19 !important; }
+    .settings-sub { color: #5c6f94; }
+    [data-theme="dark"] .settings-header h1 { color: #f4d38c !important; }
+    [data-theme="dark"] .settings-header h1 svg { color: #eab308 !important; }
+    [data-theme="dark"] .settings-sub { color: #94a3b8; }
+
+    .settings-nav {
+        background: #ffffff !important;
+        border: 1px solid rgba(180, 123, 25, 0.28) !important;
+        border-top: 3px solid rgba(212, 154, 42, 0.78) !important;
+        border-radius: 14px !important;
+        box-shadow: 0 8px 24px -14px rgba(15, 36, 71, 0.18) !important;
+    }
+    [data-theme="dark"] .settings-nav { background: #111a2c !important; border-color: rgba(212, 154, 42, 0.26) !important; border-top-color: rgba(212, 154, 42, 0.78) !important; }
+    .settings-nav-btn { color: #334155 !important; }
+    .settings-nav-btn:hover { background: rgba(212, 154, 42, 0.10) !important; color: #0f2447 !important; }
+    .settings-nav-btn.active {
+        background: linear-gradient(135deg, #0f2447, #1d3c73) !important;
+        color: #f4d38c !important;
+        border: 1px solid rgba(212, 154, 42, 0.55) !important;
+        box-shadow: 0 4px 12px rgba(15, 36, 71, 0.20) !important;
+    }
+    [data-theme="dark"] .settings-nav-btn { color: #cbd5e1 !important; }
+    [data-theme="dark"] .settings-nav-btn:hover { background: rgba(212, 154, 42, 0.16) !important; color: #f4d38c !important; }
+    [data-theme="dark"] .settings-nav-btn.active,
+    [data-theme="dark"] .settings-nav-btn.active:hover { color: #f4d38c !important; }
+
+    .settings-card {
+        background: #ffffff !important;
+        border: 1px solid rgba(180, 123, 25, 0.26) !important;
+        border-top: 3px solid rgba(212, 154, 42, 0.75) !important;
+        border-radius: 14px !important;
+        box-shadow: 0 8px 24px -14px rgba(15, 36, 71, 0.14) !important;
+    }
+    [data-theme="dark"] .settings-card { background: #111a2c !important; border-color: rgba(212, 154, 42, 0.24) !important; border-top-color: rgba(212, 154, 42, 0.75) !important; }
+
+    .section-title { color: #0f2447 !important; }
+    [data-theme="dark"] .section-title { color: #f4d38c !important; }
+    .section-icon { background: rgba(15, 36, 71, 0.07) !important; color: #1d3c73 !important; }
+    .section-icon.primary { background: rgba(212, 154, 42, 0.16) !important; color: #b47b19 !important; }
+    .section-icon.secondary { background: rgba(100, 116, 139, 0.12) !important; color: #64748b !important; }
+    [data-theme="dark"] .section-icon { background: rgba(212, 154, 42, 0.14) !important; color: #eab308 !important; }
+
+    .path-box, .rate-input-item, .about-cell {
+        background: rgba(15, 36, 71, 0.03) !important;
+        border-color: rgba(180, 123, 25, 0.24) !important;
+    }
+    [data-theme="dark"] .path-box, [data-theme="dark"] .rate-input-item, [data-theme="dark"] .about-cell {
+        background: rgba(23, 36, 62, 0.65) !important;
+        border-color: rgba(212, 154, 42, 0.22) !important;
+    }
+    .path-box svg { color: #b47b19 !important; }
+
+    .version-badge {
+        background: linear-gradient(135deg, #0f2447, #1d3c73) !important;
+        color: #f4d38c !important;
+        border: 1px solid rgba(212, 154, 42, 0.55);
+    }
+
+    .settings-shell .btn-primary,
+    #aiAgentModal .btn-primary {
+        background: linear-gradient(135deg, #0f2447, #1d3c73) !important;
+        color: #f4d38c !important;
+        border: 1px solid #d49a2a !important;
+        box-shadow: none !important;
+    }
+    .settings-shell .btn-primary:hover,
+    #aiAgentModal .btn-primary:hover {
+        background: linear-gradient(135deg, #16335f, #264c8c) !important;
+        color: #f4d38c !important;
+    }
+    .settings-shell .btn:not(.btn-primary):not(.btn-danger):not([style*="EF4444"]):not([style*="ef4444"]),
+    #aiAgentModal .btn:not(.btn-primary):not(.btn-danger):not([style*="EF4444"]):not([style*="ef4444"]) {
+        background: #ffffff !important;
+        color: #0f2447 !important;
+        border: 1px solid rgba(180, 123, 25, 0.38) !important;
+        box-shadow: none !important;
+    }
+    .settings-shell .btn:not(.btn-primary):not(.btn-danger):not([style*="EF4444"]):not([style*="ef4444"]):hover,
+    #aiAgentModal .btn:not(.btn-primary):not(.btn-danger):not([style*="EF4444"]):not([style*="ef4444"]):hover {
+        background: rgba(212, 154, 42, 0.10) !important;
+        color: #0f2447 !important;
+        border-color: #d49a2a !important;
+    }
+    [data-theme="dark"] .settings-shell .btn:not(.btn-primary):not(.btn-danger):not([style*="EF4444"]):not([style*="ef4444"]),
+    [data-theme="dark"] #aiAgentModal .btn:not(.btn-primary):not(.btn-danger):not([style*="EF4444"]):not([style*="ef4444"]) {
+        background: #17243e !important;
+        color: #e2e8f0 !important;
+        border-color: rgba(212, 154, 42, 0.32) !important;
+    }
+    [data-theme="dark"] .settings-shell .btn:not(.btn-primary):not(.btn-danger):not([style*="EF4444"]):not([style*="ef4444"]):hover,
+    [data-theme="dark"] #aiAgentModal .btn:not(.btn-primary):not(.btn-danger):not([style*="EF4444"]):not([style*="ef4444"]):hover {
+        background: rgba(212, 154, 42, 0.20) !important;
+        color: #f4d38c !important;
+    }
+
+    .settings-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    .settings-shell select,
+    .settings-shell textarea,
+    #aiAgentModal input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+    #aiAgentModal select,
+    #aiAgentModal textarea {
+        background-color: #ffffff !important;
+        color: #0f2447 !important;
+        border: 1px solid rgba(180, 123, 25, 0.34) !important;
+        border-radius: 7px;
+    }
+    [data-theme="dark"] .settings-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    [data-theme="dark"] .settings-shell select,
+    [data-theme="dark"] .settings-shell textarea,
+    [data-theme="dark"] #aiAgentModal input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+    [data-theme="dark"] #aiAgentModal select,
+    [data-theme="dark"] #aiAgentModal textarea {
+        background-color: #17243e !important;
+        color: #e2e8f0 !important;
+        border-color: rgba(212, 154, 42, 0.30) !important;
+    }
+    .settings-shell input:focus,
+    .settings-shell select:focus,
+    #aiAgentModal input:focus,
+    #aiAgentModal select:focus,
+    #aiAgentModal textarea:focus {
+        border-color: #d49a2a !important;
+        box-shadow: 0 0 0 3px rgba(212, 154, 42, 0.16) !important;
+        outline: none;
+    }
+    .settings-shell input[type="checkbox"], #aiAgentModal input[type="checkbox"] { accent-color: #1d3c73; }
+
+    .settings-shell span[style*="99,102,241"] {
+        background: rgba(212, 154, 42, 0.15) !important;
+        color: #0f2447 !important;
+    }
+    [data-theme="dark"] .settings-shell span[style*="99,102,241"] { color: #f4d38c !important; }
+    .settings-shell div[style*="99, 102, 241"] {
+        background: rgba(212, 154, 42, 0.07) !important;
+        border-color: rgba(212, 154, 42, 0.24) !important;
+    }
+
+    #aiAgentModalCard {
+        background: #ffffff !important;
+        border: 1px solid rgba(212, 154, 42, 0.45) !important;
+        border-top: 3px solid #d49a2a !important;
+        border-radius: 14px !important;
+        box-shadow: 0 24px 60px rgba(15, 36, 71, 0.28) !important;
+    }
+    [data-theme="dark"] #aiAgentModalCard { background: #111a2c !important; }
+    #aiAgentModalCard #aiAgentModalTitle {
+        color: #0f2447 !important;
+        border-bottom: 2px solid #d49a2a;
+        padding-bottom: 0.55rem;
+    }
+    [data-theme="dark"] #aiAgentModalCard #aiAgentModalTitle { color: #f4d38c !important; }
+</style>
+
+
 <div class="settings-shell">
     <div class="settings-header">
         <h1>
@@ -602,7 +764,7 @@
                     <div class="about-grid">
                         <div class="about-cell">
                             <div class="about-label">平台名称</div>
-                            <div class="about-value">UniUltra 开放平台</div>
+                            <div class="about-value">天聚ERP平台</div>
                         </div>
                         <div class="about-cell">
                             <div class="about-label">当前版本</div>
@@ -1280,164 +1442,4 @@
     document.addEventListener('DOMContentLoaded', loadAiAgents);
 </script>
 
-<style id="settingsBlueGoldTheme">
-    /* 蓝金主题 */
-    .settings-shell, #aiAgentModalCard {
-        --primary: #1d3c73;
-        --primary-gradient: linear-gradient(135deg, #0f2447, #1d3c73);
-    }
-    .settings-header h1 { color: #0f2447 !important; }
-    .settings-header h1 svg { color: #b47b19 !important; }
-    .settings-sub { color: #5c6f94; }
-    [data-theme="dark"] .settings-header h1 { color: #f4d38c !important; }
-    [data-theme="dark"] .settings-header h1 svg { color: #eab308 !important; }
-    [data-theme="dark"] .settings-sub { color: #94a3b8; }
-
-    .settings-nav {
-        background: #ffffff !important;
-        border: 1px solid rgba(180, 123, 25, 0.28) !important;
-        border-top: 3px solid rgba(212, 154, 42, 0.78) !important;
-        border-radius: 14px !important;
-        box-shadow: 0 8px 24px -14px rgba(15, 36, 71, 0.18) !important;
-    }
-    [data-theme="dark"] .settings-nav { background: #111a2c !important; border-color: rgba(212, 154, 42, 0.26) !important; border-top-color: rgba(212, 154, 42, 0.78) !important; }
-    .settings-nav-btn { color: #334155 !important; }
-    .settings-nav-btn:hover { background: rgba(212, 154, 42, 0.10) !important; color: #0f2447 !important; }
-    .settings-nav-btn.active {
-        background: linear-gradient(135deg, #0f2447, #1d3c73) !important;
-        color: #f4d38c !important;
-        border: 1px solid rgba(212, 154, 42, 0.55) !important;
-        box-shadow: 0 4px 12px rgba(15, 36, 71, 0.20) !important;
-    }
-    [data-theme="dark"] .settings-nav-btn { color: #cbd5e1 !important; }
-    [data-theme="dark"] .settings-nav-btn:hover { background: rgba(212, 154, 42, 0.16) !important; color: #f4d38c !important; }
-    [data-theme="dark"] .settings-nav-btn.active,
-    [data-theme="dark"] .settings-nav-btn.active:hover { color: #f4d38c !important; }
-
-    .settings-card {
-        background: #ffffff !important;
-        border: 1px solid rgba(180, 123, 25, 0.26) !important;
-        border-top: 3px solid rgba(212, 154, 42, 0.75) !important;
-        border-radius: 14px !important;
-        box-shadow: 0 8px 24px -14px rgba(15, 36, 71, 0.14) !important;
-    }
-    [data-theme="dark"] .settings-card { background: #111a2c !important; border-color: rgba(212, 154, 42, 0.24) !important; border-top-color: rgba(212, 154, 42, 0.75) !important; }
-
-    .section-title { color: #0f2447 !important; }
-    [data-theme="dark"] .section-title { color: #f4d38c !important; }
-    .section-icon { background: rgba(15, 36, 71, 0.07) !important; color: #1d3c73 !important; }
-    .section-icon.primary { background: rgba(212, 154, 42, 0.16) !important; color: #b47b19 !important; }
-    .section-icon.secondary { background: rgba(100, 116, 139, 0.12) !important; color: #64748b !important; }
-    [data-theme="dark"] .section-icon { background: rgba(212, 154, 42, 0.14) !important; color: #eab308 !important; }
-
-    .path-box, .rate-input-item, .about-cell {
-        background: rgba(15, 36, 71, 0.03) !important;
-        border-color: rgba(180, 123, 25, 0.24) !important;
-    }
-    [data-theme="dark"] .path-box, [data-theme="dark"] .rate-input-item, [data-theme="dark"] .about-cell {
-        background: rgba(23, 36, 62, 0.65) !important;
-        border-color: rgba(212, 154, 42, 0.22) !important;
-    }
-    .path-box svg { color: #b47b19 !important; }
-
-    .version-badge {
-        background: linear-gradient(135deg, #0f2447, #1d3c73) !important;
-        color: #f4d38c !important;
-        border: 1px solid rgba(212, 154, 42, 0.55);
-    }
-
-    .settings-shell .btn-primary,
-    #aiAgentModal .btn-primary {
-        background: linear-gradient(135deg, #0f2447, #1d3c73) !important;
-        color: #f4d38c !important;
-        border: 1px solid #d49a2a !important;
-        box-shadow: none !important;
-    }
-    .settings-shell .btn-primary:hover,
-    #aiAgentModal .btn-primary:hover {
-        background: linear-gradient(135deg, #16335f, #264c8c) !important;
-        color: #f4d38c !important;
-    }
-    .settings-shell .btn:not(.btn-primary):not(.btn-danger):not([style*="EF4444"]):not([style*="ef4444"]),
-    #aiAgentModal .btn:not(.btn-primary):not(.btn-danger):not([style*="EF4444"]):not([style*="ef4444"]) {
-        background: #ffffff !important;
-        color: #0f2447 !important;
-        border: 1px solid rgba(180, 123, 25, 0.38) !important;
-        box-shadow: none !important;
-    }
-    .settings-shell .btn:not(.btn-primary):not(.btn-danger):not([style*="EF4444"]):not([style*="ef4444"]):hover,
-    #aiAgentModal .btn:not(.btn-primary):not(.btn-danger):not([style*="EF4444"]):not([style*="ef4444"]):hover {
-        background: rgba(212, 154, 42, 0.10) !important;
-        color: #0f2447 !important;
-        border-color: #d49a2a !important;
-    }
-    [data-theme="dark"] .settings-shell .btn:not(.btn-primary):not(.btn-danger):not([style*="EF4444"]):not([style*="ef4444"]),
-    [data-theme="dark"] #aiAgentModal .btn:not(.btn-primary):not(.btn-danger):not([style*="EF4444"]):not([style*="ef4444"]) {
-        background: #17243e !important;
-        color: #e2e8f0 !important;
-        border-color: rgba(212, 154, 42, 0.32) !important;
-    }
-    [data-theme="dark"] .settings-shell .btn:not(.btn-primary):not(.btn-danger):not([style*="EF4444"]):not([style*="ef4444"]):hover,
-    [data-theme="dark"] #aiAgentModal .btn:not(.btn-primary):not(.btn-danger):not([style*="EF4444"]):not([style*="ef4444"]):hover {
-        background: rgba(212, 154, 42, 0.20) !important;
-        color: #f4d38c !important;
-    }
-
-    .settings-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-    .settings-shell select,
-    .settings-shell textarea,
-    #aiAgentModal input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
-    #aiAgentModal select,
-    #aiAgentModal textarea {
-        background-color: #ffffff !important;
-        color: #0f2447 !important;
-        border: 1px solid rgba(180, 123, 25, 0.34) !important;
-        border-radius: 7px;
-    }
-    [data-theme="dark"] .settings-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-    [data-theme="dark"] .settings-shell select,
-    [data-theme="dark"] .settings-shell textarea,
-    [data-theme="dark"] #aiAgentModal input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
-    [data-theme="dark"] #aiAgentModal select,
-    [data-theme="dark"] #aiAgentModal textarea {
-        background-color: #17243e !important;
-        color: #e2e8f0 !important;
-        border-color: rgba(212, 154, 42, 0.30) !important;
-    }
-    .settings-shell input:focus,
-    .settings-shell select:focus,
-    #aiAgentModal input:focus,
-    #aiAgentModal select:focus,
-    #aiAgentModal textarea:focus {
-        border-color: #d49a2a !important;
-        box-shadow: 0 0 0 3px rgba(212, 154, 42, 0.16) !important;
-        outline: none;
-    }
-    .settings-shell input[type="checkbox"], #aiAgentModal input[type="checkbox"] { accent-color: #1d3c73; }
-
-    .settings-shell span[style*="99,102,241"] {
-        background: rgba(212, 154, 42, 0.15) !important;
-        color: #0f2447 !important;
-    }
-    [data-theme="dark"] .settings-shell span[style*="99,102,241"] { color: #f4d38c !important; }
-    .settings-shell div[style*="99, 102, 241"] {
-        background: rgba(212, 154, 42, 0.07) !important;
-        border-color: rgba(212, 154, 42, 0.24) !important;
-    }
-
-    #aiAgentModalCard {
-        background: #ffffff !important;
-        border: 1px solid rgba(212, 154, 42, 0.45) !important;
-        border-top: 3px solid #d49a2a !important;
-        border-radius: 14px !important;
-        box-shadow: 0 24px 60px rgba(15, 36, 71, 0.28) !important;
-    }
-    [data-theme="dark"] #aiAgentModalCard { background: #111a2c !important; }
-    #aiAgentModalCard #aiAgentModalTitle {
-        color: #0f2447 !important;
-        border-bottom: 2px solid #d49a2a;
-        padding-bottom: 0.55rem;
-    }
-    [data-theme="dark"] #aiAgentModalCard #aiAgentModalTitle { color: #f4d38c !important; }
-</style>
 {% endblock %}
