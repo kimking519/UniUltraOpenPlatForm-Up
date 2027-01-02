@@ -41,6 +41,14 @@
     .header-filters input[type="text"] { width: 140px; }
     .header-filters input[type="date"] { width: 120px; }
     .header-filters select { min-width: 80px; }
+    /* 修复全局 select{width:100%} 撑破筛选下拉宽度 */
+    .header-filters select { width: auto; box-sizing: border-box; flex-shrink: 0 !important; }
+    .header-filters #filter_cli { width: 128px; min-width: 128px; }
+    .header-filters #filter_finished { width: 104px; min-width: 104px; }
+    .header-filters #filter_transferred { width: 96px; min-width: 96px; }
+    .header-filters input[type="date"] { flex-shrink: 0 !important; }
+    .header-filters { min-width: 0; scrollbar-width: none; }
+    .header-filters::-webkit-scrollbar { display: none; }
     .page-actions-dropdown {
         margin-left: auto;
         position: relative;
@@ -1052,8 +1060,6 @@
 </script>
 <script src="/static/column-drag.js"></script>
 <script>
-    window.addEventListener('DOMContentLoaded', () => {
-        initColumnDragger('orderTable', 'order_column_order');
-    });
+    initColumnDragger('orderTable', 'order_column_order');
 </script>
 {% endblock %}
