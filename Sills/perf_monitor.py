@@ -104,8 +104,15 @@ def _list_procs_fast_win32() -> Optional[tuple[dict[int, int], dict[int, str], s
         return None
 
 
+# 外部浏览器进程名：从客户端外部打开的浏览器整棵进程树不计入 UniUltra.exe 客户端内存
+_EXTERNAL_BROWSER_NAMES = {
+    "chrome.exe", "msedge.exe", "firefox.exe", "opera.exe", "brave.exe", "vivaldi.exe",
+    "360chrome.exe", "360se.exe", "qqbrowser.exe", "sogouexplorer.exe", "iexplore.exe",
+}
+
+
 def _refresh_client_process_tree() -> None:
-    """扫描本机 UniUltra.exe 及其派生的全部 msedgewebview2.exe 子进程（低频每 60s 刷新一次）。"""
+    """扫描本机 UniUltra.exe 及其派生的 msedgewebview2.exe / Python 等内部子进程（剔除外部浏览器整棵分支）。"""
     global _CLIENT_PROCS, _CLIENT_ROLES
     fast = _list_procs_fast_win32()
     if fast is not None:
@@ -150,6 +157,22 @@ def _refresh_client_process_tree() -> None:
                 break
             cur = pp
             depth += 1
+
+    # 剔除外部浏览器进程及其所有子进程，防止外部 Chrome 浏览器子进程树被算进客户端内存
+    ext_roots = {pid for pid in tree_pids if name_map.get(pid, "").lower() in _EXTERNAL_BROWSER_NAMES}
+    if ext_roots:
+        children_map: dict[int, list[int]] = {}
+        for cid, ppid in parent_map.items():
+            children_map.setdefault(ppid, []).append(cid)
+        excluded: set[int] = set(ext_roots)
+        stack = list(ext_roots)
+        while stack:
+            cur = stack.pop()
+            for child_pid in children_map.get(cur, ()):
+                if child_pid not in excluded:
+                    excluded.add(child_pid)
+                    stack.append(child_pid)
+        tree_pids -= excluded
 
     new_procs: dict[int, psutil.Process] = {}
     new_roles: dict[int, str] = {}
@@ -198,7 +221,9 @@ def _sample_once(force_rescan: bool = False) -> dict[str, Any]:
         try:
             with proc.oneshot():
                 cpu = float(proc.cpu_percent(interval=None) or 0.0)
-                mem = int(proc.memory_info().rss or 0)
+                pmi = proc.memory_info()
+                # 客户端进程内存采用私有内存（Private Bytes）口径：不含多进程共享 DLL 重复计算，避免 RSS 相加虚高
+                mem = int(getattr(pmi, "private", None) or pmi.rss or 0)
                 th = int(proc.num_threads() or 0)
                 hd = int(proc.num_handles() if hasattr(proc, "num_handles") else 0)
                 ct = float(proc.create_time() or 0.0)
