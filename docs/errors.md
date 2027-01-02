@@ -1077,3 +1077,83 @@ Playwright 实测：3666 人名单打开弹窗渲染耗时约 1.03 秒，搜索�
 
 ### 回归验证
 Playwright 在 2000px 宽视口对真实 8001 草稿箱（20 封含 5 个群发草稿）测试：浅色/深色全部行高统一 74px，首位邮箱无逗号多行、`white-space=nowrap`、主题与日期在同一行高度内、徽标对比度正常，0 JS 报错。
+
+## PERF-MON-CHROME-TREE-01 性能监控「UniUltra.exe 进程树」内存异常偏高（2674.8 MB）
+
+### 现象
+数据中心「系统性能监控」中 UniUltra.exe 进程树内存显示 2674.8 MB，但磁盘 UniUltra.exe 文件仅 15 MB，用户反馈客户端似乎占用过大。
+
+### 根因
+1. `_refresh_client_process_tree()` 按父进程链收集 UniUltra.exe 所有后代（最多 8 层）时未按进程类型过滤：客户端于 2027-01-01 23:05:09 外部拉起的 Chrome 浏览器（PID 15584，URL `http://127.0.0.1:8001/#health-check`）及其 GPU/渲染器/扩展/网络等 14 个子进程共约 1.6–1.7GB 全部被算进进程树。
+2. 采样使用 `memory_info().rss`（工作集）直接相加，多个 WebView2 进程共享的 DLL/内核映射被重复计算（实测当时 RSS 总和 2386.6 MB，去重 USS 仅 1105.6 MB）。
+
+### 修复
+- `Sills/perf_monitor.py` 新增 `_EXTERNAL_BROWSER_NAMES` 常量，在 `_refresh_client_process_tree()` 中剔除外部浏览器进程及整棵后代子树；客户端内存改用 `memory_info().private`（Private Bytes 私有内存口径，不含共享重复）。
+- `templates/datacenter.html` KPI 增加口径悬停说明，进程明细标题改为「仅客户端 + WebView2 · 私有内存口径」。
+
+### 回归验证
+- 直接运行 `_sample_once(force_rescan=True)` 与线上 `/api/datacenter/perf/snapshot`：在 Chrome 15584 仍开着的情况下，进程树仅剩 8 个进程（UniUltra.exe + msedgewebview2.exe），`chrome.exe` 数量为 0，客户端内存由 2674.8 MB 降至约 726–955 MB（随 WebView2 实时私有分配波动）。
+- 已确认这是统计口径问题而非 EXE 内存泄漏；外部 Chrome 关闭后亦可手动释放约 1.5GB 物理内存。
+
+## OFFER-DARK-ROW-FOUC-01 夜间模式报价订单首屏先白行/半白半透明行再渐变变深蓝
+
+### 现象
+夜间模式点击顶部「报价订单」加载瞬间，表头已是深蓝金线，但部分行或部分列呈白色/白底半透明，过约 200ms 后才全部变深蓝。用户截图确认。
+
+### 根因
+1. 服务端 `<tr>` 未输出 `offer-batch-even/odd/start` 与 `offer-row-today` 类，靠 `DOMContentLoaded` 的 `applyOfferBatchGrouping()` 与 `highlightTodayOfferRows()` 后补。
+2. 补类前 `style.css` / 原表格 CSS 的 `tr:nth-child(even)` 等规则给 `<tr>` 铺白底，部分 `td` 背景透明或半透（`rgba(99,102,241,0.05)`），透出白底；补类后深蓝规则生效，`.data-table td { transition: background ... }` 将背景从白色渐变到 `rgba(17,26,44,0.74)→0.992→1`（探针实测 t=269ms tr 白底 → t=424ms 74% 过渡 → t=508ms 纯深色）。
+
+### 修复
+- `main.py` `/offer` 路由按与 JS `applyOfferBatchGrouping` 完全一致的口径（同客户 + 同报价日期 + created_at 间隔 ≤5 秒）在服务端计算 `offer_row_cls_map`，并传入 `offer_today_str`。
+- `templates/offer.html` 在 `<tr>` 直接渲染批次类与 `offer-row-today`，日期单元格直接渲染 `.offer-today-badge`（JS 徽标存在性检查幂等跳过，不重复插入）；`offerNavyGoldTheme` 增加无批次类行 `td` 深色兜底规则。JS 原函数保留用于兼容，DOMContentLoaded 后不再改变任何行的类名。
+
+### 回归验证
+- 5ms 间隔探针记录真实点击 `/offer` 从解析到 +1.5s 的行背景序列：深色模式全程仅 1 种状态（`rgb(17,26,44)` / `rgb(23,36,60)` 纯深色），无白色、无过渡 alpha 中间值；DOMContentLoaded 前后所有行 `className` 完全一致，无重复今日徽标。
+- 浅色模式同样首帧即最终浅底色（`rgb(255,255,255)` / `rgb(240,245,252)`），右键菜单正常，浅/深色 pageerror 均为 0。
+
+## HEADER-FILTER-WIDTH-REG-01 客户订单/老订单/报价顶部筛选栏下拉异常拉宽或按钮裁切
+
+### 现象
+1. 客户订单管理顶部从搜索到筛选按钮出现 1000px 级超宽下拉、横向滚动条细条和按钮折行裁切。
+2. 报价订单顶部在 1920px 甚至更窄窗口下「关联」后的筛选控件被裁掉，只显示半截下拉。
+
+### 根因
+1. `static/style.css` 全局表单规则含 `select { width: 100% }`；`order_manager.html` 与 `order.html` 的 `.header-filters select` 只设 `min-width: 80px` 未设宽度，下拉基准宽度变成父容器宽度。此前靠 `flex-shrink:1` 硬挤，方案A为防止筛选压缩加了全局 `.header-filters > select { flex-shrink: 0 !important }` 后，下拉按 ~1148px 原宽展开撑爆筛选栏。
+2. 报价页 `offerNavyGoldTheme` 中位于后半部分的旧「单行指挥台」规则（`.page-header{flex-wrap:nowrap!important}` 等）覆盖了先插入的响应式规则；同时右侧 `.page-actions-group` 锁定 `flex-shrink:0`、AI 框固定 262px 导致总宽超 2200px，中间 `.header-filters`（overflow-x:auto + scrollbar-width:none）被挤进隐藏滚动区。
+
+### 修复
+- `orderManagerNavyGoldTheme` 内（末位顺序）为筛选下拉显式设定紧凑宽度（80~134px）与禁止换行隐藏滚动细条，右侧按钮收紧内边距；`order.html` 筛选 select 同样显式设宽。
+- 报价顶栏响应式规则移到 `offerNavyGoldTheme` 末尾（覆盖旧「单行指挥台」规则）且置于 HTML 之前：窗口 ≥1850px 紧凑单行全展示；窗口 <1850px 自动整洁两行（第1行标题+全部操作按钮，第2行全部10个筛选控件宽松平铺），彻底取消筛选栏内部隐藏横向滚动。
+
+### 回归验证
+- Playwright 浅/深双模式：客户订单筛选下拉全部在 78~134px 之间，最后控件右缘 ≤ 筛选栏右缘（scrollW == clientW），页头单行 35px，选择付款状态真实跳转 `?page_size=20&is_paid=1`；`/order` 老订单下拉同样恢复紧凑无溢出。
+- 报价页在 1920/1880/1860/1850/1840/1680/1536/1440/1320 全宽度实测筛选 scrollW == clientW、操作组右缘 ≤ 窗口宽度；宽屏单行中心线一致，窄屏两行完整展示；截图目视复核清晰可读，pageerror=0。
+
+## SEARCH-WRAP-OVERLAP-01 报价顶部搜索框与开始日期重叠 34px
+
+### 现象
+用户反馈报价订单顶部搜索框与开始日期重叠。
+
+### 根因
+全局搜索包装器（.global-search-wrap）被设为 122px，而内部 #search 继承了报价原 CSS `.header-filters input[type="text"] { flex: 1 1 160px }` 及 `flex-shrink:0`，flex-basis 锁死 160px，使输入框超出外层包装器 38px、压到右侧开始日期 34px（探针实测包装器右缘 365.9、输入框右缘 403.9、日期左缘 369.9）。
+
+### 修复
+`layout.html` 全局搜索包装器内 input 规则增加 `flex: 1 1 0 !important`，使输入框始终按外层包装器实际宽度伸缩，不再受原页面 flex-basis 撑出。
+
+### 回归验证
+Playwright 浅/深双模式对 offer（10 档宽度 1920~1200）、order_manager（4 档）、order、buy、cli 检测所有可见筛选栏相邻子元素矩形零重叠、输入框右缘不超出包装器右缘，全部通过，0 pageerror；输入型号后实测搜索框与日期框间距正常。
+
+## TOPBAR-FX-BOX-OVERLAP-01 顶栏汇率框与右侧图标/导航项重叠
+
+### 现象
+顶栏 Logo 改名「天聚ERP平台」后检测发现实时汇率框右端与右侧主题/头像图标重叠约 110px，部分窗口宽度下导航末项也被 FX 框盖住。
+
+### 根因
+FX 框原本放在 `<nav class="topbar-nav">`（flex:1; min-width:0）内部，内部子项不可压缩导致 FX 框溢出到 `.topbar-right` 下方。
+
+### 修复
+将 FX 框及预填脚本移出 topbar-nav，作为 `.topbar` 直接 flex 子项放在 nav 与 topbar-right 之间，并配置分档紧凑规则（≤1840 隐藏实时汇率文字标签、≤1700 隐藏导航图标、≤1460 隐藏汇率时间、1261–1340 窄带再收字号）。
+
+### 回归验证
+138 档窗口宽度扫描 bad=0；Playwright 12 档宽度 × 多页面 × 浅/深双模式零重叠，基础档案下拉菜单完整显示。

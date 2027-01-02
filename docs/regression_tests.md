@@ -793,3 +793,21 @@ LM358  TI  50  LG
 | CONTACT-STATS-INLINE-01 | 联系人管理两个 Tab 统计栏内联到筛选工具行中间不单独占行 | Playwright 1920x1050 浅/深双模式断言统计栏在工具行内、位于左侧筛选与右侧操作按钮之间且下方紧邻表格卡片，工具行单行高度 <55px，并截图目视复核 | 「联系人」5 项统计与「待开发客户」3 项统计均保留原数值 ID，浅/深色工具行高度分别为 32px/34px（单行），下拉文字完整无裁切、无 JS 报错 | ✅ 通过 |
 
 | DASH-TODO-CARDS-UI-01 | 我的待办任务卡片间距与独立边界回归 | Playwright 1920x1400 浅/深双模式访问总控制台读取 .todo-section 卡片/衬底计算样式与几何间距并截取 #todo-panel-root 全图目视检查 | 浅/深卡片内边距均为 14.4px 16.8px、圆角 12px；纵向相邻卡间距 16px、横向列间距 16.8px；卡片背景 rgb(255,255,255)/rgb(23,36,62) 与分区衬底 rgb(243,246,251)/rgb(11,20,37) 明确区分；分区头内边距 13.6px；未创建/移动/编辑任何任务，pageerror=0，截图目视独立感明显 | ✅ 通过 |
+
+| NAV-SMOOTH-STYLE-MOVE-01 | 14 个模板蓝金样式块从底部前移至内容顶部零视觉变化校验 | Playwright 在移动前与移动后各采集 15 页 × 浅/深 = 30 份 DOM 元素计算样式指纹（每页最多 700 个按钮/表头/卡片/输入框/下拉/区块元素 × 20 个计算 CSS 属性）逐项严格比对 | 移动前后计算样式差异项为 0（TOTAL DIFF=0），所有页面采集过程 pageerror=0；消除了内容先按旧样式排版、解析到底部 <style> 后整页二次重排的问题；报价页 page-actions-group(853x34)、offerAiUnifiedBox(262px)、汇率条(516px) 从 DOMContentLoaded 到 +1.6s 几何尺寸完全一致 | ✅ 通过 |
+
+| NAV-SMOOTH-CACHE-01 | 汇率缓存预填、采购精简 option、VSS 更换/回滚、银行骨架与悬停预取命中缓存回归 | Playwright（浅/深双模式 + CDP Network + 接口 route mock 拦截写请求，不触碰真实库）实测 FX 尺寸、报价按钮组尺寸、银行骨架/分页高度、分页只读翻页、VSS 换供应商模拟成功/失败回滚、悬停预取后点击缓存命中 | 银行骨架 tbody 高 863.8px vs 真实加载后 864.4px（差 0.6px）、分页高恒定 64px；采购供应商列固定 230px、VSS 模拟成功切换 V078→V006 标签同步更新、模拟失败完整回滚原值与原文案、采购弹窗下拉正常开关；静态 CSS 带 Cache-Control max-age=3600，报价页响应 content-encoding=gzip（线上传输字节由约 706KB 降至约 124KB）；鼠标悬停预取后点击 /offer 与 /bank 文档响应均为 fromDiskCache=True（浏览器 HTTP 缓存直出，未再向服务器发文档请求）；全部页面 pageerror=0 | ✅ 通过 |
+
+| DARK-FOUC-AND-PERF-MEM-01 | 夜间模式点报价首帧无白闪且运行中切主题无内联残留 + 外部浏览器不计入进程树内存 | headed Edge 实测 add_init_script 捕获首个 readystatechange 根节点样式 + 运行时 setThemeMode 切换校验 + 线上 perf snapshot 接口与数据中心页面卡片读数 | 首帧 html inlineBg=rgb(15,23,42)、colorScheme=dark、computedBg=rgb(15,23,42)，点报价后夜间背景与 meta theme-color(#0f172a) 立即生效；setThemeMode('light') 后 data-theme 移除、inlineBg 清空、colorScheme=light、meta=#ffffff，切回 dark 全部恢复；Chrome 进程未关闭情况下进程树 8 个进程零 chrome.exe，API 客户端内存由 2674.8 MB 降至 912.6 MB，页面卡片显示 726.7 MB，pageerror=0 | ✅ 通过 |
+
+| OFFER-SERVER-BATCH-CLS-01 | 夜间报价首帧纯深色行背景、无白底过渡及 JS 幂等回归 | 在 `/offer` `<head>` 注入 5ms 间隔行类名+计算背景序列探针，从首页真实点击顶部报价 tab 进入，分别在 dark/light 下断言所有采样点行类与背景值，并比对 DOMContentLoaded 与 +1.2s 全部行 className | 深色全程仅 1 种采样状态（even rgb(17,26,44) / odd rgb(23,36,60)），无 rgb(255,255,255) 白底和半透明渐变中间值；浅色首帧即 rgb(255,255,255)/rgb(240,245,252)；DCL 前后行类集合完全一致，今日徽标无重复，右键菜单正常打开/ESC 关闭，pageerror=0 | ✅ 通过 |
+
+| HEADER-FILTERS-RESP-01 | 客户订单/老订单下拉宽度与报价顶栏多窗口宽度全显回归 | Playwright 浅/深双模式检查 .header-filters 各子项宽度、scrollW/clientW、最后控件右缘与页头行高，并用 expect_navigation 测真实筛选跳转；报价页 9 档视口宽度（1920~1320）断言无内部滚动、按钮不出屏、行对齐 | 全部通过（含 1850px 临界宽度不溢出）；截图 Read 目视检查报价单行与双行、客户订单单行均整齐完整，pageerror=0 | ✅ 通过 |
+
+| SEARCH-WRAP-OVERLAP-01 | 报价搜索框与开始日期重叠修复及全站筛选栏零重叠回归 | Playwright 浅/深双模式在 offer/order_manager/order/buy/cli 多档视口宽度下做两两可见子元素矩形相交检测与包装器内 input 越界检测 | 所有页面所有档位 vertOverlap>3 且 horizOverlap>1 的控件对数量为 0，输入框超出包装器数量为 0，pageerror=0 | ✅ 通过 |
+
+| APP-REBRAND-TOPBAR-REG-01 | 天聚ERP平台全局品牌标题与顶栏汇率框/导航/右侧图标零重叠回归 | Playwright 登录验证登录页 title/H1/页脚无旧品牌、5 个页面标签标题与顶栏 Logo 文案、系统设置平台名称、openapi.json title；顶栏在 12 档宽度（1920~1240）× 多页面浅/深双模式下断言 FX 右缘及子元素 ≤ 右侧图标区左缘、导航末项 ≤ FX 左缘、品牌与首项不重叠、无页面横向溢出，并点击展开基础档案下拉验证未裁切 | 全部通过，0 pageerror；顶栏下拉 bottom≈211 完整显示不被遮挡 | ✅ 通过 |
+
+| MAIL-INSTANT-LIST-01 | 邮件中心缓存秒显、后台刷新与延后加载功能回归 | Playwright 首帧 rAF 探针 + DOM 节点身份比对 + route mock 修改新数据测试（拦截 POST /api/mail/refresh 防真实同步） | 二次进入第一帧画面即含全部 20 行缓存邮件（firstPaintHadRows=True），DOMContentLoaded 后 ~10-25ms 列表就绪；同数据 fresh 响应后保留原缓存 DOM 节点（isConnected=true 未重建），route 返回不同主题时旧缓存节点被替换更新；延后加载后 #relationRef 选项 82 项正常、openSettingsView 同步间隔值正常加载，pageerror=0 | ✅ 通过 |
+
+| HEADER-BANK-UNIFORM-NAV3X-01 | 五页顶栏尺寸一致性与菜单 3 倍间距不重叠回归 | Playwright 浅/深双模式对 bank/order_manager/offer/buy/cli 在 1920/1600/1440/1320 宽度断言筛选控件字号 12.8px/圆角 8px/高度≤32.5px、筛选按钮同尺寸，右侧操作按钮全部 40px/13.6px/8px 且等高、全部不出视口且无横向滚动；对顶栏菜单在 5px 步长全区间（2100~1444px）断言 columnGap=12px、fontSize=14.5px 且导航/FX/右侧图标零重叠，1443 以下验证汉堡按钮显示与抽屉打开关闭 | 全部断言通过（topbar bad=0，gap/font=('12px','14.5px')），0 pageerror；截图目视复核五页按钮与筛选栏风格统一 | ✅ 通过 |
